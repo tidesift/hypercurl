@@ -1,0 +1,19 @@
+{
+  "spec": {
+    "outcome": 10970,
+    "name": "template:binaryPrice",
+    "description": "perp:magk:7AG5Z|threshold:10|time:20260805-0000",
+    "sideSpecs": [
+      {
+        "name": "template:Yes"
+      },
+      {
+        "name": "template:No"
+      }
+    ],
+    "quoteToken": "USDC",
+    "venue": "am"
+  },
+  "settleFraction": "1.0",
+  "details": "template"
+}

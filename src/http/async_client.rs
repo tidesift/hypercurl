@@ -213,6 +213,19 @@ where
       .await
   }
 
+  /// Sends a request to retrieve the settled outcome for a specific outcome ID.
+  pub async fn settled_outcome(
+    &self,
+    outcome: usize,
+  ) -> Result<Response<Option<spot::SettledOutcome>>> {
+    self
+      .call(format!(
+        "{{\"type\":\"settledOutcome\",\"outcome\":{}}}",
+        outcome
+      ))
+      .await
+  }
+
   /// Sends a request to retrieve the outcome deployer limits for a specific venue.
   pub async fn outcome_deployer_limits<V>(
     &self,
