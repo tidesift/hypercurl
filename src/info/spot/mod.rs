@@ -4,11 +4,11 @@ use smol_str::SmolStr;
 use serde::{Deserialize, Serialize};
 
 pub use meta::*;
+pub use outcome::*;
 pub use state::*;
 
-/// The metadata data structures for spots of the Hyperliquid Core API.
 mod meta;
-
+mod outcome;
 mod state;
 
 pub use super::pair_deploy_auction_status::PairDeployAuctionStatus;
