@@ -163,6 +163,12 @@ impl<D> Response<D> {
     self.remote_addr = remote_addr;
     self
   }
+
+  /// Consumes the response and returns the inner response body.
+  #[inline(always)]
+  pub fn into_data(self) -> ResponseData<D> {
+    self.resp.into_body()
+  }
 }
 
 #[cfg(feature = "serde")]
