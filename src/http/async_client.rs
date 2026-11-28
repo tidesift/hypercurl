@@ -212,6 +212,22 @@ where
       ))
       .await
   }
+
+  /// Sends a request to retrieve the outcome deployer limits for a specific venue.
+  pub async fn outcome_deployer_limits<V>(
+    &self,
+    venue: &V,
+  ) -> Result<Response<Option<spot::OutcomeDeployerLimits>>>
+  where
+    V: AsRef<str>,
+  {
+    self
+      .call(format!(
+        "{{\"type\":\"outcomeDeployerLimits\",\"venue\":\"{}\"}}",
+        venue.as_ref()
+      ))
+      .await
+  }
 }
 
 impl<E, Url> AsyncClient<E, Url> {
