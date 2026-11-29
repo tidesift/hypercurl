@@ -64,13 +64,14 @@ async fn test_settled_outcome_mainnet() {
   assert!(settled_outcome(&client, 999_999_999).await.is_none());
 
   let outcome = settled_outcome(&client, 100).await.unwrap();
-  let QuestionIdentifier::Settled(question) = outcome.question().unwrap().question() else {
+  let QuestionIdentifier::Settled(question) = outcome.parent_question().unwrap().identifier()
+  else {
     panic!("expected a settled question");
   };
   assert_eq!(question.settled(), QuestionId::new(19));
 
   let outcome = settled_outcome(&client, 10970).await.unwrap();
-  assert!(outcome.question().is_none());
+  assert!(outcome.parent_question().is_none());
   assert_eq!(
     outcome.spec().venue().map(|venue| venue.as_str()),
     Some("skew")
@@ -96,16 +97,17 @@ async fn test_settled_outcome_testnet() {
   assert!(settled_outcome(&client, 999_999_999).await.is_none());
 
   let outcome = settled_outcome(&client, 10200).await.unwrap();
-  assert!(outcome.question().is_none());
+  assert!(outcome.parent_question().is_none());
 
   let outcome = settled_outcome(&client, 10207).await.unwrap();
-  let QuestionIdentifier::Settled(question) = outcome.question().unwrap().question() else {
+  let QuestionIdentifier::Settled(question) = outcome.parent_question().unwrap().identifier()
+  else {
     panic!("expected a settled question");
   };
   assert_eq!(question.settled(), QuestionId::new(818));
 
   let outcome = settled_outcome(&client, 10970).await.unwrap();
-  assert!(outcome.question().is_none());
+  assert!(outcome.parent_question().is_none());
   assert_eq!(
     outcome.spec().venue().map(|venue| venue.as_str()),
     Some("am")

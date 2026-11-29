@@ -79,12 +79,12 @@ enum Source {
 
 /// Delegated function names and their authorized executor addresses
 #[derive(Debug, Clone)]
-pub struct SubDeployer {
+pub struct SubDeployerPermission {
   source: Source,
   executors: Arc<[Address]>,
 }
 
-impl SubDeployer {
+impl SubDeployerPermission {
   /// Returns a reference to the function name if it exists.
   #[inline(always)]
   pub const fn function_name(&self) -> Option<&SmolStr> {
@@ -109,7 +109,7 @@ impl SubDeployer {
     self.executors.as_ref()
   }
 
-  /// Takes the executors out of the `SubDeployer`, leaving an empty `Vec<Address>`.
+  /// Takes the executors out of the `SubDeployerPermission`, leaving an empty `Vec<Address>`.
   #[inline(always)]
   pub fn take_executors(&mut self) -> Arc<[Address]> {
     replace(&mut self.executors, Arc::from_iter([]))
@@ -118,7 +118,7 @@ impl SubDeployer {
 
 #[cfg(feature = "serde")]
 const _: () = {
-  impl Serialize for SubDeployer {
+  impl Serialize for SubDeployerPermission {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
       S: serde::Serializer,
@@ -128,7 +128,7 @@ const _: () = {
     }
   }
 
-  impl<'de> Deserialize<'de> for SubDeployer {
+  impl<'de> Deserialize<'de> for SubDeployerPermission {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
       D: serde::Deserializer<'de>,

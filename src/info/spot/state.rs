@@ -1,5 +1,5 @@
 use super::{
-  PairDeployAuctionStatus, SpotPairIndex, TokenBalance, TokenIndex, TokenMeta, UserBalance,
+  PairDeployAuctionStatus, SpotPairIndex, TokenBalance, TokenIndex, TokenSpecification, UserBalance,
 };
 
 #[cfg(feature = "serde")]
@@ -13,14 +13,14 @@ use smol_str::SmolStr;
 
 use triomphe::Arc;
 
-/// The state for a spot market.
+/// The deployment state for a spot token.
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
-pub struct State {
+pub struct TokenDeployState {
   token: TokenIndex,
-  spec: TokenMeta,
+  spec: TokenSpecification,
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
@@ -44,7 +44,7 @@ pub struct State {
   blacklist_users: Arc<[Address]>,
 }
 
-impl State {
+impl TokenDeployState {
   /// Returns the token identifier.
   #[inline(always)]
   pub const fn token(&self) -> TokenIndex {
@@ -53,7 +53,7 @@ impl State {
 
   /// Returns the token metadata specification.
   #[inline(always)]
-  pub const fn spec(&self) -> &TokenMeta {
+  pub const fn token_specification(&self) -> &TokenSpecification {
     &self.spec
   }
 
@@ -143,20 +143,20 @@ impl State {
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct DeployState {
   #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
-  states: Arc<[State]>,
+  states: Arc<[TokenDeployState]>,
   gas_auction: PairDeployAuctionStatus,
 }
 
 impl DeployState {
   /// Returns the states associated with the deploy.
   #[inline(always)]
-  pub const fn states(&self) -> &Arc<[State]> {
+  pub const fn token_states(&self) -> &Arc<[TokenDeployState]> {
     &self.states
   }
 
   /// Returns a reference to the states as a slice.
   #[inline(always)]
-  pub fn states_ref(&self) -> &[State] {
+  pub fn token_states_ref(&self) -> &[TokenDeployState] {
     &self.states
   }
 

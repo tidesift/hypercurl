@@ -41,6 +41,8 @@
     {"name":"settled_standalone_mainnet","network":"mainnet","model":"settled_outcome","shape":"object","baseline":"full","file":"mainnet/settled_outcome_10970.json","request":{"type":"settledOutcome","outcome":10970}},
     {"name":"settled_missing_mainnet","network":"mainnet","model":"settled_outcome","shape":"null","baseline":"full","file":"mainnet/settled_outcome_missing.json","request":{"type":"settledOutcome","outcome":999999999}},
     {"name":"perp_meta_contexts_xyz_mainnet","network":"mainnet","model":"perp_meta_contexts_optional","shape":"meta_contexts","baseline":"full","file":"mainnet/perp_meta_contexts_xyz.json","request":{"type":"metaAndAssetCtxs","dex":"xyz"}},
-    {"name":"perp_meta_contexts_invalid_mainnet","network":"mainnet","model":"perp_meta_contexts_optional","shape":"null","baseline":"full","file":"mainnet/perp_meta_contexts_invalid.json","request":{"type":"metaAndAssetCtxs","dex":"hypercurl-no-such-dex"},"status":500}
+    {"name":"perp_meta_contexts_invalid_mainnet","network":"mainnet","model":"perp_meta_contexts_optional","shape":"null","baseline":"full","file":"mainnet/perp_meta_contexts_invalid.json","request":{"type":"metaAndAssetCtxs","dex":"hypercurl-no-such-dex"},"status":500},
+    {"name":"mainnet_outcomeMeta","network":"mainnet","model":"outcome_meta","shape":"object","baseline":"full","file":"mainnet/raw/outcomeMeta.json","request":{"type":"outcomeMeta"}},
+    {"name":"testnet_outcomeMeta","network":"testnet","model":"outcome_meta","shape":"object","baseline":"full","file":"testnet/raw/outcomeMeta.json","request":{"type":"outcomeMeta"}}
   ]
 }

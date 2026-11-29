@@ -11,43 +11,43 @@ use triomphe::Arc;
 use crate::{
   info::{
     SizeDecimals,
-    spot::{EvmExtraWeiDecimals, SpotPairIndex, TokenIndex, TokenMeta, WeiDecimals},
+    spot::{EvmExtraWeiDecimals, SpotPairIndex, TokenIndex, TokenSpecification, WeiDecimals},
   },
   utils::TakeArc,
 };
 
-/// The metadata for a spot asset in the hyperliquid core API.
+/// The metadata for a spot trading pair in the Hyperliquid Core API.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
-pub struct AssetMeta {
+pub struct PairMeta {
   tokens: [TokenIndex; 2],
   name: SmolStr,
   index: SpotPairIndex,
   is_canonical: bool,
 }
 
-impl AssetMeta {
-  /// Returns the tokens associated with the spot asset.
+impl PairMeta {
+  /// Returns the tokens associated with the spot pair.
   #[inline(always)]
   pub const fn tokens(&self) -> &[TokenIndex; 2] {
     &self.tokens
   }
 
-  /// Returns the name of the spot asset.
+  /// Returns the name of the spot pair.
   #[inline(always)]
   pub const fn name(&self) -> &SmolStr {
     &self.name
   }
 
-  /// Returns the index of the spot asset.
+  /// Returns the index of the spot pair.
   #[inline(always)]
   pub const fn index(&self) -> SpotPairIndex {
     self.index
   }
 
-  /// Returns whether the spot asset is canonical.
+  /// Returns whether the spot pair is canonical.
   #[inline(always)]
   pub const fn is_canonical(&self) -> bool {
     self.is_canonical
@@ -86,7 +86,7 @@ impl EvmContract {
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct TokenInfo {
   #[cfg_attr(feature = "serde", serde(flatten))]
-  meta: TokenMeta,
+  meta: TokenSpecification,
   index: TokenIndex,
   token_id: B128,
   is_canonical: bool,
@@ -177,7 +177,7 @@ impl TokenInfo {
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct Meta {
   #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
-  universe: Arc<[AssetMeta]>,
+  universe: Arc<[PairMeta]>,
   #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
   tokens: Arc<[TokenInfo]>,
 }
@@ -189,14 +189,14 @@ impl From<Meta> for Arc<[TokenInfo]> {
   }
 }
 
-impl From<Meta> for Arc<[AssetMeta]> {
+impl From<Meta> for Arc<[PairMeta]> {
   #[inline(always)]
   fn from(spot_meta: Meta) -> Self {
     spot_meta.universe
   }
 }
 
-impl From<Meta> for (Arc<[AssetMeta]>, Arc<[TokenInfo]>) {
+impl From<Meta> for (Arc<[PairMeta]>, Arc<[TokenInfo]>) {
   #[inline(always)]
   fn from(spot_meta: Meta) -> Self {
     (spot_meta.universe, spot_meta.tokens)
@@ -204,15 +204,15 @@ impl From<Meta> for (Arc<[AssetMeta]>, Arc<[TokenInfo]>) {
 }
 
 impl Meta {
-  /// Returns the universe of spot asset metadata.
+  /// Returns the universe of spot pair metadata.
   #[inline(always)]
-  pub fn universe_ref(&self) -> &[AssetMeta] {
+  pub fn universe_ref(&self) -> &[PairMeta] {
     self.universe.as_ref()
   }
 
-  /// Returns the universe of spot asset metadata as an `Arc` slice.
+  /// Returns the universe of spot pair metadata as an `Arc` slice.
   #[inline(always)]
-  pub const fn universe(&self) -> &Arc<[AssetMeta]> {
+  pub const fn universe(&self) -> &Arc<[PairMeta]> {
     &self.universe
   }
 
@@ -234,9 +234,9 @@ impl Meta {
     self.tokens.take_arc()
   }
 
-  /// Takes the universe of spot asset metadata, leaving an empty vector in its place.
+  /// Takes the universe of spot pair metadata, leaving an empty vector in its place.
   #[inline(always)]
-  pub fn take_universe(&mut self) -> Arc<[AssetMeta]> {
+  pub fn take_universe(&mut self) -> Arc<[PairMeta]> {
     self.universe.take_arc()
   }
 
@@ -246,15 +246,15 @@ impl Meta {
     self.into()
   }
 
-  /// Consumes the `Meta` instance and returns the universe of spot asset metadata.
+  /// Consumes the `Meta` instance and returns the universe of spot pair metadata.
   #[inline(always)]
-  pub fn into_universe(self) -> Arc<[AssetMeta]> {
+  pub fn into_universe(self) -> Arc<[PairMeta]> {
     self.into()
   }
 
   /// Consumes the `Meta` instance and returns both the universe and the spot's base asset metadata.
   #[inline(always)]
-  pub fn into_part(self) -> (Arc<[AssetMeta]>, Arc<[TokenInfo]>) {
+  pub fn into_part(self) -> (Arc<[PairMeta]>, Arc<[TokenInfo]>) {
     self.into()
   }
 }

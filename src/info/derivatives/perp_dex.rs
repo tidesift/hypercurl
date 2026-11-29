@@ -4,7 +4,7 @@ use smol_str::SmolStr;
 use derive_more::Into;
 use triomphe::Arc;
 
-use super::sub_deployer::SubDeployer;
+use super::sub_deployer::SubDeployerPermission;
 
 #[cfg(any(feature = "reqwest", feature = "ureq"))]
 use crate::http::ResponseData;
@@ -162,7 +162,7 @@ pub struct Dex {
   #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
   asset_to_streaming_oi_cap: Arc<[AssetToStreamingOiCap]>,
   #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
-  sub_deployers: Arc<[SubDeployer]>,
+  sub_deployers: Arc<[SubDeployerPermission]>,
   #[cfg_attr(
     feature = "serde",
     serde(skip_serializing_if = "Option::is_none", default)
@@ -215,9 +215,9 @@ impl Dex {
     &self.asset_to_streaming_oi_cap
   }
 
-  /// Returns a reference to the sub deployers of the perpetual DEX.
+  /// Returns the sub-deployer permissions of the perpetual DEX.
   #[inline(always)]
-  pub const fn sub_deployers(&self) -> &Arc<[SubDeployer]> {
+  pub const fn sub_deployer_permissions(&self) -> &Arc<[SubDeployerPermission]> {
     &self.sub_deployers
   }
 
@@ -245,9 +245,9 @@ impl Dex {
     self.asset_to_streaming_oi_cap.as_ref()
   }
 
-  /// Returns a reference to the sub deployers of the perpetual DEX.
+  /// Returns the sub-deployer permissions of the perpetual DEX.
   #[inline(always)]
-  pub fn sub_deployers_ref(&self) -> &[SubDeployer] {
+  pub fn sub_deployer_permissions_ref(&self) -> &[SubDeployerPermission] {
     self.sub_deployers.as_ref()
   }
 

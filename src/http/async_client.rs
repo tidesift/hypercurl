@@ -117,8 +117,8 @@ where
     }
   }
 
-  /// Returns a new client instance configured for the `Exchanges` endpoint.
-  pub fn exchanges(self) -> AsyncClient<Exchanges, Url> {
+  /// Returns a new client instance configured for the `Exchange` endpoint.
+  pub fn exchange(self) -> AsyncClient<Exchange, Url> {
     AsyncClient {
       client: self.client,
       url: self.url,
@@ -265,6 +265,13 @@ where
   pub async fn outcome_templates(&self) -> Result<Response<Vec<spot::OutcomeTemplate>>> {
     self
       .call::<Vec<spot::OutcomeTemplate>>(OUTCOME_TEMPLATES_REQUEST_BODY)
+      .await
+  }
+
+  /// Sends a request to retrieve the outcome meta.
+  pub async fn outcome_meta(&self) -> Result<Response<spot::OutcomeMeta>> {
+    self
+      .call::<spot::OutcomeMeta>(OUTCOME_META_REQUEST_BODY)
       .await
   }
 }

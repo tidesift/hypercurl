@@ -3,7 +3,7 @@
 use alloy_primitives::Address;
 use hypercurl::{
   http::ResponseData,
-  info::spot::{OutcomeId, QuestionId, QuestionIdentifier, SettledOutcome},
+  info::spot::{OutcomeId, ParentQuestionSummary, QuestionId, QuestionIdentifier, SettledOutcome},
 };
 
 #[test]
@@ -14,6 +14,15 @@ fn perp_dexs_serde_preserves_leading_null() {
   let raw: Value = serde_json::from_str(include_str!("fixtures/testnet/perp_dexs.json")).unwrap();
   let dexes: ResponseData<Vec<Dex>> = serde_json::from_value(raw.clone()).unwrap();
   assert_eq!(dexes.as_inner()[0].name(), "test");
+  let dex = dexes
+    .as_inner()
+    .iter()
+    .find(|dex| !dex.sub_deployer_permissions_ref().is_empty())
+    .unwrap();
+  let permissions: &[hypercurl::info::derivatives::SubDeployerPermission] =
+    dex.sub_deployer_permissions_ref();
+  assert_eq!(dex.sub_deployer_permissions().len(), permissions.len());
+  assert!(permissions[0].function_name().is_some() || permissions[0].grant().is_some());
   let encoded = serde_json::to_value(dexes).unwrap();
   assert!(encoded[0].is_null());
   assert_eq!(encoded[1]["name"], "test");
@@ -34,7 +43,8 @@ fn test_settled_outcome_active_question_fixture() {
   .unwrap();
   let outcome = resp.into_inner().unwrap();
   assert_eq!(outcome.spec().outcome(), OutcomeId::new(10235));
-  let QuestionIdentifier::Active(question) = outcome.question().unwrap().question() else {
+  let parent: &ParentQuestionSummary = outcome.parent_question().unwrap();
+  let QuestionIdentifier::Active(question) = parent.identifier() else {
     panic!("expected an active question");
   };
   assert_eq!(question.active(), QuestionId::new(823));

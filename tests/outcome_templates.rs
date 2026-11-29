@@ -1,6 +1,8 @@
 #![cfg(feature = "serde")]
 
-use hypercurl::info::spot::{OutcomeTemplate, ValueFormat};
+use hypercurl::info::spot::{
+  OutcomeTemplate, QuestionOutcomeRole, StandaloneOutcomeRole, ValueFormat,
+};
 use serde_json::{Value, json};
 
 fn template(role: Value, keywords: Value) -> Value {
@@ -15,7 +17,8 @@ fn each_template_role_preserves_its_payload() {
   );
   let parsed: OutcomeTemplate = serde_json::from_value(raw.clone()).unwrap();
   assert!(parsed.role().is_standalone_outcome());
-  let names = parsed.role().standalone_outcome().unwrap().side_names();
+  let role: &StandaloneOutcomeRole = parsed.role().standalone_outcome().unwrap();
+  let names = role.side_names();
   assert_eq!((names[0].as_str(), names[1].as_str()), ("Yes", "No"));
   assert!(parsed.role().question_outcome().is_none());
   assert_eq!(serde_json::to_value(parsed).unwrap(), raw);
@@ -33,10 +36,9 @@ fn each_template_role_preserves_its_payload() {
   );
   let parsed: OutcomeTemplate = serde_json::from_value(raw.clone()).unwrap();
   assert!(parsed.role().is_question_outcome());
-  assert_eq!(
-    parsed.role().question_outcome().unwrap().parent_ref(),
-    "parentQuestion"
-  );
+  let role: &QuestionOutcomeRole = parsed.role().question_outcome().unwrap();
+  assert_eq!(role.parent_template_id_ref(), "parentQuestion");
+  assert_eq!(role.parent_template_id().as_str(), "parentQuestion");
   assert!(parsed.role().standalone_outcome().is_none());
   assert_eq!(serde_json::to_value(parsed).unwrap(), raw);
 }

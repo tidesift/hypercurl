@@ -136,13 +136,13 @@ numeric_value!(
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
-pub struct TokenMeta {
+pub struct TokenSpecification {
   name: SmolStr,
   sz_decimals: SizeDecimals,
   wei_decimals: WeiDecimals,
 }
 
-impl TokenMeta {
+impl TokenSpecification {
   /// Returns the name of the token.
   #[inline(always)]
   pub const fn name(&self) -> &SmolStr {

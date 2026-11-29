@@ -42,12 +42,16 @@ fn identifiers_preserve_their_wire_widths() {
 fn spot_indices_and_tuple_fields_use_large_numeric_values() {
   let large = u64::from(u32::MAX) + 1;
   let raw = json!({"tokens": [large, u64::MAX], "name": "@1", "index": large, "isCanonical": true});
-  let pair: spot::AssetMeta = serde_json::from_value(raw.clone()).unwrap();
+  let pair: spot::PairMeta = serde_json::from_value(raw.clone()).unwrap();
   assert_eq!(
     pair.tokens(),
     &[TokenIndex::new(large), TokenIndex::new(u64::MAX)]
   );
   assert_eq!(pair.index(), SpotPairIndex::new(large));
+  let meta: spot::Meta =
+    serde_json::from_value(json!({"universe": [raw.clone()], "tokens": []})).unwrap();
+  let _: &[spot::PairMeta] = meta.universe_ref();
+  let _: triomphe::Arc<[spot::PairMeta]> = meta.into();
   assert_eq!(serde_json::to_value(pair).unwrap(), raw);
 
   let raw = json!([large, "0.1"]);
@@ -102,7 +106,7 @@ fn derivatives_widths_and_collateral_round_trip() {
 fn outcome_question_and_raw_side_token_round_trip() {
   let raw = json!({"outcome": u32::MAX, "name": "outcome", "description": "",
     "sideSpecs": [{"name": "yes", "token": u64::MAX}, {"name": "no"}], "quoteToken": "USDC"});
-  let outcome: spot::OutcomeSpecification = serde_json::from_value(raw.clone()).unwrap();
+  let outcome: spot::Outcome = serde_json::from_value(raw.clone()).unwrap();
   assert_eq!(outcome.outcome(), OutcomeId::new(u32::MAX));
   assert_eq!(
     outcome.side_specs_ref()[0].token(),
@@ -112,7 +116,7 @@ fn outcome_question_and_raw_side_token_round_trip() {
   assert_eq!(serde_json::to_value(outcome).unwrap(), raw);
   let mut invalid = raw;
   invalid["outcome"] = json!(u64::from(u32::MAX) + 1);
-  assert!(serde_json::from_value::<spot::OutcomeSpecification>(invalid).is_err());
+  assert!(serde_json::from_value::<spot::Outcome>(invalid).is_err());
 
   for field in ["active", "settled"] {
     let raw = json!({field: u32::MAX});
@@ -195,9 +199,10 @@ fn spot_token_decimal_getters_keep_flattened_and_nested_shapes() {
     "deployerTradingFeeShare": "0", "spots": [], "hyperliquidityGenesisBalance": "0",
     "totalGenesisBalanceWei": "0", "userGenesisBalances": [],
     "existingTokenGenesisBalances": [], "blacklistUsers": []});
-  let state: spot::State = serde_json::from_value(raw.clone()).unwrap();
-  assert_eq!(state.spec().sz_decimals(), SizeDecimals::new(3));
-  assert_eq!(state.spec().wei_decimals(), WeiDecimals::new(8));
+  let state: spot::TokenDeployState = serde_json::from_value(raw.clone()).unwrap();
+  let spec: &spot::TokenSpecification = state.token_specification();
+  assert_eq!(spec.sz_decimals(), SizeDecimals::new(3));
+  assert_eq!(spec.wei_decimals(), WeiDecimals::new(8));
   assert_eq!(serde_json::to_value(state).unwrap(), raw);
 }
 
