@@ -329,15 +329,6 @@
       "file": "mainnet/raw/outcomeMeta.json"
     },
     {
-      "name": "mainnet_outcomeTemplates",
-      "network": "mainnet",
-      "request": {
-        "type": "outcomeTemplates"
-      },
-      "shape": "array",
-      "file": "mainnet/raw/outcomeTemplates.json"
-    },
-    {
       "name": "mainnet_perpAnnotation",
       "network": "mainnet",
       "request": {
@@ -1028,15 +1019,6 @@
       },
       "shape": "object",
       "file": "testnet/raw/outcomeMeta.json"
-    },
-    {
-      "name": "testnet_outcomeTemplates",
-      "network": "testnet",
-      "request": {
-        "type": "outcomeTemplates"
-      },
-      "shape": "array",
-      "file": "testnet/raw/outcomeTemplates.json"
     },
     {
       "name": "testnet_perpAnnotation",
