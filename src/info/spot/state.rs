@@ -1,4 +1,4 @@
-use crate::info::spot::{PairDeployAuctionStatus, TokenMeta};
+use crate::info::spot::{PairDeployAuctionStatus, SpotPairIndex, TokenIndex, TokenMeta};
 #[cfg(feature = "serde")]
 use crate::utils::{serde_arc_array, serde_optional_arc_array};
 use alloy_primitives::Address;
@@ -40,14 +40,14 @@ impl UserGenesisBalance {
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct TokenGenesisBalance {
-  token: usize,
+  token: TokenIndex,
   balance: SmolStr,
 }
 
 impl TokenGenesisBalance {
   /// Returns the token identifier.
   #[inline(always)]
-  pub const fn token(&self) -> usize {
+  pub const fn token(&self) -> TokenIndex {
     self.token
   }
 
@@ -64,7 +64,7 @@ impl TokenGenesisBalance {
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct State {
-  token: usize,
+  token: TokenIndex,
   spec: TokenMeta,
   #[cfg_attr(
     feature = "serde",
@@ -73,7 +73,7 @@ pub struct State {
   full_name: Option<SmolStr>,
   deployer_trading_fee_share: SmolStr,
   #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
-  spots: Arc<[usize]>,
+  spots: Arc<[SpotPairIndex]>,
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
@@ -92,7 +92,7 @@ pub struct State {
 impl State {
   /// Returns the token identifier.
   #[inline(always)]
-  pub const fn token(&self) -> usize {
+  pub const fn token(&self) -> TokenIndex {
     self.token
   }
 
@@ -116,13 +116,13 @@ impl State {
 
   /// Returns the spots associated with the token.
   #[inline(always)]
-  pub const fn spots(&self) -> &Arc<[usize]> {
+  pub const fn spots(&self) -> &Arc<[SpotPairIndex]> {
     &self.spots
   }
 
   /// Returns a reference to the spots as a slice.
   #[inline(always)]
-  pub fn spots_ref(&self) -> &[usize] {
+  pub fn spots_ref(&self) -> &[SpotPairIndex] {
     &self.spots
   }
 
@@ -219,7 +219,7 @@ impl DeployState {
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct AssetBalance {
   coin: SmolStr,
-  token: usize,
+  token: TokenIndex,
   total: SmolStr,
   hold: SmolStr,
   entry_ntl: SmolStr,
@@ -254,7 +254,7 @@ impl AssetBalance {
 
   /// Returns the token index associated with the token balance.
   #[inline(always)]
-  pub const fn token(&self) -> usize {
+  pub const fn token(&self) -> TokenIndex {
     self.token
   }
 
@@ -362,7 +362,7 @@ pub enum TokenBalance {
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct EvmEscrow {
   coin: SmolStr,
-  token: usize,
+  token: TokenIndex,
   total: SmolStr,
 }
 
@@ -375,7 +375,7 @@ impl EvmEscrow {
 
   /// Returns the token identifier for the escrowed balance.
   #[inline(always)]
-  pub const fn token(&self) -> usize {
+  pub const fn token(&self) -> TokenIndex {
     self.token
   }
 
@@ -389,14 +389,14 @@ impl EvmEscrow {
 /// Token ratio information
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct TokenRatio {
-  token: usize,
+  token: TokenIndex,
   ratio: SmolStr,
 }
 
 impl TokenRatio {
   /// Returns the token identifier for the ratio.
   #[inline(always)]
-  pub const fn token(&self) -> usize {
+  pub const fn token(&self) -> TokenIndex {
     self.token
   }
 
@@ -410,14 +410,14 @@ impl TokenRatio {
 /// Token availability information after maintenance.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct TokenToAvailableAfterMaintenance {
-  token: usize,
+  token: TokenIndex,
   amount: SmolStr,
 }
 
 impl TokenToAvailableAfterMaintenance {
   /// Returns the token identifier for the availability information.
   #[inline(always)]
-  pub const fn token(&self) -> usize {
+  pub const fn token(&self) -> TokenIndex {
     self.token
   }
 
@@ -541,8 +541,6 @@ impl ClearinghouseState {
   }
 }
 
-crate::http::serde_response_data!(@forward DeployState, ClearinghouseState);
-
 #[cfg(feature = "serde")]
 const _: () = {
   use serde::{Deserializer, Serializer};
@@ -561,7 +559,7 @@ const _: () = {
     where
       D: Deserializer<'de>,
     {
-      let (token, ratio) = <(usize, SmolStr)>::deserialize(deserializer)?;
+      let (token, ratio) = <(TokenIndex, SmolStr)>::deserialize(deserializer)?;
       Ok(TokenRatio { token, ratio })
     }
   }
@@ -580,7 +578,7 @@ const _: () = {
     where
       D: Deserializer<'de>,
     {
-      let (token, amount) = <(usize, SmolStr)>::deserialize(deserializer)?;
+      let (token, amount) = <(TokenIndex, SmolStr)>::deserialize(deserializer)?;
       Ok(TokenToAvailableAfterMaintenance { token, amount })
     }
   }

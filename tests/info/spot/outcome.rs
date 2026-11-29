@@ -1,35 +1,47 @@
 use alloy_primitives::Address;
 use hypercurl::{
   http::{AsyncClient, ResponseData},
-  info::spot::{QuestionIdentifier, SettledOutcome},
+  info::spot::{OutcomeId, QuestionId, QuestionIdentifier, SettledOutcome},
 };
 
-async fn outcome_deployer_limits(client: AsyncClient, venue: &str, exist: bool) {
+async fn outcome_deployer_limits_valid(client: AsyncClient, venue: &str) {
   let resp = client.info().outcome_deployer_limits(&venue).await.unwrap();
-  assert_eq!(resp.body().is_some(), exist);
+  assert_eq!(resp.status(), http::StatusCode::OK);
+  assert!(resp.body().is_some());
+}
+
+async fn outcome_deployer_limits_reserved(client: AsyncClient) {
+  let resp = client
+    .info()
+    .outcome_deployer_limits(&"spot")
+    .await
+    .unwrap();
+  assert!(!resp.status().is_success());
+  assert!(resp.body().is_none());
 }
 
 #[tokio::test]
-async fn test_outcome_deployer_limits_mainnet_no_exist() {
-  outcome_deployer_limits(AsyncClient::mainnet(), "ao", false).await;
+async fn test_outcome_deployer_limits_mainnet_reserved_venue() {
+  outcome_deployer_limits_reserved(AsyncClient::mainnet()).await;
 }
 
 #[tokio::test]
 async fn test_outcome_deployer_limits_mainnet_exist() {
-  outcome_deployer_limits(AsyncClient::mainnet(), "out", false).await;
+  outcome_deployer_limits_valid(AsyncClient::mainnet(), "out").await;
 }
 
 #[tokio::test]
-async fn test_outcome_deployer_limits_testnet_no_exist() {
-  outcome_deployer_limits(AsyncClient::testnet(), "out", true).await;
+async fn test_outcome_deployer_limits_testnet_reserved_venue() {
+  outcome_deployer_limits_reserved(AsyncClient::testnet()).await;
 }
 
 #[tokio::test]
 async fn test_outcome_deployer_limits_testnet_exist() {
-  outcome_deployer_limits(AsyncClient::testnet(), "ao", true).await;
+  outcome_deployer_limits_valid(AsyncClient::testnet(), "ao").await;
 }
 
-async fn settled_outcome(client: &AsyncClient, outcome: usize) -> Option<SettledOutcome> {
+async fn settled_outcome(client: &AsyncClient, outcome: u32) -> Option<SettledOutcome> {
+  let outcome = OutcomeId::new(outcome);
   let resp = client
     .clone()
     .info()
@@ -55,7 +67,7 @@ async fn test_settled_outcome_mainnet() {
   let QuestionIdentifier::Settled(question) = outcome.question().unwrap().question() else {
     panic!("expected a settled question");
   };
-  assert_eq!(question.settled(), 19);
+  assert_eq!(question.settled(), QuestionId::new(19));
 
   let outcome = settled_outcome(&client, 10970).await.unwrap();
   assert!(outcome.question().is_none());
@@ -90,7 +102,7 @@ async fn test_settled_outcome_testnet() {
   let QuestionIdentifier::Settled(question) = outcome.question().unwrap().question() else {
     panic!("expected a settled question");
   };
-  assert_eq!(question.settled(), 818);
+  assert_eq!(question.settled(), QuestionId::new(818));
 
   let outcome = settled_outcome(&client, 10970).await.unwrap();
   assert!(outcome.question().is_none());
@@ -113,11 +125,11 @@ fn test_settled_outcome_active_question_fixture() {
   ))
   .unwrap();
   let outcome = resp.into_inner().unwrap();
-  assert_eq!(outcome.spec().outcome(), 10235);
+  assert_eq!(outcome.spec().outcome(), OutcomeId::new(10235));
   let QuestionIdentifier::Active(question) = outcome.question().unwrap().question() else {
     panic!("expected an active question");
   };
-  assert_eq!(question.active(), 823);
+  assert_eq!(question.active(), QuestionId::new(823));
 }
 
 #[test]

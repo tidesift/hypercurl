@@ -59,5 +59,3 @@ impl PairDeployAuctionStatus {
     self.end_gas.as_ref()
   }
 }
-
-crate::http::serde_response_data!(@forward PairDeployAuctionStatus);

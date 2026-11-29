@@ -6,8 +6,10 @@ use triomphe::Arc;
 
 use super::sub_deployer::SubDeployer;
 
+#[cfg(any(feature = "reqwest", feature = "ureq"))]
+use crate::http::ResponseData;
 #[cfg(feature = "serde")]
-use crate::{http::ResponseData, utils::serde_arc_array};
+use crate::utils::serde_arc_array;
 
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
@@ -268,11 +270,7 @@ impl Dex {
 
 #[cfg(feature = "serde")]
 const _: () = {
-  use serde::{
-    Deserializer, Serializer,
-    de::{self, SeqAccess, Visitor},
-    ser::SerializeSeq,
-  };
+  use serde::{Deserializer, Serializer};
 
   impl<T, A> Serialize for AssetTo<T, A>
   where
@@ -299,6 +297,15 @@ const _: () = {
       <(A, T)>::deserialize(deserializer).map(|(asset, to)| Self::new(asset, to))
     }
   }
+};
+
+#[cfg(any(feature = "reqwest", feature = "ureq"))]
+const _: () = {
+  use serde::{
+    Deserializer, Serializer,
+    de::{self, SeqAccess, Visitor},
+    ser::SerializeSeq,
+  };
 
   impl Serialize for ResponseData<Vec<Dex>> {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>

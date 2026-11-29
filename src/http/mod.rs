@@ -207,7 +207,6 @@ const _: () = {
 macro_rules! serde_response_data {
   (@forward $($ty:ty),+$(,)?) => {
     $(
-      #[cfg(feature = "serde")]
       const _: () = {
         impl<'de> ::serde::Deserialize<'de> for $crate::http::ResponseData<$ty> {
           fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
@@ -231,4 +230,14 @@ macro_rules! serde_response_data {
   };
 }
 
-pub(crate) use serde_response_data;
+serde_response_data!(@forward
+  spot::PairDeployAuctionStatus,
+  spot::DeployState,
+  spot::ClearinghouseState,
+  spot::MetaAndAssetContexts,
+  spot::Meta,
+  spot::OutcomeDeployerLimits,
+  spot::SettledOutcome,
+  derivatives::MetaAndAssetContexts,
+  derivatives::Meta,
+);
