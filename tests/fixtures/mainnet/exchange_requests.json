@@ -1,0 +1,4456 @@
+{
+  "version": 1,
+  "description": "Unsigned illustrative requests only. Mainnet identifies the example context, not successful execution or acceptance. Official sources identify documented action/branch scope, not these example values.",
+  "cases": [
+    {
+      "metadata": {
+        "id": "mainnet_account_settings_agentenabledexabstraction",
+        "kind": "exchange",
+        "action": "agentEnableDexAbstraction",
+        "operation": "agentEnableDexAbstraction",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Account settings/agentEnableDexAbstraction",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_account_settings_agentenabledexabstraction.json",
+        "official_sources": [],
+        "official_network_evidence": []
+      },
+      "request": {
+        "action": {
+          "type": "agentEnableDexAbstraction"
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_account_settings_agentsetabstraction",
+        "kind": "exchange",
+        "action": "agentSetAbstraction",
+        "operation": "agentSetAbstraction",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Account settings/agentSetAbstraction",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_account_settings_agentsetabstraction.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#set-user-abstraction-agent",
+            "section": "Set User Abstraction (agent)"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "agentSetAbstraction",
+          "abstraction": "u"
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_account_settings_approveagent",
+        "kind": "exchange",
+        "action": "approveAgent",
+        "operation": "approveAgent",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Account settings/approveAgent",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_account_settings_approveagent.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#approve-an-api-wallet",
+            "section": "Approve an API wallet"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "approveAgent",
+          "hyperliquidChain": "Mainnet",
+          "signatureChainId": "0xa4b1",
+          "agentAddress": "0x0000000000000000000000000000000000000001",
+          "agentName": "example",
+          "nonce": 0
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_account_settings_approvebuilderfee",
+        "kind": "exchange",
+        "action": "approveBuilderFee",
+        "operation": "approveBuilderFee",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Account settings/approveBuilderFee",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_account_settings_approvebuilderfee.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#approve-a-builder-fee",
+            "section": "Approve a builder fee"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "approveBuilderFee",
+          "hyperliquidChain": "Mainnet",
+          "signatureChainId": "0xa4b1",
+          "builder": "0x0000000000000000000000000000000000000000",
+          "maxFeeRate": "0.001%",
+          "nonce": 0
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_account_settings_authorizeaqav2role",
+        "kind": "exchange",
+        "action": "authorizeAqav2Role",
+        "operation": "authorizeAqav2Role",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Account settings/authorizeAqav2Role",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_account_settings_authorizeaqav2role.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#authorize-aqav2-role",
+            "section": "Authorize AQAv2 role"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "authorizeAqav2Role",
+          "token": 0,
+          "role": "technical"
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_account_settings_noop",
+        "kind": "exchange",
+        "action": "noop",
+        "operation": "noop",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Account settings/noop",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_account_settings_noop.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#invalidate-pending-nonce-noop",
+            "section": "Invalidate Pending Nonce (noop)"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "noop"
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_account_settings_reserverequestweight",
+        "kind": "exchange",
+        "action": "reserveRequestWeight",
+        "operation": "reserveRequestWeight",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Account settings/reserveRequestWeight",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_account_settings_reserverequestweight.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#reserve-additional-actions",
+            "section": "Reserve Additional Actions"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "reserveRequestWeight",
+          "weight": 1,
+          "destination": null
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_account_settings_userdexabstraction",
+        "kind": "exchange",
+        "action": "userDexAbstraction",
+        "operation": "userDexAbstraction",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Account settings/userDexAbstraction",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_account_settings_userdexabstraction.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#enable-hip-3-dex-abstraction",
+            "section": "Enable HIP-3 DEX abstraction"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "userDexAbstraction",
+          "hyperliquidChain": "Mainnet",
+          "signatureChainId": "0xa4b1",
+          "user": "0x0000000000000000000000000000000000000000",
+          "enabled": true,
+          "nonce": 0
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_account_settings_usersetabstraction",
+        "kind": "exchange",
+        "action": "userSetAbstraction",
+        "operation": "userSetAbstraction",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Account settings/userSetAbstraction",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_account_settings_usersetabstraction.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#set-user-abstraction",
+            "section": "Set User Abstraction"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "userSetAbstraction",
+          "hyperliquidChain": "Mainnet",
+          "signatureChainId": "0xa4b1",
+          "user": "0x0000000000000000000000000000000000000000",
+          "abstraction": "unifiedAccount",
+          "nonce": 0
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_account_settings_validatorl1stream",
+        "kind": "exchange",
+        "action": "validatorL1Stream",
+        "operation": "validatorL1Stream",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Account settings/validatorL1Stream",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_account_settings_validatorl1stream.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#validator-vote-on-risk-free-rate-for-aligned-quote-asset",
+            "section": "Validator vote on risk-free rate for aligned quote asset"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "validatorL1Stream",
+          "riskFreeRate": "0.04"
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_hip_1_and_hip_2_deployer_disablealignedquotetoken",
+        "kind": "exchange",
+        "action": "spotDeploy",
+        "operation": "disableAlignedQuoteToken",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/HIP-1 and HIP-2 deployer/disableAlignedQuoteToken",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_hip_1_and_hip_2_deployer_disablealignedquotetoken.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/deploying-hip-1-and-hip-2-assets",
+            "section": "Deploying HIP-1 and HIP-2 assets"
+          }
+        ],
+        "official_network_evidence": [
+          "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "spotDeploy",
+          "disableAlignedQuoteToken": {
+            "token": 0
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_hip_1_and_hip_2_deployer_disablequotetoken",
+        "kind": "exchange",
+        "action": "spotDeploy",
+        "operation": "disableQuoteToken",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/HIP-1 and HIP-2 deployer/disableQuoteToken",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_hip_1_and_hip_2_deployer_disablequotetoken.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/deploying-hip-1-and-hip-2-assets",
+            "section": "Deploying HIP-1 and HIP-2 assets"
+          }
+        ],
+        "official_network_evidence": [
+          "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "spotDeploy",
+          "disableQuoteToken": {
+            "token": 0
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_hip_1_and_hip_2_deployer_enablealignedquotetoken",
+        "kind": "exchange",
+        "action": "spotDeploy",
+        "operation": "enableAlignedQuoteToken",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/HIP-1 and HIP-2 deployer/enableAlignedQuoteToken",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_hip_1_and_hip_2_deployer_enablealignedquotetoken.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/deploying-hip-1-and-hip-2-assets",
+            "section": "Deploying HIP-1 and HIP-2 assets"
+          }
+        ],
+        "official_network_evidence": [
+          "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "spotDeploy",
+          "enableAlignedQuoteToken": {
+            "token": 0
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_hip_1_and_hip_2_deployer_enablefreezeprivilege",
+        "kind": "exchange",
+        "action": "spotDeploy",
+        "operation": "enableFreezePrivilege",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/HIP-1 and HIP-2 deployer/enableFreezePrivilege",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_hip_1_and_hip_2_deployer_enablefreezeprivilege.json",
+        "official_sources": [],
+        "official_network_evidence": []
+      },
+      "request": {
+        "action": {
+          "type": "spotDeploy",
+          "enableFreezePrivilege": {
+            "token": 0
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_hip_1_and_hip_2_deployer_enablequotetoken",
+        "kind": "exchange",
+        "action": "spotDeploy",
+        "operation": "enableQuoteToken",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/HIP-1 and HIP-2 deployer/enableQuoteToken",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_hip_1_and_hip_2_deployer_enablequotetoken.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/deploying-hip-1-and-hip-2-assets",
+            "section": "Deploying HIP-1 and HIP-2 assets"
+          }
+        ],
+        "official_network_evidence": [
+          "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "spotDeploy",
+          "enableQuoteToken": {
+            "token": 0
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_hip_1_and_hip_2_deployer_freezeuser",
+        "kind": "exchange",
+        "action": "spotDeploy",
+        "operation": "freezeUser",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/HIP-1 and HIP-2 deployer/freezeUser",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_hip_1_and_hip_2_deployer_freezeuser.json",
+        "official_sources": [],
+        "official_network_evidence": []
+      },
+      "request": {
+        "action": {
+          "type": "spotDeploy",
+          "freezeUser": {
+            "token": 0,
+            "user": "0x0000000000000000000000000000000000000000",
+            "freeze": true
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_hip_1_and_hip_2_deployer_genesis",
+        "kind": "exchange",
+        "action": "spotDeploy",
+        "operation": "genesis",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/HIP-1 and HIP-2 deployer/genesis",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_hip_1_and_hip_2_deployer_genesis.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/deploying-hip-1-and-hip-2-assets",
+            "section": "Deploying HIP-1 and HIP-2 assets"
+          }
+        ],
+        "official_network_evidence": [
+          "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "spotDeploy",
+          "genesis": {
+            "token": 0,
+            "maxSupply": "1",
+            "noHyperliquidity": false
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_hip_1_and_hip_2_deployer_registerhyperliquidity",
+        "kind": "exchange",
+        "action": "spotDeploy",
+        "operation": "registerHyperliquidity",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/HIP-1 and HIP-2 deployer/registerHyperliquidity",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_hip_1_and_hip_2_deployer_registerhyperliquidity.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/deploying-hip-1-and-hip-2-assets",
+            "section": "Deploying HIP-1 and HIP-2 assets"
+          }
+        ],
+        "official_network_evidence": [
+          "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "spotDeploy",
+          "registerHyperliquidity": {
+            "spot": 1,
+            "startPx": "1",
+            "orderSz": "1",
+            "nOrders": 1
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_hip_1_and_hip_2_deployer_registerspot",
+        "kind": "exchange",
+        "action": "spotDeploy",
+        "operation": "registerSpot",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/HIP-1 and HIP-2 deployer/registerSpot",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_hip_1_and_hip_2_deployer_registerspot.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/deploying-hip-1-and-hip-2-assets",
+            "section": "Deploying HIP-1 and HIP-2 assets"
+          }
+        ],
+        "official_network_evidence": [
+          "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "spotDeploy",
+          "registerSpot": {
+            "tokens": [
+              1,
+              0
+            ]
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_hip_1_and_hip_2_deployer_registertoken2",
+        "kind": "exchange",
+        "action": "spotDeploy",
+        "operation": "registerToken2",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/HIP-1 and HIP-2 deployer/registerToken2",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_hip_1_and_hip_2_deployer_registertoken2.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/deploying-hip-1-and-hip-2-assets",
+            "section": "Deploying HIP-1 and HIP-2 assets"
+          }
+        ],
+        "official_network_evidence": [
+          "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "spotDeploy",
+          "registerToken2": {
+            "spec": {
+              "name": "EXMPL",
+              "szDecimals": 2,
+              "weiDecimals": 8
+            },
+            "maxGas": 100000000,
+            "fullName": "Example Token"
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_hip_1_and_hip_2_deployer_revokefreezeprivilege",
+        "kind": "exchange",
+        "action": "spotDeploy",
+        "operation": "revokeFreezePrivilege",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/HIP-1 and HIP-2 deployer/revokeFreezePrivilege",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_hip_1_and_hip_2_deployer_revokefreezeprivilege.json",
+        "official_sources": [],
+        "official_network_evidence": []
+      },
+      "request": {
+        "action": {
+          "type": "spotDeploy",
+          "revokeFreezePrivilege": {
+            "token": 0
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_hip_1_and_hip_2_deployer_setdeployerlabel",
+        "kind": "exchange",
+        "action": "spotDeploy",
+        "operation": "setDeployerLabel",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/HIP-1 and HIP-2 deployer/setDeployerLabel",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_hip_1_and_hip_2_deployer_setdeployerlabel.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/deploying-hip-1-and-hip-2-assets",
+            "section": "Deploying HIP-1 and HIP-2 assets"
+          }
+        ],
+        "official_network_evidence": [
+          "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "spotDeploy",
+          "setDeployerLabel": {
+            "label": "abcd"
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_hip_1_and_hip_2_deployer_setdeployertradingfeeshare",
+        "kind": "exchange",
+        "action": "spotDeploy",
+        "operation": "setDeployerTradingFeeShare",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/HIP-1 and HIP-2 deployer/setDeployerTradingFeeShare",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_hip_1_and_hip_2_deployer_setdeployertradingfeeshare.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/deploying-hip-1-and-hip-2-assets",
+            "section": "Deploying HIP-1 and HIP-2 assets"
+          }
+        ],
+        "official_network_evidence": [
+          "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "spotDeploy",
+          "setDeployerTradingFeeShare": {
+            "token": 0,
+            "share": "1%"
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_hip_1_and_hip_2_deployer_settokenannotation",
+        "kind": "exchange",
+        "action": "spotDeploy",
+        "operation": "setTokenAnnotation",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/HIP-1 and HIP-2 deployer/setTokenAnnotation",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_hip_1_and_hip_2_deployer_settokenannotation.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/deploying-hip-1-and-hip-2-assets",
+            "section": "Deploying HIP-1 and HIP-2 assets"
+          }
+        ],
+        "official_network_evidence": [
+          "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "spotDeploy",
+          "setTokenAnnotation": {
+            "token": 0,
+            "annotation": {
+              "category": "example",
+              "description": "Example description",
+              "displayName": "Example",
+              "keywords": []
+            }
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_hip_1_and_hip_2_deployer_usergenesis",
+        "kind": "exchange",
+        "action": "spotDeploy",
+        "operation": "userGenesis",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/HIP-1 and HIP-2 deployer/userGenesis",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_hip_1_and_hip_2_deployer_usergenesis.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/deploying-hip-1-and-hip-2-assets",
+            "section": "Deploying HIP-1 and HIP-2 assets"
+          }
+        ],
+        "official_network_evidence": [
+          "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "spotDeploy",
+          "userGenesis": {
+            "token": 0,
+            "userAndWei": [
+              [
+                "0x0000000000000000000000000000000000000001",
+                "100000000"
+              ]
+            ],
+            "existingTokenAndWei": []
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_hip_3_deployer_disabledex",
+        "kind": "exchange",
+        "action": "perpDeploy",
+        "operation": "disableDex",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/HIP-3 deployer/disableDex",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_hip_3_deployer_disabledex.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+            "section": "HIP-3 deployer actions"
+          }
+        ],
+        "official_network_evidence": [
+          "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "perpDeploy",
+          "disableDex": "xyz"
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_hip_3_deployer_halttrading",
+        "kind": "exchange",
+        "action": "perpDeploy",
+        "operation": "haltTrading",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/HIP-3 deployer/haltTrading",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_hip_3_deployer_halttrading.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+            "section": "HIP-3 deployer actions"
+          }
+        ],
+        "official_network_evidence": [
+          "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "perpDeploy",
+          "haltTrading": {
+            "coin": "xyz:EXAMPLE",
+            "isHalted": true
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_hip_3_deployer_insertmargintable",
+        "kind": "exchange",
+        "action": "perpDeploy",
+        "operation": "insertMarginTable",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/HIP-3 deployer/insertMarginTable",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_hip_3_deployer_insertmargintable.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+            "section": "HIP-3 deployer actions"
+          }
+        ],
+        "official_network_evidence": [
+          "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "perpDeploy",
+          "insertMarginTable": {
+            "dex": "xyz",
+            "marginTable": {
+              "description": "Example",
+              "marginTiers": [
+                {
+                  "lowerBound": 0,
+                  "maxLeverage": 1
+                }
+              ]
+            }
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_hip_3_deployer_registerasset",
+        "kind": "exchange",
+        "action": "perpDeploy",
+        "operation": "registerAsset",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/HIP-3 deployer/registerAsset",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_hip_3_deployer_registerasset.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+            "section": "HIP-3 deployer actions"
+          }
+        ],
+        "official_network_evidence": [
+          "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "perpDeploy",
+          "registerAsset": {
+            "dex": "xyz",
+            "assetRequest": {
+              "coin": "xyz:EXAMPLE",
+              "szDecimals": 2,
+              "oraclePx": "100",
+              "marginTableId": 1,
+              "onlyIsolated": true
+            }
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_hip_3_deployer_registerasset2",
+        "kind": "exchange",
+        "action": "perpDeploy",
+        "operation": "registerAsset2",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/HIP-3 deployer/registerAsset2",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_hip_3_deployer_registerasset2.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+            "section": "HIP-3 deployer actions"
+          }
+        ],
+        "official_network_evidence": [
+          "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "perpDeploy",
+          "registerAsset2": {
+            "dex": "xyz",
+            "assetRequest": {
+              "coin": "xyz:EXAMPLE",
+              "szDecimals": 2,
+              "oraclePx": "100",
+              "marginTableId": 1,
+              "marginMode": "noCross"
+            }
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_hip_3_deployer_setdeployerfees",
+        "kind": "exchange",
+        "action": "perpDeploy",
+        "operation": "setDeployerFees",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/HIP-3 deployer/setDeployerFees",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_hip_3_deployer_setdeployerfees.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+            "section": "HIP-3 deployer actions"
+          }
+        ],
+        "official_network_evidence": [
+          "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "perpDeploy",
+          "setDeployerFees": [
+            [
+              "xyz:EXAMPLE",
+              {
+                "scale": "1",
+                "growthMode": false
+              }
+            ]
+          ]
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_hip_3_deployer_setfeerecipient",
+        "kind": "exchange",
+        "action": "perpDeploy",
+        "operation": "setFeeRecipient",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/HIP-3 deployer/setFeeRecipient",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_hip_3_deployer_setfeerecipient.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+            "section": "HIP-3 deployer actions"
+          }
+        ],
+        "official_network_evidence": [
+          "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "perpDeploy",
+          "setFeeRecipient": {
+            "dex": "xyz",
+            "feeRecipient": "0x0000000000000000000000000000000000000001"
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_hip_3_deployer_setfundingclamps",
+        "kind": "exchange",
+        "action": "perpDeploy",
+        "operation": "setFundingClamps",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/HIP-3 deployer/setFundingClamps",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_hip_3_deployer_setfundingclamps.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+            "section": "HIP-3 deployer actions"
+          }
+        ],
+        "official_network_evidence": [
+          "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "perpDeploy",
+          "setFundingClamps": [
+            [
+              "xyz:EXAMPLE",
+              "0.001"
+            ]
+          ]
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_hip_3_deployer_setfundinginterestrates",
+        "kind": "exchange",
+        "action": "perpDeploy",
+        "operation": "setFundingInterestRates",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/HIP-3 deployer/setFundingInterestRates",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_hip_3_deployer_setfundinginterestrates.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+            "section": "HIP-3 deployer actions"
+          }
+        ],
+        "official_network_evidence": [
+          "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "perpDeploy",
+          "setFundingInterestRates": [
+            [
+              "xyz:EXAMPLE",
+              "0.0001"
+            ]
+          ]
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_hip_3_deployer_setfundingmultipliers",
+        "kind": "exchange",
+        "action": "perpDeploy",
+        "operation": "setFundingMultipliers",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/HIP-3 deployer/setFundingMultipliers",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_hip_3_deployer_setfundingmultipliers.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+            "section": "HIP-3 deployer actions"
+          }
+        ],
+        "official_network_evidence": [
+          "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "perpDeploy",
+          "setFundingMultipliers": [
+            [
+              "xyz:EXAMPLE",
+              "1"
+            ]
+          ]
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_hip_3_deployer_setmarginmodes",
+        "kind": "exchange",
+        "action": "perpDeploy",
+        "operation": "setMarginModes",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/HIP-3 deployer/setMarginModes",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_hip_3_deployer_setmarginmodes.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+            "section": "HIP-3 deployer actions"
+          }
+        ],
+        "official_network_evidence": [
+          "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "perpDeploy",
+          "setMarginModes": [
+            [
+              "xyz:EXAMPLE",
+              "noCross"
+            ]
+          ]
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_hip_3_deployer_setmargintableids",
+        "kind": "exchange",
+        "action": "perpDeploy",
+        "operation": "setMarginTableIds",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/HIP-3 deployer/setMarginTableIds",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_hip_3_deployer_setmargintableids.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+            "section": "HIP-3 deployer actions"
+          }
+        ],
+        "official_network_evidence": [
+          "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "perpDeploy",
+          "setMarginTableIds": [
+            [
+              "xyz:EXAMPLE",
+              1
+            ]
+          ]
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_hip_3_deployer_setopeninterestcaps",
+        "kind": "exchange",
+        "action": "perpDeploy",
+        "operation": "setOpenInterestCaps",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/HIP-3 deployer/setOpenInterestCaps",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_hip_3_deployer_setopeninterestcaps.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+            "section": "HIP-3 deployer actions"
+          }
+        ],
+        "official_network_evidence": [
+          "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "perpDeploy",
+          "setOpenInterestCaps": [
+            [
+              "xyz:EXAMPLE",
+              1000000
+            ]
+          ]
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_hip_3_deployer_setoracle",
+        "kind": "exchange",
+        "action": "perpDeploy",
+        "operation": "setOracle",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/HIP-3 deployer/setOracle",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_hip_3_deployer_setoracle.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+            "section": "HIP-3 deployer actions"
+          }
+        ],
+        "official_network_evidence": [
+          "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "perpDeploy",
+          "setOracle": {
+            "dex": "xyz",
+            "oraclePxs": [
+              [
+                "xyz:EXAMPLE",
+                "100"
+              ]
+            ],
+            "markPxs": [
+              [
+                [
+                  "xyz:EXAMPLE",
+                  "100"
+                ]
+              ]
+            ],
+            "externalPerpPxs": [
+              [
+                "xyz:EXAMPLE",
+                "100"
+              ]
+            ]
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_hip_3_deployer_setperpannotation",
+        "kind": "exchange",
+        "action": "perpDeploy",
+        "operation": "setPerpAnnotation",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/HIP-3 deployer/setPerpAnnotation",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_hip_3_deployer_setperpannotation.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+            "section": "HIP-3 deployer actions"
+          }
+        ],
+        "official_network_evidence": [
+          "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "perpDeploy",
+          "setPerpAnnotation": {
+            "coin": "xyz:EXAMPLE",
+            "category": "example",
+            "description": "Example",
+            "displayName": null,
+            "keywords": []
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_hip_3_deployer_setsubdeployers",
+        "kind": "exchange",
+        "action": "perpDeploy",
+        "operation": "setSubDeployers",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/HIP-3 deployer/setSubDeployers",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_hip_3_deployer_setsubdeployers.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+            "section": "HIP-3 deployer actions"
+          }
+        ],
+        "official_network_evidence": [
+          "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "perpDeploy",
+          "setSubDeployers": {
+            "dex": "xyz",
+            "subDeployers": [
+              {
+                "variant": "setOracle",
+                "user": "0x0000000000000000000000000000000000000001",
+                "allowed": true
+              }
+            ]
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_margin_topupisolatedonlymargin",
+        "kind": "exchange",
+        "action": "topUpIsolatedOnlyMargin",
+        "operation": "topUpIsolatedOnlyMargin",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Margin/topUpIsolatedOnlyMargin",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_margin_topupisolatedonlymargin.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#update-isolated-margin",
+            "section": "Update isolated margin"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "topUpIsolatedOnlyMargin",
+          "asset": 0,
+          "leverage": "1"
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_margin_updateisolatedmargin",
+        "kind": "exchange",
+        "action": "updateIsolatedMargin",
+        "operation": "updateIsolatedMargin",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Margin/updateIsolatedMargin",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_margin_updateisolatedmargin.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#update-isolated-margin",
+            "section": "Update isolated margin"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "updateIsolatedMargin",
+          "asset": 0,
+          "isBuy": true,
+          "ntli": 1000000
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_margin_updateleverage",
+        "kind": "exchange",
+        "action": "updateLeverage",
+        "operation": "updateLeverage",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Margin/updateLeverage",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_margin_updateleverage.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#update-leverage",
+            "section": "Update leverage"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "updateLeverage",
+          "asset": 0,
+          "isCross": true,
+          "leverage": 1
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_orders_batchmodify",
+        "kind": "exchange",
+        "action": "batchModify",
+        "operation": "batchModify",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Orders/batchModify",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_orders_batchmodify.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#modify-multiple-orders",
+            "section": "Modify multiple orders"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "batchModify",
+          "modifies": [
+            {
+              "oid": 1,
+              "order": {
+                "a": 0,
+                "b": true,
+                "p": "100",
+                "s": "0.01",
+                "r": false,
+                "t": {
+                  "limit": {
+                    "tif": "Gtc"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_orders_cancel",
+        "kind": "exchange",
+        "action": "cancel",
+        "operation": "cancel",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Orders/cancel",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_orders_cancel.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-order-s",
+            "section": "Cancel order(s)"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "cancel",
+          "cancels": [
+            {
+              "a": 0,
+              "o": 1
+            }
+          ]
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_orders_cancelbycloid",
+        "kind": "exchange",
+        "action": "cancelByCloid",
+        "operation": "cancelByCloid",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Orders/cancelByCloid",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_orders_cancelbycloid.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-order-s-by-cloid",
+            "section": "Cancel order(s) by cloid"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "cancelByCloid",
+          "cancels": [
+            {
+              "asset": 0,
+              "cloid": "0x00000000000000000000000000000000"
+            }
+          ]
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_orders_gossipprioritybid",
+        "kind": "exchange",
+        "action": "gossipPriorityBid",
+        "operation": "gossipPriorityBid",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Orders/gossipPriorityBid",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_orders_gossipprioritybid.json",
+        "official_sources": [],
+        "official_network_evidence": []
+      },
+      "request": {
+        "action": {
+          "type": "gossipPriorityBid",
+          "slotId": 0,
+          "ip": "192.0.2.1",
+          "maxGas": 10000000
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_orders_modify",
+        "kind": "exchange",
+        "action": "modify",
+        "operation": "modify",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Orders/modify",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_orders_modify.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#modify-an-order",
+            "section": "Modify an order"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "modify",
+          "oid": 1,
+          "order": {
+            "a": 0,
+            "b": true,
+            "p": "100",
+            "s": "0.01",
+            "r": false,
+            "t": {
+              "limit": {
+                "tif": "Gtc"
+              }
+            }
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_orders_order",
+        "kind": "exchange",
+        "action": "order",
+        "operation": "limit",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Orders/order",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_orders_order.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order",
+            "section": "Place an order"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "order",
+          "orders": [
+            {
+              "a": 0,
+              "b": true,
+              "p": "100",
+              "s": "0.01",
+              "r": false,
+              "t": {
+                "limit": {
+                  "tif": "Gtc"
+                }
+              }
+            }
+          ],
+          "grouping": "na"
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_orders_order_trigger",
+        "kind": "exchange",
+        "action": "order",
+        "operation": "trigger",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Orders/order - trigger",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_orders_order_trigger.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order",
+            "section": "Place an order"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "order",
+          "orders": [
+            {
+              "a": 0,
+              "b": false,
+              "p": "100",
+              "s": "0.01",
+              "r": true,
+              "t": {
+                "trigger": {
+                  "isMarket": true,
+                  "triggerPx": "100",
+                  "tpsl": "sl"
+                }
+              }
+            }
+          ],
+          "grouping": "positionTpsl"
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_orders_schedulecancel",
+        "kind": "exchange",
+        "action": "scheduleCancel",
+        "operation": "scheduleCancel",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Orders/scheduleCancel",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_orders_schedulecancel.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#schedule-cancel-dead-mans-switch",
+            "section": "Schedule cancel (dead man's switch)"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "scheduleCancel",
+          "time": 0
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_orders_trailingstop",
+        "kind": "exchange",
+        "action": "trailingStop",
+        "operation": "pct",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Orders/trailingStop",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_orders_trailingstop.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-a-trailing-stop-order",
+            "section": "Place a trailing stop order"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "trailingStop",
+          "asset": 0,
+          "isBuy": false,
+          "sz": "0.01",
+          "reduceOnly": true,
+          "retracement": {
+            "pct": "1%"
+          },
+          "activationPx": null
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_orders_twapcancel",
+        "kind": "exchange",
+        "action": "twapCancel",
+        "operation": "twapCancel",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Orders/twapCancel",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_orders_twapcancel.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-a-twap-order",
+            "section": "Cancel a TWAP order"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "twapCancel",
+          "a": 0,
+          "t": 1
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_orders_twaporder",
+        "kind": "exchange",
+        "action": "twapOrder",
+        "operation": "twapOrder",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Orders/twapOrder",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_orders_twaporder.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-a-twap-order",
+            "section": "Place a TWAP order"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "twapOrder",
+          "twap": {
+            "a": 0,
+            "b": true,
+            "s": "0.01",
+            "r": false,
+            "m": 10,
+            "t": false
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_outcome_trading_mergeoutcome",
+        "kind": "exchange",
+        "action": "userOutcome",
+        "operation": "mergeOutcome",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Outcome trading/mergeOutcome",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_outcome_trading_mergeoutcome.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#merge-outcome",
+            "section": "Merge outcome"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "userOutcome",
+          "mergeOutcome": {
+            "outcome": 7,
+            "amount": "1"
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_outcome_trading_mergequestion",
+        "kind": "exchange",
+        "action": "userOutcome",
+        "operation": "mergeQuestion",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Outcome trading/mergeQuestion",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_outcome_trading_mergequestion.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#merge-question",
+            "section": "Merge question"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "userOutcome",
+          "mergeQuestion": {
+            "question": 0,
+            "amount": "1"
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_outcome_trading_negateoutcome",
+        "kind": "exchange",
+        "action": "userOutcome",
+        "operation": "negateOutcome",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Outcome trading/negateOutcome",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_outcome_trading_negateoutcome.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#negate-outcome",
+            "section": "Negate outcome"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "userOutcome",
+          "negateOutcome": {
+            "question": 0,
+            "outcome": 7,
+            "amount": "1"
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_outcome_trading_splitoutcome",
+        "kind": "exchange",
+        "action": "userOutcome",
+        "operation": "splitOutcome",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Outcome trading/splitOutcome",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_outcome_trading_splitoutcome.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#split-outcome",
+            "section": "Split outcome"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "userOutcome",
+          "splitOutcome": {
+            "outcome": 7,
+            "amount": "1"
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_sdk_and_multisig_borrowlend",
+        "kind": "exchange",
+        "action": "borrowLend",
+        "operation": "supply",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/SDK and multisig/borrowLend",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_sdk_and_multisig_borrowlend.json",
+        "official_sources": [],
+        "official_network_evidence": []
+      },
+      "request": {
+        "action": {
+          "type": "borrowLend",
+          "operation": "supply",
+          "token": 0,
+          "amount": "1"
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_sdk_and_multisig_converttomultisiguser",
+        "kind": "exchange",
+        "action": "convertToMultiSigUser",
+        "operation": "convertToMultiSigUser",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/SDK and multisig/convertToMultiSigUser",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_sdk_and_multisig_converttomultisiguser.json",
+        "official_sources": [],
+        "official_network_evidence": []
+      },
+      "request": {
+        "action": {
+          "type": "convertToMultiSigUser",
+          "hyperliquidChain": "Mainnet",
+          "signatureChainId": "0xa4b1",
+          "signers": "{\"authorizedUsers\":[\"0x0000000000000000000000000000000000000001\"],\"threshold\":1}",
+          "nonce": 0
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_sdk_and_multisig_createsubaccount",
+        "kind": "exchange",
+        "action": "createSubAccount",
+        "operation": "createSubAccount",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/SDK and multisig/createSubAccount",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_sdk_and_multisig_createsubaccount.json",
+        "official_sources": [],
+        "official_network_evidence": []
+      },
+      "request": {
+        "action": {
+          "type": "createSubAccount",
+          "name": "example"
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_sdk_and_multisig_createvault",
+        "kind": "exchange",
+        "action": "createVault",
+        "operation": "createVault",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/SDK and multisig/createVault",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_sdk_and_multisig_createvault.json",
+        "official_sources": [],
+        "official_network_evidence": []
+      },
+      "request": {
+        "action": {
+          "type": "createVault",
+          "name": "Example",
+          "description": "Example vault template",
+          "initialUsd": 100000000,
+          "nonce": 0
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_sdk_and_multisig_evmusermodify",
+        "kind": "exchange",
+        "action": "evmUserModify",
+        "operation": "evmUserModify",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/SDK and multisig/evmUserModify",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_sdk_and_multisig_evmusermodify.json",
+        "official_sources": [],
+        "official_network_evidence": []
+      },
+      "request": {
+        "action": {
+          "type": "evmUserModify",
+          "usingBigBlocks": true
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_sdk_and_multisig_finalizeevmcontract",
+        "kind": "exchange",
+        "action": "finalizeEvmContract",
+        "operation": "create",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/SDK and multisig/finalizeEvmContract",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_sdk_and_multisig_finalizeevmcontract.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/hyperevm/hypercore-less-than-greater-than-hyperevm-transfers#linking-core-and-evm-spot-assets",
+            "section": "Linking Core and EVM Spot Assets"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked page says PURR linking awaits mainnet enablement. Mainnet examples are illustrative and do not establish acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "finalizeEvmContract",
+          "token": 0,
+          "input": {
+            "create": {
+              "nonce": 0
+            }
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_sdk_and_multisig_linkstakinguser",
+        "kind": "exchange",
+        "action": "linkStakingUser",
+        "operation": "linkStakingUser",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/SDK and multisig/linkStakingUser",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_sdk_and_multisig_linkstakinguser.json",
+        "official_sources": [],
+        "official_network_evidence": []
+      },
+      "request": {
+        "action": {
+          "type": "linkStakingUser",
+          "hyperliquidChain": "Mainnet",
+          "signatureChainId": "0xa4b1",
+          "user": "0x0000000000000000000000000000000000000000",
+          "isFinalize": false,
+          "nonce": 0
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_sdk_and_multisig_multisig",
+        "kind": "exchange",
+        "action": "multiSig",
+        "operation": "multiSig",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/SDK and multisig/multiSig",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_sdk_and_multisig_multisig.json",
+        "official_sources": [],
+        "official_network_evidence": []
+      },
+      "request": {
+        "action": {
+          "type": "multiSig",
+          "signatureChainId": "0xa4b1",
+          "signatures": [],
+          "payload": {
+            "multiSigUser": "0x0000000000000000000000000000000000000000",
+            "outerSigner": "0x0000000000000000000000000000000000000001",
+            "action": {
+              "type": "noop"
+            }
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_sdk_and_multisig_registerreferrer",
+        "kind": "exchange",
+        "action": "registerReferrer",
+        "operation": "registerReferrer",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/SDK and multisig/registerReferrer",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_sdk_and_multisig_registerreferrer.json",
+        "official_sources": [],
+        "official_network_evidence": []
+      },
+      "request": {
+        "action": {
+          "type": "registerReferrer",
+          "code": "EXAMPLE"
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_sdk_and_multisig_setdisplayname",
+        "kind": "exchange",
+        "action": "setDisplayName",
+        "operation": "setDisplayName",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/SDK and multisig/setDisplayName",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_sdk_and_multisig_setdisplayname.json",
+        "official_sources": [],
+        "official_network_evidence": []
+      },
+      "request": {
+        "action": {
+          "type": "setDisplayName",
+          "displayName": "Example"
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_sdk_and_multisig_setreferrer",
+        "kind": "exchange",
+        "action": "setReferrer",
+        "operation": "setReferrer",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/SDK and multisig/setReferrer",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_sdk_and_multisig_setreferrer.json",
+        "official_sources": [],
+        "official_network_evidence": []
+      },
+      "request": {
+        "action": {
+          "type": "setReferrer",
+          "code": "EXAMPLE"
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_sdk_and_multisig_spotuser",
+        "kind": "exchange",
+        "action": "spotUser",
+        "operation": "spotUser",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/SDK and multisig/spotUser",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_sdk_and_multisig_spotuser.json",
+        "official_sources": [],
+        "official_network_evidence": []
+      },
+      "request": {
+        "action": {
+          "type": "spotUser",
+          "toggleSpotDusting": {
+            "optOut": true
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_sdk_and_multisig_stakinglinkdisabletradinguser",
+        "kind": "exchange",
+        "action": "stakingLinkDisableTradingUser",
+        "operation": "stakingLinkDisableTradingUser",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/SDK and multisig/stakingLinkDisableTradingUser",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_sdk_and_multisig_stakinglinkdisabletradinguser.json",
+        "official_sources": [],
+        "official_network_evidence": []
+      },
+      "request": {
+        "action": {
+          "type": "stakingLinkDisableTradingUser",
+          "hyperliquidChain": "Mainnet",
+          "signatureChainId": "0xa4b1",
+          "tradingUser": "0x0000000000000000000000000000000000000000",
+          "nonce": 0
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_sdk_and_multisig_subaccountmodify",
+        "kind": "exchange",
+        "action": "subAccountModify",
+        "operation": "subAccountModify",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/SDK and multisig/subAccountModify",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_sdk_and_multisig_subaccountmodify.json",
+        "official_sources": [],
+        "official_network_evidence": []
+      },
+      "request": {
+        "action": {
+          "type": "subAccountModify",
+          "subAccountUser": "0x0000000000000000000000000000000000000001",
+          "name": "example"
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_sdk_and_multisig_subaccountspottransfer",
+        "kind": "exchange",
+        "action": "subAccountSpotTransfer",
+        "operation": "subAccountSpotTransfer",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/SDK and multisig/subAccountSpotTransfer",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_sdk_and_multisig_subaccountspottransfer.json",
+        "official_sources": [],
+        "official_network_evidence": []
+      },
+      "request": {
+        "action": {
+          "type": "subAccountSpotTransfer",
+          "subAccountUser": "0x0000000000000000000000000000000000000001",
+          "isDeposit": true,
+          "token": "EXAMPLE:0x00000000000000000000000000000000",
+          "amount": "1"
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_sdk_and_multisig_subaccounttransfer",
+        "kind": "exchange",
+        "action": "subAccountTransfer",
+        "operation": "subAccountTransfer",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/SDK and multisig/subAccountTransfer",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_sdk_and_multisig_subaccounttransfer.json",
+        "official_sources": [],
+        "official_network_evidence": []
+      },
+      "request": {
+        "action": {
+          "type": "subAccountTransfer",
+          "subAccountUser": "0x0000000000000000000000000000000000000001",
+          "isDeposit": true,
+          "usd": 1000000
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_sdk_and_multisig_userportfoliomargin",
+        "kind": "exchange",
+        "action": "userPortfolioMargin",
+        "operation": "userPortfolioMargin",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/SDK and multisig/userPortfolioMargin",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_sdk_and_multisig_userportfoliomargin.json",
+        "official_sources": [],
+        "official_network_evidence": []
+      },
+      "request": {
+        "action": {
+          "type": "userPortfolioMargin",
+          "hyperliquidChain": "Mainnet",
+          "signatureChainId": "0xa4b1",
+          "user": "0x0000000000000000000000000000000000000000",
+          "enabled": true,
+          "nonce": 0
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_sdk_and_multisig_vaultdistribute",
+        "kind": "exchange",
+        "action": "vaultDistribute",
+        "operation": "vaultDistribute",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/SDK and multisig/vaultDistribute",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_sdk_and_multisig_vaultdistribute.json",
+        "official_sources": [],
+        "official_network_evidence": []
+      },
+      "request": {
+        "action": {
+          "type": "vaultDistribute",
+          "vaultAddress": "0x0000000000000000000000000000000000000000",
+          "usd": 1000000
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_sdk_and_multisig_vaultmodify",
+        "kind": "exchange",
+        "action": "vaultModify",
+        "operation": "vaultModify",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/SDK and multisig/vaultModify",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_sdk_and_multisig_vaultmodify.json",
+        "official_sources": [],
+        "official_network_evidence": []
+      },
+      "request": {
+        "action": {
+          "type": "vaultModify",
+          "vaultAddress": "0x0000000000000000000000000000000000000000",
+          "allowDeposits": true,
+          "alwaysCloseOnWithdraw": null
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_staking_and_vaults_cdeposit",
+        "kind": "exchange",
+        "action": "cDeposit",
+        "operation": "cDeposit",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Staking and vaults/cDeposit",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_staking_and_vaults_cdeposit.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#deposit-into-staking",
+            "section": "Deposit into staking"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "cDeposit",
+          "hyperliquidChain": "Mainnet",
+          "signatureChainId": "0xa4b1",
+          "wei": 100000000,
+          "nonce": 0
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_staking_and_vaults_cdeposit2",
+        "kind": "exchange",
+        "action": "cDeposit2",
+        "operation": "cDeposit2",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Staking and vaults/cDeposit2",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_staking_and_vaults_cdeposit2.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#deposit-into-staking-agent",
+            "section": "Deposit into staking (agent)"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "cDeposit2",
+          "wei": 100000000
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_staking_and_vaults_claimrewards",
+        "kind": "exchange",
+        "action": "claimRewards",
+        "operation": "claimRewards",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Staking and vaults/claimRewards",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_staking_and_vaults_claimrewards.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#claim-rewards",
+            "section": "Claim rewards"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "claimRewards"
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_staking_and_vaults_cwithdraw",
+        "kind": "exchange",
+        "action": "cWithdraw",
+        "operation": "cWithdraw",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Staking and vaults/cWithdraw",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_staking_and_vaults_cwithdraw.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#withdraw-from-staking",
+            "section": "Withdraw from staking"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "cWithdraw",
+          "hyperliquidChain": "Mainnet",
+          "signatureChainId": "0xa4b1",
+          "wei": 100000000,
+          "nonce": 0
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_staking_and_vaults_hip3liquidatortransfer",
+        "kind": "exchange",
+        "action": "hip3LiquidatorTransfer",
+        "operation": "hip3LiquidatorTransfer",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Staking and vaults/hip3LiquidatorTransfer",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_staking_and_vaults_hip3liquidatortransfer.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#deposit-or-withdraw-from-an-hip-3-dexs-backstop-liquidator",
+            "section": "Deposit or withdraw from an HIP-3 DEX's backstop liquidator"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "hip3LiquidatorTransfer",
+          "dex": "xyz",
+          "ntl": 1000000000,
+          "isDeposit": true
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_staking_and_vaults_tokendelegate",
+        "kind": "exchange",
+        "action": "tokenDelegate",
+        "operation": "tokenDelegate",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Staking and vaults/tokenDelegate",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_staking_and_vaults_tokendelegate.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#delegate-or-undelegate-stake-from-validator",
+            "section": "Delegate or undelegate stake from validator"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "tokenDelegate",
+          "hyperliquidChain": "Mainnet",
+          "signatureChainId": "0xa4b1",
+          "validator": "0x0000000000000000000000000000000000000001",
+          "wei": 100000000,
+          "isUndelegate": false,
+          "nonce": 0
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_staking_and_vaults_vaulttransfer",
+        "kind": "exchange",
+        "action": "vaultTransfer",
+        "operation": "vaultTransfer",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Staking and vaults/vaultTransfer",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_staking_and_vaults_vaulttransfer.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#deposit-or-withdraw-from-a-vault",
+            "section": "Deposit or withdraw from a vault"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "vaultTransfer",
+          "vaultAddress": "0x0000000000000000000000000000000000000000",
+          "isDeposit": true,
+          "usd": 1000000
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_transfers_agentsendasset",
+        "kind": "exchange",
+        "action": "agentSendAsset",
+        "operation": "agentSendAsset",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Transfers/agentSendAsset",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_transfers_agentsendasset.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#agent-send-asset",
+            "section": "Agent Send Asset"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "agentSendAsset",
+          "destination": "0x0000000000000000000000000000000000000001",
+          "sourceDex": "",
+          "destinationDex": "spot",
+          "token": "EXAMPLE:0x00000000000000000000000000000000",
+          "amount": "1",
+          "fromSubAccount": "",
+          "nonce": 0
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_transfers_sendasset",
+        "kind": "exchange",
+        "action": "sendAsset",
+        "operation": "sendAsset",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Transfers/sendAsset",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_transfers_sendasset.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#send-asset",
+            "section": "Send Asset"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "sendAsset",
+          "hyperliquidChain": "Mainnet",
+          "signatureChainId": "0xa4b1",
+          "destination": "0x0000000000000000000000000000000000000001",
+          "sourceDex": "",
+          "destinationDex": "spot",
+          "token": "EXAMPLE:0x00000000000000000000000000000000",
+          "amount": "1",
+          "fromSubAccount": "",
+          "nonce": 0
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_transfers_sendtoevmwithdata",
+        "kind": "exchange",
+        "action": "sendToEvmWithData",
+        "operation": "sendToEvmWithData",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Transfers/sendToEvmWithData",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_transfers_sendtoevmwithdata.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#send-to-evm-with-data",
+            "section": "Send to EVM with data"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "sendToEvmWithData",
+          "hyperliquidChain": "Mainnet",
+          "signatureChainId": "0xa4b1",
+          "token": "EXAMPLE:0x00000000000000000000000000000000",
+          "amount": "1",
+          "sourceDex": "spot",
+          "destinationRecipient": "0x0000000000000000000000000000000000000001",
+          "addressEncoding": "hex",
+          "destinationChainId": 999,
+          "gasLimit": 100000,
+          "data": "0x",
+          "nonce": 0
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_transfers_spotsend",
+        "kind": "exchange",
+        "action": "spotSend",
+        "operation": "spotSend",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Transfers/spotSend",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_transfers_spotsend.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#core-spot-transfer",
+            "section": "Core spot transfer"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "spotSend",
+          "hyperliquidChain": "Mainnet",
+          "signatureChainId": "0xa4b1",
+          "destination": "0x0000000000000000000000000000000000000001",
+          "token": "EXAMPLE:0x00000000000000000000000000000000",
+          "amount": "1",
+          "time": 0
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_transfers_usdclasstransfer",
+        "kind": "exchange",
+        "action": "usdClassTransfer",
+        "operation": "usdClassTransfer",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Transfers/usdClassTransfer",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_transfers_usdclasstransfer.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#transfer-from-spot-account-to-perp-account-and-vice-versa",
+            "section": "Transfer from Spot account to Perp account (and vice versa)"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "usdClassTransfer",
+          "hyperliquidChain": "Mainnet",
+          "signatureChainId": "0xa4b1",
+          "amount": "1",
+          "toPerp": true,
+          "nonce": 0
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_transfers_usdsend",
+        "kind": "exchange",
+        "action": "usdSend",
+        "operation": "usdSend",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Transfers/usdSend",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_transfers_usdsend.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#core-usdc-transfer",
+            "section": "Core USDC transfer"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "usdSend",
+          "hyperliquidChain": "Mainnet",
+          "signatureChainId": "0xa4b1",
+          "destination": "0x0000000000000000000000000000000000000001",
+          "amount": "1",
+          "time": 0
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_transfers_withdraw3",
+        "kind": "exchange",
+        "action": "withdraw3",
+        "operation": "withdraw3",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Transfers/withdraw3",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_transfers_withdraw3.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#initiate-a-withdrawal-request",
+            "section": "Initiate a withdrawal request"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "withdraw3",
+          "hyperliquidChain": "Mainnet",
+          "signatureChainId": "0xa4b1",
+          "destination": "0x0000000000000000000000000000000000000001",
+          "amount": "1",
+          "time": 0
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_validators_csigneraction_jailself",
+        "kind": "exchange",
+        "action": "CSignerAction",
+        "operation": "jailSelf",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Validators/CSignerAction - jailSelf",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_validators_csigneraction_jailself.json",
+        "official_sources": [],
+        "official_network_evidence": []
+      },
+      "request": {
+        "action": {
+          "type": "CSignerAction",
+          "jailSelf": null
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_validators_csigneraction_unjailself",
+        "kind": "exchange",
+        "action": "CSignerAction",
+        "operation": "unjailSelf",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Validators/CSignerAction - unjailSelf",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_validators_csigneraction_unjailself.json",
+        "official_sources": [],
+        "official_network_evidence": []
+      },
+      "request": {
+        "action": {
+          "type": "CSignerAction",
+          "unjailSelf": null
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_validators_cvalidatoraction_changeprofile",
+        "kind": "exchange",
+        "action": "CValidatorAction",
+        "operation": "changeProfile",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Validators/CValidatorAction - changeProfile",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_validators_cvalidatoraction_changeprofile.json",
+        "official_sources": [],
+        "official_network_evidence": []
+      },
+      "request": {
+        "action": {
+          "type": "CValidatorAction",
+          "changeProfile": {
+            "node_ip": {
+              "Ip": "192.0.2.1"
+            },
+            "name": "example",
+            "description": "Example validator",
+            "commission_bps": 0,
+            "signer": "0x0000000000000000000000000000000000000001",
+            "unjailed": false,
+            "disable_delegations": true
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_validators_cvalidatoraction_register",
+        "kind": "exchange",
+        "action": "CValidatorAction",
+        "operation": "register",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Validators/CValidatorAction - register",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_validators_cvalidatoraction_register.json",
+        "official_sources": [],
+        "official_network_evidence": []
+      },
+      "request": {
+        "action": {
+          "type": "CValidatorAction",
+          "register": {
+            "profile": {
+              "node_ip": {
+                "Ip": "192.0.2.1"
+              },
+              "name": "example",
+              "description": "Example validator",
+              "delegations_disabled": true,
+              "commission_bps": 0,
+              "signer": "0x0000000000000000000000000000000000000001"
+            },
+            "unjailed": false,
+            "initial_wei": 100000000
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "mainnet_validators_cvalidatoraction_unregister",
+        "kind": "exchange",
+        "action": "CValidatorAction",
+        "operation": "unregister",
+        "source": "postman/hypercurl.postman_collection.json#Mainnet/HyperCore HTTP/Exchange - signed/Validators/CValidatorAction - unregister",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "postman-derived",
+        "support": "not-executed",
+        "note": "Postman network group only; fixed example variables; signatures and false fast/always-place flags removed.",
+        "path": "exchange/mainnet_validators_cvalidatoraction_unregister.json",
+        "official_sources": [],
+        "official_network_evidence": []
+      },
+      "request": {
+        "action": {
+          "type": "CValidatorAction",
+          "unregister": null
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "supplement_documented_agentsetabstraction_i",
+        "kind": "exchange",
+        "action": "agentSetAbstraction",
+        "operation": "agentSetAbstraction",
+        "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#set-user-abstraction-agent",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "official-documentation",
+        "support": "not-executed",
+        "note": "Illustrative unsigned values; schema example, not a network capture.",
+        "path": "exchange/supplement_documented_agentsetabstraction_i.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#set-user-abstraction-agent",
+            "section": "Set User Abstraction (agent)"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "agentSetAbstraction",
+          "abstraction": "i"
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "supplement_documented_agentsetabstraction_p",
+        "kind": "exchange",
+        "action": "agentSetAbstraction",
+        "operation": "agentSetAbstraction",
+        "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#set-user-abstraction-agent",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "official-documentation",
+        "support": "not-executed",
+        "note": "Illustrative unsigned values; schema example, not a network capture.",
+        "path": "exchange/supplement_documented_agentsetabstraction_p.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#set-user-abstraction-agent",
+            "section": "Set User Abstraction (agent)"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "agentSetAbstraction",
+          "abstraction": "p"
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "supplement_documented_agentsetabstraction_u",
+        "kind": "exchange",
+        "action": "agentSetAbstraction",
+        "operation": "agentSetAbstraction",
+        "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#set-user-abstraction-agent",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "official-documentation",
+        "support": "not-executed",
+        "note": "Illustrative unsigned values; schema example, not a network capture.",
+        "path": "exchange/supplement_documented_agentsetabstraction_u.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#set-user-abstraction-agent",
+            "section": "Set User Abstraction (agent)"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "agentSetAbstraction",
+          "abstraction": "u"
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "supplement_documented_authorizeaqav2role_technical",
+        "kind": "exchange",
+        "action": "authorizeAqav2Role",
+        "operation": "authorizeAqav2Role",
+        "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#authorize-aqav2-role",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "official-documentation",
+        "support": "not-executed",
+        "note": "Illustrative unsigned values; schema example, not a network capture.",
+        "path": "exchange/supplement_documented_authorizeaqav2role_technical.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#authorize-aqav2-role",
+            "section": "Authorize AQAv2 role"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "authorizeAqav2Role",
+          "token": 0,
+          "role": "technical"
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "supplement_documented_authorizeaqav2role_treasury",
+        "kind": "exchange",
+        "action": "authorizeAqav2Role",
+        "operation": "authorizeAqav2Role",
+        "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#authorize-aqav2-role",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "official-documentation",
+        "support": "not-executed",
+        "note": "Illustrative unsigned values; schema example, not a network capture.",
+        "path": "exchange/supplement_documented_authorizeaqav2role_treasury.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#authorize-aqav2-role",
+            "section": "Authorize AQAv2 role"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "authorizeAqav2Role",
+          "token": 0,
+          "role": "treasury"
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "supplement_documented_batchmodify_cloid_trigger",
+        "kind": "exchange",
+        "action": "batchModify",
+        "operation": "batchModify",
+        "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#modify-multiple-orders",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "official-documentation",
+        "support": "not-executed",
+        "note": "Illustrative unsigned values; schema example, not a network capture.",
+        "path": "exchange/supplement_documented_batchmodify_cloid_trigger.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#modify-multiple-orders",
+            "section": "Modify multiple orders"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "batchModify",
+          "modifies": [
+            {
+              "oid": "0x11111111111111111111111111111111",
+              "order": {
+                "a": 0,
+                "b": true,
+                "p": "100",
+                "s": "0.01",
+                "r": false,
+                "t": {
+                  "trigger": {
+                    "isMarket": true,
+                    "triggerPx": "100",
+                    "tpsl": "sl"
+                  }
+                }
+              }
+            }
+          ],
+          "a": true
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "supplement_documented_finalize_create",
+        "kind": "exchange",
+        "action": "finalizeEvmContract",
+        "operation": "create",
+        "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/hyperevm/hypercore-less-than-greater-than-hyperevm-transfers#linking-core-and-evm-spot-assets",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "official-documentation",
+        "support": "not-executed",
+        "note": "Illustrative unsigned values; schema example, not a network capture.",
+        "corroboration": [
+          {
+            "url": "https://github.com/hyperliquid-dex/hyperliquid-python-sdk/blob/4e436273ab1bec32ca9cd78918f203daaf4fc0a5/examples/evm_erc20.py#L291-L300",
+            "section": "First-party testnet finalization examples"
+          }
+        ],
+        "path": "exchange/supplement_documented_finalize_create.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/hyperevm/hypercore-less-than-greater-than-hyperevm-transfers#linking-core-and-evm-spot-assets",
+            "section": "Linking Core and EVM Spot Assets"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked page says PURR linking awaits mainnet enablement. Mainnet examples are illustrative and do not establish acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "finalizeEvmContract",
+          "token": 0,
+          "input": {
+            "create": {
+              "nonce": 0
+            }
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "supplement_documented_finalize_customstorageslot",
+        "kind": "exchange",
+        "action": "finalizeEvmContract",
+        "operation": "customStorageSlot",
+        "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/hyperevm/hypercore-less-than-greater-than-hyperevm-transfers#linking-core-and-evm-spot-assets",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "official-documentation",
+        "support": "not-executed",
+        "note": "Illustrative unsigned values; schema example, not a network capture.",
+        "path": "exchange/supplement_documented_finalize_customstorageslot.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/hyperevm/hypercore-less-than-greater-than-hyperevm-transfers#linking-core-and-evm-spot-assets",
+            "section": "Linking Core and EVM Spot Assets"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked page says PURR linking awaits mainnet enablement. Mainnet examples are illustrative and do not establish acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "finalizeEvmContract",
+          "token": 0,
+          "input": "customStorageSlot"
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "supplement_documented_finalize_firststorageslot",
+        "kind": "exchange",
+        "action": "finalizeEvmContract",
+        "operation": "firstStorageSlot",
+        "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/hyperevm/hypercore-less-than-greater-than-hyperevm-transfers#linking-core-and-evm-spot-assets",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "official-documentation",
+        "support": "not-executed",
+        "note": "Illustrative unsigned values; schema example, not a network capture.",
+        "corroboration": [
+          {
+            "url": "https://github.com/hyperliquid-dex/hyperliquid-python-sdk/blob/4e436273ab1bec32ca9cd78918f203daaf4fc0a5/examples/evm_erc20.py#L291-L300",
+            "section": "First-party testnet finalization examples"
+          }
+        ],
+        "path": "exchange/supplement_documented_finalize_firststorageslot.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/hyperevm/hypercore-less-than-greater-than-hyperevm-transfers#linking-core-and-evm-spot-assets",
+            "section": "Linking Core and EVM Spot Assets"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked page says PURR linking awaits mainnet enablement. Mainnet examples are illustrative and do not establish acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "finalizeEvmContract",
+          "token": 0,
+          "input": "firstStorageSlot"
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "supplement_documented_mergeoutcome_max",
+        "kind": "exchange",
+        "action": "userOutcome",
+        "operation": "mergeOutcome",
+        "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#merge-outcome",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "official-documentation",
+        "support": "not-executed",
+        "note": "Illustrative unsigned values; schema example, not a network capture.",
+        "path": "exchange/supplement_documented_mergeoutcome_max.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#merge-outcome",
+            "section": "Merge outcome"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "userOutcome",
+          "mergeOutcome": {
+            "outcome": 7,
+            "amount": null
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "supplement_documented_mergequestion_max",
+        "kind": "exchange",
+        "action": "userOutcome",
+        "operation": "mergeQuestion",
+        "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#merge-question",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "official-documentation",
+        "support": "not-executed",
+        "note": "Illustrative unsigned values; schema example, not a network capture.",
+        "path": "exchange/supplement_documented_mergequestion_max.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#merge-question",
+            "section": "Merge question"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "userOutcome",
+          "mergeQuestion": {
+            "question": 0,
+            "amount": null
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "supplement_documented_modify_cloid_trigger",
+        "kind": "exchange",
+        "action": "modify",
+        "operation": "modify",
+        "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#modify-an-order",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "official-documentation",
+        "support": "not-executed",
+        "note": "Illustrative unsigned values; schema example, not a network capture.",
+        "path": "exchange/supplement_documented_modify_cloid_trigger.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#modify-an-order",
+            "section": "Modify an order"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "modify",
+          "oid": "0x11111111111111111111111111111111",
+          "order": {
+            "a": 0,
+            "b": true,
+            "p": "100",
+            "s": "0.01",
+            "r": false,
+            "t": {
+              "trigger": {
+                "isMarket": true,
+                "triggerPx": "100",
+                "tpsl": "sl"
+              }
+            }
+          },
+          "a": true
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "supplement_documented_order_limit_alo",
+        "kind": "exchange",
+        "action": "order",
+        "operation": "limit",
+        "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "official-documentation",
+        "support": "not-executed",
+        "note": "Illustrative unsigned values; schema example, not a network capture.",
+        "path": "exchange/supplement_documented_order_limit_alo.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order",
+            "section": "Place an order"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "order",
+          "orders": [
+            {
+              "a": 0,
+              "b": true,
+              "p": "100",
+              "s": "0.01",
+              "r": false,
+              "t": {
+                "limit": {
+                  "tif": "Alo"
+                }
+              }
+            }
+          ],
+          "grouping": "na"
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "supplement_documented_order_limit_gtc",
+        "kind": "exchange",
+        "action": "order",
+        "operation": "limit",
+        "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "official-documentation",
+        "support": "not-executed",
+        "note": "Illustrative unsigned values; schema example, not a network capture.",
+        "path": "exchange/supplement_documented_order_limit_gtc.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order",
+            "section": "Place an order"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "order",
+          "orders": [
+            {
+              "a": 0,
+              "b": true,
+              "p": "100",
+              "s": "0.01",
+              "r": false,
+              "t": {
+                "limit": {
+                  "tif": "Gtc"
+                }
+              }
+            }
+          ],
+          "grouping": "na"
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "supplement_documented_order_limit_ioc",
+        "kind": "exchange",
+        "action": "order",
+        "operation": "limit",
+        "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "official-documentation",
+        "support": "not-executed",
+        "note": "Illustrative unsigned values; schema example, not a network capture.",
+        "path": "exchange/supplement_documented_order_limit_ioc.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order",
+            "section": "Place an order"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "order",
+          "orders": [
+            {
+              "a": 0,
+              "b": true,
+              "p": "100",
+              "s": "0.01",
+              "r": false,
+              "t": {
+                "limit": {
+                  "tif": "Ioc"
+                }
+              }
+            }
+          ],
+          "grouping": "na"
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "supplement_documented_order_trigger_sl",
+        "kind": "exchange",
+        "action": "order",
+        "operation": "trigger",
+        "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "official-documentation",
+        "support": "not-executed",
+        "note": "Illustrative unsigned values; schema example, not a network capture.",
+        "path": "exchange/supplement_documented_order_trigger_sl.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order",
+            "section": "Place an order"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "order",
+          "orders": [
+            {
+              "a": 0,
+              "b": false,
+              "p": "100",
+              "s": "0.01",
+              "r": true,
+              "t": {
+                "trigger": {
+                  "isMarket": true,
+                  "triggerPx": "100",
+                  "tpsl": "sl"
+                }
+              }
+            }
+          ],
+          "grouping": "positionTpsl"
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "supplement_documented_order_trigger_tp",
+        "kind": "exchange",
+        "action": "order",
+        "operation": "trigger",
+        "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "official-documentation",
+        "support": "not-executed",
+        "note": "Illustrative unsigned values; schema example, not a network capture.",
+        "path": "exchange/supplement_documented_order_trigger_tp.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order",
+            "section": "Place an order"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "order",
+          "orders": [
+            {
+              "a": 0,
+              "b": false,
+              "p": "100",
+              "s": "0.01",
+              "r": true,
+              "t": {
+                "trigger": {
+                  "isMarket": true,
+                  "triggerPx": "100",
+                  "tpsl": "tp"
+                }
+              }
+            }
+          ],
+          "grouping": "normalTpsl"
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "supplement_documented_perp_register_mode_nocross",
+        "kind": "exchange",
+        "action": "perpDeploy",
+        "operation": "registerAsset2",
+        "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "official-documentation",
+        "support": "not-executed",
+        "note": "Illustrative unsigned values; schema example, not a network capture.",
+        "path": "exchange/supplement_documented_perp_register_mode_nocross.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+            "section": "HIP-3 deployer actions"
+          }
+        ],
+        "official_network_evidence": [
+          "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "perpDeploy",
+          "registerAsset2": {
+            "dex": "xyz",
+            "assetRequest": {
+              "coin": "xyz:EXAMPLE",
+              "szDecimals": 2,
+              "oraclePx": "100",
+              "marginTableId": 1,
+              "marginMode": "noCross"
+            }
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "supplement_documented_perp_register_mode_normal",
+        "kind": "exchange",
+        "action": "perpDeploy",
+        "operation": "registerAsset2",
+        "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "official-documentation",
+        "support": "not-executed",
+        "note": "Illustrative unsigned values; schema example, not a network capture.",
+        "path": "exchange/supplement_documented_perp_register_mode_normal.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+            "section": "HIP-3 deployer actions"
+          }
+        ],
+        "official_network_evidence": [
+          "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "perpDeploy",
+          "registerAsset2": {
+            "dex": "xyz",
+            "assetRequest": {
+              "coin": "xyz:EXAMPLE",
+              "szDecimals": 2,
+              "oraclePx": "100",
+              "marginTableId": 1,
+              "marginMode": "normal"
+            }
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "supplement_documented_perp_register_mode_strictisolated",
+        "kind": "exchange",
+        "action": "perpDeploy",
+        "operation": "registerAsset2",
+        "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "official-documentation",
+        "support": "not-executed",
+        "note": "Illustrative unsigned values; schema example, not a network capture.",
+        "path": "exchange/supplement_documented_perp_register_mode_strictisolated.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+            "section": "HIP-3 deployer actions"
+          }
+        ],
+        "official_network_evidence": [
+          "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "perpDeploy",
+          "registerAsset2": {
+            "dex": "xyz",
+            "assetRequest": {
+              "coin": "xyz:EXAMPLE",
+              "szDecimals": 2,
+              "oraclePx": "100",
+              "marginTableId": 1,
+              "marginMode": "strictIsolated"
+            }
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "supplement_documented_perp_set_mode_nocross",
+        "kind": "exchange",
+        "action": "perpDeploy",
+        "operation": "setMarginModes",
+        "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "official-documentation",
+        "support": "not-executed",
+        "note": "Illustrative unsigned values; schema example, not a network capture.",
+        "path": "exchange/supplement_documented_perp_set_mode_nocross.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+            "section": "HIP-3 deployer actions"
+          }
+        ],
+        "official_network_evidence": [
+          "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "perpDeploy",
+          "setMarginModes": [
+            [
+              "xyz:EXAMPLE",
+              "noCross"
+            ]
+          ]
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "supplement_documented_perp_set_mode_normal",
+        "kind": "exchange",
+        "action": "perpDeploy",
+        "operation": "setMarginModes",
+        "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "official-documentation",
+        "support": "not-executed",
+        "note": "Illustrative unsigned values; schema example, not a network capture.",
+        "path": "exchange/supplement_documented_perp_set_mode_normal.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+            "section": "HIP-3 deployer actions"
+          }
+        ],
+        "official_network_evidence": [
+          "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "perpDeploy",
+          "setMarginModes": [
+            [
+              "xyz:EXAMPLE",
+              "normal"
+            ]
+          ]
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "supplement_documented_perp_set_mode_strictisolated",
+        "kind": "exchange",
+        "action": "perpDeploy",
+        "operation": "setMarginModes",
+        "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "official-documentation",
+        "support": "not-executed",
+        "note": "Illustrative unsigned values; schema example, not a network capture.",
+        "path": "exchange/supplement_documented_perp_set_mode_strictisolated.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+            "section": "HIP-3 deployer actions"
+          }
+        ],
+        "official_network_evidence": [
+          "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "perpDeploy",
+          "setMarginModes": [
+            [
+              "xyz:EXAMPLE",
+              "strictIsolated"
+            ]
+          ]
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "supplement_documented_send_to_evm_base58",
+        "kind": "exchange",
+        "action": "sendToEvmWithData",
+        "operation": "sendToEvmWithData",
+        "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#send-to-evm-with-data",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "official-documentation",
+        "support": "not-executed",
+        "note": "Illustrative unsigned values; schema example, not a network capture.",
+        "path": "exchange/supplement_documented_send_to_evm_base58.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#send-to-evm-with-data",
+            "section": "Send to EVM with data"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "sendToEvmWithData",
+          "hyperliquidChain": "Mainnet",
+          "signatureChainId": "0xa4b1",
+          "token": "EXAMPLE:0x00000000000000000000000000000000",
+          "amount": "1",
+          "sourceDex": "spot",
+          "destinationRecipient": "11111111111111111111111111111111",
+          "addressEncoding": "base58",
+          "destinationChainId": 999,
+          "gasLimit": 100000,
+          "data": "0x",
+          "nonce": 0
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "supplement_documented_send_to_evm_hex",
+        "kind": "exchange",
+        "action": "sendToEvmWithData",
+        "operation": "sendToEvmWithData",
+        "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#send-to-evm-with-data",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "official-documentation",
+        "support": "not-executed",
+        "note": "Illustrative unsigned values; schema example, not a network capture.",
+        "path": "exchange/supplement_documented_send_to_evm_hex.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#send-to-evm-with-data",
+            "section": "Send to EVM with data"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "sendToEvmWithData",
+          "hyperliquidChain": "Mainnet",
+          "signatureChainId": "0xa4b1",
+          "token": "EXAMPLE:0x00000000000000000000000000000000",
+          "amount": "1",
+          "sourceDex": "spot",
+          "destinationRecipient": "0x0000000000000000000000000000000000000001",
+          "addressEncoding": "hex",
+          "destinationChainId": 999,
+          "gasLimit": 100000,
+          "data": "0x",
+          "nonce": 0
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "supplement_documented_spot_request_evm_contract",
+        "kind": "exchange",
+        "action": "spotDeploy",
+        "operation": "requestEvmContract",
+        "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/hyperevm/hypercore-less-than-greater-than-hyperevm-transfers#linking-core-and-evm-spot-assets",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "official-documentation",
+        "support": "not-executed",
+        "note": "Illustrative unsigned values; schema example, not a network capture. The docs interface spells this field Address, but its parameter comment and the first-party testnet example use address; this illustration follows that example.",
+        "corroboration": [
+          {
+            "url": "https://github.com/hyperliquid-dex/hyperliquid-python-sdk/blob/4e436273ab1bec32ca9cd78918f203daaf4fc0a5/examples/evm_erc20.py#L272-L279",
+            "section": "First-party testnet request example"
+          }
+        ],
+        "path": "exchange/supplement_documented_spot_request_evm_contract.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/hyperevm/hypercore-less-than-greater-than-hyperevm-transfers#linking-core-and-evm-spot-assets",
+            "section": "Linking Core and EVM Spot Assets"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked page says PURR linking awaits mainnet enablement. Mainnet examples are illustrative and do not establish acceptance."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "spotDeploy",
+          "requestEvmContract": {
+            "token": 0,
+            "address": "0x0000000000000000000000000000000000000001",
+            "evmExtraWeiDecimals": 13
+          }
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "supplement_documented_trailing_stop_pct",
+        "kind": "exchange",
+        "action": "trailingStop",
+        "operation": "pct",
+        "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-a-trailing-stop-order",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "official-documentation",
+        "support": "not-executed",
+        "note": "Illustrative unsigned values; schema example, not a network capture.",
+        "path": "exchange/supplement_documented_trailing_stop_pct.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-a-trailing-stop-order",
+            "section": "Place a trailing stop order"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "trailingStop",
+          "asset": 0,
+          "isBuy": false,
+          "sz": "0.01",
+          "reduceOnly": true,
+          "retracement": {
+            "pct": "1%"
+          },
+          "activationPx": null
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "supplement_documented_trailing_stop_px",
+        "kind": "exchange",
+        "action": "trailingStop",
+        "operation": "px",
+        "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-a-trailing-stop-order",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "official-documentation",
+        "support": "not-executed",
+        "note": "Illustrative unsigned values; schema example, not a network capture.",
+        "path": "exchange/supplement_documented_trailing_stop_px.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-a-trailing-stop-order",
+            "section": "Place a trailing stop order"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "trailingStop",
+          "asset": 0,
+          "isBuy": false,
+          "sz": "0.01",
+          "reduceOnly": true,
+          "retracement": {
+            "px": "1"
+          },
+          "activationPx": null
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "supplement_documented_usd_class_subaccount",
+        "kind": "exchange",
+        "action": "usdClassTransfer",
+        "operation": "usdClassTransfer",
+        "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#transfer-from-spot-account-to-perp-account-and-vice-versa",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "official-documentation",
+        "support": "not-executed",
+        "note": "Illustrative unsigned values; schema example, not a network capture.",
+        "path": "exchange/supplement_documented_usd_class_subaccount.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#transfer-from-spot-account-to-perp-account-and-vice-versa",
+            "section": "Transfer from Spot account to Perp account (and vice versa)"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "usdClassTransfer",
+          "hyperliquidChain": "Mainnet",
+          "signatureChainId": "0xa4b1",
+          "amount": "1 subaccount:0x0000000000000000000000000000000000000001",
+          "toPerp": true,
+          "nonce": 0
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "supplement_documented_usersetabstraction_disabled",
+        "kind": "exchange",
+        "action": "userSetAbstraction",
+        "operation": "userSetAbstraction",
+        "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#set-user-abstraction",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "official-documentation",
+        "support": "not-executed",
+        "note": "Illustrative unsigned values; schema example, not a network capture.",
+        "path": "exchange/supplement_documented_usersetabstraction_disabled.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#set-user-abstraction",
+            "section": "Set User Abstraction"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "userSetAbstraction",
+          "hyperliquidChain": "Mainnet",
+          "signatureChainId": "0xa4b1",
+          "user": "0x0000000000000000000000000000000000000000",
+          "abstraction": "disabled",
+          "nonce": 0
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "supplement_documented_usersetabstraction_portfoliomargin",
+        "kind": "exchange",
+        "action": "userSetAbstraction",
+        "operation": "userSetAbstraction",
+        "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#set-user-abstraction",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "official-documentation",
+        "support": "not-executed",
+        "note": "Illustrative unsigned values; schema example, not a network capture.",
+        "path": "exchange/supplement_documented_usersetabstraction_portfoliomargin.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#set-user-abstraction",
+            "section": "Set User Abstraction"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "userSetAbstraction",
+          "hyperliquidChain": "Mainnet",
+          "signatureChainId": "0xa4b1",
+          "user": "0x0000000000000000000000000000000000000000",
+          "abstraction": "portfolioMargin",
+          "nonce": 0
+        },
+        "nonce": 0
+      }
+    },
+    {
+      "metadata": {
+        "id": "supplement_documented_usersetabstraction_unifiedaccount",
+        "kind": "exchange",
+        "action": "userSetAbstraction",
+        "operation": "userSetAbstraction",
+        "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#set-user-abstraction",
+        "network": "mainnet",
+        "mode": "unsigned-offline",
+        "evidence": "official-documentation",
+        "support": "not-executed",
+        "note": "Illustrative unsigned values; schema example, not a network capture.",
+        "path": "exchange/supplement_documented_usersetabstraction_unifiedaccount.json",
+        "official_sources": [
+          {
+            "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#set-user-abstraction",
+            "section": "Set User Abstraction"
+          }
+        ],
+        "official_network_evidence": [
+          "The linked request section names the production endpoint; observed responses and execution are recorded separately."
+        ]
+      },
+      "request": {
+        "action": {
+          "type": "userSetAbstraction",
+          "hyperliquidChain": "Mainnet",
+          "signatureChainId": "0xa4b1",
+          "user": "0x0000000000000000000000000000000000000000",
+          "abstraction": "unifiedAccount",
+          "nonce": 0
+        },
+        "nonce": 0
+      }
+    }
+  ]
+}

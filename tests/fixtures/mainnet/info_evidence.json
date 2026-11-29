@@ -1,0 +1,1473 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "name": "spot_clearing_mainnet",
+      "network": "mainnet",
+      "request": {
+        "type": "spotClearinghouseState",
+        "user": "0x563C175E6f11582f65D6d9E360A618699DEe14a9"
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/spot_clearing.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "524ce15a3ba4e57e130190de01eca238ef18a4637ae106ee2dcc1584236d1a00"
+    },
+    {
+      "name": "outcome_limits_mainnet",
+      "network": "mainnet",
+      "request": {
+        "type": "outcomeDeployerLimits",
+        "venue": "out"
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/outcome_limits.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "c8a059eb895828f2afac95c694e8f56856d59f79d01bdd3cd6c9a5e5540ab073"
+    },
+    {
+      "name": "token_usdc_mainnet",
+      "network": "mainnet",
+      "request": {
+        "type": "tokenDetails",
+        "tokenId": "0x6d1e7cde53ba9467b783cb7c530ce054"
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/token_details_usdc.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "603196e381c3ebca611a0fa5d938b1160c2aa8bf460d8a13b3f63137de11f5f2"
+    },
+    {
+      "name": "mainnet_activeAssetData",
+      "network": "mainnet",
+      "request": {
+        "type": "activeAssetData",
+        "user": "0x0000000000000000000000000000000000000000",
+        "coin": "BTC"
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/raw/activeAssetData.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "b655e67645059956e8e2fe6d33e63e6fdeff4c180351abe72ae66357af67f7f7"
+    },
+    {
+      "name": "mainnet_allBorrowLendReserveStates",
+      "network": "mainnet",
+      "request": {
+        "type": "allBorrowLendReserveStates"
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/allBorrowLendReserveStates.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "f0733b1235072c29600d467dabe24c6d0bb3205a6695d142f2495d37cdf2cbbd"
+    },
+    {
+      "name": "mainnet_allMids",
+      "network": "mainnet",
+      "request": {
+        "type": "allMids",
+        "dex": ""
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/raw/allMids.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "21ecac46f3b1635b873870b479b561b08d52b7cb265a6b7ae2775d2690f75fc1"
+    },
+    {
+      "name": "mainnet_allPerpMetas",
+      "network": "mainnet",
+      "request": {
+        "type": "allPerpMetas"
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/allPerpMetas.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "f8e0e0e01b471878df6ab7f9294542824d5ce87972dfbf69348218b5ee5767e6"
+    },
+    {
+      "name": "mainnet_approvedBuilders",
+      "network": "mainnet",
+      "request": {
+        "type": "approvedBuilders",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/approvedBuilders.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "mainnet_borrowLendReserveState",
+      "network": "mainnet",
+      "request": {
+        "type": "borrowLendReserveState",
+        "token": 0
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/raw/borrowLendReserveState.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "3f98cf47aaf19dcb6534a700358db2e69bab019497644a4ce703f632cf5e8a89"
+    },
+    {
+      "name": "mainnet_borrowLendUserState",
+      "network": "mainnet",
+      "request": {
+        "type": "borrowLendUserState",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/raw/borrowLendUserState.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "2eedfefb2651155f9d16862ce3a6e160cb64ae6e77e87df83068fab7ab256d1f"
+    },
+    {
+      "name": "mainnet_candleSnapshot",
+      "network": "mainnet",
+      "request": {
+        "type": "candleSnapshot",
+        "req": {
+          "coin": "BTC",
+          "interval": "1m",
+          "startTime": 1795929226591,
+          "endTime": 1795932826591
+        }
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/candleSnapshot.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "8ead9b2824fb17357cc9b8f9353b38bbe9ac90254ace2160ebb806e6945c3aad"
+    },
+    {
+      "name": "mainnet_clearinghouseState",
+      "network": "mainnet",
+      "request": {
+        "type": "clearinghouseState",
+        "user": "0x0000000000000000000000000000000000000000",
+        "dex": ""
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/raw/clearinghouseState.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "3f0f9a634b1947b142aab0283fe3b739b1b6b62826b8a1226e7d53a3ccd5d8f7"
+    },
+    {
+      "name": "mainnet_delegations",
+      "network": "mainnet",
+      "request": {
+        "type": "delegations",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/delegations.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "mainnet_delegatorHistory",
+      "network": "mainnet",
+      "request": {
+        "type": "delegatorHistory",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/delegatorHistory.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "mainnet_delegatorRewards",
+      "network": "mainnet",
+      "request": {
+        "type": "delegatorRewards",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/delegatorRewards.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "mainnet_delegatorSummary",
+      "network": "mainnet",
+      "request": {
+        "type": "delegatorSummary",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/raw/delegatorSummary.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "a8e1d7b6a3f592a742958cf366e30cce6164c2825e15f255951029b214a67b91"
+    },
+    {
+      "name": "mainnet_exchangeStatus",
+      "network": "mainnet",
+      "request": {
+        "type": "exchangeStatus"
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/raw/exchangeStatus.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "4a113bdd715a8484b6045619415550ee1115d2e7587120c952ecc2f0d3800a74"
+    },
+    {
+      "name": "mainnet_extraAgents",
+      "network": "mainnet",
+      "request": {
+        "type": "extraAgents",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/extraAgents.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "mainnet_frontendOpenOrders",
+      "network": "mainnet",
+      "request": {
+        "type": "frontendOpenOrders",
+        "user": "0x0000000000000000000000000000000000000000",
+        "dex": ""
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/frontendOpenOrders.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "mainnet_fundingHistory",
+      "network": "mainnet",
+      "request": {
+        "type": "fundingHistory",
+        "coin": "BTC",
+        "startTime": 1795929226591,
+        "endTime": 1795932826591
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/fundingHistory.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "fe464c23fba1c5d59bbf437f086bd59ab1c37657229b4706661eb43577680e1f"
+    },
+    {
+      "name": "mainnet_gossipPriorityAuctionStatus",
+      "network": "mainnet",
+      "request": {
+        "type": "gossipPriorityAuctionStatus"
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/gossipPriorityAuctionStatus.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "feae91049de686b0db6bd6c3f6765d6af6c26ff4e26ddcb0fb3c37a2b07a2dea"
+    },
+    {
+      "name": "mainnet_gossipRootIps",
+      "network": "mainnet",
+      "request": {
+        "type": "gossipRootIps"
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/gossipRootIps.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "e93c16fbff3862ef1be300552fbd377b952c40cc04693ee42777a0ffaed520dc"
+    },
+    {
+      "name": "mainnet_historicalOrders",
+      "network": "mainnet",
+      "request": {
+        "type": "historicalOrders",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/historicalOrders.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "mainnet_isVip",
+      "network": "mainnet",
+      "request": {
+        "type": "isVip",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "status": 200,
+      "shape": "boolean",
+      "file": "mainnet/raw/isVip.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa"
+    },
+    {
+      "name": "mainnet_l2Book",
+      "network": "mainnet",
+      "request": {
+        "type": "l2Book",
+        "coin": "BTC",
+        "nSigFigs": 5,
+        "mantissa": 2
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/raw/l2Book.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "919b6f4b6e8d9bdcbc87db3c53353b5aa3fd18117f8b75eb1f46dd23d32b7c47"
+    },
+    {
+      "name": "mainnet_leadingVaults",
+      "network": "mainnet",
+      "request": {
+        "type": "leadingVaults",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/leadingVaults.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "mainnet_legalCheck",
+      "network": "mainnet",
+      "request": {
+        "type": "legalCheck",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/raw/legalCheck.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "74850811ae0ee2f35f3785cc226c6e2738b72dbf0bce6767824689f1e6ebbbed"
+    },
+    {
+      "name": "mainnet_marginTable",
+      "network": "mainnet",
+      "request": {
+        "type": "marginTable",
+        "id": 1,
+        "dex": ""
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/raw/marginTable.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "f2379fe6d63b66faddef46a37d1be65873ce9a12384943b094b4d3c42949641a"
+    },
+    {
+      "name": "mainnet_maxBuilderFee",
+      "network": "mainnet",
+      "request": {
+        "type": "maxBuilderFee",
+        "user": "0x0000000000000000000000000000000000000000",
+        "builder": "0x0000000000000000000000000000000000000000"
+      },
+      "status": 200,
+      "shape": "number",
+      "file": "mainnet/raw/maxBuilderFee.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+    },
+    {
+      "name": "mainnet_maxMarketOrderNtls",
+      "network": "mainnet",
+      "request": {
+        "type": "maxMarketOrderNtls"
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/maxMarketOrderNtls.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "95faca3f24d67a96c89c8328ec19c5b171c196dc0fe95dbc41a9462fda9093b0"
+    },
+    {
+      "name": "mainnet_meta",
+      "network": "mainnet",
+      "request": {
+        "type": "meta",
+        "dex": ""
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/raw/meta.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "3fcc787862033a6d3ef452c3a35323eefe3588bed11577cab66b0f0ae949b8d8"
+    },
+    {
+      "name": "mainnet_metaAndAssetCtxs",
+      "network": "mainnet",
+      "request": {
+        "type": "metaAndAssetCtxs",
+        "dex": ""
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/metaAndAssetCtxs.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "e534be88f0463c2fb422cf48c92c6a873d91f00cfbb453db26e8bd0133faa9b9"
+    },
+    {
+      "name": "mainnet_openOrders",
+      "network": "mainnet",
+      "request": {
+        "type": "openOrders",
+        "user": "0x0000000000000000000000000000000000000000",
+        "dex": ""
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/openOrders.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "mainnet_orderStatus",
+      "network": "mainnet",
+      "request": {
+        "type": "orderStatus",
+        "user": "0x0000000000000000000000000000000000000000",
+        "oid": 1
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/raw/orderStatus.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "2c1c61ae31113ff1bd6da6332e3d0d8a306d2146f85ded751841e9de5d627c9a"
+    },
+    {
+      "name": "mainnet_outcomeMeta",
+      "network": "mainnet",
+      "request": {
+        "type": "outcomeMeta"
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/raw/outcomeMeta.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "5cd60433c439894fc6d0fe341ca68292e0a4867295c9f3e0f175a5ef952728e2"
+    },
+    {
+      "name": "mainnet_outcomeTemplates",
+      "network": "mainnet",
+      "request": {
+        "type": "outcomeTemplates"
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/outcomeTemplates.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "aa126681e38876ec2f856fa65f48427c6e6f021ddb4cbe6e9dea2a69dd9b53ec"
+    },
+    {
+      "name": "mainnet_perpAnnotation",
+      "network": "mainnet",
+      "request": {
+        "type": "perpAnnotation",
+        "coin": "BTC"
+      },
+      "status": 200,
+      "shape": "null",
+      "file": "mainnet/raw/perpAnnotation.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+    },
+    {
+      "name": "mainnet_perpCategories",
+      "network": "mainnet",
+      "request": {
+        "type": "perpCategories"
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/perpCategories.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "84a41408c908ab73ead7cf709872b4000478b79999509ddfde6228c81d0a6ab5"
+    },
+    {
+      "name": "mainnet_perpConciseAnnotations",
+      "network": "mainnet",
+      "request": {
+        "type": "perpConciseAnnotations"
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/perpConciseAnnotations.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "66abd534077177d0e67f00f241253131aef5cea9e47a07ad31258ed8bc157cc9"
+    },
+    {
+      "name": "mainnet_perpDeployAuctionStatus",
+      "network": "mainnet",
+      "request": {
+        "type": "perpDeployAuctionStatus"
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/raw/perpDeployAuctionStatus.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "4f9c2666fb4a856d3a0ec5c847d1c08aa6311102218f101756de45a5d0d4381f"
+    },
+    {
+      "name": "mainnet_perpDexLimits",
+      "network": "mainnet",
+      "request": {
+        "type": "perpDexLimits",
+        "dex": "xyz"
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/raw/perpDexLimits.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "0f9c61e793c660ca210926790297ea231e1b10b3df5aeea86a38c23a29465770"
+    },
+    {
+      "name": "mainnet_perpDexStatus",
+      "network": "mainnet",
+      "request": {
+        "type": "perpDexStatus",
+        "dex": "xyz"
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/raw/perpDexStatus.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "316a36a8e0dab7dfcdbd3dee47e28eedfd0c55817b452dc0b9954e78d2fc15e5"
+    },
+    {
+      "name": "mainnet_perpDexs",
+      "network": "mainnet",
+      "request": {
+        "type": "perpDexs"
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/perpDexs.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "2a02fe8f3842dcd4222815556049eabcd2ded740b236569bc8d75d0c34ed590f"
+    },
+    {
+      "name": "mainnet_perpsAtOpenInterestCap",
+      "network": "mainnet",
+      "request": {
+        "type": "perpsAtOpenInterestCap",
+        "dex": ""
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/perpsAtOpenInterestCap.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "eb16c5f5e1dd6ab1a5ad913367dbc2a163f58a2f648785067e15111e00c91c3a"
+    },
+    {
+      "name": "mainnet_portfolio",
+      "network": "mainnet",
+      "request": {
+        "type": "portfolio",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/portfolio.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "119cb194cd8aa74a4d3dae028a5583fd1e4a4fd5ba012f29f6f5708a3bd7f47f"
+    },
+    {
+      "name": "mainnet_preTransferCheck",
+      "network": "mainnet",
+      "request": {
+        "type": "preTransferCheck",
+        "user": "0x0000000000000000000000000000000000000000",
+        "source": "0x0000000000000000000000000000000000000000"
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/raw/preTransferCheck.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "cae01b8ec3cc6a8ade2c7156955e03a0d08a0e6426e4179d4bdb008b133af26f"
+    },
+    {
+      "name": "mainnet_predictedFundings",
+      "network": "mainnet",
+      "request": {
+        "type": "predictedFundings"
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/predictedFundings.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "52bf3813a9f3745c87fe8ce660b4de87f836c48614b54d02d200a4a9d609481d"
+    },
+    {
+      "name": "mainnet_recentTrades",
+      "network": "mainnet",
+      "request": {
+        "type": "recentTrades",
+        "coin": "BTC"
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/recentTrades.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "0beaa238f38ea47e12911b3598ce763b9cd8e42bb7bfefb4f1198d94d8639ce1"
+    },
+    {
+      "name": "mainnet_referral",
+      "network": "mainnet",
+      "request": {
+        "type": "referral",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/raw/referral.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "1ee868e827e317fc19e7a747dec81bce7964d908707b17da7065aeeb45b35e25"
+    },
+    {
+      "name": "mainnet_settledOutcome",
+      "network": "mainnet",
+      "request": {
+        "type": "settledOutcome",
+        "outcome": 100
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/raw/settledOutcome.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "e56b674332f21c3f7a9a3f58db2fc6da4860610919df4a012e49a08e44fc87a2"
+    },
+    {
+      "name": "mainnet_spotDeployState",
+      "network": "mainnet",
+      "request": {
+        "type": "spotDeployState",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/raw/spotDeployState.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "5953121b77df03f7542db16ab50a233a0a699ce7262f1969f6fb7c8e78f5aa06"
+    },
+    {
+      "name": "mainnet_spotMeta",
+      "network": "mainnet",
+      "request": {
+        "type": "spotMeta"
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/raw/spotMeta.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "03637d9015575bd1bfdc498b5693ad5a1dd7423e8610bea8823ba7f80ac657ab"
+    },
+    {
+      "name": "mainnet_spotMetaAndAssetCtxs",
+      "network": "mainnet",
+      "request": {
+        "type": "spotMetaAndAssetCtxs"
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/spotMetaAndAssetCtxs.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "23b4f22ce71d6b5310280c67254eee4720783974ca7e667f553559f306017732"
+    },
+    {
+      "name": "mainnet_spotPairDeployAuctionStatus",
+      "network": "mainnet",
+      "request": {
+        "type": "spotPairDeployAuctionStatus"
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/raw/spotPairDeployAuctionStatus.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "23a6d376045bf8fd68a734ca4ff77b9c457c92e139d896eed30f1e28ebfcde27"
+    },
+    {
+      "name": "mainnet_subAccounts",
+      "network": "mainnet",
+      "request": {
+        "type": "subAccounts",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "status": 200,
+      "shape": "null",
+      "file": "mainnet/raw/subAccounts.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+    },
+    {
+      "name": "mainnet_subAccounts2",
+      "network": "mainnet",
+      "request": {
+        "type": "subAccounts2",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "status": 200,
+      "shape": "null",
+      "file": "mainnet/raw/subAccounts2.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+    },
+    {
+      "name": "mainnet_twapHistory",
+      "network": "mainnet",
+      "request": {
+        "type": "twapHistory",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/twapHistory.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "mainnet_usdcRouting",
+      "network": "mainnet",
+      "request": {
+        "type": "usdcRouting"
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/raw/usdcRouting.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "5f6e571ecbfc5f4bff5191af1d46bb7bb1fc07f8040277ee6bfcdc3d69a0afc8"
+    },
+    {
+      "name": "mainnet_userAbstraction",
+      "network": "mainnet",
+      "request": {
+        "type": "userAbstraction",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "status": 200,
+      "shape": "string",
+      "file": "mainnet/raw/userAbstraction.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "1080a60800d9e5bddc69f51489c636a776bacaadb5368f46db4aa0947c67e3ba"
+    },
+    {
+      "name": "mainnet_userBorrowLendInterest",
+      "network": "mainnet",
+      "request": {
+        "type": "userBorrowLendInterest",
+        "user": "0x0000000000000000000000000000000000000000",
+        "startTime": 1795929226591,
+        "endTime": 1795932826591
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/userBorrowLendInterest.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "mainnet_userDexAbstraction",
+      "network": "mainnet",
+      "request": {
+        "type": "userDexAbstraction",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "status": 422,
+      "shape": "text",
+      "file": "mainnet/raw/userDexAbstraction.txt",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "expected_error",
+      "sha256": "6448c95b4fb0147552cb0c95b53f9b5e5ff810da3c115d9e61c7c49430894a31"
+    },
+    {
+      "name": "mainnet_userFees",
+      "network": "mainnet",
+      "request": {
+        "type": "userFees",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/raw/userFees.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "8a288228f814b75dc7d0714a513660d052badbb81710e67deeb118255f6f72c7"
+    },
+    {
+      "name": "mainnet_userFills",
+      "network": "mainnet",
+      "request": {
+        "type": "userFills",
+        "user": "0x0000000000000000000000000000000000000000",
+        "aggregateByTime": false
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/userFills.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "33fb5e452f6f9c604f37ea6498bf868eeb059f2136d8f2e2d0cf7e12d144e4f6"
+    },
+    {
+      "name": "mainnet_userFillsByTime",
+      "network": "mainnet",
+      "request": {
+        "type": "userFillsByTime",
+        "user": "0x0000000000000000000000000000000000000000",
+        "startTime": 1795929226591,
+        "endTime": 1795932826591,
+        "aggregateByTime": false
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/userFillsByTime.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "mainnet_userFunding",
+      "network": "mainnet",
+      "request": {
+        "type": "userFunding",
+        "user": "0x0000000000000000000000000000000000000000",
+        "startTime": 1795929226591,
+        "endTime": 1795932826591
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/userFunding.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "mainnet_userNonFundingLedgerUpdates",
+      "network": "mainnet",
+      "request": {
+        "type": "userNonFundingLedgerUpdates",
+        "user": "0x0000000000000000000000000000000000000000",
+        "startTime": 1795929226591,
+        "endTime": 1795932826591
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/userNonFundingLedgerUpdates.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "mainnet_userRateLimit",
+      "network": "mainnet",
+      "request": {
+        "type": "userRateLimit",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/raw/userRateLimit.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "45a977f5ed1898b8de75b6c8e64b79cdc5b9146a21a8a6b30ccc7b6231e1b874"
+    },
+    {
+      "name": "mainnet_userRole",
+      "network": "mainnet",
+      "request": {
+        "type": "userRole",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/raw/userRole.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "6b3061507ef8cc2ca95320f790a9f9ccb3c850ae081df4b6f6e56e40d57203e4"
+    },
+    {
+      "name": "mainnet_userToMultiSigSigners",
+      "network": "mainnet",
+      "request": {
+        "type": "userToMultiSigSigners",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "status": 200,
+      "shape": "null",
+      "file": "mainnet/raw/userToMultiSigSigners.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+    },
+    {
+      "name": "mainnet_userTwapSliceFills",
+      "network": "mainnet",
+      "request": {
+        "type": "userTwapSliceFills",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/userTwapSliceFills.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "mainnet_userTwapSliceFillsByTime",
+      "network": "mainnet",
+      "request": {
+        "type": "userTwapSliceFillsByTime",
+        "user": "0x0000000000000000000000000000000000000000",
+        "startTime": 1795929226591,
+        "endTime": 1795932826591
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/userTwapSliceFillsByTime.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "mainnet_userVaultEquities",
+      "network": "mainnet",
+      "request": {
+        "type": "userVaultEquities",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/userVaultEquities.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "mainnet_validatorL1Votes",
+      "network": "mainnet",
+      "request": {
+        "type": "validatorL1Votes"
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/validatorL1Votes.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "mainnet_validatorSummaries",
+      "network": "mainnet",
+      "request": {
+        "type": "validatorSummaries"
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/validatorSummaries.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "6c7973f0d3f1c06e19e3e00930d52f0e93778c9373db1d4877b8412fc6bea3c9"
+    },
+    {
+      "name": "mainnet_vaultDetails",
+      "network": "mainnet",
+      "request": {
+        "type": "vaultDetails",
+        "vaultAddress": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/raw/vaultDetails.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "7280d80987c8a893b9e09370c79da2684323ad7af55a20054c8e2ddbe42966be"
+    },
+    {
+      "name": "mainnet_vaultSummaries",
+      "network": "mainnet",
+      "request": {
+        "type": "vaultSummaries"
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/vaultSummaries.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "mainnet_webData2",
+      "network": "mainnet",
+      "request": {
+        "type": "webData2",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/raw/webData2.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "3d99db241e05beff29062cc00c4ae2cf3646590bdedea34ce66e2fb8f18e5bf3"
+    },
+    {
+      "name": "mainnet_allMids_xyz",
+      "network": "mainnet",
+      "request": {
+        "type": "allMids",
+        "dex": "xyz"
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/raw/allMids_xyz.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "63d1b0bb9b59691ea30b70e466ee3d225672d50161209969326771eabd45ba3b"
+    },
+    {
+      "name": "mainnet_meta_xyz",
+      "network": "mainnet",
+      "request": {
+        "type": "meta",
+        "dex": "xyz"
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/raw/meta_xyz.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "9f0fa7a902a02f49ab36c7d12226b120b721e8bdd1de2499872ca3ee0157f991"
+    },
+    {
+      "name": "mainnet_userStarState",
+      "network": "mainnet",
+      "request": {
+        "type": "userStarState",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/raw/userStarState.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "511d43731427cd27f920e77c06e116e96d97ffb7a8bc2646c7e1120cdc614cad"
+    },
+    {
+      "name": "token_purr_mainnet",
+      "network": "mainnet",
+      "request": {
+        "type": "tokenDetails",
+        "tokenId": "0xc1fb593aeffbeb02f85e0308e9956a90"
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/token_details_purr.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "a42908baa29c8445c02dabf6b92a662582620f5c32f364514c5af2b0ef6abb86"
+    },
+    {
+      "name": "token_hfun_mainnet",
+      "network": "mainnet",
+      "request": {
+        "type": "tokenDetails",
+        "tokenId": "0xbaf265ef389da684513d98d68edf4eae"
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/token_details_hfun.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "c8b9ffe18d5743a140962f8bf2cbd03dd2d2c552ba715a25f1e30b5ee5f3c30d"
+    },
+    {
+      "name": "token_ubtc_mainnet",
+      "network": "mainnet",
+      "request": {
+        "type": "tokenDetails",
+        "tokenId": "0x8f254b963e8468305d409b33aa137c67"
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/token_details_ubtc.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "7e12824e98ac6df2695176ab8f7f5fb541d1f70ab9ea10d84071cf8b5fc936b7"
+    },
+    {
+      "name": "spot_deploy_ubtc_mainnet",
+      "network": "mainnet",
+      "request": {
+        "type": "spotDeployState",
+        "user": "0xf036a5261406a394bd63eb4df49c464634a66155"
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/spot_deploy_ubtc.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "0939efcc03d224a99d83e6fd7ea13bddd0b89093fe4d934e105e6b5730fcad4f"
+    },
+    {
+      "name": "spot_clearing_ubtc_mainnet",
+      "network": "mainnet",
+      "request": {
+        "type": "spotClearinghouseState",
+        "user": "0xf036a5261406a394bd63eb4df49c464634a66155"
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/spot_clearing_ubtc.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "51767d13d116cc3c703f3c94771d66a1d67bbf7a53f222259e0a192a8fb6b501"
+    },
+    {
+      "name": "settled_standalone_mainnet",
+      "network": "mainnet",
+      "request": {
+        "type": "settledOutcome",
+        "outcome": 10970
+      },
+      "status": 200,
+      "shape": "object",
+      "file": "mainnet/settled_outcome_10970.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "3f064738d0db9f3fb63a85be424a8305c66bb5b1d7d0fa01258f41f423e9a206"
+    },
+    {
+      "name": "settled_missing_mainnet",
+      "network": "mainnet",
+      "request": {
+        "type": "settledOutcome",
+        "outcome": 999999999
+      },
+      "status": 200,
+      "shape": "null",
+      "file": "mainnet/settled_outcome_missing.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+    },
+    {
+      "name": "perp_meta_contexts_xyz_mainnet",
+      "network": "mainnet",
+      "request": {
+        "type": "metaAndAssetCtxs",
+        "dex": "xyz"
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/perp_meta_contexts_xyz.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "9687f3637c06fb7d2cf1f35d58eeca687e2ba0b2e963c3cc04d765748c756949"
+    },
+    {
+      "name": "perp_meta_contexts_invalid_mainnet",
+      "network": "mainnet",
+      "request": {
+        "type": "metaAndAssetCtxs",
+        "dex": "hypercurl-no-such-dex"
+      },
+      "status": 500,
+      "shape": "null",
+      "file": "mainnet/perp_meta_contexts_invalid.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "expected_error",
+      "sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+    },
+    {
+      "name": "mainnet_historicalOrders_active",
+      "network": "mainnet",
+      "request": {
+        "type": "historicalOrders",
+        "user": "0xa41e2aa01dac78ab35e9633c9d98115af5f4b483"
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/historicalOrders_active.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "b2f4e92d5065038471370b1a2fec06c02052f89d3811b2b75807b108adaceef5"
+    },
+    {
+      "name": "mainnet_userFillsByTime_active",
+      "network": "mainnet",
+      "request": {
+        "type": "userFillsByTime",
+        "user": "0xa41e2aa01dac78ab35e9633c9d98115af5f4b483",
+        "startTime": 1795929323773,
+        "endTime": 1795932924773
+      },
+      "status": 200,
+      "shape": "array",
+      "file": "mainnet/raw/userFillsByTime_active.json",
+      "baseline": "full",
+      "source": "https://api.hyperliquid.xyz/info",
+      "captured_at": "2026-11-29",
+      "result": "ok",
+      "sha256": "15db144c666db661751a9eaa4178468d08bda4312c84f2d4c12e46a41bb37b6d"
+    }
+  ]
+}

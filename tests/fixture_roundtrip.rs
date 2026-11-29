@@ -126,6 +126,45 @@ fn describe(value: Option<&Value>) -> String {
   }
 }
 
+// Jiff formats these civil times canonically, removing trailing fractional zeros.
+fn canonical_civil_time(model: &str, path: &str, expected: &str, actual: &str) -> bool {
+  let prefix = match model {
+    "perp_meta" => "$.universe[]",
+    "perp_meta_contexts" | "perp_meta_contexts_optional" => "$[0].universe[]",
+    _ => return false,
+  };
+  if path != format!("{prefix}.lastFeeScaleChangeTime")
+    && path != format!("{prefix}.lastGrowthModeChangeTime")
+  {
+    return false;
+  }
+  let Some((seconds, fraction)) = expected.rsplit_once('.') else {
+    return false;
+  };
+  if fraction.is_empty() || !fraction.bytes().all(|byte| byte.is_ascii_digit()) {
+    return false;
+  }
+  let trimmed = fraction.trim_end_matches('0');
+  if trimmed == fraction {
+    return false;
+  }
+  let canonical = if trimmed.is_empty() {
+    seconds.to_owned()
+  } else {
+    format!("{seconds}.{trimmed}")
+  };
+  if actual != canonical {
+    return false;
+  }
+  match (
+    expected.parse::<jiff::civil::DateTime>(),
+    actual.parse::<jiff::civil::DateTime>(),
+  ) {
+    (Ok(left), Ok(right)) => left == right && right.to_string() == actual,
+    _ => false,
+  }
+}
+
 fn compare_wire(
   expected: &Value,
   actual: &Value,
@@ -178,6 +217,11 @@ fn compare_wire(
           &format!("{location}[{index}]"),
         )?;
       }
+      Ok(())
+    }
+    (Value::String(left), Value::String(right))
+      if canonical_civil_time(model, pattern, left, right) =>
+    {
       Ok(())
     }
     _ if expected == actual => Ok(()),
@@ -238,6 +282,7 @@ fn fixture_roundtrip() {
   let mut names = BTreeSet::new();
   let mut files = BTreeSet::new();
   let mut request_types = BTreeSet::new();
+  let mut network_types = BTreeSet::new();
   for case in &manifest.cases {
     assert!(names.insert(&case.name), "duplicate case: {}", case.name);
     assert!(files.insert(&case.file), "duplicate fixture: {}", case.file);
@@ -259,6 +304,9 @@ fn fixture_roundtrip() {
     );
     let request_type = case.request["type"].as_str().expect("request type");
     request_types.insert(request_type);
+    if case.status.unwrap_or(200) == 200 && case.shape != "null" {
+      network_types.insert((case.network.as_str(), request_type));
+    }
     let raw = fs::read(root.join(&case.file))
       .unwrap_or_else(|error| panic!("{}: cannot read {}: {error}", case.name, case.file));
     let expected: Value = serde_json::from_slice(&raw)
@@ -317,6 +365,73 @@ fn fixture_roundtrip() {
       "tokenDetails",
     ])
   );
+  for request_type in request_types {
+    for network in ["mainnet", "testnet"] {
+      assert!(
+        network_types.contains(&(network, request_type)),
+        "{network}: no successful typed fixture for {request_type}"
+      );
+    }
+  }
+}
+
+#[test]
+fn mainnet_fixtures_cover_token_account_outcome_and_dex_branches() {
+  fn token(raw: &[u8]) -> spot::TokenDetails {
+    serde_json::from_slice::<ResponseData<Option<spot::TokenDetails>>>(raw)
+      .unwrap()
+      .into_inner()
+      .unwrap()
+  }
+  let usdc = token(include_bytes!("fixtures/mainnet/token_details_usdc.json"));
+  let purr = token(include_bytes!("fixtures/mainnet/token_details_purr.json"));
+  let hfun = token(include_bytes!("fixtures/mainnet/token_details_hfun.json"));
+  let ubtc = token(include_bytes!("fixtures/mainnet/token_details_ubtc.json"));
+  assert_eq!(usdc.name_ref(), "USDC");
+  assert!(usdc.genesis().is_none() && usdc.deploy_gas().is_none());
+  assert_eq!(purr.name_ref(), "PURR");
+  assert!(purr.genesis().is_none() && purr.deployer().is_none() && purr.deploy_time().is_none());
+  assert_eq!(purr.deploy_gas_ref(), Some("0.0"));
+  assert_eq!(hfun.name_ref(), "HFUN");
+  assert!(hfun.genesis().is_some() && hfun.deployer().is_some() && hfun.deploy_time().is_some());
+  assert_eq!(hfun.deploy_gas_ref(), Some("0.0"));
+  assert_eq!(ubtc.name_ref(), "UBTC");
+  assert!(ubtc.genesis().is_some() && ubtc.deployer().is_some() && ubtc.deploy_time().is_some());
+  assert_eq!(ubtc.deploy_gas_ref(), Some("263397.569889"));
+
+  let deploy: spot::DeployState =
+    serde_json::from_slice(include_bytes!("fixtures/mainnet/spot_deploy_ubtc.json")).unwrap();
+  let clearing: spot::ClearinghouseState =
+    serde_json::from_slice(include_bytes!("fixtures/mainnet/spot_clearing_ubtc.json")).unwrap();
+  assert!(!deploy.states_ref().is_empty());
+  assert!(!clearing.balances_ref().is_empty());
+
+  let settled: spot::SettledOutcome =
+    serde_json::from_slice(include_bytes!("fixtures/mainnet/raw/settledOutcome.json")).unwrap();
+  assert!(matches!(
+    settled.question().unwrap().question(),
+    spot::QuestionIdentifier::Settled(_)
+  ));
+  let standalone: spot::SettledOutcome = serde_json::from_slice(include_bytes!(
+    "fixtures/mainnet/settled_outcome_10970.json"
+  ))
+  .unwrap();
+  assert!(standalone.question().is_none());
+  let missing: Option<spot::SettledOutcome> = serde_json::from_slice(include_bytes!(
+    "fixtures/mainnet/settled_outcome_missing.json"
+  ))
+  .unwrap();
+  assert!(missing.is_none());
+
+  let dex: Option<derivatives::MetaAndAssetContexts> = serde_json::from_slice(include_bytes!(
+    "fixtures/mainnet/perp_meta_contexts_xyz.json"
+  ))
+  .unwrap();
+  let missing_dex: Option<derivatives::MetaAndAssetContexts> = serde_json::from_slice(
+    include_bytes!("fixtures/mainnet/perp_meta_contexts_invalid.json"),
+  )
+  .unwrap();
+  assert!(dex.is_some() && missing_dex.is_none());
 }
 
 #[test]
@@ -335,4 +450,70 @@ fn wire_comparison_only_allows_known_optional_nulls() {
   assert!(compare(json!({"amount": "1.0"}), json!({"amount": 1.0})).is_err());
   assert!(compare(json!({"array": [1, 2]}), json!({"array": [2, 1]})).is_err());
   assert!(compare(json!({"array": [null]}), json!({"array": []})).is_err());
+
+  let time = |left: &str, right: &str, path: &str| {
+    compare_wire(
+      &json!(left),
+      &json!(right),
+      "perp_meta",
+      "object",
+      path,
+      path,
+    )
+  };
+  let field = "$.universe[].lastFeeScaleChangeTime";
+  let growth = "$[0].universe[].lastGrowthModeChangeTime";
+  assert!(
+    compare_wire(
+      &json!("2026-02-01T17:33:54.214113650"),
+      &json!("2026-02-01T17:33:54.21411365"),
+      "perp_meta_contexts_optional",
+      "meta_contexts",
+      growth,
+      growth,
+    )
+    .is_ok()
+  );
+  assert!(time("2026-02-31T17:33:54.50", "2026-02-31T17:33:54.5", field).is_err());
+  assert!(
+    time(
+      "2026-02-01T17:33:54.214113650",
+      "2026-02-01T17:33:54.21411365",
+      field
+    )
+    .is_ok()
+  );
+  assert!(time("2026-02-01T17:33:54.000", "2026-02-01T17:33:54", field).is_ok());
+  assert!(
+    time(
+      "2026-02-01T17:33:54.214113651",
+      "2026-02-01T17:33:54.21411365",
+      field
+    )
+    .is_err()
+  );
+  assert!(
+    time(
+      "2026-02-01T17:33:54.214113650",
+      "2026-02-01T17:33:54.21411365",
+      "$.universe[].name"
+    )
+    .is_err()
+  );
+  assert!(
+    time(
+      "2026-02-01T17:33:54.21411365",
+      "2026-02-01T17:33:54.214113650",
+      field
+    )
+    .is_err()
+  );
+  assert!(
+    time(
+      "2026-02-01T17:33:54.214113650Z",
+      "2026-02-01T17:33:54.21411365Z",
+      field
+    )
+    .is_err()
+  );
 }
