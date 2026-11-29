@@ -1,3 +1,9 @@
+numeric_value!(
+  MaxLeverage,
+  u8,
+  "The maximum leverage reported for a perpetual asset or margin tier."
+);
+
 pub use meta::*;
 pub use perp_dex::*;
 pub use sub_deployer::*;

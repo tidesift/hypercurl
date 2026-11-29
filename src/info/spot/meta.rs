@@ -8,7 +8,13 @@ use serde::{Deserialize, Serialize};
 
 use triomphe::Arc;
 
-use crate::{info::spot::TokenMeta, utils::TakeArc};
+use crate::{
+  info::{
+    SizeDecimals,
+    spot::{EvmExtraWeiDecimals, SpotPairIndex, TokenIndex, TokenMeta, WeiDecimals},
+  },
+  utils::TakeArc,
+};
 
 /// The metadata for a spot asset in the hyperliquid core API.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -16,16 +22,16 @@ use crate::{info::spot::TokenMeta, utils::TakeArc};
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct AssetMeta {
-  tokens: [usize; 2],
+  tokens: [TokenIndex; 2],
   name: SmolStr,
-  index: usize,
+  index: SpotPairIndex,
   is_canonical: bool,
 }
 
 impl AssetMeta {
   /// Returns the tokens associated with the spot asset.
   #[inline(always)]
-  pub const fn tokens(&self) -> &[usize; 2] {
+  pub const fn tokens(&self) -> &[TokenIndex; 2] {
     &self.tokens
   }
 
@@ -37,7 +43,7 @@ impl AssetMeta {
 
   /// Returns the index of the spot asset.
   #[inline(always)]
-  pub const fn index(&self) -> usize {
+  pub const fn index(&self) -> SpotPairIndex {
     self.index
   }
 
@@ -56,7 +62,7 @@ impl AssetMeta {
 pub struct EvmContract {
   address: Address,
   #[cfg_attr(feature = "serde", serde(rename = "evm_extra_wei_decimals"))]
-  extra_wei_decimals: isize,
+  extra_wei_decimals: EvmExtraWeiDecimals,
 }
 
 impl EvmContract {
@@ -68,7 +74,7 @@ impl EvmContract {
 
   /// Returns the extra wei decimals of the EVM contract.
   #[inline(always)]
-  pub const fn extra_wei_decimals(&self) -> isize {
+  pub const fn extra_wei_decimals(&self) -> EvmExtraWeiDecimals {
     self.extra_wei_decimals
   }
 }
@@ -81,7 +87,7 @@ impl EvmContract {
 pub struct TokenInfo {
   #[cfg_attr(feature = "serde", serde(flatten))]
   meta: TokenMeta,
-  index: usize,
+  index: TokenIndex,
   token_id: B128,
   is_canonical: bool,
   #[cfg_attr(
@@ -111,19 +117,19 @@ impl TokenInfo {
 
   /// Returns the size decimals of the token.
   #[inline(always)]
-  pub const fn sz_decimals(&self) -> u8 {
+  pub const fn sz_decimals(&self) -> SizeDecimals {
     self.meta.sz_decimals()
   }
 
   /// Returns the wei decimals of the token.
   #[inline(always)]
-  pub const fn wei_decimals(&self) -> u8 {
+  pub const fn wei_decimals(&self) -> WeiDecimals {
     self.meta.wei_decimals()
   }
 
   /// Returns the index of the token.
   #[inline(always)]
-  pub const fn index(&self) -> usize {
+  pub const fn index(&self) -> TokenIndex {
     self.index
   }
 
@@ -406,8 +412,6 @@ impl MetaAndAssetContexts {
 #[cfg(feature = "serde")]
 const _: () = {
   use serde::{Deserializer, Serializer};
-
-  crate::http::serde_response_data!(@forward MetaAndAssetContexts, Meta);
 
   impl<'de> Deserialize<'de> for MetaAndAssetContexts {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>

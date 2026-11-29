@@ -1,3 +1,4 @@
+use derive_more::{From, Into};
 use smol_str::SmolStr;
 
 #[cfg(feature = "serde")]
@@ -11,7 +12,118 @@ mod meta;
 mod outcome;
 mod state;
 
+use super::SizeDecimals;
 pub use super::pair_deploy_auction_status::PairDeployAuctionStatus;
+
+/// The numeric index used to reference a spot token in balances and pairs.
+///
+/// This is distinct from the 16-byte [`TokenInfo::token_id`].
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into)]
+#[repr(transparent)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
+pub struct TokenIndex(u64);
+
+impl TokenIndex {
+  /// Creates a new index of a spot token with the specified value.
+  #[inline(always)]
+  pub const fn new(value: u64) -> Self {
+    Self(value)
+  }
+
+  /// Returns the value of the index of a spot token.
+  #[inline(always)]
+  pub const fn value(&self) -> u64 {
+    self.0
+  }
+}
+
+/// The raw index of a spot pair in the spot universe.
+///
+/// The [asset ID used for orders] is derived from this index and is a different value.
+///
+/// [asset ID used for orders]: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/asset-ids
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into)]
+#[repr(transparent)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
+pub struct SpotPairIndex(u64);
+
+impl SpotPairIndex {
+  /// Creates a new index of a spot trading pair with the specified value.
+  #[inline(always)]
+  pub const fn new(value: u64) -> Self {
+    Self(value)
+  }
+
+  /// Returns the value of the index of a spot trading pair.
+  #[inline(always)]
+  pub const fn value(&self) -> u64 {
+    self.0
+  }
+}
+
+/// The ID of an outcome contract, distinct from its parent [`QuestionId`].
+///
+/// See [asset IDs] for how outcome IDs identify tradable sides.
+///
+/// [asset IDs]: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/asset-ids
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into)]
+#[repr(transparent)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
+pub struct OutcomeId(u32);
+
+impl OutcomeId {
+  /// Creates a new ID of an outcome with the specified value.
+  #[inline(always)]
+  pub const fn new(value: u32) -> Self {
+    Self(value)
+  }
+
+  /// Returns the value of the ID of an outcome.
+  #[inline(always)]
+  pub const fn value(&self) -> u32 {
+    self.0
+  }
+}
+
+/// Identifies the parent question shared by related outcome contracts.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into)]
+#[repr(transparent)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
+pub struct QuestionId(u32);
+
+impl QuestionId {
+  /// Creates a new ID of an outcome question with the specified value.
+  #[inline(always)]
+  pub const fn new(value: u32) -> Self {
+    Self(value)
+  }
+
+  /// Returns the value of the ID of an outcome question.
+  #[inline(always)]
+  pub const fn value(&self) -> u32 {
+    self.0
+  }
+}
+
+numeric_value!(
+  WeiDecimals,
+  u8,
+  "The number of decimal places `n` where one whole HyperCore token equals `10^n` smallest units."
+);
+numeric_value!(
+  EvmExtraWeiDecimals,
+  i8,
+  "The signed difference in decimal places between a token's EVM and HyperCore representations."
+);
+numeric_value!(
+  OutcomeSideTokenId,
+  u64,
+  "The numeric token ID reported for an outcome side."
+);
 
 /// The metadata for a token in the Hyperliquid Core API.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -21,8 +133,8 @@ pub use super::pair_deploy_auction_status::PairDeployAuctionStatus;
 
 pub struct TokenMeta {
   name: SmolStr,
-  sz_decimals: u8,
-  wei_decimals: u8,
+  sz_decimals: SizeDecimals,
+  wei_decimals: WeiDecimals,
 }
 
 impl TokenMeta {
@@ -32,15 +144,15 @@ impl TokenMeta {
     &self.name
   }
 
-  /// Returns the number of significant decimals for the token.
+  /// Returns the maximum number of decimal places allowed in an order quantity.
   #[inline(always)]
-  pub const fn sz_decimals(&self) -> u8 {
+  pub const fn sz_decimals(&self) -> SizeDecimals {
     self.sz_decimals
   }
 
   /// Returns the number of wei decimals for the token.
   #[inline(always)]
-  pub const fn wei_decimals(&self) -> u8 {
+  pub const fn wei_decimals(&self) -> WeiDecimals {
     self.wei_decimals
   }
 }
