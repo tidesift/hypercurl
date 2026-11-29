@@ -12,6 +12,7 @@ mod meta;
 mod outcome;
 mod state;
 
+use super::SizeDecimals;
 pub use super::pair_deploy_auction_status::PairDeployAuctionStatus;
 
 /// The numeric index used to reference a spot token in balances and pairs.
@@ -108,6 +109,22 @@ impl QuestionId {
   }
 }
 
+numeric_value!(
+  WeiDecimals,
+  u8,
+  "The number of decimal places `n` where one whole HyperCore token equals `10^n` smallest units."
+);
+numeric_value!(
+  EvmExtraWeiDecimals,
+  i8,
+  "The signed difference in decimal places between a token's EVM and HyperCore representations."
+);
+numeric_value!(
+  OutcomeSideTokenId,
+  u64,
+  "The numeric token ID reported for an outcome side."
+);
+
 /// The metadata for a token in the Hyperliquid Core API.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
@@ -116,8 +133,8 @@ impl QuestionId {
 
 pub struct TokenMeta {
   name: SmolStr,
-  sz_decimals: u8,
-  wei_decimals: u8,
+  sz_decimals: SizeDecimals,
+  wei_decimals: WeiDecimals,
 }
 
 impl TokenMeta {
@@ -127,15 +144,15 @@ impl TokenMeta {
     &self.name
   }
 
-  /// Returns the number of significant decimals for the token.
+  /// Returns the maximum number of decimal places allowed in an order quantity.
   #[inline(always)]
-  pub const fn sz_decimals(&self) -> u8 {
+  pub const fn sz_decimals(&self) -> SizeDecimals {
     self.sz_decimals
   }
 
   /// Returns the number of wei decimals for the token.
   #[inline(always)]
-  pub const fn wei_decimals(&self) -> u8 {
+  pub const fn wei_decimals(&self) -> WeiDecimals {
     self.wei_decimals
   }
 }

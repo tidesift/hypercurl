@@ -9,7 +9,10 @@ use serde::{Deserialize, Serialize};
 use triomphe::Arc;
 
 use crate::{
-  info::spot::{SpotPairIndex, TokenIndex, TokenMeta},
+  info::{
+    SizeDecimals,
+    spot::{EvmExtraWeiDecimals, SpotPairIndex, TokenIndex, TokenMeta, WeiDecimals},
+  },
   utils::TakeArc,
 };
 
@@ -59,7 +62,7 @@ impl AssetMeta {
 pub struct EvmContract {
   address: Address,
   #[cfg_attr(feature = "serde", serde(rename = "evm_extra_wei_decimals"))]
-  extra_wei_decimals: i8,
+  extra_wei_decimals: EvmExtraWeiDecimals,
 }
 
 impl EvmContract {
@@ -71,7 +74,7 @@ impl EvmContract {
 
   /// Returns the extra wei decimals of the EVM contract.
   #[inline(always)]
-  pub const fn extra_wei_decimals(&self) -> i8 {
+  pub const fn extra_wei_decimals(&self) -> EvmExtraWeiDecimals {
     self.extra_wei_decimals
   }
 }
@@ -114,13 +117,13 @@ impl TokenInfo {
 
   /// Returns the size decimals of the token.
   #[inline(always)]
-  pub const fn sz_decimals(&self) -> u8 {
+  pub const fn sz_decimals(&self) -> SizeDecimals {
     self.meta.sz_decimals()
   }
 
   /// Returns the wei decimals of the token.
   #[inline(always)]
-  pub const fn wei_decimals(&self) -> u8 {
+  pub const fn wei_decimals(&self) -> WeiDecimals {
     self.meta.wei_decimals()
   }
 

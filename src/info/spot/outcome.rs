@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
 use triomphe::Arc;
 
-use super::{OutcomeId, QuestionId};
+use super::{OutcomeId, OutcomeSideTokenId, QuestionId};
 
 #[cfg(feature = "serde")]
 use crate::utils::serde_arc_array;
@@ -45,7 +45,7 @@ pub struct SideSpecification {
     feature = "serde",
     serde(skip_serializing_if = "Option::is_none", default)
   )]
-  token: Option<u64>,
+  token: Option<OutcomeSideTokenId>,
 }
 
 impl SideSpecification {
@@ -55,9 +55,9 @@ impl SideSpecification {
     &self.name
   }
 
-  /// Returns the raw token number associated with the side, if any.
+  /// Returns the token ID associated with the side, if any.
   #[inline(always)]
-  pub const fn token(&self) -> Option<u64> {
+  pub const fn token(&self) -> Option<OutcomeSideTokenId> {
     self.token
   }
 }
