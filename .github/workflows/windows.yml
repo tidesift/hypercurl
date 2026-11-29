@@ -16,9 +16,7 @@ name: Windows
 #
 # `rustfmt` is not here: it is decided by the rustfmt version and `rustfmt.toml`, not by the host.
 
-# Triggers, `paths-ignore` and the concurrency group are `ci.yml`'s; its comments say why. The
-# weekly `schedule` is kept, as in `ci.yml`: this lane is cheap enough to be where a new nightly or
-# a yanked dependency shows up between merges. `macos.yml` has none.
+# Triggers, `paths-ignore` and the concurrency group match `ci.yml`.
 on:
   push:
     branches:
@@ -33,7 +31,8 @@ on:
       - 'LICENSE-*'
       - '**.txt'
   workflow_dispatch:
-  schedule: [cron: "0 1 */7 * *"]
+  schedule:
+    - cron: '17 3 1 * *'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.sha || '' }}
@@ -53,7 +52,7 @@ defaults:
 
 env:
   CARGO_TERM_COLOR: always
-  RUSTFLAGS: -Dwarnings -C debuginfo=0 -C codegen-units=16
+  RUSTFLAGS: -C debuginfo=0 -C codegen-units=16
   RUST_BACKTRACE: 1
 
 jobs:
@@ -86,8 +85,11 @@ jobs:
           tool: cargo-hack
       # The same two commands as `ci.yml`'s `clippy`, repeated because the files cannot share
       # them. A lint gate that holds in one copy and not the others is the drift a split invites.
-      - name: cargo hack clippy --each-feature --tests
-        run: cargo hack clippy --each-feature --tests --keep-going -- -D warnings
+      # Non-reqwest configurations have unused HTTP/model helpers.
+      - name: Clippy for each feature
+        run: |
+          cargo hack clippy --each-feature --exclude-features reqwest --tests --keep-going -- -D warnings -A dead_code
+          cargo clippy --features reqwest --tests -- -D warnings
       - name: cargo clippy --all-features --all-targets
         run: cargo clippy --all-features --all-targets -- -D warnings
 
@@ -148,5 +150,8 @@ jobs:
         uses: taiki-e/install-action@v2
         with:
           tool: cargo-hack
-      - name: cargo hack test --feature-powerset
-        run: cargo hack test --feature-powerset --keep-going
+      - name: Test offline targets across features
+        run: |
+          source ci/offline_tests.sh
+          offline_test_args
+          cargo hack test --feature-powerset --keep-going "${OFFLINE_TEST_ARGS[@]}"

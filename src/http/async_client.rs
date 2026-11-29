@@ -1,9 +1,7 @@
 use core::marker::PhantomData;
 
-use alloy_primitives::Address;
+use alloy_primitives::{Address, B128};
 use reqwest::{Body, Client as HttpClient, IntoUrl};
-
-use crate::info::spot::TokenIndex;
 
 use super::*;
 
@@ -135,12 +133,14 @@ where
 {
   /// Sends a meta request to retrieve the spot metadata.
   pub async fn meta(&self) -> Result<Response<derivatives::Meta>> {
-    self.call(META_REQUEST_BODY).await
+    self.call::<derivatives::Meta>(META_REQUEST_BODY).await
   }
 
   /// Sends a request to retrieve the meta and asset contexts.
   pub async fn meta_and_asset_ctxs(&self) -> Result<Response<derivatives::MetaAndAssetContexts>> {
-    self.call(META_AND_ASSET_CTXS_REQUEST_BODY).await
+    self
+      .call::<derivatives::MetaAndAssetContexts>(META_AND_ASSET_CTXS_REQUEST_BODY)
+      .await
   }
 
   /// Sends a request to retrieve the meta and asset contexts.
@@ -152,7 +152,7 @@ where
     D: AsRef<str>,
   {
     self
-      .call(format!(
+      .call::<Option<derivatives::MetaAndAssetContexts>>(format!(
         "{{\"type\":\"metaAndAssetCtxs\",\"dex\":\"{}\"}}",
         dex.as_ref()
       ))
@@ -161,17 +161,21 @@ where
 
   /// Sends a request to retrieve the perpetual DEXs.
   pub async fn perp_dexs(&self) -> Result<Response<Vec<derivatives::Dex>>> {
-    self.call(PERP_DEXS_REQUEST_BODY).await
+    self
+      .call::<Vec<derivatives::Dex>>(PERP_DEXS_REQUEST_BODY)
+      .await
   }
 
   /// Sends a request to retrieve the spot metadata.
   pub async fn spot_meta(&self) -> Result<Response<spot::Meta>> {
-    self.call(SPOT_META_REQUEST_BODY).await
+    self.call::<spot::Meta>(SPOT_META_REQUEST_BODY).await
   }
 
   /// Sends a request to retrieve the spot metadata and asset contexts.
   pub async fn spot_meta_and_asset_ctxs(&self) -> Result<Response<spot::MetaAndAssetContexts>> {
-    self.call(SPOT_META_AND_ASSET_CTXS_REQUEST_BODY).await
+    self
+      .call::<spot::MetaAndAssetContexts>(SPOT_META_AND_ASSET_CTXS_REQUEST_BODY)
+      .await
   }
 
   /// Sends a request to retrieve the perps pair deploy auction status.
@@ -179,7 +183,7 @@ where
     &self,
   ) -> Result<Response<derivatives::PairDeployAuctionStatus>> {
     self
-      .call(PERPS_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY)
+      .call::<derivatives::PairDeployAuctionStatus>(PERPS_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY)
       .await
   }
 
@@ -188,14 +192,14 @@ where
     &self,
   ) -> Result<Response<spot::PairDeployAuctionStatus>> {
     self
-      .call(SPOT_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY)
+      .call::<spot::PairDeployAuctionStatus>(SPOT_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY)
       .await
   }
 
   /// Sends a request to retrieve the spot deploy state for a specific user.
   pub async fn spot_deploy_state(&self, user: Address) -> Result<Response<spot::DeployState>> {
     self
-      .call(format!(
+      .call::<spot::DeployState>(format!(
         "{{\"type\":\"spotDeployState\",\"user\":\"{}\"}}",
         user
       ))
@@ -208,7 +212,7 @@ where
     user: Address,
   ) -> Result<Response<spot::ClearinghouseState>> {
     self
-      .call(format!(
+      .call::<spot::ClearinghouseState>(format!(
         "{{\"type\":\"spotClearinghouseState\",\"user\":\"{}\"}}",
         user
       ))
@@ -221,7 +225,7 @@ where
     outcome: spot::OutcomeId,
   ) -> Result<Response<Option<spot::SettledOutcome>>> {
     self
-      .call(format!(
+      .call::<Option<spot::SettledOutcome>>(format!(
         "{{\"type\":\"settledOutcome\",\"outcome\":{}}}",
         outcome.value()
       ))
@@ -237,7 +241,7 @@ where
     V: AsRef<str>,
   {
     self
-      .call(format!(
+      .call::<Option<spot::OutcomeDeployerLimits>>(format!(
         "{{\"type\":\"outcomeDeployerLimits\",\"venue\":\"{}\"}}",
         venue.as_ref()
       ))
@@ -247,12 +251,12 @@ where
   /// Sends a request to retrieve the details of a specific token.
   pub async fn token_details(
     &self,
-    token: TokenIndex,
+    token_id: B128,
   ) -> Result<Response<Option<spot::TokenDetails>>> {
     self
-      .call(format!(
-        "{{\"type\":\"tokenDetails\",\"token\":{}}}",
-        token.value()
+      .call::<Option<spot::TokenDetails>>(format!(
+        "{{\"type\":\"tokenDetails\",\"tokenId\":\"{}\"}}",
+        token_id
       ))
       .await
   }

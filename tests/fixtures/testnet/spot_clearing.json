@@ -1,0 +1,52 @@
+{
+  "portfolioMarginEnabled": true,
+  "balances": [
+    {
+      "coin": "USDC",
+      "token": 0,
+      "total": "10.1003657",
+      "hold": "0.0",
+      "entryNtl": "0.0",
+      "ltv": "0.0",
+      "supplied": "10.1003657"
+    }
+  ],
+  "portfolioMarginRatio": "0.0",
+  "tokenToPortfolioBorrowRatio": [
+    [
+      0,
+      "0.0"
+    ]
+  ],
+  "tokenToPortfolioSupplyRatio": [],
+  "tokenToAvailableAfterMaintenance": [
+    [
+      0,
+      "10.1003657"
+    ],
+    [
+      1,
+      "0.0"
+    ],
+    [
+      1105,
+      "0.0"
+    ],
+    [
+      1204,
+      "0.0"
+    ],
+    [
+      1435,
+      "0.0"
+    ],
+    [
+      1503,
+      "0.0"
+    ],
+    [
+      1544,
+      "0.0"
+    ]
+  ]
+}

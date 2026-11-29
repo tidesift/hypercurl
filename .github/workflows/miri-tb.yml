@@ -10,7 +10,7 @@ name: Miri (Tree Borrows)
 #
 # Pause it (Actions > Miri (Tree Borrows) > ... > Disable workflow) while you work, and turn it back
 # on before a release: `release.yml` requires both Miri workflows to be green on the commit it
-# releases. There is no `schedule`: re-interpreting unchanged code re-proves what the push did.
+# releases.
 #
 # Every cell runs on `ubuntu-latest`. Miri interprets a TARGET, and the host only has to build for
 # it. No apple target is in the matrix, and that is deliberate: criterion depends on `alloca`,
@@ -19,8 +19,7 @@ name: Miri (Tree Borrows)
 # can add `x86_64-apple-darwin` and `aarch64-apple-darwin` as rows; one that keeps criterion in the
 # root package can run `aarch64-apple-darwin` on `macos-latest`, at the price of a macOS queue here.
 #
-# `-Dwarnings` is not set, unlike `ci.yml`: this lane runs on nightly, whose lint set moves under
-# an unchanged crate, and what it reports is undefined behaviour and not lints.
+# This lane looks for undefined behavior; lint checks run in `ci.yml`.
 
 # Triggers, `paths-ignore` and the concurrency group are `ci.yml`'s; its comments say why.
 on:
@@ -37,6 +36,8 @@ on:
       - 'LICENSE-*'
       - '**.txt'
   workflow_dispatch:
+  schedule:
+    - cron: '17 3 1 * *'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.sha || '' }}

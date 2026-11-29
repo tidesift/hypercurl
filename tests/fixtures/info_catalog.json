@@ -1,0 +1,1708 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "name": "local_liquidatable",
+      "network": "local",
+      "request": {
+        "type": "liquidatable"
+      },
+      "shape": "array",
+      "file": "local/raw/liquidatable.json",
+      "execution": "local_node"
+    },
+    {
+      "name": "mainnet_activeAssetData",
+      "network": "mainnet",
+      "request": {
+        "type": "activeAssetData",
+        "user": "0x0000000000000000000000000000000000000000",
+        "coin": "BTC"
+      },
+      "shape": "object",
+      "file": "mainnet/raw/activeAssetData.json"
+    },
+    {
+      "name": "mainnet_allBorrowLendReserveStates",
+      "network": "mainnet",
+      "request": {
+        "type": "allBorrowLendReserveStates"
+      },
+      "shape": "array",
+      "file": "mainnet/raw/allBorrowLendReserveStates.json"
+    },
+    {
+      "name": "mainnet_allMids",
+      "network": "mainnet",
+      "request": {
+        "type": "allMids",
+        "dex": ""
+      },
+      "shape": "object",
+      "file": "mainnet/raw/allMids.json"
+    },
+    {
+      "name": "mainnet_allPerpMetas",
+      "network": "mainnet",
+      "request": {
+        "type": "allPerpMetas"
+      },
+      "shape": "array",
+      "file": "mainnet/raw/allPerpMetas.json"
+    },
+    {
+      "name": "mainnet_approvedBuilders",
+      "network": "mainnet",
+      "request": {
+        "type": "approvedBuilders",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "array",
+      "file": "mainnet/raw/approvedBuilders.json"
+    },
+    {
+      "name": "mainnet_borrowLendReserveState",
+      "network": "mainnet",
+      "request": {
+        "type": "borrowLendReserveState",
+        "token": 0
+      },
+      "shape": "object",
+      "file": "mainnet/raw/borrowLendReserveState.json"
+    },
+    {
+      "name": "mainnet_borrowLendUserState",
+      "network": "mainnet",
+      "request": {
+        "type": "borrowLendUserState",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "object",
+      "file": "mainnet/raw/borrowLendUserState.json"
+    },
+    {
+      "name": "mainnet_candleSnapshot",
+      "network": "mainnet",
+      "request": {
+        "type": "candleSnapshot",
+        "req": {
+          "coin": "BTC",
+          "interval": "1m",
+          "startTime": {
+            "$timestamp_ms": "now_minus_1h"
+          },
+          "endTime": {
+            "$timestamp_ms": "now"
+          }
+        }
+      },
+      "shape": "array",
+      "file": "mainnet/raw/candleSnapshot.json"
+    },
+    {
+      "name": "mainnet_clearinghouseState",
+      "network": "mainnet",
+      "request": {
+        "type": "clearinghouseState",
+        "user": "0x0000000000000000000000000000000000000000",
+        "dex": ""
+      },
+      "shape": "object",
+      "file": "mainnet/raw/clearinghouseState.json"
+    },
+    {
+      "name": "mainnet_delegations",
+      "network": "mainnet",
+      "request": {
+        "type": "delegations",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "array",
+      "file": "mainnet/raw/delegations.json"
+    },
+    {
+      "name": "mainnet_delegatorHistory",
+      "network": "mainnet",
+      "request": {
+        "type": "delegatorHistory",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "array",
+      "file": "mainnet/raw/delegatorHistory.json"
+    },
+    {
+      "name": "mainnet_delegatorRewards",
+      "network": "mainnet",
+      "request": {
+        "type": "delegatorRewards",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "array",
+      "file": "mainnet/raw/delegatorRewards.json"
+    },
+    {
+      "name": "mainnet_delegatorSummary",
+      "network": "mainnet",
+      "request": {
+        "type": "delegatorSummary",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "object",
+      "file": "mainnet/raw/delegatorSummary.json"
+    },
+    {
+      "name": "mainnet_exchangeStatus",
+      "network": "mainnet",
+      "request": {
+        "type": "exchangeStatus"
+      },
+      "shape": "object",
+      "file": "mainnet/raw/exchangeStatus.json"
+    },
+    {
+      "name": "mainnet_extraAgents",
+      "network": "mainnet",
+      "request": {
+        "type": "extraAgents",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "array",
+      "file": "mainnet/raw/extraAgents.json"
+    },
+    {
+      "name": "mainnet_frontendOpenOrders",
+      "network": "mainnet",
+      "request": {
+        "type": "frontendOpenOrders",
+        "user": "0x0000000000000000000000000000000000000000",
+        "dex": ""
+      },
+      "shape": "array",
+      "file": "mainnet/raw/frontendOpenOrders.json"
+    },
+    {
+      "name": "mainnet_fundingHistory",
+      "network": "mainnet",
+      "request": {
+        "type": "fundingHistory",
+        "coin": "BTC",
+        "startTime": {
+          "$timestamp_ms": "now_minus_1h"
+        },
+        "endTime": {
+          "$timestamp_ms": "now"
+        }
+      },
+      "shape": "array",
+      "file": "mainnet/raw/fundingHistory.json"
+    },
+    {
+      "name": "mainnet_gossipPriorityAuctionStatus",
+      "network": "mainnet",
+      "request": {
+        "type": "gossipPriorityAuctionStatus"
+      },
+      "shape": "array",
+      "file": "mainnet/raw/gossipPriorityAuctionStatus.json"
+    },
+    {
+      "name": "mainnet_gossipRootIps",
+      "network": "mainnet",
+      "request": {
+        "type": "gossipRootIps"
+      },
+      "shape": "array",
+      "file": "mainnet/raw/gossipRootIps.json"
+    },
+    {
+      "name": "mainnet_historicalOrders",
+      "network": "mainnet",
+      "request": {
+        "type": "historicalOrders",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "array",
+      "file": "mainnet/raw/historicalOrders.json"
+    },
+    {
+      "name": "mainnet_isVip",
+      "network": "mainnet",
+      "request": {
+        "type": "isVip",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "boolean_or_null",
+      "file": "mainnet/raw/isVip.json"
+    },
+    {
+      "name": "mainnet_l2Book",
+      "network": "mainnet",
+      "request": {
+        "type": "l2Book",
+        "coin": "BTC",
+        "nSigFigs": 5,
+        "mantissa": 2
+      },
+      "shape": "object_or_null",
+      "file": "mainnet/raw/l2Book.json"
+    },
+    {
+      "name": "mainnet_leadingVaults",
+      "network": "mainnet",
+      "request": {
+        "type": "leadingVaults",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "array",
+      "file": "mainnet/raw/leadingVaults.json"
+    },
+    {
+      "name": "mainnet_legalCheck",
+      "network": "mainnet",
+      "request": {
+        "type": "legalCheck",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "object",
+      "file": "mainnet/raw/legalCheck.json"
+    },
+    {
+      "name": "mainnet_marginTable",
+      "network": "mainnet",
+      "request": {
+        "type": "marginTable",
+        "id": 1,
+        "dex": ""
+      },
+      "shape": "object",
+      "file": "mainnet/raw/marginTable.json"
+    },
+    {
+      "name": "mainnet_maxBuilderFee",
+      "network": "mainnet",
+      "request": {
+        "type": "maxBuilderFee",
+        "user": "0x0000000000000000000000000000000000000000",
+        "builder": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "number",
+      "file": "mainnet/raw/maxBuilderFee.json"
+    },
+    {
+      "name": "mainnet_maxMarketOrderNtls",
+      "network": "mainnet",
+      "request": {
+        "type": "maxMarketOrderNtls"
+      },
+      "shape": "array",
+      "file": "mainnet/raw/maxMarketOrderNtls.json"
+    },
+    {
+      "name": "mainnet_meta",
+      "network": "mainnet",
+      "request": {
+        "type": "meta",
+        "dex": ""
+      },
+      "shape": "object",
+      "file": "mainnet/raw/meta.json"
+    },
+    {
+      "name": "mainnet_metaAndAssetCtxs",
+      "network": "mainnet",
+      "request": {
+        "type": "metaAndAssetCtxs",
+        "dex": ""
+      },
+      "shape": "array",
+      "file": "mainnet/raw/metaAndAssetCtxs.json"
+    },
+    {
+      "name": "mainnet_openOrders",
+      "network": "mainnet",
+      "request": {
+        "type": "openOrders",
+        "user": "0x0000000000000000000000000000000000000000",
+        "dex": ""
+      },
+      "shape": "array",
+      "file": "mainnet/raw/openOrders.json"
+    },
+    {
+      "name": "mainnet_orderStatus",
+      "network": "mainnet",
+      "request": {
+        "type": "orderStatus",
+        "user": "0x0000000000000000000000000000000000000000",
+        "oid": 1
+      },
+      "shape": "object",
+      "file": "mainnet/raw/orderStatus.json"
+    },
+    {
+      "name": "mainnet_outcomeMeta",
+      "network": "mainnet",
+      "request": {
+        "type": "outcomeMeta"
+      },
+      "shape": "object",
+      "file": "mainnet/raw/outcomeMeta.json"
+    },
+    {
+      "name": "mainnet_outcomeTemplates",
+      "network": "mainnet",
+      "request": {
+        "type": "outcomeTemplates"
+      },
+      "shape": "array",
+      "file": "mainnet/raw/outcomeTemplates.json"
+    },
+    {
+      "name": "mainnet_perpAnnotation",
+      "network": "mainnet",
+      "request": {
+        "type": "perpAnnotation",
+        "coin": "BTC"
+      },
+      "shape": "object_or_null",
+      "file": "mainnet/raw/perpAnnotation.json"
+    },
+    {
+      "name": "mainnet_perpCategories",
+      "network": "mainnet",
+      "request": {
+        "type": "perpCategories"
+      },
+      "shape": "array",
+      "file": "mainnet/raw/perpCategories.json"
+    },
+    {
+      "name": "mainnet_perpConciseAnnotations",
+      "network": "mainnet",
+      "request": {
+        "type": "perpConciseAnnotations"
+      },
+      "shape": "array",
+      "file": "mainnet/raw/perpConciseAnnotations.json"
+    },
+    {
+      "name": "mainnet_perpDeployAuctionStatus",
+      "network": "mainnet",
+      "request": {
+        "type": "perpDeployAuctionStatus"
+      },
+      "shape": "object",
+      "file": "mainnet/raw/perpDeployAuctionStatus.json"
+    },
+    {
+      "name": "mainnet_perpDexLimits",
+      "network": "mainnet",
+      "request": {
+        "type": "perpDexLimits",
+        "dex": "xyz"
+      },
+      "shape": "object_or_null",
+      "file": "mainnet/raw/perpDexLimits.json"
+    },
+    {
+      "name": "mainnet_perpDexStatus",
+      "network": "mainnet",
+      "request": {
+        "type": "perpDexStatus",
+        "dex": "xyz"
+      },
+      "shape": "object",
+      "file": "mainnet/raw/perpDexStatus.json"
+    },
+    {
+      "name": "mainnet_perpDexs",
+      "network": "mainnet",
+      "request": {
+        "type": "perpDexs"
+      },
+      "shape": "array",
+      "file": "mainnet/raw/perpDexs.json"
+    },
+    {
+      "name": "mainnet_perpsAtOpenInterestCap",
+      "network": "mainnet",
+      "request": {
+        "type": "perpsAtOpenInterestCap",
+        "dex": ""
+      },
+      "shape": "array",
+      "file": "mainnet/raw/perpsAtOpenInterestCap.json"
+    },
+    {
+      "name": "mainnet_portfolio",
+      "network": "mainnet",
+      "request": {
+        "type": "portfolio",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "array",
+      "file": "mainnet/raw/portfolio.json"
+    },
+    {
+      "name": "mainnet_preTransferCheck",
+      "network": "mainnet",
+      "request": {
+        "type": "preTransferCheck",
+        "user": "0x0000000000000000000000000000000000000000",
+        "source": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "object",
+      "file": "mainnet/raw/preTransferCheck.json"
+    },
+    {
+      "name": "mainnet_predictedFundings",
+      "network": "mainnet",
+      "request": {
+        "type": "predictedFundings"
+      },
+      "shape": "array",
+      "file": "mainnet/raw/predictedFundings.json"
+    },
+    {
+      "name": "mainnet_recentTrades",
+      "network": "mainnet",
+      "request": {
+        "type": "recentTrades",
+        "coin": "BTC"
+      },
+      "shape": "array",
+      "file": "mainnet/raw/recentTrades.json"
+    },
+    {
+      "name": "mainnet_referral",
+      "network": "mainnet",
+      "request": {
+        "type": "referral",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "object",
+      "file": "mainnet/raw/referral.json"
+    },
+    {
+      "name": "mainnet_settledOutcome",
+      "network": "mainnet",
+      "request": {
+        "type": "settledOutcome",
+        "outcome": 100
+      },
+      "shape": "object_or_null",
+      "file": "mainnet/raw/settledOutcome.json"
+    },
+    {
+      "name": "mainnet_spotDeployState",
+      "network": "mainnet",
+      "request": {
+        "type": "spotDeployState",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "object",
+      "file": "mainnet/raw/spotDeployState.json"
+    },
+    {
+      "name": "mainnet_spotMeta",
+      "network": "mainnet",
+      "request": {
+        "type": "spotMeta"
+      },
+      "shape": "object",
+      "file": "mainnet/raw/spotMeta.json"
+    },
+    {
+      "name": "mainnet_spotMetaAndAssetCtxs",
+      "network": "mainnet",
+      "request": {
+        "type": "spotMetaAndAssetCtxs"
+      },
+      "shape": "array",
+      "file": "mainnet/raw/spotMetaAndAssetCtxs.json"
+    },
+    {
+      "name": "mainnet_spotPairDeployAuctionStatus",
+      "network": "mainnet",
+      "request": {
+        "type": "spotPairDeployAuctionStatus"
+      },
+      "shape": "object",
+      "file": "mainnet/raw/spotPairDeployAuctionStatus.json"
+    },
+    {
+      "name": "mainnet_subAccounts",
+      "network": "mainnet",
+      "request": {
+        "type": "subAccounts",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "array_or_null",
+      "file": "mainnet/raw/subAccounts.json"
+    },
+    {
+      "name": "mainnet_subAccounts2",
+      "network": "mainnet",
+      "request": {
+        "type": "subAccounts2",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "array_or_null",
+      "file": "mainnet/raw/subAccounts2.json"
+    },
+    {
+      "name": "mainnet_twapHistory",
+      "network": "mainnet",
+      "request": {
+        "type": "twapHistory",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "array",
+      "file": "mainnet/raw/twapHistory.json"
+    },
+    {
+      "name": "mainnet_usdcRouting",
+      "network": "mainnet",
+      "request": {
+        "type": "usdcRouting"
+      },
+      "shape": "object",
+      "file": "mainnet/raw/usdcRouting.json"
+    },
+    {
+      "name": "mainnet_userAbstraction",
+      "network": "mainnet",
+      "request": {
+        "type": "userAbstraction",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "string",
+      "file": "mainnet/raw/userAbstraction.json"
+    },
+    {
+      "name": "mainnet_userBorrowLendInterest",
+      "network": "mainnet",
+      "request": {
+        "type": "userBorrowLendInterest",
+        "user": "0x0000000000000000000000000000000000000000",
+        "startTime": {
+          "$timestamp_ms": "now_minus_1h"
+        },
+        "endTime": {
+          "$timestamp_ms": "now"
+        }
+      },
+      "shape": "array",
+      "file": "mainnet/raw/userBorrowLendInterest.json"
+    },
+    {
+      "name": "mainnet_userDexAbstraction",
+      "network": "mainnet",
+      "request": {
+        "type": "userDexAbstraction",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "boolean_or_null",
+      "file": "mainnet/raw/userDexAbstraction.json",
+      "alternatives": [
+        {
+          "status": 422,
+          "shape": "text",
+          "expected_text": "Failed to deserialize the JSON body into the target type",
+          "file": "mainnet/raw/userDexAbstraction.txt"
+        }
+      ]
+    },
+    {
+      "name": "mainnet_userFees",
+      "network": "mainnet",
+      "request": {
+        "type": "userFees",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "object",
+      "file": "mainnet/raw/userFees.json"
+    },
+    {
+      "name": "mainnet_userFills",
+      "network": "mainnet",
+      "request": {
+        "type": "userFills",
+        "user": "0x0000000000000000000000000000000000000000",
+        "aggregateByTime": false
+      },
+      "shape": "array",
+      "file": "mainnet/raw/userFills.json"
+    },
+    {
+      "name": "mainnet_userFillsByTime",
+      "network": "mainnet",
+      "request": {
+        "type": "userFillsByTime",
+        "user": "0x0000000000000000000000000000000000000000",
+        "startTime": {
+          "$timestamp_ms": "now_minus_1h"
+        },
+        "endTime": {
+          "$timestamp_ms": "now"
+        },
+        "aggregateByTime": false
+      },
+      "shape": "array",
+      "file": "mainnet/raw/userFillsByTime.json"
+    },
+    {
+      "name": "mainnet_userFunding",
+      "network": "mainnet",
+      "request": {
+        "type": "userFunding",
+        "user": "0x0000000000000000000000000000000000000000",
+        "startTime": {
+          "$timestamp_ms": "now_minus_1h"
+        },
+        "endTime": {
+          "$timestamp_ms": "now"
+        }
+      },
+      "shape": "array",
+      "file": "mainnet/raw/userFunding.json"
+    },
+    {
+      "name": "mainnet_userNonFundingLedgerUpdates",
+      "network": "mainnet",
+      "request": {
+        "type": "userNonFundingLedgerUpdates",
+        "user": "0x0000000000000000000000000000000000000000",
+        "startTime": {
+          "$timestamp_ms": "now_minus_1h"
+        },
+        "endTime": {
+          "$timestamp_ms": "now"
+        }
+      },
+      "shape": "array",
+      "file": "mainnet/raw/userNonFundingLedgerUpdates.json"
+    },
+    {
+      "name": "mainnet_userRateLimit",
+      "network": "mainnet",
+      "request": {
+        "type": "userRateLimit",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "object",
+      "file": "mainnet/raw/userRateLimit.json"
+    },
+    {
+      "name": "mainnet_userRole",
+      "network": "mainnet",
+      "request": {
+        "type": "userRole",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "object",
+      "file": "mainnet/raw/userRole.json"
+    },
+    {
+      "name": "mainnet_userToMultiSigSigners",
+      "network": "mainnet",
+      "request": {
+        "type": "userToMultiSigSigners",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "object_or_null",
+      "file": "mainnet/raw/userToMultiSigSigners.json"
+    },
+    {
+      "name": "mainnet_userTwapSliceFills",
+      "network": "mainnet",
+      "request": {
+        "type": "userTwapSliceFills",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "array",
+      "file": "mainnet/raw/userTwapSliceFills.json"
+    },
+    {
+      "name": "mainnet_userTwapSliceFillsByTime",
+      "network": "mainnet",
+      "request": {
+        "type": "userTwapSliceFillsByTime",
+        "user": "0x0000000000000000000000000000000000000000",
+        "startTime": {
+          "$timestamp_ms": "now_minus_1h"
+        },
+        "endTime": {
+          "$timestamp_ms": "now"
+        }
+      },
+      "shape": "array",
+      "file": "mainnet/raw/userTwapSliceFillsByTime.json"
+    },
+    {
+      "name": "mainnet_userVaultEquities",
+      "network": "mainnet",
+      "request": {
+        "type": "userVaultEquities",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "array",
+      "file": "mainnet/raw/userVaultEquities.json"
+    },
+    {
+      "name": "mainnet_validatorL1Votes",
+      "network": "mainnet",
+      "request": {
+        "type": "validatorL1Votes"
+      },
+      "shape": "array",
+      "file": "mainnet/raw/validatorL1Votes.json"
+    },
+    {
+      "name": "mainnet_validatorSummaries",
+      "network": "mainnet",
+      "request": {
+        "type": "validatorSummaries"
+      },
+      "shape": "array",
+      "file": "mainnet/raw/validatorSummaries.json"
+    },
+    {
+      "name": "mainnet_vaultDetails",
+      "network": "mainnet",
+      "request": {
+        "type": "vaultDetails",
+        "vaultAddress": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "object_or_null",
+      "file": "mainnet/raw/vaultDetails.json"
+    },
+    {
+      "name": "mainnet_vaultSummaries",
+      "network": "mainnet",
+      "request": {
+        "type": "vaultSummaries"
+      },
+      "shape": "array",
+      "file": "mainnet/raw/vaultSummaries.json"
+    },
+    {
+      "name": "mainnet_webData2",
+      "network": "mainnet",
+      "request": {
+        "type": "webData2",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "object",
+      "file": "mainnet/raw/webData2.json"
+    },
+    {
+      "name": "testnet_activeAssetData",
+      "network": "testnet",
+      "request": {
+        "type": "activeAssetData",
+        "user": "0x0000000000000000000000000000000000000000",
+        "coin": "BTC"
+      },
+      "shape": "object",
+      "file": "testnet/raw/activeAssetData.json"
+    },
+    {
+      "name": "testnet_allBorrowLendReserveStates",
+      "network": "testnet",
+      "request": {
+        "type": "allBorrowLendReserveStates"
+      },
+      "shape": "array",
+      "file": "testnet/raw/allBorrowLendReserveStates.json"
+    },
+    {
+      "name": "testnet_allMids",
+      "network": "testnet",
+      "request": {
+        "type": "allMids",
+        "dex": ""
+      },
+      "shape": "object",
+      "file": "testnet/raw/allMids.json"
+    },
+    {
+      "name": "testnet_allPerpMetas",
+      "network": "testnet",
+      "request": {
+        "type": "allPerpMetas"
+      },
+      "shape": "array",
+      "file": "testnet/raw/allPerpMetas.json"
+    },
+    {
+      "name": "testnet_approvedBuilders",
+      "network": "testnet",
+      "request": {
+        "type": "approvedBuilders",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "array",
+      "file": "testnet/raw/approvedBuilders.json"
+    },
+    {
+      "name": "testnet_borrowLendReserveState",
+      "network": "testnet",
+      "request": {
+        "type": "borrowLendReserveState",
+        "token": 0
+      },
+      "shape": "object",
+      "file": "testnet/raw/borrowLendReserveState.json"
+    },
+    {
+      "name": "testnet_borrowLendUserState",
+      "network": "testnet",
+      "request": {
+        "type": "borrowLendUserState",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "object",
+      "file": "testnet/raw/borrowLendUserState.json"
+    },
+    {
+      "name": "testnet_candleSnapshot",
+      "network": "testnet",
+      "request": {
+        "type": "candleSnapshot",
+        "req": {
+          "coin": "BTC",
+          "interval": "1m",
+          "startTime": {
+            "$timestamp_ms": "now_minus_1h"
+          },
+          "endTime": {
+            "$timestamp_ms": "now"
+          }
+        }
+      },
+      "shape": "array",
+      "file": "testnet/raw/candleSnapshot.json"
+    },
+    {
+      "name": "testnet_clearinghouseState",
+      "network": "testnet",
+      "request": {
+        "type": "clearinghouseState",
+        "user": "0x0000000000000000000000000000000000000000",
+        "dex": ""
+      },
+      "shape": "object",
+      "file": "testnet/raw/clearinghouseState.json"
+    },
+    {
+      "name": "testnet_delegations",
+      "network": "testnet",
+      "request": {
+        "type": "delegations",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "array",
+      "file": "testnet/raw/delegations.json"
+    },
+    {
+      "name": "testnet_delegatorHistory",
+      "network": "testnet",
+      "request": {
+        "type": "delegatorHistory",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "array",
+      "file": "testnet/raw/delegatorHistory.json"
+    },
+    {
+      "name": "testnet_delegatorRewards",
+      "network": "testnet",
+      "request": {
+        "type": "delegatorRewards",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "array",
+      "file": "testnet/raw/delegatorRewards.json"
+    },
+    {
+      "name": "testnet_delegatorSummary",
+      "network": "testnet",
+      "request": {
+        "type": "delegatorSummary",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "object",
+      "file": "testnet/raw/delegatorSummary.json"
+    },
+    {
+      "name": "testnet_exchangeStatus",
+      "network": "testnet",
+      "request": {
+        "type": "exchangeStatus"
+      },
+      "shape": "object",
+      "file": "testnet/raw/exchangeStatus.json"
+    },
+    {
+      "name": "testnet_extraAgents",
+      "network": "testnet",
+      "request": {
+        "type": "extraAgents",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "array",
+      "file": "testnet/raw/extraAgents.json"
+    },
+    {
+      "name": "testnet_frontendOpenOrders",
+      "network": "testnet",
+      "request": {
+        "type": "frontendOpenOrders",
+        "user": "0x0000000000000000000000000000000000000000",
+        "dex": ""
+      },
+      "shape": "array",
+      "file": "testnet/raw/frontendOpenOrders.json"
+    },
+    {
+      "name": "testnet_fundingHistory",
+      "network": "testnet",
+      "request": {
+        "type": "fundingHistory",
+        "coin": "BTC",
+        "startTime": {
+          "$timestamp_ms": "now_minus_1h"
+        },
+        "endTime": {
+          "$timestamp_ms": "now"
+        }
+      },
+      "shape": "array",
+      "file": "testnet/raw/fundingHistory.json"
+    },
+    {
+      "name": "testnet_gossipPriorityAuctionStatus",
+      "network": "testnet",
+      "request": {
+        "type": "gossipPriorityAuctionStatus"
+      },
+      "shape": "array",
+      "file": "testnet/raw/gossipPriorityAuctionStatus.json"
+    },
+    {
+      "name": "testnet_gossipRootIps",
+      "network": "testnet",
+      "request": {
+        "type": "gossipRootIps"
+      },
+      "shape": "array",
+      "file": "testnet/raw/gossipRootIps.json"
+    },
+    {
+      "name": "testnet_historicalOrders",
+      "network": "testnet",
+      "request": {
+        "type": "historicalOrders",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "array",
+      "file": "testnet/raw/historicalOrders.json"
+    },
+    {
+      "name": "testnet_isVip",
+      "network": "testnet",
+      "request": {
+        "type": "isVip",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "boolean_or_null",
+      "file": "testnet/raw/isVip.json"
+    },
+    {
+      "name": "testnet_l2Book",
+      "network": "testnet",
+      "request": {
+        "type": "l2Book",
+        "coin": "BTC",
+        "nSigFigs": 5,
+        "mantissa": 2
+      },
+      "shape": "object_or_null",
+      "file": "testnet/raw/l2Book.json"
+    },
+    {
+      "name": "testnet_leadingVaults",
+      "network": "testnet",
+      "request": {
+        "type": "leadingVaults",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "array",
+      "file": "testnet/raw/leadingVaults.json"
+    },
+    {
+      "name": "testnet_legalCheck",
+      "network": "testnet",
+      "request": {
+        "type": "legalCheck",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "object",
+      "file": "testnet/raw/legalCheck.json"
+    },
+    {
+      "name": "testnet_marginTable",
+      "network": "testnet",
+      "request": {
+        "type": "marginTable",
+        "id": 50,
+        "dex": ""
+      },
+      "shape": "object",
+      "file": "testnet/raw/marginTable.json"
+    },
+    {
+      "name": "testnet_maxBuilderFee",
+      "network": "testnet",
+      "request": {
+        "type": "maxBuilderFee",
+        "user": "0x0000000000000000000000000000000000000000",
+        "builder": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "number",
+      "file": "testnet/raw/maxBuilderFee.json"
+    },
+    {
+      "name": "testnet_maxMarketOrderNtls",
+      "network": "testnet",
+      "request": {
+        "type": "maxMarketOrderNtls"
+      },
+      "shape": "array",
+      "file": "testnet/raw/maxMarketOrderNtls.json"
+    },
+    {
+      "name": "testnet_openOrders",
+      "network": "testnet",
+      "request": {
+        "type": "openOrders",
+        "user": "0x0000000000000000000000000000000000000000",
+        "dex": ""
+      },
+      "shape": "array",
+      "file": "testnet/raw/openOrders.json"
+    },
+    {
+      "name": "testnet_orderStatus",
+      "network": "testnet",
+      "request": {
+        "type": "orderStatus",
+        "user": "0x0000000000000000000000000000000000000000",
+        "oid": 1
+      },
+      "shape": "object",
+      "file": "testnet/raw/orderStatus.json"
+    },
+    {
+      "name": "testnet_outcomeMeta",
+      "network": "testnet",
+      "request": {
+        "type": "outcomeMeta"
+      },
+      "shape": "object",
+      "file": "testnet/raw/outcomeMeta.json"
+    },
+    {
+      "name": "testnet_outcomeTemplates",
+      "network": "testnet",
+      "request": {
+        "type": "outcomeTemplates"
+      },
+      "shape": "array",
+      "file": "testnet/raw/outcomeTemplates.json"
+    },
+    {
+      "name": "testnet_perpAnnotation",
+      "network": "testnet",
+      "request": {
+        "type": "perpAnnotation",
+        "coin": "BTC"
+      },
+      "shape": "object_or_null",
+      "file": "testnet/raw/perpAnnotation.json"
+    },
+    {
+      "name": "testnet_perpCategories",
+      "network": "testnet",
+      "request": {
+        "type": "perpCategories"
+      },
+      "shape": "array",
+      "file": "testnet/raw/perpCategories.json"
+    },
+    {
+      "name": "testnet_perpConciseAnnotations",
+      "network": "testnet",
+      "request": {
+        "type": "perpConciseAnnotations"
+      },
+      "shape": "array",
+      "file": "testnet/raw/perpConciseAnnotations.json"
+    },
+    {
+      "name": "testnet_perpDexLimits",
+      "network": "testnet",
+      "request": {
+        "type": "perpDexLimits",
+        "dex": "test"
+      },
+      "shape": "object_or_null",
+      "file": "testnet/raw/perpDexLimits.json"
+    },
+    {
+      "name": "testnet_perpDexStatus",
+      "network": "testnet",
+      "request": {
+        "type": "perpDexStatus",
+        "dex": "test"
+      },
+      "shape": "object",
+      "file": "testnet/raw/perpDexStatus.json"
+    },
+    {
+      "name": "testnet_perpsAtOpenInterestCap",
+      "network": "testnet",
+      "request": {
+        "type": "perpsAtOpenInterestCap",
+        "dex": ""
+      },
+      "shape": "array",
+      "file": "testnet/raw/perpsAtOpenInterestCap.json"
+    },
+    {
+      "name": "testnet_portfolio",
+      "network": "testnet",
+      "request": {
+        "type": "portfolio",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "array",
+      "file": "testnet/raw/portfolio.json"
+    },
+    {
+      "name": "testnet_preTransferCheck",
+      "network": "testnet",
+      "request": {
+        "type": "preTransferCheck",
+        "user": "0x0000000000000000000000000000000000000000",
+        "source": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "object",
+      "file": "testnet/raw/preTransferCheck.json"
+    },
+    {
+      "name": "testnet_predictedFundings",
+      "network": "testnet",
+      "request": {
+        "type": "predictedFundings"
+      },
+      "shape": "array",
+      "file": "testnet/raw/predictedFundings.json"
+    },
+    {
+      "name": "testnet_recentTrades",
+      "network": "testnet",
+      "request": {
+        "type": "recentTrades",
+        "coin": "BTC"
+      },
+      "shape": "array",
+      "file": "testnet/raw/recentTrades.json"
+    },
+    {
+      "name": "testnet_referral",
+      "network": "testnet",
+      "request": {
+        "type": "referral",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "object",
+      "file": "testnet/raw/referral.json"
+    },
+    {
+      "name": "testnet_subAccounts",
+      "network": "testnet",
+      "request": {
+        "type": "subAccounts",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "array_or_null",
+      "file": "testnet/raw/subAccounts.json"
+    },
+    {
+      "name": "testnet_subAccounts2",
+      "network": "testnet",
+      "request": {
+        "type": "subAccounts2",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "array_or_null",
+      "file": "testnet/raw/subAccounts2.json"
+    },
+    {
+      "name": "testnet_twapHistory",
+      "network": "testnet",
+      "request": {
+        "type": "twapHistory",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "array",
+      "file": "testnet/raw/twapHistory.json"
+    },
+    {
+      "name": "testnet_usdcRouting",
+      "network": "testnet",
+      "request": {
+        "type": "usdcRouting"
+      },
+      "shape": "object",
+      "file": "testnet/raw/usdcRouting.json"
+    },
+    {
+      "name": "testnet_userAbstraction",
+      "network": "testnet",
+      "request": {
+        "type": "userAbstraction",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "string",
+      "file": "testnet/raw/userAbstraction.json"
+    },
+    {
+      "name": "testnet_userBorrowLendInterest",
+      "network": "testnet",
+      "request": {
+        "type": "userBorrowLendInterest",
+        "user": "0x0000000000000000000000000000000000000000",
+        "startTime": {
+          "$timestamp_ms": "now_minus_1h"
+        },
+        "endTime": {
+          "$timestamp_ms": "now"
+        }
+      },
+      "shape": "array",
+      "file": "testnet/raw/userBorrowLendInterest.json"
+    },
+    {
+      "name": "testnet_userDexAbstraction",
+      "network": "testnet",
+      "request": {
+        "type": "userDexAbstraction",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "boolean_or_null",
+      "file": "testnet/raw/userDexAbstraction.json",
+      "alternatives": [
+        {
+          "status": 422,
+          "shape": "text",
+          "expected_text": "Failed to deserialize the JSON body into the target type",
+          "file": "testnet/raw/userDexAbstraction.txt"
+        }
+      ]
+    },
+    {
+      "name": "testnet_userFees",
+      "network": "testnet",
+      "request": {
+        "type": "userFees",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "object",
+      "file": "testnet/raw/userFees.json"
+    },
+    {
+      "name": "testnet_userFills",
+      "network": "testnet",
+      "request": {
+        "type": "userFills",
+        "user": "0x0000000000000000000000000000000000000000",
+        "aggregateByTime": false
+      },
+      "shape": "array",
+      "file": "testnet/raw/userFills.json"
+    },
+    {
+      "name": "testnet_userFillsByTime",
+      "network": "testnet",
+      "request": {
+        "type": "userFillsByTime",
+        "user": "0x0000000000000000000000000000000000000000",
+        "startTime": {
+          "$timestamp_ms": "now_minus_1h"
+        },
+        "endTime": {
+          "$timestamp_ms": "now"
+        },
+        "aggregateByTime": false
+      },
+      "shape": "array",
+      "file": "testnet/raw/userFillsByTime.json"
+    },
+    {
+      "name": "testnet_userFunding",
+      "network": "testnet",
+      "request": {
+        "type": "userFunding",
+        "user": "0x0000000000000000000000000000000000000000",
+        "startTime": {
+          "$timestamp_ms": "now_minus_1h"
+        },
+        "endTime": {
+          "$timestamp_ms": "now"
+        }
+      },
+      "shape": "array",
+      "file": "testnet/raw/userFunding.json"
+    },
+    {
+      "name": "testnet_userNonFundingLedgerUpdates",
+      "network": "testnet",
+      "request": {
+        "type": "userNonFundingLedgerUpdates",
+        "user": "0x0000000000000000000000000000000000000000",
+        "startTime": {
+          "$timestamp_ms": "now_minus_1h"
+        },
+        "endTime": {
+          "$timestamp_ms": "now"
+        }
+      },
+      "shape": "array",
+      "file": "testnet/raw/userNonFundingLedgerUpdates.json"
+    },
+    {
+      "name": "testnet_userRateLimit",
+      "network": "testnet",
+      "request": {
+        "type": "userRateLimit",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "object",
+      "file": "testnet/raw/userRateLimit.json"
+    },
+    {
+      "name": "testnet_userRole",
+      "network": "testnet",
+      "request": {
+        "type": "userRole",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "object",
+      "file": "testnet/raw/userRole.json"
+    },
+    {
+      "name": "testnet_userStarState",
+      "network": "testnet",
+      "request": {
+        "type": "userStarState",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "object",
+      "file": "testnet/raw/userStarState.json"
+    },
+    {
+      "name": "testnet_userToMultiSigSigners",
+      "network": "testnet",
+      "request": {
+        "type": "userToMultiSigSigners",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "object_or_null",
+      "file": "testnet/raw/userToMultiSigSigners.json"
+    },
+    {
+      "name": "testnet_userTwapSliceFills",
+      "network": "testnet",
+      "request": {
+        "type": "userTwapSliceFills",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "array",
+      "file": "testnet/raw/userTwapSliceFills.json"
+    },
+    {
+      "name": "testnet_userTwapSliceFillsByTime",
+      "network": "testnet",
+      "request": {
+        "type": "userTwapSliceFillsByTime",
+        "user": "0x0000000000000000000000000000000000000000",
+        "startTime": {
+          "$timestamp_ms": "now_minus_1h"
+        },
+        "endTime": {
+          "$timestamp_ms": "now"
+        }
+      },
+      "shape": "array",
+      "file": "testnet/raw/userTwapSliceFillsByTime.json"
+    },
+    {
+      "name": "testnet_userVaultEquities",
+      "network": "testnet",
+      "request": {
+        "type": "userVaultEquities",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "array",
+      "file": "testnet/raw/userVaultEquities.json"
+    },
+    {
+      "name": "testnet_validatorL1Votes",
+      "network": "testnet",
+      "request": {
+        "type": "validatorL1Votes"
+      },
+      "shape": "array",
+      "file": "testnet/raw/validatorL1Votes.json"
+    },
+    {
+      "name": "testnet_validatorSummaries",
+      "network": "testnet",
+      "request": {
+        "type": "validatorSummaries"
+      },
+      "shape": "array",
+      "file": "testnet/raw/validatorSummaries.json"
+    },
+    {
+      "name": "testnet_vaultDetails",
+      "network": "testnet",
+      "request": {
+        "type": "vaultDetails",
+        "vaultAddress": "0x1719884eb866cb12b2287399b15f7db5e7d775ea",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "object_or_null",
+      "file": "testnet/raw/vaultDetails.json"
+    },
+    {
+      "name": "testnet_vaultSummaries",
+      "network": "testnet",
+      "request": {
+        "type": "vaultSummaries"
+      },
+      "shape": "array",
+      "file": "testnet/raw/vaultSummaries.json"
+    },
+    {
+      "name": "testnet_webData2",
+      "network": "testnet",
+      "request": {
+        "type": "webData2",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "object",
+      "file": "testnet/raw/webData2.json"
+    },
+    {
+      "name": "testnet_allMids_gato",
+      "network": "testnet",
+      "request": {
+        "type": "allMids",
+        "dex": "gato"
+      },
+      "shape": "object",
+      "file": "testnet/raw/allMids_gato.json"
+    },
+    {
+      "name": "mainnet_allMids_xyz",
+      "network": "mainnet",
+      "request": {
+        "type": "allMids",
+        "dex": "xyz"
+      },
+      "shape": "object",
+      "file": "mainnet/raw/allMids_xyz.json"
+    },
+    {
+      "name": "testnet_meta_gato",
+      "network": "testnet",
+      "request": {
+        "type": "meta",
+        "dex": "gato"
+      },
+      "shape": "object",
+      "file": "testnet/raw/meta_gato.json"
+    },
+    {
+      "name": "mainnet_meta_xyz",
+      "network": "mainnet",
+      "request": {
+        "type": "meta",
+        "dex": "xyz"
+      },
+      "shape": "object",
+      "file": "mainnet/raw/meta_xyz.json"
+    },
+    {
+      "name": "testnet_clearinghouseState_gato",
+      "network": "testnet",
+      "request": {
+        "type": "clearinghouseState",
+        "user": "0x563C175E6f11582f65D6d9E360A618699DEe14a9",
+        "dex": "gato"
+      },
+      "shape": "object",
+      "file": "testnet/raw/clearinghouseState_gato.json"
+    },
+    {
+      "name": "testnet_openOrders_gato",
+      "network": "testnet",
+      "request": {
+        "type": "openOrders",
+        "user": "0x563C175E6f11582f65D6d9E360A618699DEe14a9",
+        "dex": "gato"
+      },
+      "shape": "array",
+      "file": "testnet/raw/openOrders_gato.json"
+    },
+    {
+      "name": "testnet_frontendOpenOrders_gato",
+      "network": "testnet",
+      "request": {
+        "type": "frontendOpenOrders",
+        "user": "0x563C175E6f11582f65D6d9E360A618699DEe14a9",
+        "dex": "gato"
+      },
+      "shape": "array",
+      "file": "testnet/raw/frontendOpenOrders_gato.json"
+    },
+    {
+      "name": "testnet_perpsAtOpenInterestCap_gato",
+      "network": "testnet",
+      "request": {
+        "type": "perpsAtOpenInterestCap",
+        "dex": "gato"
+      },
+      "shape": "array",
+      "file": "testnet/raw/perpsAtOpenInterestCap_gato.json"
+    },
+    {
+      "name": "testnet_l2Book_eth_precision",
+      "network": "testnet",
+      "request": {
+        "type": "l2Book",
+        "coin": "ETH",
+        "nSigFigs": 2
+      },
+      "shape": "object_or_null",
+      "file": "testnet/raw/l2Book_eth_precision.json"
+    },
+    {
+      "name": "testnet_l2Book_missing",
+      "network": "testnet",
+      "request": {
+        "type": "l2Book",
+        "coin": "NONE/EXISTENT"
+      },
+      "shape": "object_or_null",
+      "file": "testnet/raw/l2Book_missing.json",
+      "alternatives": [
+        {
+          "status": 500,
+          "shape": "null",
+          "file": "testnet/raw/l2Book_missing_error.json"
+        }
+      ]
+    },
+    {
+      "name": "testnet_orderStatus_cloid",
+      "network": "testnet",
+      "request": {
+        "type": "orderStatus",
+        "user": "0x563C175E6f11582f65D6d9E360A618699DEe14a9",
+        "oid": "0x00000000000000000000000000000000"
+      },
+      "shape": "object",
+      "file": "testnet/raw/orderStatus_cloid.json"
+    },
+    {
+      "name": "testnet_candleSnapshot_1h",
+      "network": "testnet",
+      "request": {
+        "type": "candleSnapshot",
+        "req": {
+          "coin": "BTC",
+          "interval": "1h",
+          "startTime": {
+            "$timestamp_ms": "now_minus_1h"
+          },
+          "endTime": {
+            "$timestamp_ms": "now"
+          }
+        }
+      },
+      "shape": "array",
+      "file": "testnet/raw/candleSnapshot_1h.json"
+    },
+    {
+      "name": "testnet_userFills_aggregate",
+      "network": "testnet",
+      "request": {
+        "type": "userFills",
+        "user": "0x563C175E6f11582f65D6d9E360A618699DEe14a9",
+        "aggregateByTime": true
+      },
+      "shape": "array",
+      "file": "testnet/raw/userFills_aggregate.json"
+    },
+    {
+      "name": "testnet_userFillsByTime_reverse",
+      "network": "testnet",
+      "request": {
+        "type": "userFillsByTime",
+        "user": "0x563C175E6f11582f65D6d9E360A618699DEe14a9",
+        "startTime": {
+          "$timestamp_ms": "now_minus_1h"
+        },
+        "endTime": {
+          "$timestamp_ms": "now"
+        },
+        "aggregateByTime": true,
+        "reversed": true
+      },
+      "shape": "array",
+      "file": "testnet/raw/userFillsByTime_reverse.json"
+    },
+    {
+      "name": "testnet_userFunding_window",
+      "network": "testnet",
+      "request": {
+        "type": "userFunding",
+        "user": "0x563C175E6f11582f65D6d9E360A618699DEe14a9",
+        "startTime": {
+          "$timestamp_ms": "now_minus_1h"
+        },
+        "endTime": {
+          "$timestamp_ms": "now"
+        }
+      },
+      "shape": "array",
+      "file": "testnet/raw/userFunding_window.json"
+    },
+    {
+      "name": "mainnet_userStarState",
+      "network": "mainnet",
+      "request": {
+        "type": "userStarState",
+        "user": "0x0000000000000000000000000000000000000000"
+      },
+      "shape": "object",
+      "file": "mainnet/raw/userStarState.json"
+    }
+  ]
+}

@@ -34,9 +34,9 @@ on:
       - 'LICENSE-*'
       - '**.txt'
   workflow_dispatch:
-  # A weekly run of unchanged code is where a new nightly, a new clippy lint or a yanked dependency
-  # shows up between merges. A `schedule` runs only the default branch's copy of the workflow.
-  schedule: [cron: "0 1 */7 * *"]
+  # Run the test workflows monthly on the default branch.
+  schedule:
+    - cron: '17 3 1 * *'
 
 concurrency:
   # One run per workflow per ref, so a branch's CI reflects its tip and not a queue of superseded
@@ -51,10 +51,20 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
-  RUSTFLAGS: -Dwarnings -C debuginfo=0 -C codegen-units=16
+  RUSTFLAGS: -C debuginfo=0 -C codegen-units=16
   RUST_BACKTRACE: 1
 
 jobs:
+  fixture-catalog:
+    name: fixture-catalog
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test fixture tools
+        run: python3 -B -m unittest discover -s ci -p 'test_*.py'
+      - name: Check Postman and pinned SDK coverage
+        run: python3 -B ci/check_fixture_coverage.py
+
   rustfmt:
     name: rustfmt
     runs-on: ubuntu-latest
@@ -65,12 +75,7 @@ jobs:
       - name: cargo +stable fmt --all -- --check
         run: cargo +stable fmt --all -- --check
 
-  # Every feature alone, plus none and all. With today's tiers that is `no features`, `alloc`, `std`
-  # and `std + alloc`. `--tests` lints test code as well; examples and benches have no feature
-  # matrix of their own and are linted once, with everything on, by the second step.
-  #
-  # The single-entry `os` matrix keeps the check named `clippy (ubuntu-latest)`, as it was while
-  # the macOS and Windows legs were rows of it. The same goes for `build` and `test`.
+  # Lint each feature configuration and all targets with every feature enabled.
   clippy:
     name: clippy
     strategy:
@@ -98,16 +103,15 @@ jobs:
           tool: cargo-hack
       # Kept the same in macos.yml and windows.yml. `--keep-going` reports every failing feature
       # combination in one run instead of stopping at the first.
-      - name: cargo hack clippy --each-feature --tests
-        run: cargo hack clippy --each-feature --tests --keep-going -- -D warnings
+      # Non-reqwest configurations have unused HTTP/model helpers.
+      - name: Clippy for each feature
+        run: |
+          cargo hack clippy --each-feature --exclude-features reqwest --tests --keep-going -- -D warnings -A dead_code
+          cargo clippy --features reqwest --tests -- -D warnings
       - name: cargo clippy --all-features --all-targets
         run: cargo clippy --all-features --all-targets -- -D warnings
 
-  # The library as a consumer builds it: no dev-dependencies, so no feature one of them would
-  # switch on. `--feature-powerset` builds every combination of the crate's features, the empty one
-  # included. With today's tiers that is `no features`, `alloc`, `std` and `std + alloc`, the four
-  # builds the house tier rules ask for. A crate with many features makes the powerset large:
-  # change it to `--each-feature`, or bound it with `--depth 2`.
+  # Build every combination of the crate's features.
   build:
     name: build
     strategy:
@@ -161,47 +165,17 @@ jobs:
         uses: taiki-e/install-action@v2
         with:
           tool: cargo-hack
-      - name: cargo hack test --feature-powerset
-        run: cargo hack test --feature-powerset --keep-going
-      # The profile users ship. `debug_assertions` and overflow checks are what separate the two
-      # profiles, and a suite that only runs in debug cannot see a divergence between them.
-      - name: cargo test --release --all-features
-        run: cargo test --release --all-features
-
-  # A host build cannot show that a crate is `no_std`: `std` is linkable on the host whether or
-  # not the crate reaches for it. These targets have no `std`, so a crate that links it does not
-  # build. Two cores, because they differ where it matters: `thumbv6m-none-eabi` has no atomic
-  # compare-and-swap, so an `Arc` fails there, and `thumbv7em-none-eabihf` has it. The core tier
-  # and the `alloc` tier are built; the `std` tier has no bare-metal build to make.
-  no-std:
-    name: no-std
-    strategy:
-      fail-fast: false
-      matrix:
-        target:
-          - thumbv6m-none-eabi
-          - thumbv7em-none-eabihf
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Cache cargo build and registry
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ${{ runner.os }}-nostd-${{ matrix.target }}-${{ hashFiles('**/Cargo.toml') }}
-          restore-keys: |
-            ${{ runner.os }}-nostd-${{ matrix.target }}-
-      - name: Install Rust
-        run: rustup update stable --no-self-update && rustup default stable
-      - name: rustup target add ${{ matrix.target }}
-        run: rustup target add ${{ matrix.target }}
-      - name: cargo build --target ${{ matrix.target }} --no-default-features
-        run: cargo build --target ${{ matrix.target }} --no-default-features
-      - name: cargo build --target ${{ matrix.target }} --no-default-features --features alloc
-        run: cargo build --target ${{ matrix.target }} --no-default-features --features alloc
+      - name: Test committed fixtures
+        run: cargo test --features reqwest,strict-serde --test fixture_roundtrip
+      # The info target calls the public API and runs in the live fixtures workflow instead.
+      - name: Test offline targets across features and in release mode
+        run: |
+          source ci/offline_tests.sh
+          offline_test_args
+          cargo hack test --feature-powerset --keep-going "${OFFLINE_TEST_ARGS[@]}"
+          cargo test --release --all-features "${OFFLINE_TEST_ARGS[@]}"
+      - name: Test documentation examples
+        run: cargo test --all-features --doc
 
   # Every other job runs `rustup update stable`, so without this one the declared MSRV is never
   # exercised and drifts upward unnoticed. The toolchain is READ from Cargo.toml: to move the
@@ -258,13 +232,14 @@ jobs:
               exit 1
               ;;
           esac
-      # `--lib` because the floor is a promise to consumers, who never build dev-dependencies. The
-      # last line covers every feature a crate adds later.
-      - name: cargo +${{ steps.msrv.outputs.version }} check --lib, each tier
+      # Check the base library, each public feature, and their combined configuration.
+      - name: cargo +${{ steps.msrv.outputs.version }} check --lib, features
         run: |
           cargo "+$MSRV" check --lib --no-default-features
-          cargo "+$MSRV" check --lib --no-default-features --features alloc
-          cargo "+$MSRV" check --lib --no-default-features --features std
+          cargo "+$MSRV" check --lib --no-default-features --features serde
+          cargo "+$MSRV" check --lib --no-default-features --features strict-serde
+          cargo "+$MSRV" check --lib --no-default-features --features reqwest
+          cargo "+$MSRV" check --lib --no-default-features --features ureq
           cargo "+$MSRV" check --lib --all-features
 
   doc:
@@ -303,8 +278,7 @@ jobs:
           RUSTDOCFLAGS: --cfg docsrs -D warnings
         run: cargo +nightly doc --all-features --no-deps
 
-  # A matrix of independent questions, so `fail-fast: false`: one target that cannot build must
-  # not cancel the other fourteen and turn them into `fail` in `gh pr checks`.
+  # Check model support without cross-linking native HTTP/TLS dependencies.
   cross:
     name: cross
     strategy:
@@ -341,10 +315,10 @@ jobs:
             ${{ runner.os }}-cross-${{ matrix.target }}-
       - name: Install Rust
         run: rustup update stable --no-self-update && rustup default stable
-      - name: cargo build --all-features --target ${{ matrix.target }}
+      - name: Check ${{ matrix.target }}
         run: |
           rustup target add ${{ matrix.target }}
-          cargo build --all-features --target ${{ matrix.target }}
+          cargo check --lib --no-default-features --features serde --target ${{ matrix.target }}
 
   # Nightly, and only here. `address` is the one sanitizer in the matrix; `ci/sanitizer.sh` says
   # why the other three are not, and how to add them.

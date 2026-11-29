@@ -1,0 +1,23 @@
+{
+  "name": "PURR",
+  "maxSupply": "1000000000.0",
+  "totalSupply": "198729459.8801600039",
+  "circulatingSupply": "198726561.8392100036",
+  "szDecimals": 0,
+  "weiDecimals": 5,
+  "midPx": "4.55685",
+  "markPx": "4.5342",
+  "prevDayPx": "4.5342",
+  "genesis": null,
+  "deployer": null,
+  "deployGas": "0.0",
+  "deployTime": null,
+  "seededUsdc": "0.0",
+  "nonCirculatingUserBalances": [
+    [
+      "0x0000000000000000000000000000000000000000",
+      "2898.04095"
+    ]
+  ],
+  "futureEmissions": "0.0"
+}

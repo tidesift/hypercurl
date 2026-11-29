@@ -84,6 +84,8 @@ pub struct TokenDetails {
   #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
   deployer: Option<Address>,
   #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+  deploy_gas: Option<SmolStr>,
+  #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
   deploy_time: Option<DateTime>,
   seeded_usdc: SmolStr,
   #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
@@ -198,6 +200,18 @@ impl TokenDetails {
   #[inline(always)]
   pub const fn deployer(&self) -> Option<&Address> {
     self.deployer.as_ref()
+  }
+
+  /// Returns the deployment gas cost, if available.
+  #[inline(always)]
+  pub const fn deploy_gas(&self) -> Option<&SmolStr> {
+    self.deploy_gas.as_ref()
+  }
+
+  /// Returns a reference to the deployment gas cost as a string slice.
+  #[inline(always)]
+  pub fn deploy_gas_ref(&self) -> Option<&str> {
+    self.deploy_gas.as_deref()
   }
 
   /// Returns the deployed time of the token.

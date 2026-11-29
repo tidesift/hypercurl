@@ -136,7 +136,6 @@ numeric_value!(
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
-
 pub struct TokenMeta {
   name: SmolStr,
   sz_decimals: SizeDecimals,

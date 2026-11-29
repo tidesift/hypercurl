@@ -302,7 +302,6 @@ impl MarketBalance {
 #[try_unwrap(ref, ref_mut)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(untagged))]
-
 pub enum AssetOrMarketBalance {
   /// Asset token balance.
   Asset(AssetBalance),
