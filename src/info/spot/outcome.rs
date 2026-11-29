@@ -67,7 +67,7 @@ impl SideSpecification {
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
-pub struct OutcomeSpecification {
+pub struct Outcome {
   outcome: OutcomeId,
   name: SmolStr,
   description: SmolStr,
@@ -91,7 +91,7 @@ pub struct OutcomeSpecification {
   deployer_fee_scale: Option<SmolStr>,
 }
 
-impl OutcomeSpecification {
+impl Outcome {
   /// Returns the outcome ID.
   #[inline(always)]
   pub const fn outcome(&self) -> OutcomeId {
@@ -196,21 +196,21 @@ pub enum QuestionIdentifier {
   Settled(SettledQuestionIdentifier),
 }
 
-/// Represents a question in the Hyperliquid Core API, including its identifier, name, and description.
+/// Summary of a parent question associated with a settled outcome.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
-pub struct Question {
+pub struct ParentQuestionSummary {
   question: QuestionIdentifier,
   name: SmolStr,
   description: SmolStr,
 }
 
-impl Question {
+impl ParentQuestionSummary {
   /// Returns the question identifier.
   #[inline(always)]
-  pub const fn question(&self) -> &QuestionIdentifier {
+  pub const fn identifier(&self) -> &QuestionIdentifier {
     &self.question
   }
 
@@ -233,20 +233,20 @@ impl Question {
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct SettledOutcome {
-  spec: OutcomeSpecification,
+  spec: Outcome,
   settle_fraction: SmolStr,
   details: SmolStr,
   #[cfg_attr(
     feature = "serde",
     serde(skip_serializing_if = "Option::is_none", default)
   )]
-  question: Option<Question>,
+  question: Option<ParentQuestionSummary>,
 }
 
 impl SettledOutcome {
   /// Returns the outcome specification.
   #[inline(always)]
-  pub const fn spec(&self) -> &OutcomeSpecification {
+  pub const fn spec(&self) -> &Outcome {
     &self.spec
   }
 
@@ -264,21 +264,21 @@ impl SettledOutcome {
 
   /// Returns the associated question, if any.
   #[inline(always)]
-  pub const fn question(&self) -> Option<&Question> {
+  pub const fn parent_question(&self) -> Option<&ParentQuestionSummary> {
     self.question.as_ref()
   }
 }
 
-/// Represents a standalone outcome in the Hyperliquid Core API.
+/// Details for a standalone outcome template role.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
-pub struct StandaloneOutcome {
+pub struct StandaloneOutcomeRole {
   side_names: [SmolStr; 2],
 }
 
-impl StandaloneOutcome {
+impl StandaloneOutcomeRole {
   /// Returns the side names of the standalone outcome.
   #[inline(always)]
   pub const fn side_names(&self) -> &[SmolStr] {
@@ -294,17 +294,17 @@ impl StandaloneOutcome {
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub enum TemplateRole {
   /// Deploys a standalone outcome with fixed side names.
-  StandaloneOutcome(StandaloneOutcome),
+  StandaloneOutcome(StandaloneOutcomeRole),
   /// Deploys a question that can contain outcomes.
   Question,
   /// Deploys an outcome under a parent question template.
-  QuestionOutcome(QuestionOutcome),
+  QuestionOutcome(QuestionOutcomeRole),
 }
 
 impl TemplateRole {
   /// Returns the standalone outcome details, if this role deploys one.
   #[inline(always)]
-  pub const fn standalone_outcome(&self) -> Option<&StandaloneOutcome> {
+  pub const fn standalone_outcome(&self) -> Option<&StandaloneOutcomeRole> {
     match self {
       Self::StandaloneOutcome(outcome) => Some(outcome),
       _ => None,
@@ -313,7 +313,7 @@ impl TemplateRole {
 
   /// Returns the question outcome details, if this role deploys one.
   #[inline(always)]
-  pub const fn question_outcome(&self) -> Option<&QuestionOutcome> {
+  pub const fn question_outcome(&self) -> Option<&QuestionOutcomeRole> {
     match self {
       Self::QuestionOutcome(outcome) => Some(outcome),
       _ => None,
@@ -321,25 +321,25 @@ impl TemplateRole {
   }
 }
 
-/// Identifies the parent question template for a question outcome.
+/// Details for a question outcome template role, including its parent template ID.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
-pub struct QuestionOutcome {
+pub struct QuestionOutcomeRole {
   parent: SmolStr,
 }
 
-impl QuestionOutcome {
+impl QuestionOutcomeRole {
   /// Returns the parent question template ID.
   #[inline(always)]
-  pub const fn parent(&self) -> &SmolStr {
+  pub const fn parent_template_id(&self) -> &SmolStr {
     &self.parent
   }
 
   /// Returns the parent question template ID as a string slice.
   #[inline(always)]
-  pub fn parent_ref(&self) -> &str {
+  pub fn parent_template_id_ref(&self) -> &str {
     &self.parent
   }
 }
@@ -411,7 +411,7 @@ impl Keyword {
 }
 
 /// Represents an outcome template in the Hyperliquid Core API.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
@@ -480,9 +480,251 @@ impl OutcomeTemplate {
   }
 }
 
+/// Prediction market question in the Hyperliquid Core API.
+#[derive(Debug, Clone)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
+#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+pub struct OutcomeQuestion {
+  question: QuestionId,
+  name: SmolStr,
+  description: SmolStr,
+  fallback_outcome: OutcomeId,
+  #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
+  named_outcomes: Arc<[OutcomeId]>,
+  #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
+  settled_named_outcomes: Arc<[OutcomeId]>,
+}
+
+impl OutcomeQuestion {
+  /// Returns the question ID of the prediction market question.
+  #[inline(always)]
+  pub const fn question_id(&self) -> &QuestionId {
+    &self.question
+  }
+
+  /// Returns the name of the prediction market question.
+  #[inline(always)]
+  pub const fn name(&self) -> &SmolStr {
+    &self.name
+  }
+
+  /// Returns the name of the prediction market question as a string slice.
+  #[inline(always)]
+  pub fn name_ref(&self) -> &str {
+    &self.name
+  }
+
+  /// Returns the description of the prediction market question.
+  #[inline(always)]
+  pub const fn description(&self) -> &SmolStr {
+    &self.description
+  }
+
+  /// Returns the description of the prediction market question as a string slice.
+  #[inline(always)]
+  pub fn description_ref(&self) -> &str {
+    &self.description
+  }
+
+  /// Returns the fallback outcome of the prediction market question.
+  #[inline(always)]
+  pub const fn fallback_outcome(&self) -> &OutcomeId {
+    &self.fallback_outcome
+  }
+
+  /// Returns the named outcomes of the prediction market question.
+  #[inline(always)]
+  pub const fn named_outcomes(&self) -> &Arc<[OutcomeId]> {
+    &self.named_outcomes
+  }
+
+  /// Returns the named outcomes of the prediction market question as a slice.
+  #[inline(always)]
+  pub fn named_outcomes_ref(&self) -> &[OutcomeId] {
+    &self.named_outcomes
+  }
+
+  /// Returns the settled named outcomes of the prediction market question.
+  #[inline(always)]
+  pub const fn settled_named_outcomes(&self) -> &Arc<[OutcomeId]> {
+    &self.settled_named_outcomes
+  }
+
+  /// Returns the settled named outcomes of the prediction market question as a slice.
+  #[inline(always)]
+  pub fn settled_named_outcomes_ref(&self) -> &[OutcomeId] {
+    &self.settled_named_outcomes
+  }
+}
+
+/// A delegated outcome-deployer operation and its authorized addresses.
+#[derive(Debug, Clone)]
+pub struct OutcomeSubDeployerGrant {
+  operation: SmolStr,
+  executors: Arc<[Address]>,
+}
+
+impl OutcomeSubDeployerGrant {
+  /// Returns the delegated operation name.
+  #[inline(always)]
+  pub const fn operation(&self) -> &SmolStr {
+    &self.operation
+  }
+
+  /// Returns the delegated operation name as a string slice.
+  #[inline(always)]
+  pub fn operation_ref(&self) -> &str {
+    &self.operation
+  }
+
+  /// Returns the authorized executor addresses.
+  #[inline(always)]
+  pub const fn executors(&self) -> &Arc<[Address]> {
+    &self.executors
+  }
+
+  /// Returns the authorized executor addresses as a slice.
+  #[inline(always)]
+  pub fn executors_ref(&self) -> &[Address] {
+    &self.executors
+  }
+}
+
+/// An outcome deployer and the operations it has delegated.
+#[derive(Debug, Clone)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
+#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+pub struct OutcomeDeployer {
+  deployer: Address,
+  venue: SmolStr,
+  #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
+  sub_deployers: Arc<[OutcomeSubDeployerGrant]>,
+}
+
+impl OutcomeDeployer {
+  /// Returns the deployer address.
+  #[inline(always)]
+  pub const fn deployer(&self) -> &Address {
+    &self.deployer
+  }
+
+  /// Returns the deployer's venue.
+  #[inline(always)]
+  pub const fn venue(&self) -> &SmolStr {
+    &self.venue
+  }
+
+  /// Returns the deployer's venue as a string slice.
+  #[inline(always)]
+  pub fn venue_ref(&self) -> &str {
+    &self.venue
+  }
+
+  /// Returns the delegated operations.
+  #[inline(always)]
+  pub const fn sub_deployers(&self) -> &Arc<[OutcomeSubDeployerGrant]> {
+    &self.sub_deployers
+  }
+
+  /// Returns the delegated operations as a slice.
+  #[inline(always)]
+  pub fn sub_deployers_ref(&self) -> &[OutcomeSubDeployerGrant] {
+    &self.sub_deployers
+  }
+}
+
+/// Prediction market outcomes.
+#[derive(Debug, Clone)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
+#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+pub struct OutcomeMeta {
+  #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
+  outcomes: Arc<[Outcome]>,
+  #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
+  questions: Arc<[OutcomeQuestion]>,
+  #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
+  deployers: Arc<[OutcomeDeployer]>,
+  fee_scale: SmolStr,
+}
+
+impl OutcomeMeta {
+  /// Returns the outcomes of the prediction market.
+  #[inline(always)]
+  pub const fn outcomes(&self) -> &Arc<[Outcome]> {
+    &self.outcomes
+  }
+
+  /// Returns the outcomes of the prediction market as a slice.
+  #[inline(always)]
+  pub fn outcomes_ref(&self) -> &[Outcome] {
+    &self.outcomes
+  }
+
+  /// Returns the questions of the prediction market.
+  #[inline(always)]
+  pub const fn questions(&self) -> &Arc<[OutcomeQuestion]> {
+    &self.questions
+  }
+
+  /// Returns the questions of the prediction market as a slice.
+  #[inline(always)]
+  pub fn questions_ref(&self) -> &[OutcomeQuestion] {
+    &self.questions
+  }
+
+  /// Returns the outcome deployers.
+  #[inline(always)]
+  pub const fn deployers(&self) -> &Arc<[OutcomeDeployer]> {
+    &self.deployers
+  }
+
+  /// Returns the outcome deployers as a slice.
+  #[inline(always)]
+  pub fn deployers_ref(&self) -> &[OutcomeDeployer] {
+    &self.deployers
+  }
+
+  /// Returns the root outcome fee scale.
+  #[inline(always)]
+  pub const fn fee_scale(&self) -> &SmolStr {
+    &self.fee_scale
+  }
+
+  /// Returns the root outcome fee scale as a string slice.
+  #[inline(always)]
+  pub fn fee_scale_ref(&self) -> &str {
+    &self.fee_scale
+  }
+}
+
 #[cfg(feature = "serde")]
 const _: () = {
   use serde::{Deserializer, Serializer};
+
+  impl Serialize for OutcomeSubDeployerGrant {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+      S: Serializer,
+    {
+      (self.operation_ref(), self.executors_ref()).serialize(serializer)
+    }
+  }
+
+  impl<'de> Deserialize<'de> for OutcomeSubDeployerGrant {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+      D: Deserializer<'de>,
+    {
+      let (operation, executors) = <(SmolStr, Vec<Address>)>::deserialize(deserializer)?;
+      Ok(Self {
+        operation,
+        executors: executors.into(),
+      })
+    }
+  }
 
   impl Serialize for Keyword {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>

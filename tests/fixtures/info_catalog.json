@@ -320,15 +320,6 @@
       "file": "mainnet/raw/orderStatus.json"
     },
     {
-      "name": "mainnet_outcomeMeta",
-      "network": "mainnet",
-      "request": {
-        "type": "outcomeMeta"
-      },
-      "shape": "object",
-      "file": "mainnet/raw/outcomeMeta.json"
-    },
-    {
       "name": "mainnet_perpAnnotation",
       "network": "mainnet",
       "request": {
@@ -1010,15 +1001,6 @@
       },
       "shape": "object",
       "file": "testnet/raw/orderStatus.json"
-    },
-    {
-      "name": "testnet_outcomeMeta",
-      "network": "testnet",
-      "request": {
-        "type": "outcomeMeta"
-      },
-      "shape": "object",
-      "file": "testnet/raw/outcomeMeta.json"
     },
     {
       "name": "testnet_perpAnnotation",
