@@ -266,8 +266,10 @@ where
   }
 
   /// Sends a request to check if the current user is a VIP.
-  pub async fn is_vip(&self) -> Result<Response<bool>> {
-    self.call(IS_VIP_REQUEST_BODY).await
+  pub async fn is_vip(&self, user: Address) -> Result<Response<bool>> {
+    self
+      .call(format!("{{\"type\":\"isVip\",\"user\":\"{}\"}}", user))
+      .await
   }
 }
 
