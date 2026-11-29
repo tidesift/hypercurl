@@ -14,11 +14,8 @@ name: coverage
 # says so in a warning instead of failing: a new crate has no token yet, and a pull request from a
 # fork never has one.
 #
-# `-Dwarnings` is not set, unlike `ci.yml`: this lane runs on nightly, whose lint set moves under
-# an unchanged crate.
 
-# Triggers, `paths-ignore` and the concurrency group are `ci.yml`'s; its comments say why. There is
-# no `schedule`: coverage of unchanged code is unchanged.
+# Triggers, `paths-ignore` and the concurrency group match `ci.yml`.
 on:
   push:
     branches:
@@ -33,6 +30,8 @@ on:
       - 'LICENSE-*'
       - '**.txt'
   workflow_dispatch:
+  schedule:
+    - cron: '17 3 1 * *'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.sha || '' }}
@@ -76,10 +75,13 @@ jobs:
         uses: taiki-e/install-action@v2
         with:
           tool: cargo-llvm-cov
-      # No `--tests` next to `--doctests`: cargo-llvm-cov refuses the pair. `--doctests` alone runs
-      # the default set (unit tests and `tests/`) as well as the doctests.
-      - name: cargo llvm-cov --all-features --doctests
-        run: cargo llvm-cov --all-features --doctests --lcov --output-path lcov.info
+      - name: Measure offline tests and documentation examples
+        run: |
+          source ci/offline_tests.sh
+          offline_test_args
+          cargo llvm-cov clean --workspace
+          cargo llvm-cov --all-features "${OFFLINE_TEST_ARGS[@]}" --no-report
+          cargo llvm-cov --all-features --doc --no-clean --lcov --output-path lcov.info
       - name: A report was actually written
         run: |
           if [ ! -s lcov.info ]; then

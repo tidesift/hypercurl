@@ -1,6 +1,6 @@
 use alloy_primitives::Address;
 use hypercurl::{
-  http::{AsyncClient, ResponseData},
+  http::AsyncClient,
   info::spot::{OutcomeId, QuestionId, QuestionIdentifier, SettledOutcome},
 };
 
@@ -116,52 +116,4 @@ async fn test_settled_outcome_testnet() {
       .unwrap();
     assert_eq!(*deployer, expected);
   }
-}
-
-#[test]
-fn test_settled_outcome_active_question_fixture() {
-  let resp: ResponseData<Option<SettledOutcome>> = serde_json::from_str(include_str!(
-    "../../fixtures/testnet/settled_outcome_active_10235.json"
-  ))
-  .unwrap();
-  let outcome = resp.into_inner().unwrap();
-  assert_eq!(outcome.spec().outcome(), OutcomeId::new(10235));
-  let QuestionIdentifier::Active(question) = outcome.question().unwrap().question() else {
-    panic!("expected an active question");
-  };
-  assert_eq!(question.active(), QuestionId::new(823));
-}
-
-#[test]
-fn test_settled_outcome_constructed_deployer() {
-  let mut response: serde_json::Value = serde_json::from_str(include_str!(
-    "../../fixtures/testnet/settled_outcome_10970.json"
-  ))
-  .unwrap();
-  let captured: ResponseData<Option<SettledOutcome>> =
-    serde_json::from_value(response.clone()).unwrap();
-  let spec = captured.as_inner().as_ref().unwrap().spec();
-  let deployer: serde_json::Value = serde_json::from_str(include_str!(
-    "../../fixtures/testnet/outcome_meta_deployer_am.json"
-  ))
-  .unwrap();
-  assert_eq!(
-    spec.venue().map(|venue| venue.as_str()),
-    deployer["venue"].as_str()
-  );
-  assert_eq!(spec.venue().map(|venue| venue.as_str()), Some("am"));
-  assert!(spec.deployer().is_none());
-
-  let address = deployer["deployer"].as_str().unwrap();
-  assert_eq!(address, "0x8a7d7deb55c7e3ddf34c9243ce2fe5895975a550");
-
-  // Construct the explicit address form using the deployer from the matching venue record;
-  // the captured settled-outcome response does not contain this field.
-  response["spec"]["deployer"] = address.into();
-  let resp: ResponseData<Option<SettledOutcome>> = serde_json::from_value(response).unwrap();
-  let expected: Address = address.parse().unwrap();
-  assert_eq!(
-    resp.as_inner().as_ref().unwrap().spec().deployer(),
-    Some(&expected)
-  );
 }

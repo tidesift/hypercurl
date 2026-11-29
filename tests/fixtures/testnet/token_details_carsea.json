@@ -1,0 +1,45 @@
+{
+  "name": "CARSEA",
+  "maxSupply": "694200000.0",
+  "totalSupply": "694195051.3731900454",
+  "circulatingSupply": "694193972.1578500271",
+  "szDecimals": 0,
+  "weiDecimals": 5,
+  "midPx": "0.00002697",
+  "markPx": "0.00002701",
+  "prevDayPx": "0.00002701",
+  "genesis": {
+    "userBalances": [
+      [
+        "0xfe636473dcb6d86bbbb6165dd4b080c2f0decc31",
+        "69420000.0"
+      ],
+      [
+        "0xffffffffffffffffffffffffffffffffffffffff",
+        "277680000.0"
+      ]
+    ],
+    "existingTokenBalances": [
+      [
+        1,
+        "69420000.0"
+      ],
+      [
+        2,
+        "277680000.0"
+      ]
+    ],
+    "blacklistUsers": []
+  },
+  "deployer": "0xfe636473dcb6d86bbbb6165dd4b080c2f0decc31",
+  "deployGas": "1718.332065",
+  "deployTime": "2024-07-06T20:00:48.846",
+  "seededUsdc": "0.0",
+  "nonCirculatingUserBalances": [
+    [
+      "0x0000000000000000000000000000000000000000",
+      "1079.21534"
+    ]
+  ],
+  "futureEmissions": "0.0"
+}

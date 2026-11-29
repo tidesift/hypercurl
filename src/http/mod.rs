@@ -238,6 +238,7 @@ serde_response_data!(@forward
   spot::Meta,
   spot::OutcomeDeployerLimits,
   spot::SettledOutcome,
+  spot::TokenDetails,
   derivatives::MetaAndAssetContexts,
   derivatives::Meta,
 );

@@ -5,7 +5,7 @@ name: Miri (Stacked Borrows)
 # Stacked Borrows, as `miri-tb.yml` is Tree Borrows, and for the same reasons: Miri sets its own
 # wall clock, so it is not part of the merge gate, and each model is its own workflow because the
 # two report different findings and are paused, and read, on their own. Read `miri-tb.yml` for why
-# no apple target is in the matrix, and why there is no `schedule` and no `-Dwarnings`.
+# no apple target is in the matrix and why these checks focus on undefined behavior.
 #
 # Pause it (Actions > Miri (Stacked Borrows) > ... > Disable workflow) while you work, and turn it
 # back on before a release: `release.yml` requires both Miri workflows to be green on the commit
@@ -26,6 +26,8 @@ on:
       - 'LICENSE-*'
       - '**.txt'
   workflow_dispatch:
+  schedule:
+    - cron: '17 3 1 * *'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.sha || '' }}
