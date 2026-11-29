@@ -27,7 +27,7 @@ ENDPOINTS = {
     "mainnet": "https://api.hyperliquid.xyz/info",
     "testnet": "https://api.hyperliquid-testnet.xyz/info",
 }
-TYPED_SHAPES = {"object", "meta_contexts", "perp_dexs", "null"}
+TYPED_SHAPES = {"object", "array", "meta_contexts", "perp_dexs", "null"}
 RAW_SHAPES = {
     "object", "array", "string", "number", "boolean", "null", "text",
     "object_or_null", "array_or_null", "string_or_null", "number_or_null", "boolean_or_null",
@@ -100,6 +100,8 @@ def validate_shape(value, shape, *, typed=False):
     if typed:
         if shape == "object":
             return isinstance(value, dict) and bool(value)
+        if shape == "array":
+            return isinstance(value, list)
         if shape == "meta_contexts":
             return (isinstance(value, list) and len(value) == 2
                     and isinstance(value[0], dict) and bool(value[0])
