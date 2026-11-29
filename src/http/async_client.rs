@@ -133,14 +133,12 @@ where
 {
   /// Sends a meta request to retrieve the spot metadata.
   pub async fn meta(&self) -> Result<Response<derivatives::Meta>> {
-    self.call::<derivatives::Meta>(META_REQUEST_BODY).await
+    self.call(META_REQUEST_BODY).await
   }
 
   /// Sends a request to retrieve the meta and asset contexts.
   pub async fn meta_and_asset_ctxs(&self) -> Result<Response<derivatives::MetaAndAssetContexts>> {
-    self
-      .call::<derivatives::MetaAndAssetContexts>(META_AND_ASSET_CTXS_REQUEST_BODY)
-      .await
+    self.call(META_AND_ASSET_CTXS_REQUEST_BODY).await
   }
 
   /// Sends a request to retrieve the meta and asset contexts.
@@ -152,7 +150,7 @@ where
     D: AsRef<str>,
   {
     self
-      .call::<Option<derivatives::MetaAndAssetContexts>>(format!(
+      .call(format!(
         "{{\"type\":\"metaAndAssetCtxs\",\"dex\":\"{}\"}}",
         dex.as_ref()
       ))
@@ -161,21 +159,17 @@ where
 
   /// Sends a request to retrieve the perpetual DEXs.
   pub async fn perp_dexs(&self) -> Result<Response<Vec<derivatives::Dex>>> {
-    self
-      .call::<Vec<derivatives::Dex>>(PERP_DEXS_REQUEST_BODY)
-      .await
+    self.call(PERP_DEXS_REQUEST_BODY).await
   }
 
   /// Sends a request to retrieve the spot metadata.
   pub async fn spot_meta(&self) -> Result<Response<spot::Meta>> {
-    self.call::<spot::Meta>(SPOT_META_REQUEST_BODY).await
+    self.call(SPOT_META_REQUEST_BODY).await
   }
 
   /// Sends a request to retrieve the spot metadata and asset contexts.
   pub async fn spot_meta_and_asset_ctxs(&self) -> Result<Response<spot::MetaAndAssetContexts>> {
-    self
-      .call::<spot::MetaAndAssetContexts>(SPOT_META_AND_ASSET_CTXS_REQUEST_BODY)
-      .await
+    self.call(SPOT_META_AND_ASSET_CTXS_REQUEST_BODY).await
   }
 
   /// Sends a request to retrieve the perps pair deploy auction status.
@@ -183,7 +177,7 @@ where
     &self,
   ) -> Result<Response<derivatives::PairDeployAuctionStatus>> {
     self
-      .call::<derivatives::PairDeployAuctionStatus>(PERPS_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY)
+      .call(PERPS_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY)
       .await
   }
 
@@ -192,14 +186,14 @@ where
     &self,
   ) -> Result<Response<spot::PairDeployAuctionStatus>> {
     self
-      .call::<spot::PairDeployAuctionStatus>(SPOT_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY)
+      .call(SPOT_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY)
       .await
   }
 
   /// Sends a request to retrieve the spot deploy state for a specific user.
   pub async fn spot_deploy_state(&self, user: Address) -> Result<Response<spot::DeployState>> {
     self
-      .call::<spot::DeployState>(format!(
+      .call(format!(
         "{{\"type\":\"spotDeployState\",\"user\":\"{}\"}}",
         user
       ))
@@ -212,7 +206,7 @@ where
     user: Address,
   ) -> Result<Response<spot::ClearinghouseState>> {
     self
-      .call::<spot::ClearinghouseState>(format!(
+      .call(format!(
         "{{\"type\":\"spotClearinghouseState\",\"user\":\"{}\"}}",
         user
       ))
@@ -225,7 +219,7 @@ where
     outcome: spot::OutcomeId,
   ) -> Result<Response<Option<spot::SettledOutcome>>> {
     self
-      .call::<Option<spot::SettledOutcome>>(format!(
+      .call(format!(
         "{{\"type\":\"settledOutcome\",\"outcome\":{}}}",
         outcome.value()
       ))
@@ -241,7 +235,7 @@ where
     V: AsRef<str>,
   {
     self
-      .call::<Option<spot::OutcomeDeployerLimits>>(format!(
+      .call(format!(
         "{{\"type\":\"outcomeDeployerLimits\",\"venue\":\"{}\"}}",
         venue.as_ref()
       ))
@@ -254,7 +248,7 @@ where
     token_id: B128,
   ) -> Result<Response<Option<spot::TokenDetails>>> {
     self
-      .call::<Option<spot::TokenDetails>>(format!(
+      .call(format!(
         "{{\"type\":\"tokenDetails\",\"tokenId\":\"{}\"}}",
         token_id
       ))
@@ -263,15 +257,18 @@ where
 
   /// Sends a request to retrieve the outcome templates.
   pub async fn outcome_templates(&self) -> Result<Response<Vec<spot::OutcomeTemplate>>> {
-    self
-      .call::<Vec<spot::OutcomeTemplate>>(OUTCOME_TEMPLATES_REQUEST_BODY)
-      .await
+    self.call(OUTCOME_TEMPLATES_REQUEST_BODY).await
   }
 
   /// Sends a request to retrieve the outcome meta.
   pub async fn outcome_meta(&self) -> Result<Response<spot::OutcomeMeta>> {
+    self.call(OUTCOME_META_REQUEST_BODY).await
+  }
+
+  /// Sends a request to check if the current user is a VIP.
+  pub async fn is_vip(&self, user: Address) -> Result<Response<bool>> {
     self
-      .call::<spot::OutcomeMeta>(OUTCOME_META_REQUEST_BODY)
+      .call(format!("{{\"type\":\"isVip\",\"user\":\"{}\"}}", user))
       .await
   }
 }
