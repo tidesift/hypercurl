@@ -3,6 +3,8 @@ use core::marker::PhantomData;
 use alloy_primitives::Address;
 use reqwest::{Body, Client as HttpClient, IntoUrl};
 
+use crate::info::spot::TokenIndex;
+
 use super::*;
 
 type Result<T> = core::result::Result<T, reqwest::Error>;
@@ -238,6 +240,19 @@ where
       .call(format!(
         "{{\"type\":\"outcomeDeployerLimits\",\"venue\":\"{}\"}}",
         venue.as_ref()
+      ))
+      .await
+  }
+
+  /// Sends a request to retrieve the details of a specific token.
+  pub async fn token_details(
+    &self,
+    token: TokenIndex,
+  ) -> Result<Response<Option<spot::TokenDetails>>> {
+    self
+      .call(format!(
+        "{{\"type\":\"tokenDetails\",\"token\":{}}}",
+        token.value()
       ))
       .await
   }

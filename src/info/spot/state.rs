@@ -1,4 +1,7 @@
-use crate::info::spot::{PairDeployAuctionStatus, SpotPairIndex, TokenIndex, TokenMeta};
+use super::{
+  PairDeployAuctionStatus, SpotPairIndex, TokenBalance, TokenIndex, TokenMeta, UserBalance,
+};
+
 #[cfg(feature = "serde")]
 use crate::utils::{serde_arc_array, serde_optional_arc_array};
 use alloy_primitives::Address;
@@ -9,54 +12,6 @@ use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
 
 use triomphe::Arc;
-
-/// User genesis balances for the token.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
-#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
-pub struct UserGenesisBalance {
-  address: Address,
-  balance: SmolStr,
-}
-
-impl UserGenesisBalance {
-  /// Returns the address of the user.
-  #[inline(always)]
-  pub const fn address(&self) -> &Address {
-    &self.address
-  }
-
-  /// Returns the balance of the user.
-  #[inline(always)]
-  pub const fn balance(&self) -> &SmolStr {
-    &self.balance
-  }
-}
-
-/// User genesis balances for the token.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
-#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
-pub struct TokenGenesisBalance {
-  token: TokenIndex,
-  balance: SmolStr,
-}
-
-impl TokenGenesisBalance {
-  /// Returns the token identifier.
-  #[inline(always)]
-  pub const fn token(&self) -> TokenIndex {
-    self.token
-  }
-
-  /// Returns the balance of the token.
-  #[inline(always)]
-  pub const fn balance(&self) -> &SmolStr {
-    &self.balance
-  }
-}
 
 /// The state for a spot market.
 #[derive(Debug, Clone)]
@@ -82,9 +37,9 @@ pub struct State {
   hyperliquidity_genesis_balance: SmolStr,
   total_genesis_balance_wei: SmolStr,
   #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
-  user_genesis_balances: Arc<[UserGenesisBalance]>,
+  user_genesis_balances: Arc<[UserBalance]>,
   #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
-  existing_token_genesis_balances: Arc<[TokenGenesisBalance]>,
+  existing_token_genesis_balances: Arc<[TokenBalance]>,
   #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
   blacklist_users: Arc<[Address]>,
 }
@@ -146,25 +101,25 @@ impl State {
 
   /// Returns the user genesis balances.
   #[inline(always)]
-  pub const fn user_genesis_balances(&self) -> &Arc<[UserGenesisBalance]> {
+  pub const fn user_genesis_balances(&self) -> &Arc<[UserBalance]> {
     &self.user_genesis_balances
   }
 
   /// Returns a reference to the user genesis balances as a slice.
   #[inline(always)]
-  pub fn user_genesis_balances_ref(&self) -> &[UserGenesisBalance] {
+  pub fn user_genesis_balances_ref(&self) -> &[UserBalance] {
     &self.user_genesis_balances
   }
 
   /// Returns the existing token genesis balances.
   #[inline(always)]
-  pub const fn existing_token_genesis_balances(&self) -> &Arc<[TokenGenesisBalance]> {
+  pub const fn existing_token_genesis_balances(&self) -> &Arc<[TokenBalance]> {
     &self.existing_token_genesis_balances
   }
 
   /// Returns a reference to the existing token genesis balances as a slice.
   #[inline(always)]
-  pub fn existing_token_genesis_balances_ref(&self) -> &[TokenGenesisBalance] {
+  pub fn existing_token_genesis_balances_ref(&self) -> &[TokenBalance] {
     &self.existing_token_genesis_balances
   }
 
@@ -348,7 +303,7 @@ impl MarketBalance {
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(untagged))]
 
-pub enum TokenBalance {
+pub enum AssetOrMarketBalance {
   /// Asset token balance.
   Asset(AssetBalance),
   /// Market token balance.
@@ -440,7 +395,7 @@ pub struct ClearinghouseState {
   )]
   portfolio_margin_enabled: Option<bool>,
   #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
-  balances: Arc<[TokenBalance]>,
+  balances: Arc<[AssetOrMarketBalance]>,
   #[cfg_attr(feature = "serde", serde(default, with = "serde_optional_arc_array"))]
   evm_escrows: Option<Arc<[EvmEscrow]>>,
   #[cfg_attr(
@@ -465,13 +420,13 @@ impl ClearinghouseState {
 
   /// Returns the balances for the clearing house state.
   #[inline(always)]
-  pub const fn balances(&self) -> &Arc<[TokenBalance]> {
+  pub const fn balances(&self) -> &Arc<[AssetOrMarketBalance]> {
     &self.balances
   }
 
   /// Returns a reference to the balances for the clearing house state.
   #[inline(always)]
-  pub fn balances_ref(&self) -> &[TokenBalance] {
+  pub fn balances_ref(&self) -> &[AssetOrMarketBalance] {
     &self.balances
   }
 

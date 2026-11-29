@@ -194,7 +194,7 @@ fn spot_token_decimal_getters_keep_flattened_and_nested_shapes() {
   let raw = json!({"token": 1, "spec": {"name": "TEST", "szDecimals": 3, "weiDecimals": 8},
     "deployerTradingFeeShare": "0", "spots": [], "hyperliquidityGenesisBalance": "0",
     "totalGenesisBalanceWei": "0", "userGenesisBalances": [],
-    "existingTokenGenesisBalances": [], "blacklistUsers": []});
+    "existingTokenBalances": [], "blacklistUsers": []});
   let state: spot::State = serde_json::from_value(raw.clone()).unwrap();
   assert_eq!(state.spec().sz_decimals(), SizeDecimals::new(3));
   assert_eq!(state.spec().wei_decimals(), WeiDecimals::new(8));
