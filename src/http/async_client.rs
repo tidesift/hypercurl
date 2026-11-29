@@ -271,6 +271,19 @@ where
       .call(format!("{{\"type\":\"isVip\",\"user\":\"{}\"}}", user))
       .await
   }
+
+  /// Sends a request to retrieve all mid prices for a specific DEX.
+  pub async fn all_mids(
+    &self,
+    dex: impl AsRef<str>,
+  ) -> Result<Response<Option<Vec<info::MidPrice>>>> {
+    self
+      .call(format!(
+        "{{\"type\":\"allMids\",\"dex\":\"{}\"}}",
+        dex.as_ref()
+      ))
+      .await
+  }
 }
 
 impl<E, Url> AsyncClient<E, Url> {

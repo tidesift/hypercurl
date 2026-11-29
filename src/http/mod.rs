@@ -1,6 +1,6 @@
 use core::net::SocketAddr;
 
-use crate::info::{derivatives, spot};
+use crate::info::{self, derivatives, spot};
 use derive_more::{AsMut, AsRef, Deref, DerefMut};
 
 #[cfg(feature = "reqwest")]
