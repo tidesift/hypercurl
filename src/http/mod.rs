@@ -37,6 +37,9 @@ pub const OUTCOME_TEMPLATES_REQUEST_BODY: &str = r#"{"type":"outcomeTemplates"}"
 /// The body of the outcome meta request.
 pub const OUTCOME_META_REQUEST_BODY: &str = r#"{"type":"outcomeMeta"}"#;
 
+/// The body of the VIP status request.
+pub const IS_VIP_REQUEST_BODY: &str = r#"{"type":"isVip"}"#;
+
 mod sealed {
   pub trait Endpoint {}
 }
@@ -298,6 +301,7 @@ macro_rules! serde_response_data {
 }
 
 serde_response_data!(@forward
+  bool,
   spot::PairDeployAuctionStatus,
   spot::DeployState,
   spot::ClearinghouseState,
