@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
 use triomphe::Arc;
 
+use super::{OutcomeId, QuestionId};
+
 #[cfg(feature = "serde")]
 use crate::utils::serde_arc_array;
 
@@ -43,7 +45,7 @@ pub struct SideSpecification {
     feature = "serde",
     serde(skip_serializing_if = "Option::is_none", default)
   )]
-  token: Option<usize>,
+  token: Option<u64>,
 }
 
 impl SideSpecification {
@@ -53,9 +55,9 @@ impl SideSpecification {
     &self.name
   }
 
-  /// Returns the token associated with the side, if any.
+  /// Returns the raw token number associated with the side, if any.
   #[inline(always)]
-  pub const fn token(&self) -> Option<usize> {
+  pub const fn token(&self) -> Option<u64> {
     self.token
   }
 }
@@ -66,7 +68,7 @@ impl SideSpecification {
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct OutcomeSpecification {
-  outcome: usize,
+  outcome: OutcomeId,
   name: SmolStr,
   description: SmolStr,
   #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
@@ -92,7 +94,7 @@ pub struct OutcomeSpecification {
 impl OutcomeSpecification {
   /// Returns the outcome ID.
   #[inline(always)]
-  pub const fn outcome(&self) -> usize {
+  pub const fn outcome(&self) -> OutcomeId {
     self.outcome
   }
 
@@ -151,13 +153,13 @@ impl OutcomeSpecification {
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct ActiveQuestionIdentifier {
-  active: usize,
+  active: QuestionId,
 }
 
 impl ActiveQuestionIdentifier {
   /// Returns the active question ID.
   #[inline(always)]
-  pub const fn active(&self) -> usize {
+  pub const fn active(&self) -> QuestionId {
     self.active
   }
 }
@@ -168,13 +170,13 @@ impl ActiveQuestionIdentifier {
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct SettledQuestionIdentifier {
-  settled: usize,
+  settled: QuestionId,
 }
 
 impl SettledQuestionIdentifier {
   /// Returns the settled question ID.
   #[inline(always)]
-  pub const fn settled(&self) -> usize {
+  pub const fn settled(&self) -> QuestionId {
     self.settled
   }
 }
@@ -266,5 +268,3 @@ impl SettledOutcome {
     self.question.as_ref()
   }
 }
-
-crate::http::serde_response_data!(@forward OutcomeDeployerLimits, SettledOutcome);

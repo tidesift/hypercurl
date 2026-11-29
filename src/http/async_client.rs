@@ -216,12 +216,12 @@ where
   /// Sends a request to retrieve the settled outcome for a specific outcome ID.
   pub async fn settled_outcome(
     &self,
-    outcome: usize,
+    outcome: spot::OutcomeId,
   ) -> Result<Response<Option<spot::SettledOutcome>>> {
     self
       .call(format!(
         "{{\"type\":\"settledOutcome\",\"outcome\":{}}}",
-        outcome
+        outcome.value()
       ))
       .await
   }

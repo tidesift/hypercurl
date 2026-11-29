@@ -7,9 +7,9 @@ use triomphe::Arc;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
-use crate::utils::TakeArc;
 #[cfg(feature = "serde")]
 use crate::utils::serde_arc_array;
+use crate::{info::spot::TokenIndex, utils::TakeArc};
 
 /// The margin tier for derivatives trading.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -18,7 +18,7 @@ use crate::utils::serde_arc_array;
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct MarginTier {
   lower_bound: SmolStr,
-  max_leverage: usize,
+  max_leverage: u8,
 }
 
 impl MarginTier {
@@ -30,7 +30,7 @@ impl MarginTier {
 
   /// Returns the maximum leverage of the margin tier.
   #[inline(always)]
-  pub const fn max_leverage(&self) -> usize {
+  pub const fn max_leverage(&self) -> u8 {
     self.max_leverage
   }
 }
@@ -40,18 +40,18 @@ impl MarginTier {
 #[repr(transparent)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
-pub struct MarginTableId(u64);
+pub struct MarginTableId(u32);
 
 impl MarginTableId {
   /// Creates a new margin table ID with the specified value.
   #[inline(always)]
-  pub const fn new(value: u64) -> Self {
+  pub const fn new(value: u32) -> Self {
     Self(value)
   }
 
   /// Returns the value of the margin table ID.
   #[inline(always)]
-  pub const fn value(&self) -> u64 {
+  pub const fn value(&self) -> u32 {
     self.0
   }
 }
@@ -153,9 +153,9 @@ impl MarginMode {
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct AssetMeta {
-  sz_decimals: u32,
+  sz_decimals: u8,
   name: SmolStr,
-  max_leverage: usize,
+  max_leverage: u8,
   margin_table_id: MarginTableId,
   #[cfg_attr(
     feature = "serde",
@@ -199,7 +199,7 @@ pub struct AssetMeta {
 impl AssetMeta {
   /// Returns the number of decimal places for size precision.
   #[inline(always)]
-  pub const fn sz_decimals(&self) -> u32 {
+  pub const fn sz_decimals(&self) -> u8 {
     self.sz_decimals
   }
 
@@ -211,7 +211,7 @@ impl AssetMeta {
 
   /// Returns the maximum leverage allowed for this pair.
   #[inline(always)]
-  pub const fn max_leverage(&self) -> usize {
+  pub const fn max_leverage(&self) -> u8 {
     self.max_leverage
   }
 
@@ -274,7 +274,7 @@ pub struct Meta {
   universe: Arc<[AssetMeta]>,
   #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
   margin_tables: Arc<[MarginTable]>,
-  collateral_token: usize,
+  collateral_token: TokenIndex,
 }
 
 impl Meta {
@@ -286,7 +286,7 @@ impl Meta {
 
   /// Returns the index of the collateral token.
   #[inline(always)]
-  pub const fn collateral_token(&self) -> usize {
+  pub const fn collateral_token(&self) -> TokenIndex {
     self.collateral_token
   }
 
@@ -322,7 +322,7 @@ impl Meta {
 
   /// Consumes the `Meta` instance and returns its parts as a tuple.
   #[inline(always)]
-  pub fn into_parts(self) -> (Arc<[AssetMeta]>, Arc<[MarginTable]>, usize) {
+  pub fn into_parts(self) -> (Arc<[AssetMeta]>, Arc<[MarginTable]>, TokenIndex) {
     (self.universe, self.margin_tables, self.collateral_token)
   }
 }
@@ -551,8 +551,6 @@ impl MetaAndAssetContexts {
 const _: () = {
   use crate::utils::serde_arc_array;
   use serde::{Deserializer, Serializer};
-
-  crate::http::serde_response_data!(@forward MetaAndAssetContexts, Meta);
 
   #[derive(Deserialize)]
   #[serde(rename_all = "camelCase")]

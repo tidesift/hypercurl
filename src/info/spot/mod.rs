@@ -1,3 +1,4 @@
+use derive_more::{From, Into};
 use smol_str::SmolStr;
 
 #[cfg(feature = "serde")]
@@ -12,6 +13,100 @@ mod outcome;
 mod state;
 
 pub use super::pair_deploy_auction_status::PairDeployAuctionStatus;
+
+/// The numeric index used to reference a spot token in balances and pairs.
+///
+/// This is distinct from the 16-byte [`TokenInfo::token_id`].
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into)]
+#[repr(transparent)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
+pub struct TokenIndex(u64);
+
+impl TokenIndex {
+  /// Creates a new index of a spot token with the specified value.
+  #[inline(always)]
+  pub const fn new(value: u64) -> Self {
+    Self(value)
+  }
+
+  /// Returns the value of the index of a spot token.
+  #[inline(always)]
+  pub const fn value(&self) -> u64 {
+    self.0
+  }
+}
+
+/// The raw index of a spot pair in the spot universe.
+///
+/// The [asset ID used for orders] is derived from this index and is a different value.
+///
+/// [asset ID used for orders]: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/asset-ids
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into)]
+#[repr(transparent)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
+pub struct SpotPairIndex(u64);
+
+impl SpotPairIndex {
+  /// Creates a new index of a spot trading pair with the specified value.
+  #[inline(always)]
+  pub const fn new(value: u64) -> Self {
+    Self(value)
+  }
+
+  /// Returns the value of the index of a spot trading pair.
+  #[inline(always)]
+  pub const fn value(&self) -> u64 {
+    self.0
+  }
+}
+
+/// The ID of an outcome contract, distinct from its parent [`QuestionId`].
+///
+/// See [asset IDs] for how outcome IDs identify tradable sides.
+///
+/// [asset IDs]: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/asset-ids
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into)]
+#[repr(transparent)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
+pub struct OutcomeId(u32);
+
+impl OutcomeId {
+  /// Creates a new ID of an outcome with the specified value.
+  #[inline(always)]
+  pub const fn new(value: u32) -> Self {
+    Self(value)
+  }
+
+  /// Returns the value of the ID of an outcome.
+  #[inline(always)]
+  pub const fn value(&self) -> u32 {
+    self.0
+  }
+}
+
+/// Identifies the parent question shared by related outcome contracts.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into)]
+#[repr(transparent)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
+pub struct QuestionId(u32);
+
+impl QuestionId {
+  /// Creates a new ID of an outcome question with the specified value.
+  #[inline(always)]
+  pub const fn new(value: u32) -> Self {
+    Self(value)
+  }
+
+  /// Returns the value of the ID of an outcome question.
+  #[inline(always)]
+  pub const fn value(&self) -> u32 {
+    self.0
+  }
+}
 
 /// The metadata for a token in the Hyperliquid Core API.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
