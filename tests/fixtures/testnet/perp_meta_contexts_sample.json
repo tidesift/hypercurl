@@ -1,0 +1,203 @@
+[
+  {
+    "universe": [
+      {
+        "szDecimals": 2,
+        "name": "SOL",
+        "maxLeverage": 10,
+        "marginTableId": 10
+      },
+      {
+        "szDecimals": 2,
+        "name": "APT",
+        "maxLeverage": 3,
+        "marginTableId": 3
+      },
+      {
+        "szDecimals": 2,
+        "name": "ATOM",
+        "maxLeverage": 10,
+        "marginTableId": 55
+      },
+      {
+        "szDecimals": 5,
+        "name": "BTC",
+        "maxLeverage": 40,
+        "marginTableId": 54
+      }
+    ],
+    "marginTables": [
+      [
+        50,
+        {
+          "description": "",
+          "marginTiers": [
+            {
+              "lowerBound": "0.0",
+              "maxLeverage": 50
+            }
+          ]
+        }
+      ],
+      [
+        51,
+        {
+          "description": "test 50x",
+          "marginTiers": [
+            {
+              "lowerBound": "0.0",
+              "maxLeverage": 50
+            },
+            {
+              "lowerBound": "10000.0",
+              "maxLeverage": 20
+            },
+            {
+              "lowerBound": "100000.0",
+              "maxLeverage": 5
+            }
+          ]
+        }
+      ],
+      [
+        52,
+        {
+          "description": "tiered 10x",
+          "marginTiers": [
+            {
+              "lowerBound": "0.0",
+              "maxLeverage": 10
+            },
+            {
+              "lowerBound": "20000.0",
+              "maxLeverage": 5
+            },
+            {
+              "lowerBound": "100000.0",
+              "maxLeverage": 3
+            }
+          ]
+        }
+      ],
+      [
+        53,
+        {
+          "description": "tiered 25x",
+          "marginTiers": [
+            {
+              "lowerBound": "0.0",
+              "maxLeverage": 25
+            },
+            {
+              "lowerBound": "20000.0",
+              "maxLeverage": 10
+            },
+            {
+              "lowerBound": "50000.0",
+              "maxLeverage": 5
+            }
+          ]
+        }
+      ],
+      [
+        54,
+        {
+          "description": "tiered 40x",
+          "marginTiers": [
+            {
+              "lowerBound": "0.0",
+              "maxLeverage": 40
+            },
+            {
+              "lowerBound": "10000.0",
+              "maxLeverage": 25
+            },
+            {
+              "lowerBound": "50000.0",
+              "maxLeverage": 10
+            }
+          ]
+        }
+      ],
+      [
+        55,
+        {
+          "description": "tiered 10x (2)",
+          "marginTiers": [
+            {
+              "lowerBound": "0.0",
+              "maxLeverage": 10
+            },
+            {
+              "lowerBound": "10000.0",
+              "maxLeverage": 5
+            }
+          ]
+        }
+      ]
+    ],
+    "collateralToken": 0
+  },
+  [
+    {
+      "funding": "-0.0005836385",
+      "openInterest": "6861.38",
+      "prevDayPx": "70.675",
+      "dayNtlVlm": "181137.8164",
+      "premium": "-0.0057627119",
+      "oraclePx": "70.505",
+      "markPx": "69.882",
+      "midPx": "69.8585",
+      "impactPxs": [
+        "69.5222",
+        "70.0987"
+      ],
+      "dayBaseVlm": "2581.13"
+    },
+    {
+      "funding": "0.0000125",
+      "openInterest": "63268.74",
+      "prevDayPx": "0.3819",
+      "dayNtlVlm": "36810.412627",
+      "premium": "0.0",
+      "oraclePx": "0.3742",
+      "markPx": "0.3734",
+      "midPx": "0.3733",
+      "impactPxs": [
+        "0.3712",
+        "0.3753"
+      ],
+      "dayBaseVlm": "98184.28"
+    },
+    {
+      "funding": "0.0000125",
+      "openInterest": "31394.0",
+      "prevDayPx": "1.2097",
+      "dayNtlVlm": "1620.69817",
+      "premium": "-0.000172117",
+      "oraclePx": "1.162",
+      "markPx": "1.1564",
+      "midPx": "1.1553",
+      "impactPxs": [
+        "1.1461",
+        "1.1618"
+      ],
+      "dayBaseVlm": "1393.62"
+    },
+    {
+      "funding": "0.0009246575",
+      "openInterest": "57.1532",
+      "prevDayPx": "60715.0",
+      "dayNtlVlm": "1375943.1072199978",
+      "premium": "0.0083647376",
+      "oraclePx": "59440.0",
+      "markPx": "60375.0",
+      "midPx": "60382.5",
+      "impactPxs": [
+        "59937.2",
+        "60785.9"
+      ],
+      "dayBaseVlm": "22.77809"
+    }
+  ]
+]

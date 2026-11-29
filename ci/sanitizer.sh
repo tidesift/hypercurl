@@ -28,8 +28,7 @@
 # interceptor mismatch that reads like a sanitizer report, so it is written down here instead of
 # being rediscovered as a defect.
 #
-# `RUSTFLAGS` is replaced, not extended: these legs measure memory safety, and the workflow's
-# `-Dwarnings` would only make a nightly lint a failure here.
+# Use the sanitizer flags for this test build.
 set -eu
 
 TARGET="${1:-x86_64-unknown-linux-gnu}"
@@ -37,16 +36,20 @@ SANITIZERS="${2:-address}"
 
 export ASAN_OPTIONS="detect_odr_violation=0 detect_leaks=0"
 
+# The live API integration target runs in the dedicated fixtures workflow.
+source ci/offline_tests.sh
+offline_test_args
+
 for san in $SANITIZERS; do
   echo "=== sanitizer: ${san} on ${TARGET} ==="
   case "$san" in
     memory | thread)
       RUSTFLAGS="-Z sanitizer=${san}" \
-        cargo -Zbuild-std test --tests --target "$TARGET" --all-features
+        cargo -Zbuild-std test "${OFFLINE_TEST_ARGS[@]}" --target "$TARGET" --all-features
       ;;
     *)
       RUSTFLAGS="-Z sanitizer=${san}" \
-        cargo test --tests --target "$TARGET" --all-features
+        cargo test "${OFFLINE_TEST_ARGS[@]}" --target "$TARGET" --all-features
       ;;
   esac
 done

@@ -1,3 +1,4 @@
+use alloy_primitives::Address;
 use derive_more::{From, Into};
 use smol_str::SmolStr;
 
@@ -7,13 +8,18 @@ use serde::{Deserialize, Serialize};
 pub use meta::*;
 pub use outcome::*;
 pub use state::*;
+pub use token::*;
 
 mod meta;
 mod outcome;
 mod state;
+mod token;
 
 use super::SizeDecimals;
 pub use super::pair_deploy_auction_status::PairDeployAuctionStatus;
+
+/// The official default endpoint for the Hyperliquid Core info API.
+pub const DEFAULT_ENDPOINT: &str = "https://api.hyperliquid.xyz/info";
 
 /// The numeric index used to reference a spot token in balances and pairs.
 ///
@@ -130,7 +136,6 @@ numeric_value!(
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
-
 pub struct TokenMeta {
   name: SmolStr,
   sz_decimals: SizeDecimals,
@@ -157,5 +162,87 @@ impl TokenMeta {
   }
 }
 
-/// The official default endpoint for the Hyperliquid Core info API.
-pub const DEFAULT_ENDPOINT: &str = "https://api.hyperliquid.xyz/info";
+/// User genesis balances for the token.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UserBalance {
+  address: Address,
+  balance: SmolStr,
+}
+
+impl UserBalance {
+  /// Returns the address of the user.
+  #[inline(always)]
+  pub const fn address(&self) -> &Address {
+    &self.address
+  }
+
+  /// Returns the balance of the user.
+  #[inline(always)]
+  pub const fn balance(&self) -> &SmolStr {
+    &self.balance
+  }
+}
+
+/// User genesis balances for the token.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TokenBalance {
+  token: TokenIndex,
+  balance: SmolStr,
+}
+
+impl TokenBalance {
+  /// Returns the token identifier.
+  #[inline(always)]
+  pub const fn token(&self) -> TokenIndex {
+    self.token
+  }
+
+  /// Returns the balance of the token.
+  #[inline(always)]
+  pub const fn balance(&self) -> &SmolStr {
+    &self.balance
+  }
+}
+
+#[cfg(feature = "serde")]
+const _: () = {
+  use serde::{Deserializer, Serializer};
+
+  impl Serialize for UserBalance {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+      S: Serializer,
+    {
+      (&self.address, self.balance()).serialize(serializer)
+    }
+  }
+
+  impl<'de> Deserialize<'de> for UserBalance {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+      D: Deserializer<'de>,
+    {
+      let (address, balance) = <(Address, SmolStr)>::deserialize(deserializer)?;
+      Ok(UserBalance { address, balance })
+    }
+  }
+
+  impl Serialize for TokenBalance {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+      S: Serializer,
+    {
+      (&self.token, self.balance()).serialize(serializer)
+    }
+  }
+
+  impl<'de> Deserialize<'de> for TokenBalance {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+      D: Deserializer<'de>,
+    {
+      let (token, balance) = <(TokenIndex, SmolStr)>::deserialize(deserializer)?;
+      Ok(TokenBalance { token, balance })
+    }
+  }
+};

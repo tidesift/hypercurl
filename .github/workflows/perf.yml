@@ -19,8 +19,7 @@ name: perf
 # `-Dwarnings` is not set, unlike `ci.yml`: a deprecation in criterion should not fail a smoke
 # check, and lints are `ci.yml`'s business.
 
-# Triggers, `paths-ignore` and the concurrency group are `ci.yml`'s; its comments say why. There is
-# no `schedule`: a smoke run of unchanged code proves nothing new.
+# Triggers, `paths-ignore` and the concurrency group match `ci.yml`.
 on:
   push:
     branches:
@@ -35,6 +34,8 @@ on:
       - 'LICENSE-*'
       - '**.txt'
   workflow_dispatch:
+  schedule:
+    - cron: '17 3 1 * *'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.sha || '' }}

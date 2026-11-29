@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "cases": [
+    {"name":"spot_meta_testnet","network":"testnet","model":"spot_meta","shape":"object","baseline":"sampled","file":"testnet/spot_meta_sample.json","request":{"type":"spotMeta"}},
+    {"name":"spot_meta_contexts_testnet","network":"testnet","model":"spot_meta_contexts","shape":"meta_contexts","baseline":"sampled","file":"testnet/spot_meta_contexts_sample.json","request":{"type":"spotMetaAndAssetCtxs"}},
+    {"name":"perp_meta_testnet","network":"testnet","model":"perp_meta","shape":"object","baseline":"sampled","file":"testnet/perp_meta_sample.json","request":{"type":"meta"}},
+    {"name":"perp_meta_contexts_testnet","network":"testnet","model":"perp_meta_contexts","shape":"meta_contexts","baseline":"sampled","file":"testnet/perp_meta_contexts_sample.json","request":{"type":"metaAndAssetCtxs"}},
+    {"name":"perp_meta_contexts_gato_testnet","network":"testnet","model":"perp_meta_contexts_optional","shape":"meta_contexts","baseline":"full","file":"testnet/perp_meta_contexts_gato.json","request":{"type":"metaAndAssetCtxs","dex":"gato"}},
+    {"name":"perp_meta_contexts_invalid_testnet","network":"testnet","model":"perp_meta_contexts_optional","shape":"null","status":500,"baseline":"full","file":"testnet/perp_meta_contexts_invalid.json","request":{"type":"metaAndAssetCtxs","dex":"hypercurl-no-such-dex"}},
+    {"name":"perp_dexs_testnet","network":"testnet","model":"perp_dexs","shape":"perp_dexs","baseline":"full","file":"testnet/perp_dexs.json","request":{"type":"perpDexs"}},
+    {"name":"perp_auction_testnet","network":"testnet","model":"auction","shape":"object","baseline":"full","file":"testnet/perp_auction.json","request":{"type":"perpDeployAuctionStatus"}},
+    {"name":"spot_auction_testnet","network":"testnet","model":"auction","shape":"object","baseline":"full","file":"testnet/spot_auction.json","request":{"type":"spotPairDeployAuctionStatus"}},
+    {"name":"spot_deploy_testnet","network":"testnet","model":"spot_deploy","shape":"object","baseline":"full","file":"testnet/spot_deploy.json","request":{"type":"spotDeployState","user":"0x051dbfc562d44e4a01ebb986da35a47ab4f346db"}},
+    {"name":"spot_clearing_testnet","network":"testnet","model":"spot_clearing","shape":"object","baseline":"full","file":"testnet/spot_clearing.json","request":{"type":"spotClearinghouseState","user":"0x6b043579b088d44400dffa1ef1c5e3e3bfbdf9d2"}},
+    {"name":"spot_clearing_mainnet","network":"mainnet","model":"spot_clearing","shape":"object","baseline":"full","file":"mainnet/spot_clearing.json","request":{"type":"spotClearinghouseState","user":"0x563C175E6f11582f65D6d9E360A618699DEe14a9"}},
+    {"name":"settled_active_testnet","network":"testnet","model":"settled_outcome","shape":"object","baseline":"full","file":"testnet/settled_outcome_active_10235.json","request":{"type":"settledOutcome","outcome":10235}},
+    {"name":"settled_testnet","network":"testnet","model":"settled_outcome","shape":"object","baseline":"full","file":"testnet/settled_outcome_10970.json","request":{"type":"settledOutcome","outcome":10970}},
+    {"name":"settled_missing_testnet","network":"testnet","model":"settled_outcome","shape":"null","baseline":"full","file":"testnet/settled_outcome_missing.json","request":{"type":"settledOutcome","outcome":999999999}},
+    {"name":"outcome_limits_testnet","network":"testnet","model":"outcome_limits","shape":"object","baseline":"full","file":"testnet/outcome_limits.json","request":{"type":"outcomeDeployerLimits","venue":"ao"}},
+    {"name":"outcome_limits_mainnet","network":"mainnet","model":"outcome_limits","shape":"object","baseline":"full","file":"mainnet/outcome_limits.json","request":{"type":"outcomeDeployerLimits","venue":"out"}},
+    {"name":"token_carsea_testnet","network":"testnet","model":"token_details","shape":"object","baseline":"full","file":"testnet/token_details_carsea.json","request":{"type":"tokenDetails","tokenId":"0x3d8a82efa63e86d54a1922c2afdac61e"}},
+    {"name":"token_purr_testnet","network":"testnet","model":"token_details","shape":"object","baseline":"full","file":"testnet/token_details_purr.json","request":{"type":"tokenDetails","tokenId":"0xc4bf3f870c0e9465323c0b6ed28096c2"}},
+    {"name":"token_usdc_testnet","network":"testnet","model":"token_details","shape":"object","baseline":"full","file":"testnet/token_details_usdc.json","request":{"type":"tokenDetails","tokenId":"0xeb62eee3685fc4c43992febcd9e75443"}},
+    {"name":"token_usdc_mainnet","network":"mainnet","model":"token_details","shape":"object","baseline":"full","file":"mainnet/token_details_usdc.json","request":{"type":"tokenDetails","tokenId":"0x6d1e7cde53ba9467b783cb7c530ce054"}}
+  ]
+}

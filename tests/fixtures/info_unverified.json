@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/rate-limits-and-user-limits",
+  "entries": [
+    {
+      "name": "nonUserFundingUpdates",
+      "reason": "The official rate-limit page names this request but provides no request schema; the local SDK and Postman collection contain no matching wire request. An exploratory testnet request with guessed parameters returned HTTP 422 and is not treated as a valid API response."
+    },
+    {
+      "name": "validatorStats",
+      "reason": "The official rate-limit page names this request but provides no request schema; the local SDK and Postman collection contain no matching wire request. An exploratory testnet request with guessed parameters returned HTTP 422 and is not treated as a valid API response."
+    }
+  ]
+}

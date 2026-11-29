@@ -1,0 +1,139 @@
+{
+  "universe": [
+    {
+      "szDecimals": 2,
+      "name": "SOL",
+      "maxLeverage": 10,
+      "marginTableId": 10
+    },
+    {
+      "szDecimals": 2,
+      "name": "APT",
+      "maxLeverage": 3,
+      "marginTableId": 3
+    },
+    {
+      "szDecimals": 2,
+      "name": "ATOM",
+      "maxLeverage": 10,
+      "marginTableId": 55
+    },
+    {
+      "szDecimals": 5,
+      "name": "BTC",
+      "maxLeverage": 40,
+      "marginTableId": 54
+    }
+  ],
+  "marginTables": [
+    [
+      50,
+      {
+        "description": "",
+        "marginTiers": [
+          {
+            "lowerBound": "0.0",
+            "maxLeverage": 50
+          }
+        ]
+      }
+    ],
+    [
+      51,
+      {
+        "description": "test 50x",
+        "marginTiers": [
+          {
+            "lowerBound": "0.0",
+            "maxLeverage": 50
+          },
+          {
+            "lowerBound": "10000.0",
+            "maxLeverage": 20
+          },
+          {
+            "lowerBound": "100000.0",
+            "maxLeverage": 5
+          }
+        ]
+      }
+    ],
+    [
+      52,
+      {
+        "description": "tiered 10x",
+        "marginTiers": [
+          {
+            "lowerBound": "0.0",
+            "maxLeverage": 10
+          },
+          {
+            "lowerBound": "20000.0",
+            "maxLeverage": 5
+          },
+          {
+            "lowerBound": "100000.0",
+            "maxLeverage": 3
+          }
+        ]
+      }
+    ],
+    [
+      53,
+      {
+        "description": "tiered 25x",
+        "marginTiers": [
+          {
+            "lowerBound": "0.0",
+            "maxLeverage": 25
+          },
+          {
+            "lowerBound": "20000.0",
+            "maxLeverage": 10
+          },
+          {
+            "lowerBound": "50000.0",
+            "maxLeverage": 5
+          }
+        ]
+      }
+    ],
+    [
+      54,
+      {
+        "description": "tiered 40x",
+        "marginTiers": [
+          {
+            "lowerBound": "0.0",
+            "maxLeverage": 40
+          },
+          {
+            "lowerBound": "10000.0",
+            "maxLeverage": 25
+          },
+          {
+            "lowerBound": "50000.0",
+            "maxLeverage": 10
+          }
+        ]
+      }
+    ],
+    [
+      55,
+      {
+        "description": "tiered 10x (2)",
+        "marginTiers": [
+          {
+            "lowerBound": "0.0",
+            "maxLeverage": 10
+          },
+          {
+            "lowerBound": "10000.0",
+            "maxLeverage": 5
+          }
+        ]
+      }
+    ]
+  ],
+  "collateralToken": 0
+}

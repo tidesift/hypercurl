@@ -38,12 +38,8 @@ cargo miri setup
 
 export MIRIFLAGS="-Zmiri-strict-provenance -Zmiri-disable-isolation -Zmiri-symbolic-alignment-check -Zmiri-tree-borrows"
 
-# Two passes, the two ends of the feature range: everything on, then nothing on. The second is the
-# core tier, where code gated on `not(feature = "std")` lives and `--all-features` never compiles
-# it. Add a pass for any feature that gates `unsafe` code these two do not cover together.
-#
-# No `--all-targets`: it would interpret the criterion benches, which are measurement code and not
-# code under test. The default selection runs the unit tests, the integration tests and the
-# doctests, and only builds the examples.
-cargo miri test --target "$TARGET" --all-features
-cargo miri test --target "$TARGET" --no-default-features
+# Exercise all features and the default configuration without live network requests.
+source ci/offline_tests.sh
+offline_test_args
+cargo miri test --target "$TARGET" --all-features "${OFFLINE_TEST_ARGS[@]}"
+cargo miri test --target "$TARGET" --no-default-features "${OFFLINE_TEST_ARGS[@]}"

@@ -1,0 +1,57 @@
+name: Live fixtures
+
+on:
+  push:
+    branches:
+      - '**'
+  pull_request:
+  workflow_dispatch:
+  # The first day of each month, at 03:17 UTC (11:17 in Shanghai).
+  schedule:
+    - cron: '17 3 1 * *'
+
+permissions:
+  contents: read
+
+jobs:
+  fixtures:
+    name: Live fixtures
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup update stable --no-self-update && rustup default stable
+      - name: Fetch current fixtures
+        run: python3 -B ci/fetch_fixtures.py --output "$RUNNER_TEMP/hypercurl-fixtures"
+      - name: Upload live fixtures and report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: live-fixtures
+          path: ${{ runner.temp }}/hypercurl-fixtures/
+          if-no-files-found: warn
+      - name: Check live typed fixtures
+        if: ${{ !cancelled() }}
+        env:
+          HYPERCURL_FIXTURE_DIR: ${{ runner.temp }}/hypercurl-fixtures
+        run: cargo test --features reqwest,strict-serde --test fixture_roundtrip
+      - name: Test live API clients
+        if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'pull_request') }}
+        run: cargo test --features reqwest,strict-serde --test info
+      - name: Check out the upstream SDK for source audit
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+        id: sdk
+        uses: actions/checkout@v7
+        with:
+          repository: nktkas/hyperliquid
+          path: upstream-sdk
+          persist-credentials: false
+      - name: Audit current SDK request types
+        if: ${{ !cancelled() && steps.sdk.outcome == 'success' }}
+        run: python3 -B ci/check_fixture_coverage.py --sdk-dir upstream-sdk
+      - name: Test full suite
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+        run: cargo test --all-features
