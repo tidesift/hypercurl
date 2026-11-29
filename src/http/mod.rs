@@ -298,6 +298,7 @@ macro_rules! serde_response_data {
 }
 
 serde_response_data!(@forward
+  bool,
   spot::PairDeployAuctionStatus,
   spot::DeployState,
   spot::ClearinghouseState,
