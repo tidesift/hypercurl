@@ -1,0 +1,1 @@
+{"spec":{"outcome":10970,"name":"template:binaryPrice","description":"perp:BTC|priceDescription:the Hyperliquid BTC perp trade|seconds:90|threshold:82975|time:20261011-0800","sideSpecs":[{"name":"template:Yes"},{"name":"template:No"}],"quoteToken":"USDC","venue":"skew","deployerFeeScale":"1.0"},"settleFraction":"0.0","details":"template"}

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Check fixture request coverage against checked-in Postman and optional SDK sources."""
+"""Check official contract coverage and the integrity of observed mainnet fixtures."""
 
 import argparse
+from datetime import date, datetime, timezone
+import hashlib
 import json
 from pathlib import Path
-import re
 import sys
 import tempfile
 
@@ -12,117 +13,177 @@ sys.dont_write_bytecode = True
 
 import exchange_fixtures
 import fetch_fixtures
+import official_contract
 
 ROOT = Path(__file__).resolve().parent.parent
-POSTMAN = ROOT / "postman/hypercurl.postman_collection.json"
-INFO_INVENTORY = ROOT / "tests/fixtures/info_ts_inventory.json"
-NETWORKS = {"Mainnet": "mainnet", "Testnet": "testnet", "Local node": "local"}
-INFO_TYPE = re.compile(r'"type"\s*:\s*"([^"\n]+)"')
-EXCHANGE_TYPE = re.compile(r'"action"\s*:\s*\{\s*"type"\s*:\s*"([^"\n]+)"', re.S)
-SDK_START = re.compile(r'export const \w+Request\b')
-SDK_END = re.compile(r'export type \w+Request\b')
-SDK_TYPE = re.compile(r'\btype:\s*v\.literal\("([\w]+)"\)')
+FIXTURES = ROOT / "tests/fixtures"
+MAINNET_EVIDENCE = FIXTURES / "mainnet/info_evidence.json"
 
 
-def postman_types():
-    data = json.loads(POSTMAN.read_text(encoding="utf-8"))
-    info, exchange = set(), set()
-    def visit(items, network):
-        for item in items:
-            if "item" in item:
-                visit(item["item"], network)
-                continue
-            request = item.get("request")
-            if not isinstance(request, dict):
-                continue
-            url = request.get("url", "")
-            url = url.get("raw", "") if isinstance(url, dict) else url
-            if not isinstance(url, str):
-                continue
-            path = url.split("?", 1)[0]
-            if not path.endswith(("/info", "/exchange")):
-                continue
-            raw = request.get("body", {}).get("raw", "")
-            pattern = INFO_TYPE if path.endswith("/info") else EXCHANGE_TYPE
-            match = pattern.search(raw)
-            if not match:
-                raise ValueError(f"Postman request has no wire discriminator: {item.get('name', '<unnamed>')}")
-            (info if path.endswith("/info") else exchange).add((network, match.group(1)))
-    groups = {group.get("name") for group in data["item"]}
-    missing_groups = set(NETWORKS) - groups
-    if missing_groups:
-        raise ValueError(f"Postman network groups are missing: {sorted(missing_groups)}")
-    for group in data["item"]:
-        if group.get("name") in NETWORKS:
-            visit([group], NETWORKS[group["name"]])
-    if not info or not exchange:
-        raise ValueError("Postman collection has no info or exchange requests")
-    return info, exchange
+def request_matches(template, observed, captured_at):
+    bases = []
+    def matches(expected, actual):
+        if isinstance(expected, dict):
+            if set(expected) == {"$timestamp_ms"}:
+                token = expected["$timestamp_ms"]
+                if token not in fetch_fixtures.TIMESTAMPS or type(actual) is not int or actual < 0:
+                    return False
+                bases.append(actual + fetch_fixtures.TIMESTAMPS[token])
+                return True
+            return (isinstance(actual, dict) and set(expected) == set(actual)
+                    and all(matches(value, actual[key]) for key, value in expected.items()))
+        if isinstance(expected, list):
+            return (isinstance(actual, list) and len(expected) == len(actual)
+                    and all(matches(left, right) for left, right in zip(expected, actual)))
+        return type(expected) is type(actual) and expected == actual
+    if not matches(template, observed):
+        return False
+    if not bases:
+        return True
+    try:
+        return (len(set(bases)) == 1
+                and datetime.fromtimestamp(bases[0] / 1000, timezone.utc).date() == date.fromisoformat(captured_at))
+    except (OverflowError, OSError, ValueError):
+        return False
 
 
-def sdk_types(root, area):
-    methods = root / "src/api" / area / "_methods"
-    paths = sorted(methods.glob("*.ts")) if methods.is_dir() else []
-    if not paths:
-        raise ValueError(f"SDK {area} methods are missing from {methods}")
-    result = set()
-    for path in paths:
-        text = path.read_text(encoding="utf-8")
-        start = SDK_START.search(text)
-        end = SDK_END.search(text)
-        if not start or not end or end.start() <= start.start():
-            raise ValueError(f"SDK request declaration not found in {path}")
-        found = SDK_TYPE.findall(text[start.start():end.start()])
-        if not found:
-            raise ValueError(f"SDK request wire type not found in {path}")
-        result.update(found)
+def mainnet_evidence(path=MAINNET_EVIDENCE, fixtures=FIXTURES):
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or data.get("version") != 1 or not isinstance(data.get("cases"), list) or not data["cases"]:
+        raise ValueError("mainnet info evidence is missing or invalid")
+    result = {}
+    names = set()
+    root = fixtures.resolve()
+    for case in data["cases"]:
+        if not isinstance(case, dict):
+            raise ValueError("invalid mainnet evidence entry")
+        name, file, request = case["name"], case["file"], case["request"]
+        path = fetch_fixtures.safe_file(file)
+        identity = (name, case.get("status"))
+        if (not isinstance(name, str) or not name or identity in names or file in result
+                or case.get("network") != "mainnet" or path.parts[0] != "mainnet"
+                or case.get("source") != fetch_fixtures.ENDPOINTS["mainnet"]
+                or not isinstance(request, dict) or not isinstance(request.get("type"), str) or not request["type"]
+                or case.get("baseline") not in ("full", "sampled")
+                or type(case.get("status")) is not int
+                or not isinstance(case.get("sha256"), str) or len(case["sha256"]) != 64):
+            raise ValueError(f"invalid mainnet evidence: {name!r}")
+        date.fromisoformat(case["captured_at"])
+        destination = fixtures.joinpath(*path.parts).resolve()
+        try:
+            destination.relative_to(root / "mainnet")
+        except ValueError as error:
+            raise ValueError(f"mainnet evidence escapes fixture directory: {name}") from error
+        raw = destination.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != case["sha256"]:
+            raise ValueError(f"mainnet evidence digest mismatch: {name}")
+        if case.get("result") == "ok" and case["status"] == 200:
+            if case["shape"] == "text":
+                raise ValueError(f"successful mainnet evidence is not JSON: {name}")
+        elif case.get("result") == "expected_error" and 400 <= case["status"] <= 599:
+            pass
+        else:
+            raise ValueError(f"mainnet evidence status/result mismatch: {name}")
+        if case["shape"] == "text":
+            if not raw.decode("utf-8").strip():
+                raise ValueError(f"empty mainnet error response: {name}")
+            value = None
+        else:
+            def reject_constant(value):
+                raise ValueError(f"invalid JSON constant: {value}")
+            value = json.loads(raw, parse_constant=reject_constant)
+            if not fetch_fixtures.validate_shape(value, case["shape"]):
+                raise ValueError(f"mainnet evidence shape mismatch: {name}")
+        names.add(identity)
+        result[file] = (case, raw, value)
     return result
 
 
-def check(sdk_dir=None):
-    expected_info, expected_exchange = postman_types()
+def evidence_for_case(case, evidence, *, typed):
+    for spec in fetch_fixtures.response_specs(case):
+        file = spec.get("file", case["file"])
+        if file not in evidence:
+            continue
+        observed, raw, value = evidence[file]
+        if (observed["name"] != case["name"] or observed["status"] != spec["status"]
+                or not request_matches(case["request"], observed["request"], observed["captured_at"])):
+            continue
+        if spec["shape"] == "text":
+            if raw.decode("utf-8") != spec.get("expected_text"):
+                continue
+        elif not fetch_fixtures.validate_shape(value, spec["shape"], typed=typed):
+            continue
+        return True
+    return False
+
+
+def check(docs_dir=None, docs_live=False):
+    contract = official_contract.load_contract()
     typed = fetch_fixtures.load_cases(fetch_fixtures.MANIFEST, typed=True)
     raw = fetch_fixtures.load_cases(fetch_fixtures.INFO_CATALOG, typed=False)
-    info = {(case["network"], case["request"]["type"]) for case in typed + raw}
-    missing_info = expected_info - info
-    inventory = json.loads(INFO_INVENTORY.read_text(encoding="utf-8"))
-    if inventory.get("version") != 1 or not inventory.get("methods"):
-        raise ValueError("invalid pinned info SDK inventory")
-    pinned_info = {entry["wire_type"] for entry in inventory["methods"]}
-    missing_pinned = pinned_info - {wire for _, wire in info}
     fetch_fixtures.load_unverified()
-    with tempfile.TemporaryDirectory(prefix="fixture-coverage-") as directory:
-        records = exchange_fixtures.generate(Path(directory))
-    exchange = {(record["network"], record["action"]) for record in records
-                if record.get("kind") == "exchange" and record.get("mode") == "unsigned-offline"}
-    missing_exchange = expected_exchange - exchange
+    info = {(case["network"], case["request"]["type"]) for case in typed + raw}
     problems = []
-    for label, missing in (("Postman info network/type", missing_info),
-                           ("pinned SDK info type", missing_pinned),
-                           ("Postman exchange network/action", missing_exchange)):
+    missing_info = {(network, row["type"]) for row in contract["info"] for network in row["networks"]} - info
+    if missing_info:
+        problems.append(f"official info request cases: {sorted(missing_info)}")
+    evidence = mainnet_evidence()
+    for mode, cases in (("typed", typed), ("raw", raw)):
+        missing = [case["name"] for case in cases if case["network"] == "mainnet"
+                   and not evidence_for_case(case, evidence, typed=(mode == "typed"))]
         if missing:
-            problems.append(f"{label}: {sorted(missing)}")
-    if sdk_dir is not None:
-        root = Path(sdk_dir)
-        missing_sdk_info = sdk_types(root, "info") - {wire for _, wire in info}
-        missing_sdk_exchange = sdk_types(root, "exchange") - {wire for _, wire in exchange}
-        if missing_sdk_info:
-            problems.append(f"SDK info type: {sorted(missing_sdk_info)}")
-        if missing_sdk_exchange:
-            problems.append(f"SDK exchange action: {sorted(missing_sdk_exchange)}")
+            problems.append(f"mainnet {mode} cases without matching node evidence: {sorted(missing)}")
+    mainnet_cases = [(case, mode == "typed") for mode, cases in (("typed", typed), ("raw", raw))
+                     for case in cases if case["network"] == "mainnet"]
+    orphaned = [observed[0]["name"] for file, observed in evidence.items()
+                if not any(evidence_for_case(case, {file: observed}, typed=is_typed)
+                           for case, is_typed in mainnet_cases)]
+    if orphaned:
+        problems.append(f"mainnet node evidence without a matching registered request: {sorted(orphaned)}")
+    with tempfile.TemporaryDirectory(prefix="fixture-coverage-") as directory:
+        generated = exchange_fixtures.generate(Path(directory))
+    exchange = [record for record in generated if record.get("kind") == "exchange"
+                and record.get("mode") == "unsigned-offline"
+                and record.get("support") == "not-executed"
+                and record.get("evidence") in ("official-documentation", "postman-derived")]
+    missing_exchange = []
+    for row in contract["exchange"]:
+        expected_sources = {(item["url"], item["section"]) for item in row["sources"]}
+        for network in row["networks"]:
+            candidates = [record for record in exchange if record.get("action") == row["type"]
+                          and record.get("network") == network
+                          and (row["operation"] is None or record.get("operation") == row["operation"])]
+            if not any(expected_sources & {(item["url"], item["section"]) for item in record.get("official_sources", [])}
+                       for record in candidates):
+                missing_exchange.append((network, row["type"], row["operation"]))
+    if missing_exchange:
+        problems.append(f"official exchange illustrative cases: {sorted(missing_exchange, key=str)}")
+    if docs_dir is not None or docs_live:
+        documents = official_contract.read_documents(contract["sources"], docs_dir)
+        try:
+            official_contract.verify_drift(contract, documents)
+        except ValueError as error:
+            problems.append(str(error))
     if problems:
-        raise ValueError("missing fixture coverage: " + "; ".join(problems))
-    print(f"Covered {len(expected_info)} Postman info network/types, {len(expected_exchange)} exchange network/actions, and {len(pinned_info)} pinned SDK info types")
-    if sdk_dir is not None:
-        print("Optional SDK source audit passed")
+        raise ValueError("fixture coverage failed: " + "; ".join(problems))
+    observed = {case["request"]["type"] for case, _, _ in evidence.values() if case["result"] == "ok"}
+    errors = [(case["name"], case["status"]) for case, _, _ in evidence.values() if case["result"] == "expected_error"]
+    documented = {row["type"] for row in contract["info"]}
+    print(f"Covered {len(contract['info'])} official info entries and {len(contract['exchange'])} official exchange operations")
+    print(f"Mainnet node evidence: {len(evidence)} captures; {len(observed)} successful request types; expected-error cases: {sorted(errors)}")
+    print(f"Observed successful mainnet types outside these official request sections: {sorted(observed - documented)}")
+    if docs_dir is not None or docs_live:
+        print("Official documentation drift check passed")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--sdk-dir", type=Path, help="optional local SDK source checkout to audit; no code is executed")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--docs-dir", type=Path, help="directory containing the reviewed official Markdown pages")
+    group.add_argument("--docs-live", action="store_true", help="fetch official Markdown and check for contract drift")
     args = parser.parse_args()
     try:
-        check(args.sdk_dir)
+        check(args.docs_dir, args.docs_live)
     except (OSError, ValueError, KeyError, TypeError) as error:
         print(f"fixture coverage failed: {error}", file=sys.stderr)
         return 1

@@ -41,17 +41,9 @@ jobs:
       - name: Test live API clients
         if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'pull_request') }}
         run: cargo test --features reqwest,strict-serde --test info
-      - name: Check out the upstream SDK for source audit
+      - name: Check official API documentation for drift
         if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
-        id: sdk
-        uses: actions/checkout@v7
-        with:
-          repository: nktkas/hyperliquid
-          path: upstream-sdk
-          persist-credentials: false
-      - name: Audit current SDK request types
-        if: ${{ !cancelled() && steps.sdk.outcome == 'success' }}
-        run: python3 -B ci/check_fixture_coverage.py --sdk-dir upstream-sdk
+        run: python3 -B ci/check_fixture_coverage.py --docs-live
       - name: Test full suite
         if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
         run: cargo test --all-features

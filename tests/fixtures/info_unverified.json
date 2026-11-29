@@ -4,11 +4,11 @@
   "entries": [
     {
       "name": "nonUserFundingUpdates",
-      "reason": "The official rate-limit page names this request but provides no request schema; the local SDK and Postman collection contain no matching wire request. An exploratory testnet request with guessed parameters returned HTTP 422 and is not treated as a valid API response."
+      "reason": "The official rate-limit page names this request but the reviewed official info documentation provides no request schema. An exploratory testnet request with guessed parameters returned HTTP 422 and is not treated as a valid API response."
     },
     {
       "name": "validatorStats",
-      "reason": "The official rate-limit page names this request but provides no request schema; the local SDK and Postman collection contain no matching wire request. An exploratory testnet request with guessed parameters returned HTTP 422 and is not treated as a valid API response."
+      "reason": "The official rate-limit page names this request but the reviewed official info documentation provides no request schema. An exploratory testnet request with guessed parameters returned HTTP 422 and is not treated as a valid API response."
     }
   ]
 }

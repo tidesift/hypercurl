@@ -1,0 +1,2029 @@
+{
+  "version": 1,
+  "reviewed_at": "2026-11-29",
+  "sources": {
+    "info": {
+      "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint",
+      "filename": "info-endpoint.md"
+    },
+    "perpetuals": {
+      "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals",
+      "filename": "info-endpoint_perpetuals.md"
+    },
+    "spot": {
+      "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/spot",
+      "filename": "info-endpoint_spot.md"
+    },
+    "exchange": {
+      "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint",
+      "filename": "exchange-endpoint.md"
+    },
+    "hip1": {
+      "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/deploying-hip-1-and-hip-2-assets",
+      "filename": "deploying-hip-1-and-hip-2-assets.md"
+    },
+    "hip3": {
+      "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+      "filename": "hip-3-deployer-actions-1.md"
+    },
+    "hip4": {
+      "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-4-deployer-actions",
+      "filename": "hip-4-deployer-actions.md"
+    },
+    "evm_link": {
+      "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/hyperevm/hypercore-less-than-greater-than-hyperevm-transfers",
+      "filename": "hyperevm-transfers.md"
+    }
+  },
+  "info": [
+    {
+      "type": "activeAssetData",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-users-active-asset-data",
+          "section": "Retrieve User's Active Asset Data"
+        }
+      ]
+    },
+    {
+      "type": "allBorrowLendReserveStates",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-all-borrow-lend-reserve-states",
+          "section": "Query all borrow/lend reserve states"
+        }
+      ]
+    },
+    {
+      "type": "allMids",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-mids-for-all-coins",
+          "section": "Retrieve mids for all coins"
+        }
+      ]
+    },
+    {
+      "type": "allPerpMetas",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-all-perpetuals-metadata-universe-and-margin-tables",
+          "section": "Retrieve all perpetuals metadata (universe and margin tables)"
+        }
+      ]
+    },
+    {
+      "type": "approvedBuilders",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-approved-builders-for-user",
+          "section": "Query approved builders for user"
+        }
+      ]
+    },
+    {
+      "type": "borrowLendReserveState",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-borrow-lend-reserve-state",
+          "section": "Query borrow/lend reserve state"
+        }
+      ]
+    },
+    {
+      "type": "borrowLendUserState",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-borrow-lend-user-state",
+          "section": "Query borrow/lend user state"
+        }
+      ]
+    },
+    {
+      "type": "candleSnapshot",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#candle-snapshot",
+          "section": "Candle snapshot"
+        }
+      ]
+    },
+    {
+      "type": "clearinghouseState",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-users-perpetuals-account-summary",
+          "section": "Retrieve user's perpetuals account summary"
+        }
+      ]
+    },
+    {
+      "type": "delegations",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-staking-delegations",
+          "section": "Query a user's staking delegations"
+        }
+      ]
+    },
+    {
+      "type": "delegatorHistory",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-staking-history",
+          "section": "Query a user's staking history"
+        }
+      ]
+    },
+    {
+      "type": "delegatorRewards",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-staking-rewards",
+          "section": "Query a user's staking rewards"
+        }
+      ]
+    },
+    {
+      "type": "delegatorSummary",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-staking-summary",
+          "section": "Query a user's staking summary"
+        }
+      ]
+    },
+    {
+      "type": "frontendOpenOrders",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-open-orders-with-additional-frontend-info",
+          "section": "Retrieve a user's open orders with additional frontend info"
+        }
+      ]
+    },
+    {
+      "type": "fundingHistory",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-historical-funding-rates",
+          "section": "Retrieve historical funding rates"
+        }
+      ]
+    },
+    {
+      "type": "historicalOrders",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-historical-orders",
+          "section": "Retrieve a user's historical orders"
+        }
+      ]
+    },
+    {
+      "type": "l2Book",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#l2-book-snapshot",
+          "section": "L2 book snapshot"
+        }
+      ]
+    },
+    {
+      "type": "maxBuilderFee",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#check-builder-fee-approval",
+          "section": "Check builder fee approval"
+        }
+      ]
+    },
+    {
+      "type": "meta",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-perpetuals-metadata-universe-and-margin-tables",
+          "section": "Retrieve perpetuals metadata (universe and margin tables)"
+        }
+      ]
+    },
+    {
+      "type": "metaAndAssetCtxs",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-perpetuals-asset-contexts-includes-mark-price-current-funding-open-interest-etc",
+          "section": "Retrieve perpetuals asset contexts (includes mark price, current funding, open interest, etc.)"
+        }
+      ]
+    },
+    {
+      "type": "openOrders",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-open-orders",
+          "section": "Retrieve a user's open orders"
+        }
+      ]
+    },
+    {
+      "type": "orderStatus",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-order-status-by-oid-or-cloid",
+          "section": "Query order status by oid or cloid"
+        }
+      ]
+    },
+    {
+      "type": "outcomeDeployerLimits",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/spot#retrieve-outcome-deployer-limits",
+          "section": "Retrieve outcome deployer limits"
+        }
+      ]
+    },
+    {
+      "type": "outcomeMeta",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/spot#retrieve-outcome-metadata",
+          "section": "Retrieve outcome metadata"
+        }
+      ]
+    },
+    {
+      "type": "outcomeTemplates",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/spot#retrieve-outcome-templates",
+          "section": "Retrieve outcome templates"
+        }
+      ]
+    },
+    {
+      "type": "perpAnnotation",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-perp-annotation",
+          "section": "Retrieve perp annotation"
+        }
+      ]
+    },
+    {
+      "type": "perpCategories",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-perp-categories",
+          "section": "Retrieve perp categories"
+        }
+      ]
+    },
+    {
+      "type": "perpConciseAnnotations",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-concise-perp-annotations",
+          "section": "Retrieve concise perp annotations"
+        }
+      ]
+    },
+    {
+      "type": "perpDeployAuctionStatus",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-information-about-the-perp-deploy-auction",
+          "section": "Retrieve information about the Perp Deploy Auction"
+        }
+      ]
+    },
+    {
+      "type": "perpDexLimits",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-builder-deployed-perp-market-limits",
+          "section": "Retrieve Builder-Deployed Perp Market Limits"
+        }
+      ]
+    },
+    {
+      "type": "perpDexStatus",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#get-perp-market-status",
+          "section": "Get Perp Market Status"
+        }
+      ]
+    },
+    {
+      "type": "perpDexs",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-all-perpetual-dexs",
+          "section": "Retrieve all perpetual dexs"
+        }
+      ]
+    },
+    {
+      "type": "perpsAtOpenInterestCap",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#query-perps-at-open-interest-caps",
+          "section": "Query perps at open interest caps"
+        }
+      ]
+    },
+    {
+      "type": "portfolio",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-portfolio",
+          "section": "Query a user's portfolio"
+        }
+      ]
+    },
+    {
+      "type": "predictedFundings",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-predicted-funding-rates-for-different-venues",
+          "section": "Retrieve predicted funding rates for different venues"
+        }
+      ]
+    },
+    {
+      "type": "referral",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-referral-information",
+          "section": "Query a user's referral information"
+        }
+      ]
+    },
+    {
+      "type": "settledOutcome",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/spot#retrieve-information-about-a-settled-outcome",
+          "section": "Retrieve information about a settled outcome"
+        }
+      ]
+    },
+    {
+      "type": "spotClearinghouseState",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/spot#retrieve-a-users-token-balances",
+          "section": "Retrieve a user's token balances"
+        }
+      ]
+    },
+    {
+      "type": "spotDeployState",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/spot#retrieve-information-about-the-spot-deploy-auction",
+          "section": "Retrieve information about the Spot Deploy Auction"
+        }
+      ]
+    },
+    {
+      "type": "spotMeta",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/spot#retrieve-spot-metadata",
+          "section": "Retrieve spot metadata"
+        }
+      ]
+    },
+    {
+      "type": "spotMetaAndAssetCtxs",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/spot#retrieve-spot-asset-contexts",
+          "section": "Retrieve spot asset contexts"
+        }
+      ]
+    },
+    {
+      "type": "spotPairDeployAuctionStatus",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/spot#retrieve-information-about-the-spot-pair-deploy-auction",
+          "section": "Retrieve information about the Spot Pair Deploy Auction"
+        }
+      ]
+    },
+    {
+      "type": "subAccounts",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-subaccounts",
+          "section": "Retrieve a user's subaccounts"
+        }
+      ]
+    },
+    {
+      "type": "tokenDetails",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/spot#retrieve-information-about-a-token",
+          "section": "Retrieve information about a token"
+        }
+      ]
+    },
+    {
+      "type": "userAbstraction",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-abstraction-state",
+          "section": "Query a user's abstraction state"
+        }
+      ]
+    },
+    {
+      "type": "userDexAbstraction",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-hip-3-dex-abstraction-state",
+          "section": "Query a user's HIP-3 DEX abstraction state"
+        }
+      ]
+    },
+    {
+      "type": "userFees",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-fees",
+          "section": "Query a user's fees"
+        }
+      ]
+    },
+    {
+      "type": "userFills",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills",
+          "section": "Retrieve a user's fills"
+        }
+      ]
+    },
+    {
+      "type": "userFillsByTime",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills-by-time",
+          "section": "Retrieve a user's fills by time"
+        }
+      ]
+    },
+    {
+      "type": "userFunding",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-a-users-funding-history-or-non-funding-ledger-updates",
+          "section": "Retrieve a user's funding history or non-funding ledger updates"
+        }
+      ]
+    },
+    {
+      "type": "userNonFundingLedgerUpdates",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-a-users-funding-history-or-non-funding-ledger-updates",
+          "section": "Retrieve a user's funding history or non-funding ledger updates"
+        }
+      ]
+    },
+    {
+      "type": "userRateLimit",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-user-rate-limits",
+          "section": "Query user rate limits"
+        }
+      ]
+    },
+    {
+      "type": "userRole",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-role",
+          "section": "Query a user's role"
+        }
+      ]
+    },
+    {
+      "type": "userStarState",
+      "networks": [
+        "testnet"
+      ],
+      "network_evidence": "The linked HIP documentation explicitly identifies this feature as testnet-only.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1#user-star-state",
+          "section": "User star state"
+        }
+      ]
+    },
+    {
+      "type": "userTwapSliceFills",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-twap-slice-fills",
+          "section": "Retrieve a user's TWAP slice fills"
+        }
+      ]
+    },
+    {
+      "type": "userVaultEquities",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-vault-deposits",
+          "section": "Retrieve a user's vault deposits"
+        }
+      ]
+    },
+    {
+      "type": "vaultDetails",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-details-for-a-vault",
+          "section": "Retrieve details for a vault"
+        }
+      ]
+    }
+  ],
+  "exchange": [
+    {
+      "type": "activateOutcomeDeployer",
+      "operation": "activate",
+      "networks": [
+        "testnet"
+      ],
+      "network_evidence": "The linked HIP documentation explicitly identifies this feature as testnet-only.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-4-deployer-actions#activation",
+          "section": "Activation"
+        }
+      ]
+    },
+    {
+      "type": "activateOutcomeDeployer",
+      "operation": "deactivate",
+      "networks": [
+        "testnet"
+      ],
+      "network_evidence": "The linked HIP documentation explicitly identifies this feature as testnet-only.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-4-deployer-actions#activation",
+          "section": "Activation"
+        }
+      ]
+    },
+    {
+      "type": "agentSendAsset",
+      "operation": null,
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#agent-send-asset",
+          "section": "Agent Send Asset"
+        }
+      ]
+    },
+    {
+      "type": "agentSetAbstraction",
+      "operation": null,
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#set-user-abstraction-agent",
+          "section": "Set User Abstraction (agent)"
+        }
+      ]
+    },
+    {
+      "type": "approveAgent",
+      "operation": null,
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#approve-an-api-wallet",
+          "section": "Approve an API wallet"
+        }
+      ]
+    },
+    {
+      "type": "approveBuilderFee",
+      "operation": null,
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#approve-a-builder-fee",
+          "section": "Approve a builder fee"
+        }
+      ]
+    },
+    {
+      "type": "authorizeAqav2Role",
+      "operation": null,
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#authorize-aqav2-role",
+          "section": "Authorize AQAv2 role"
+        }
+      ]
+    },
+    {
+      "type": "batchModify",
+      "operation": null,
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#modify-multiple-orders",
+          "section": "Modify multiple orders"
+        }
+      ]
+    },
+    {
+      "type": "cDeposit",
+      "operation": null,
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#deposit-into-staking",
+          "section": "Deposit into staking"
+        }
+      ]
+    },
+    {
+      "type": "cDeposit2",
+      "operation": null,
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#deposit-into-staking-agent",
+          "section": "Deposit into staking (agent)"
+        }
+      ]
+    },
+    {
+      "type": "cWithdraw",
+      "operation": null,
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#withdraw-from-staking",
+          "section": "Withdraw from staking"
+        }
+      ]
+    },
+    {
+      "type": "cancel",
+      "operation": null,
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-order-s",
+          "section": "Cancel order(s)"
+        }
+      ]
+    },
+    {
+      "type": "cancelByCloid",
+      "operation": null,
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-order-s-by-cloid",
+          "section": "Cancel order(s) by cloid"
+        }
+      ]
+    },
+    {
+      "type": "claimRewards",
+      "operation": null,
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#claim-rewards",
+          "section": "Claim rewards"
+        }
+      ]
+    },
+    {
+      "type": "finalizeEvmContract",
+      "operation": "create",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked page says PURR linking awaits mainnet enablement. Mainnet examples are illustrative and do not establish acceptance.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/hyperevm/hypercore-less-than-greater-than-hyperevm-transfers#linking-core-and-evm-spot-assets",
+          "section": "Linking Core and EVM Spot Assets"
+        }
+      ]
+    },
+    {
+      "type": "finalizeEvmContract",
+      "operation": "customStorageSlot",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked page says PURR linking awaits mainnet enablement. Mainnet examples are illustrative and do not establish acceptance.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/hyperevm/hypercore-less-than-greater-than-hyperevm-transfers#linking-core-and-evm-spot-assets",
+          "section": "Linking Core and EVM Spot Assets"
+        }
+      ]
+    },
+    {
+      "type": "finalizeEvmContract",
+      "operation": "firstStorageSlot",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked page says PURR linking awaits mainnet enablement. Mainnet examples are illustrative and do not establish acceptance.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/hyperevm/hypercore-less-than-greater-than-hyperevm-transfers#linking-core-and-evm-spot-assets",
+          "section": "Linking Core and EVM Spot Assets"
+        }
+      ]
+    },
+    {
+      "type": "hip3LiquidatorTransfer",
+      "operation": null,
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#deposit-or-withdraw-from-an-hip-3-dexs-backstop-liquidator",
+          "section": "Deposit or withdraw from an HIP-3 DEX's backstop liquidator"
+        }
+      ]
+    },
+    {
+      "type": "modify",
+      "operation": null,
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#modify-an-order",
+          "section": "Modify an order"
+        }
+      ]
+    },
+    {
+      "type": "noop",
+      "operation": null,
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#invalidate-pending-nonce-noop",
+          "section": "Invalidate Pending Nonce (noop)"
+        }
+      ]
+    },
+    {
+      "type": "order",
+      "operation": "limit",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order",
+          "section": "Place an order"
+        }
+      ]
+    },
+    {
+      "type": "order",
+      "operation": "trigger",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order",
+          "section": "Place an order"
+        }
+      ]
+    },
+    {
+      "type": "outcomeDeploy",
+      "operation": "registerAndAssociateNamedOutcomeFromTemplate",
+      "networks": [
+        "testnet"
+      ],
+      "network_evidence": "The linked HIP documentation explicitly identifies this feature as testnet-only.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-4-deployer-actions#action-reference",
+          "section": "Action reference"
+        }
+      ]
+    },
+    {
+      "type": "outcomeDeploy",
+      "operation": "registerQuestionFromTemplate",
+      "networks": [
+        "testnet"
+      ],
+      "network_evidence": "The linked HIP documentation explicitly identifies this feature as testnet-only.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-4-deployer-actions#action-reference",
+          "section": "Action reference"
+        }
+      ]
+    },
+    {
+      "type": "outcomeDeploy",
+      "operation": "registerStandaloneOutcomeFromTemplate",
+      "networks": [
+        "testnet"
+      ],
+      "network_evidence": "The linked HIP documentation explicitly identifies this feature as testnet-only.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-4-deployer-actions#action-reference",
+          "section": "Action reference"
+        }
+      ]
+    },
+    {
+      "type": "outcomeDeploy",
+      "operation": "setSubDeployers",
+      "networks": [
+        "testnet"
+      ],
+      "network_evidence": "The linked HIP documentation explicitly identifies this feature as testnet-only.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-4-deployer-actions#action-reference",
+          "section": "Action reference"
+        }
+      ]
+    },
+    {
+      "type": "outcomeDeploy",
+      "operation": "settleOutcome",
+      "networks": [
+        "testnet"
+      ],
+      "network_evidence": "The linked HIP documentation explicitly identifies this feature as testnet-only.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-4-deployer-actions#action-reference",
+          "section": "Action reference"
+        }
+      ]
+    },
+    {
+      "type": "outcomeDeploy",
+      "operation": "settleQuestion2",
+      "networks": [
+        "testnet"
+      ],
+      "network_evidence": "The linked HIP documentation explicitly identifies this feature as testnet-only.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-4-deployer-actions#action-reference",
+          "section": "Action reference"
+        }
+      ]
+    },
+    {
+      "type": "perpDeploy",
+      "operation": "disableDex",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+          "section": "HIP-3 deployer actions"
+        }
+      ]
+    },
+    {
+      "type": "perpDeploy",
+      "operation": "haltTrading",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+          "section": "HIP-3 deployer actions"
+        }
+      ]
+    },
+    {
+      "type": "perpDeploy",
+      "operation": "insertMarginTable",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+          "section": "HIP-3 deployer actions"
+        }
+      ]
+    },
+    {
+      "type": "perpDeploy",
+      "operation": "registerAsset",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+          "section": "HIP-3 deployer actions"
+        }
+      ]
+    },
+    {
+      "type": "perpDeploy",
+      "operation": "registerAsset2",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+          "section": "HIP-3 deployer actions"
+        }
+      ]
+    },
+    {
+      "type": "perpDeploy",
+      "operation": "setDeployerFees",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+          "section": "HIP-3 deployer actions"
+        }
+      ]
+    },
+    {
+      "type": "perpDeploy",
+      "operation": "setFeeRecipient",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+          "section": "HIP-3 deployer actions"
+        }
+      ]
+    },
+    {
+      "type": "perpDeploy",
+      "operation": "setFundingClamps",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+          "section": "HIP-3 deployer actions"
+        }
+      ]
+    },
+    {
+      "type": "perpDeploy",
+      "operation": "setFundingInterestRates",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+          "section": "HIP-3 deployer actions"
+        }
+      ]
+    },
+    {
+      "type": "perpDeploy",
+      "operation": "setFundingMultipliers",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+          "section": "HIP-3 deployer actions"
+        }
+      ]
+    },
+    {
+      "type": "perpDeploy",
+      "operation": "setMarginModes",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+          "section": "HIP-3 deployer actions"
+        }
+      ]
+    },
+    {
+      "type": "perpDeploy",
+      "operation": "setMarginTableIds",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+          "section": "HIP-3 deployer actions"
+        }
+      ]
+    },
+    {
+      "type": "perpDeploy",
+      "operation": "setOpenInterestCaps",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+          "section": "HIP-3 deployer actions"
+        }
+      ]
+    },
+    {
+      "type": "perpDeploy",
+      "operation": "setOracle",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+          "section": "HIP-3 deployer actions"
+        }
+      ]
+    },
+    {
+      "type": "perpDeploy",
+      "operation": "setPerpAnnotation",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+          "section": "HIP-3 deployer actions"
+        }
+      ]
+    },
+    {
+      "type": "perpDeploy",
+      "operation": "setSubDeployers",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1",
+          "section": "HIP-3 deployer actions"
+        }
+      ]
+    },
+    {
+      "type": "perpDeploy",
+      "operation": "star.proxy.cancel",
+      "networks": [
+        "testnet"
+      ],
+      "network_evidence": "The linked HIP documentation explicitly identifies this feature as testnet-only.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1#star-actions",
+          "section": "Star actions"
+        }
+      ]
+    },
+    {
+      "type": "perpDeploy",
+      "operation": "star.proxy.cancelAll",
+      "networks": [
+        "testnet"
+      ],
+      "network_evidence": "The linked HIP documentation explicitly identifies this feature as testnet-only.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1#star-actions",
+          "section": "Star actions"
+        }
+      ]
+    },
+    {
+      "type": "perpDeploy",
+      "operation": "star.proxy.modifyApproval",
+      "networks": [
+        "testnet"
+      ],
+      "network_evidence": "The linked HIP documentation explicitly identifies this feature as testnet-only.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1#star-actions",
+          "section": "Star actions"
+        }
+      ]
+    },
+    {
+      "type": "perpDeploy",
+      "operation": "star.proxy.modifyBackstopLiquidatorApproval",
+      "networks": [
+        "testnet"
+      ],
+      "network_evidence": "The linked HIP documentation explicitly identifies this feature as testnet-only.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1#star-actions",
+          "section": "Star actions"
+        }
+      ]
+    },
+    {
+      "type": "perpDeploy",
+      "operation": "star.proxy.order",
+      "networks": [
+        "testnet"
+      ],
+      "network_evidence": "The linked HIP documentation explicitly identifies this feature as testnet-only.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1#star-actions",
+          "section": "Star actions"
+        }
+      ]
+    },
+    {
+      "type": "perpDeploy",
+      "operation": "star.proxy.sendAsset",
+      "networks": [
+        "testnet"
+      ],
+      "network_evidence": "The linked HIP documentation explicitly identifies this feature as testnet-only.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1#star-actions",
+          "section": "Star actions"
+        }
+      ]
+    },
+    {
+      "type": "perpDeploy",
+      "operation": "star.proxy.setReduceOnly",
+      "networks": [
+        "testnet"
+      ],
+      "network_evidence": "The linked HIP documentation explicitly identifies this feature as testnet-only.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1#star-actions",
+          "section": "Star actions"
+        }
+      ]
+    },
+    {
+      "type": "perpDeploy",
+      "operation": "star.setOracle",
+      "networks": [
+        "testnet"
+      ],
+      "network_evidence": "The linked HIP documentation explicitly identifies this feature as testnet-only.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions-1#star-actions",
+          "section": "Star actions"
+        }
+      ]
+    },
+    {
+      "type": "reserveRequestWeight",
+      "operation": null,
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#reserve-additional-actions",
+          "section": "Reserve Additional Actions"
+        }
+      ]
+    },
+    {
+      "type": "scheduleCancel",
+      "operation": null,
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#schedule-cancel-dead-mans-switch",
+          "section": "Schedule cancel (dead man's switch)"
+        }
+      ]
+    },
+    {
+      "type": "sendAsset",
+      "operation": null,
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#send-asset",
+          "section": "Send Asset"
+        }
+      ]
+    },
+    {
+      "type": "sendToEvmWithData",
+      "operation": null,
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#send-to-evm-with-data",
+          "section": "Send to EVM with data"
+        }
+      ]
+    },
+    {
+      "type": "spotDeploy",
+      "operation": "disableAlignedQuoteToken",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/deploying-hip-1-and-hip-2-assets",
+          "section": "Deploying HIP-1 and HIP-2 assets"
+        }
+      ]
+    },
+    {
+      "type": "spotDeploy",
+      "operation": "disableQuoteToken",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/deploying-hip-1-and-hip-2-assets",
+          "section": "Deploying HIP-1 and HIP-2 assets"
+        }
+      ]
+    },
+    {
+      "type": "spotDeploy",
+      "operation": "enableAlignedQuoteToken",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/deploying-hip-1-and-hip-2-assets",
+          "section": "Deploying HIP-1 and HIP-2 assets"
+        }
+      ]
+    },
+    {
+      "type": "spotDeploy",
+      "operation": "enableQuoteToken",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/deploying-hip-1-and-hip-2-assets",
+          "section": "Deploying HIP-1 and HIP-2 assets"
+        }
+      ]
+    },
+    {
+      "type": "spotDeploy",
+      "operation": "genesis",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/deploying-hip-1-and-hip-2-assets",
+          "section": "Deploying HIP-1 and HIP-2 assets"
+        }
+      ]
+    },
+    {
+      "type": "spotDeploy",
+      "operation": "registerHyperliquidity",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/deploying-hip-1-and-hip-2-assets",
+          "section": "Deploying HIP-1 and HIP-2 assets"
+        }
+      ]
+    },
+    {
+      "type": "spotDeploy",
+      "operation": "registerSpot",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/deploying-hip-1-and-hip-2-assets",
+          "section": "Deploying HIP-1 and HIP-2 assets"
+        }
+      ]
+    },
+    {
+      "type": "spotDeploy",
+      "operation": "registerToken2",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/deploying-hip-1-and-hip-2-assets",
+          "section": "Deploying HIP-1 and HIP-2 assets"
+        }
+      ]
+    },
+    {
+      "type": "spotDeploy",
+      "operation": "requestEvmContract",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked page says PURR linking awaits mainnet enablement. Mainnet examples are illustrative and do not establish acceptance.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/hyperevm/hypercore-less-than-greater-than-hyperevm-transfers#linking-core-and-evm-spot-assets",
+          "section": "Linking Core and EVM Spot Assets"
+        }
+      ]
+    },
+    {
+      "type": "spotDeploy",
+      "operation": "setDeployerLabel",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/deploying-hip-1-and-hip-2-assets",
+          "section": "Deploying HIP-1 and HIP-2 assets"
+        }
+      ]
+    },
+    {
+      "type": "spotDeploy",
+      "operation": "setDeployerTradingFeeShare",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/deploying-hip-1-and-hip-2-assets",
+          "section": "Deploying HIP-1 and HIP-2 assets"
+        }
+      ]
+    },
+    {
+      "type": "spotDeploy",
+      "operation": "setTokenAnnotation",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/deploying-hip-1-and-hip-2-assets",
+          "section": "Deploying HIP-1 and HIP-2 assets"
+        }
+      ]
+    },
+    {
+      "type": "spotDeploy",
+      "operation": "userGenesis",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The deployment documentation does not explicitly state a network; mainnet denotes illustrative fixture coverage, not observed acceptance.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/deploying-hip-1-and-hip-2-assets",
+          "section": "Deploying HIP-1 and HIP-2 assets"
+        }
+      ]
+    },
+    {
+      "type": "spotSend",
+      "operation": null,
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#core-spot-transfer",
+          "section": "Core spot transfer"
+        }
+      ]
+    },
+    {
+      "type": "tokenDelegate",
+      "operation": null,
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#delegate-or-undelegate-stake-from-validator",
+          "section": "Delegate or undelegate stake from validator"
+        }
+      ]
+    },
+    {
+      "type": "topUpIsolatedOnlyMargin",
+      "operation": null,
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#update-isolated-margin",
+          "section": "Update isolated margin"
+        }
+      ]
+    },
+    {
+      "type": "trailingStop",
+      "operation": "pct",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-a-trailing-stop-order",
+          "section": "Place a trailing stop order"
+        }
+      ]
+    },
+    {
+      "type": "trailingStop",
+      "operation": "px",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-a-trailing-stop-order",
+          "section": "Place a trailing stop order"
+        }
+      ]
+    },
+    {
+      "type": "twapCancel",
+      "operation": null,
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-a-twap-order",
+          "section": "Cancel a TWAP order"
+        }
+      ]
+    },
+    {
+      "type": "twapOrder",
+      "operation": null,
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-a-twap-order",
+          "section": "Place a TWAP order"
+        }
+      ]
+    },
+    {
+      "type": "updateIsolatedMargin",
+      "operation": null,
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#update-isolated-margin",
+          "section": "Update isolated margin"
+        }
+      ]
+    },
+    {
+      "type": "updateLeverage",
+      "operation": null,
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#update-leverage",
+          "section": "Update leverage"
+        }
+      ]
+    },
+    {
+      "type": "usdClassTransfer",
+      "operation": null,
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#transfer-from-spot-account-to-perp-account-and-vice-versa",
+          "section": "Transfer from Spot account to Perp account (and vice versa)"
+        }
+      ]
+    },
+    {
+      "type": "usdSend",
+      "operation": null,
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#core-usdc-transfer",
+          "section": "Core USDC transfer"
+        }
+      ]
+    },
+    {
+      "type": "userDexAbstraction",
+      "operation": null,
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#enable-hip-3-dex-abstraction",
+          "section": "Enable HIP-3 DEX abstraction"
+        }
+      ]
+    },
+    {
+      "type": "userOutcome",
+      "operation": "mergeOutcome",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#merge-outcome",
+          "section": "Merge outcome"
+        }
+      ]
+    },
+    {
+      "type": "userOutcome",
+      "operation": "mergeQuestion",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#merge-question",
+          "section": "Merge question"
+        }
+      ]
+    },
+    {
+      "type": "userOutcome",
+      "operation": "negateOutcome",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#negate-outcome",
+          "section": "Negate outcome"
+        }
+      ]
+    },
+    {
+      "type": "userOutcome",
+      "operation": "splitOutcome",
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#split-outcome",
+          "section": "Split outcome"
+        }
+      ]
+    },
+    {
+      "type": "userSetAbstraction",
+      "operation": null,
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#set-user-abstraction",
+          "section": "Set User Abstraction"
+        }
+      ]
+    },
+    {
+      "type": "validatorL1Stream",
+      "operation": null,
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#validator-vote-on-risk-free-rate-for-aligned-quote-asset",
+          "section": "Validator vote on risk-free rate for aligned quote asset"
+        }
+      ]
+    },
+    {
+      "type": "vaultTransfer",
+      "operation": null,
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#deposit-or-withdraw-from-a-vault",
+          "section": "Deposit or withdraw from a vault"
+        }
+      ]
+    },
+    {
+      "type": "withdraw3",
+      "operation": null,
+      "networks": [
+        "mainnet"
+      ],
+      "network_evidence": "The linked request section names the production endpoint; observed responses and execution are recorded separately.",
+      "sources": [
+        {
+          "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#initiate-a-withdrawal-request",
+          "section": "Initiate a withdrawal request"
+        }
+      ]
+    }
+  ]
+}

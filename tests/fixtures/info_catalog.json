@@ -298,26 +298,6 @@
       "file": "mainnet/raw/maxMarketOrderNtls.json"
     },
     {
-      "name": "mainnet_meta",
-      "network": "mainnet",
-      "request": {
-        "type": "meta",
-        "dex": ""
-      },
-      "shape": "object",
-      "file": "mainnet/raw/meta.json"
-    },
-    {
-      "name": "mainnet_metaAndAssetCtxs",
-      "network": "mainnet",
-      "request": {
-        "type": "metaAndAssetCtxs",
-        "dex": ""
-      },
-      "shape": "array",
-      "file": "mainnet/raw/metaAndAssetCtxs.json"
-    },
-    {
       "name": "mainnet_openOrders",
       "network": "mainnet",
       "request": {
@@ -386,15 +366,6 @@
       "file": "mainnet/raw/perpConciseAnnotations.json"
     },
     {
-      "name": "mainnet_perpDeployAuctionStatus",
-      "network": "mainnet",
-      "request": {
-        "type": "perpDeployAuctionStatus"
-      },
-      "shape": "object",
-      "file": "mainnet/raw/perpDeployAuctionStatus.json"
-    },
-    {
       "name": "mainnet_perpDexLimits",
       "network": "mainnet",
       "request": {
@@ -413,15 +384,6 @@
       },
       "shape": "object",
       "file": "mainnet/raw/perpDexStatus.json"
-    },
-    {
-      "name": "mainnet_perpDexs",
-      "network": "mainnet",
-      "request": {
-        "type": "perpDexs"
-      },
-      "shape": "array",
-      "file": "mainnet/raw/perpDexs.json"
     },
     {
       "name": "mainnet_perpsAtOpenInterestCap",
@@ -482,53 +444,6 @@
       },
       "shape": "object",
       "file": "mainnet/raw/referral.json"
-    },
-    {
-      "name": "mainnet_settledOutcome",
-      "network": "mainnet",
-      "request": {
-        "type": "settledOutcome",
-        "outcome": 100
-      },
-      "shape": "object_or_null",
-      "file": "mainnet/raw/settledOutcome.json"
-    },
-    {
-      "name": "mainnet_spotDeployState",
-      "network": "mainnet",
-      "request": {
-        "type": "spotDeployState",
-        "user": "0x0000000000000000000000000000000000000000"
-      },
-      "shape": "object",
-      "file": "mainnet/raw/spotDeployState.json"
-    },
-    {
-      "name": "mainnet_spotMeta",
-      "network": "mainnet",
-      "request": {
-        "type": "spotMeta"
-      },
-      "shape": "object",
-      "file": "mainnet/raw/spotMeta.json"
-    },
-    {
-      "name": "mainnet_spotMetaAndAssetCtxs",
-      "network": "mainnet",
-      "request": {
-        "type": "spotMetaAndAssetCtxs"
-      },
-      "shape": "array",
-      "file": "mainnet/raw/spotMetaAndAssetCtxs.json"
-    },
-    {
-      "name": "mainnet_spotPairDeployAuctionStatus",
-      "network": "mainnet",
-      "request": {
-        "type": "spotPairDeployAuctionStatus"
-      },
-      "shape": "object",
-      "file": "mainnet/raw/spotPairDeployAuctionStatus.json"
     },
     {
       "name": "mainnet_subAccounts",
@@ -1703,6 +1618,28 @@
       },
       "shape": "object",
       "file": "mainnet/raw/userStarState.json"
+    },
+    {
+      "name": "mainnet_historicalOrders_active",
+      "network": "mainnet",
+      "request": {
+        "type": "historicalOrders",
+        "user": "0xa41e2aa01dac78ab35e9633c9d98115af5f4b483"
+      },
+      "shape": "array",
+      "file": "mainnet/raw/historicalOrders_active.json"
+    },
+    {
+      "name": "mainnet_userFillsByTime_active",
+      "network": "mainnet",
+      "request": {
+        "type": "userFillsByTime",
+        "user": "0xa41e2aa01dac78ab35e9633c9d98115af5f4b483",
+        "startTime": 1795929323773,
+        "endTime": 1795932924773
+      },
+      "shape": "array",
+      "file": "mainnet/raw/userFillsByTime_active.json"
     }
   ]
 }
