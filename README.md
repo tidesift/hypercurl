@@ -39,17 +39,20 @@ No features are enabled by default.
 
 ## Fixture tests
 
-The cases are inspired by the [upstream SDK's info tests](https://github.com/nktkas/hyperliquid/tree/db80d598f6e4672edc090fe69994ecec97ebc980/tests/api/info)
-and use responses from Hyperliquid's `/info` endpoints. The
-[typed manifest](tests/fixtures/manifest.json) defines the Rust model replay cases; the
-[info catalog](tests/fixtures/info_catalog.json) lists the broader read-only network requests.
-Unsigned offline exchange samples come from the checked-in Postman collection and pinned SDK
-schemas, with documented response examples labeled separately.
+The [official Hyperliquid API documentation](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api)
+is the source for the [documented contract index](tests/fixtures/official_contract.json), including
+network qualifications and deployer action variants. The [mainnet evidence index](tests/fixtures/mainnet/info_evidence.json)
+records actual read-only node responses, requests, statuses, dates, and file hashes. An observed
+response can differ from the documentation; expected errors are labeled separately from successful
+responses, and observed endpoints not described in the reviewed request sections remain distinct.
 
-Committed typed fixtures let the replay suite run offline. Four large catalog fixtures are
-representative samples; the other typed baseline fixtures contain complete captured responses. The
-Rust tests deserialize, serialize, and check the wire representation, accounting for documented null
-and omission behavior.
+The [typed manifest](tests/fixtures/manifest.json) defines the Rust model replay cases; the
+[info catalog](tests/fixtures/info_catalog.json) lists additional read-only network requests.
+Exchange samples are unsigned, offline illustrations linked to their actual source and are not
+evidence of a successful transaction. Committed typed fixtures run offline. Four large testnet
+catalog fixtures are representative samples; other typed baseline fixtures are complete captures.
+The Rust tests deserialize, serialize, and check the wire representation, accounting for documented
+null and omission behavior.
 
 Run the committed fixtures with:
 
@@ -67,9 +70,9 @@ HYPERCURL_FIXTURE_DIR="$scratch/responses" cargo test --features reqwest,strict-
 
 The output directory must not already exist. The refresh preserves the checked-in snapshots and
 writes an `index.json` with typed and raw `/info` results, expected errors, skipped cases, and
-unsigned offline `/exchange` request templates and documented response examples. The 79
-source-backed `/info` wire types are separate from two `documentation-only` unverified mentions
-whose request schemas are unavailable. It never sends, signs, or submits an exchange request. Successful captures and diagnostics remain available when a
+unsigned offline `/exchange` request templates and documented response examples. The official
+contract index and real mainnet captures are checked independently. Two additional names mentioned
+in rate-limit documentation have no verified request schema and remain unverified. It never sends, signs, or submits an exchange request. Successful captures and diagnostics remain available when a
 case fails; unexpected failures make the command fail. Public `/info` requests are paced and retry
 rate limits, so a full refresh takes several minutes. A capture stops attempting requests for a
 network after repeated service failures; the unattempted cases are recorded as errors.
@@ -78,12 +81,12 @@ The node-only `liquidatable` case is skipped unless `--local-node-url` is given 
 `/info` URL (HTTP is accepted for loopback only). Credentials, redirects, and other endpoint paths
 are rejected, and the node URL is not written to the index.
 
-Check request coverage against the checked-in Postman collection and pinned SDK inventory with:
+Check documented request coverage and the integrity of the committed mainnet evidence with:
 
 ```sh
 python3 -B ci/check_fixture_coverage.py
-# Optionally audit top-level request type literals in a local SDK checkout; no SDK code is executed.
-python3 -B ci/check_fixture_coverage.py --sdk-dir /path/to/hyperliquid-ts-sdk
+# Optionally check current official documentation for contract changes.
+python3 -B ci/check_fixture_coverage.py --docs-live
 ```
 
 ## Continuous integration
@@ -91,7 +94,7 @@ python3 -B ci/check_fixture_coverage.py --sdk-dir /path/to/hyperliquid-ts-sdk
 | Workflow | What it runs |
 | --- | --- |
 | `ci.yml` | Linux formatting, linting, feature builds and offline tests, the MSRV, documentation, cross-target model checks, the address sanitizer, package dry run, and changelog validation. |
-| `fixtures.yml` | Fresh `/info` captures and typed replay, unsigned offline `/exchange` fixtures, and live client tests on branch pushes and pull requests. Manual and monthly runs also audit current SDK sources and run the full suite. The index and captures are available as an Actions artifact. |
+| `fixtures.yml` | Fresh `/info` captures and typed replay, unsigned offline `/exchange` fixtures, and live client tests on branch pushes and pull requests. Manual and monthly runs also check official documentation for contract changes and run the full suite. The index and captures are available as an Actions artifact. |
 | `macos.yml`, `windows.yml` | Clippy, builds and offline feature tests on those hosts. |
 | `miri-tb.yml`, `miri-sb.yml` | Offline tests under Miri's Tree Borrows and Stacked Borrows models. |
 | `perf.yml` | The Criterion benchmark in smoke-test mode. |
