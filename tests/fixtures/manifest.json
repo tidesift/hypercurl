@@ -22,6 +22,8 @@
     {"name":"token_purr_testnet","network":"testnet","model":"token_details","shape":"object","baseline":"full","file":"testnet/token_details_purr.json","request":{"type":"tokenDetails","tokenId":"0xc4bf3f870c0e9465323c0b6ed28096c2"}},
     {"name":"token_usdc_testnet","network":"testnet","model":"token_details","shape":"object","baseline":"full","file":"testnet/token_details_usdc.json","request":{"type":"tokenDetails","tokenId":"0xeb62eee3685fc4c43992febcd9e75443"}},
     {"name":"token_usdc_mainnet","network":"mainnet","model":"token_details","shape":"object","baseline":"full","file":"mainnet/token_details_usdc.json","request":{"type":"tokenDetails","tokenId":"0x6d1e7cde53ba9467b783cb7c530ce054"}},
+    {"name":"mainnet_outcomeTemplates","network":"mainnet","model":"outcome_templates","shape":"array","baseline":"full","file":"mainnet/raw/outcomeTemplates.json","request":{"type":"outcomeTemplates"}},
+    {"name":"testnet_outcomeTemplates","network":"testnet","model":"outcome_templates","shape":"array","baseline":"full","file":"testnet/raw/outcomeTemplates.json","request":{"type":"outcomeTemplates"}},
     {"name":"mainnet_meta","network":"mainnet","model":"perp_meta","shape":"object","baseline":"full","file":"mainnet/raw/meta.json","request":{"type":"meta","dex":""}},
     {"name":"mainnet_metaAndAssetCtxs","network":"mainnet","model":"perp_meta_contexts","shape":"meta_contexts","baseline":"full","file":"mainnet/raw/metaAndAssetCtxs.json","request":{"type":"metaAndAssetCtxs","dex":""}},
     {"name":"mainnet_perpDeployAuctionStatus","network":"mainnet","model":"auction","shape":"object","baseline":"full","file":"mainnet/raw/perpDeployAuctionStatus.json","request":{"type":"perpDeployAuctionStatus"}},

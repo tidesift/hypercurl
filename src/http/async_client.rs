@@ -260,6 +260,13 @@ where
       ))
       .await
   }
+
+  /// Sends a request to retrieve the outcome templates.
+  pub async fn outcome_templates(&self) -> Result<Response<Vec<spot::OutcomeTemplate>>> {
+    self
+      .call::<Vec<spot::OutcomeTemplate>>(OUTCOME_TEMPLATES_REQUEST_BODY)
+      .await
+  }
 }
 
 impl<E, Url> AsyncClient<E, Url> {

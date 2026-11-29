@@ -236,6 +236,7 @@ fn compare_wire(
 fn assert_shape(value: &Value, case: &Case) {
   let valid = match case.shape.as_str() {
     "object" => value.as_object().is_some_and(|object| !object.is_empty()),
+    "array" => value.is_array(),
     "meta_contexts" => value.as_array().is_some_and(|array| {
       array.len() == 2
         && array[0]
@@ -345,6 +346,10 @@ fn fixture_roundtrip() {
       ("token_details", "tokenDetails") => {
         replay::<ResponseData<Option<spot::TokenDetails>>>(&raw, case, &expected)
       }
+      // Testnet baseline: full https://api.hyperliquid-testnet.xyz/info response, 2026-11-29.
+      ("outcome_templates", "outcomeTemplates") => {
+        replay::<ResponseData<Vec<spot::OutcomeTemplate>>>(&raw, case, &expected)
+      }
       _ => panic!("{}: model/request mismatch", case.name),
     }
   }
@@ -363,6 +368,7 @@ fn fixture_roundtrip() {
       "settledOutcome",
       "outcomeDeployerLimits",
       "tokenDetails",
+      "outcomeTemplates",
     ])
   );
   for request_type in request_types {
@@ -373,6 +379,13 @@ fn fixture_roundtrip() {
       );
     }
   }
+}
+
+#[test]
+fn empty_outcome_templates_response_round_trips() {
+  let templates: ResponseData<Vec<spot::OutcomeTemplate>> = serde_json::from_str("[]").unwrap();
+  assert!(templates.as_inner().is_empty());
+  assert_eq!(serde_json::to_string(&templates).unwrap(), "[]");
 }
 
 #[test]

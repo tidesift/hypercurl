@@ -30,6 +30,8 @@ class FetchFixturesTests(unittest.TestCase):
         self.assertTrue(fixtures.validate_shape({}, "object"))
         self.assertFalse(fixtures.validate_shape({}, "object", typed=True))
         self.assertTrue(fixtures.validate_shape([], "array"))
+        self.assertTrue(fixtures.validate_shape([], "array", typed=True))
+        self.assertFalse(fixtures.validate_shape({}, "array", typed=True))
         self.assertTrue(fixtures.validate_shape(None, "array_or_null"))
         self.assertFalse(fixtures.validate_shape(True, "number"))
         self.assertFalse(fixtures.validate_shape(float("inf"), "number"))

@@ -32,6 +32,9 @@ pub const SPOT_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY: &str =
 pub const PERPS_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY: &str =
   r#"{"type":"perpDeployAuctionStatus"}"#;
 
+/// The body of the outcome templates request.
+pub const OUTCOME_TEMPLATES_REQUEST_BODY: &str = r#"{"type":"outcomeTemplates"}"#;
+
 mod sealed {
   pub trait Endpoint {}
 }
@@ -173,7 +176,11 @@ impl<D> Response<D> {
 
 #[cfg(feature = "serde")]
 const _: () = {
-  use serde::{Deserialize, Deserializer, Serialize, Serializer};
+  use serde::{
+    Deserialize, Deserializer, Serialize, Serializer,
+    de::{SeqAccess, Visitor},
+    ser::SerializeSeq,
+  };
 
   impl<T> Serialize for ResponseData<Option<T>>
   where
@@ -200,6 +207,60 @@ const _: () = {
     {
       let opt = Option::<ResponseData<T>>::deserialize(deserializer)?;
       Ok(opt.map(|inner| inner.into_inner()).into())
+    }
+  }
+
+  impl<T> Serialize for ResponseData<Vec<T>>
+  where
+    ResponseData<T>: Serialize,
+  {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+      S: Serializer,
+    {
+      let slice: &[T] = self.as_inner();
+      let mut seq = serializer.serialize_seq(Some(slice.len()))?;
+      for element in slice {
+        seq.serialize_element(ResponseData::ref_cast(element))?;
+      }
+      seq.end()
+    }
+  }
+
+  struct ResponseVecVisitor<T>(core::marker::PhantomData<T>);
+
+  impl<'de, T> Visitor<'de> for ResponseVecVisitor<T>
+  where
+    ResponseData<T>: Deserialize<'de>,
+  {
+    type Value = ResponseData<Vec<T>>;
+
+    fn expecting(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+      formatter.write_str("a sequence of response values")
+    }
+
+    fn visit_seq<A>(self, mut seq: A) -> Result<Self::Value, A::Error>
+    where
+      A: SeqAccess<'de>,
+    {
+      let capacity = seq.size_hint().unwrap_or_default();
+      let mut values = Vec::with_capacity(capacity);
+      while let Some(ResponseData(value)) = seq.next_element::<ResponseData<T>>()? {
+        values.push(value);
+      }
+      Ok(ResponseData(values))
+    }
+  }
+
+  impl<'de, T> Deserialize<'de> for ResponseData<Vec<T>>
+  where
+    ResponseData<T>: Deserialize<'de>,
+  {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+      D: Deserializer<'de>,
+    {
+      deserializer.deserialize_seq(ResponseVecVisitor::<T>(core::marker::PhantomData))
     }
   }
 };
@@ -239,6 +300,7 @@ serde_response_data!(@forward
   spot::OutcomeDeployerLimits,
   spot::SettledOutcome,
   spot::TokenDetails,
+  spot::OutcomeTemplate,
   derivatives::MetaAndAssetContexts,
   derivatives::Meta,
 );
