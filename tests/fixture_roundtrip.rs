@@ -94,6 +94,13 @@ fn omitted_null(model: &str, path: &str) -> bool {
     ]
     .contains(&path),
     "token_details" => ["$.genesis", "$.deployer", "$.deployGas", "$.deployTime"].contains(&path),
+    "outcome_meta" => [
+      "$.outcomes[].deployer",
+      "$.outcomes[].venue",
+      "$.outcomes[].deployerFeeScale",
+      "$.outcomes[].sideSpecs[].token",
+    ]
+    .contains(&path),
     "outcome_limits" => false,
     _ => false,
   }
@@ -340,6 +347,9 @@ fn fixture_roundtrip() {
       ("settled_outcome", "settledOutcome") => {
         replay::<ResponseData<Option<spot::SettledOutcome>>>(&raw, case, &expected)
       }
+      ("outcome_meta", "outcomeMeta") => {
+        replay::<ResponseData<spot::OutcomeMeta>>(&raw, case, &expected)
+      }
       ("outcome_limits", "outcomeDeployerLimits") => {
         replay::<ResponseData<Option<spot::OutcomeDeployerLimits>>>(&raw, case, &expected)
       }
@@ -367,6 +377,7 @@ fn fixture_roundtrip() {
       "spotClearinghouseState",
       "settledOutcome",
       "outcomeDeployerLimits",
+      "outcomeMeta",
       "tokenDetails",
       "outcomeTemplates",
     ])
@@ -416,20 +427,21 @@ fn mainnet_fixtures_cover_token_account_outcome_and_dex_branches() {
     serde_json::from_slice(include_bytes!("fixtures/mainnet/spot_deploy_ubtc.json")).unwrap();
   let clearing: spot::ClearinghouseState =
     serde_json::from_slice(include_bytes!("fixtures/mainnet/spot_clearing_ubtc.json")).unwrap();
-  assert!(!deploy.states_ref().is_empty());
+  assert!(!deploy.token_states_ref().is_empty());
+  assert_eq!(deploy.token_states().len(), deploy.token_states_ref().len());
   assert!(!clearing.balances_ref().is_empty());
 
   let settled: spot::SettledOutcome =
     serde_json::from_slice(include_bytes!("fixtures/mainnet/raw/settledOutcome.json")).unwrap();
   assert!(matches!(
-    settled.question().unwrap().question(),
+    settled.parent_question().unwrap().identifier(),
     spot::QuestionIdentifier::Settled(_)
   ));
   let standalone: spot::SettledOutcome = serde_json::from_slice(include_bytes!(
     "fixtures/mainnet/settled_outcome_10970.json"
   ))
   .unwrap();
-  assert!(standalone.question().is_none());
+  assert!(standalone.parent_question().is_none());
   let missing: Option<spot::SettledOutcome> = serde_json::from_slice(include_bytes!(
     "fixtures/mainnet/settled_outcome_missing.json"
   ))

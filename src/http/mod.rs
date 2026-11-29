@@ -34,6 +34,8 @@ pub const PERPS_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY: &str =
 
 /// The body of the outcome templates request.
 pub const OUTCOME_TEMPLATES_REQUEST_BODY: &str = r#"{"type":"outcomeTemplates"}"#;
+/// The body of the outcome meta request.
+pub const OUTCOME_META_REQUEST_BODY: &str = r#"{"type":"outcomeMeta"}"#;
 
 mod sealed {
   pub trait Endpoint {}
@@ -42,11 +44,11 @@ mod sealed {
 /// The information endpoint
 pub struct Info(());
 
-/// The exchanges endpoint
-pub struct Exchanges(());
+/// The exchange endpoint
+pub struct Exchange(());
 
 impl sealed::Endpoint for Info {}
-impl sealed::Endpoint for Exchanges {}
+impl sealed::Endpoint for Exchange {}
 impl sealed::Endpoint for () {}
 
 /// The response data wrapper.
@@ -243,7 +245,11 @@ const _: () = {
     where
       A: SeqAccess<'de>,
     {
-      let capacity = seq.size_hint().unwrap_or_default();
+      // Bound the initial allocation implied by an untrusted size hint.
+      let max_initial = (1024 * 1024usize)
+        .checked_div(core::mem::size_of::<T>())
+        .unwrap_or(0);
+      let capacity = seq.size_hint().unwrap_or_default().min(max_initial);
       let mut values = Vec::with_capacity(capacity);
       while let Some(ResponseData(value)) = seq.next_element::<ResponseData<T>>()? {
         values.push(value);
@@ -301,6 +307,7 @@ serde_response_data!(@forward
   spot::SettledOutcome,
   spot::TokenDetails,
   spot::OutcomeTemplate,
+  spot::OutcomeMeta,
   derivatives::MetaAndAssetContexts,
   derivatives::Meta,
 );
