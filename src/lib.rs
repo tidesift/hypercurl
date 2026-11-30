@@ -10,7 +10,10 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 mod decimal;
 
-pub use decimal::{Decimal, ParseDecimalError};
+pub use decimal::Decimal;
+
+/// Error types for parsing and conversions in the Hyperliquid Core API.
+pub mod error;
 
 /// The data structures for the hyperliquid core API info.
 pub mod info;

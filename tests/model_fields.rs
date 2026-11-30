@@ -2,26 +2,28 @@
 
 use alloy_primitives::{Address, B128};
 use hypercurl::{
-  Decimal, ParseDecimalError,
+  Decimal,
+  error::{
+    ParseDecimalError, ParseGrowthModeError, ParseMarginModeError, ParseMarketIdentifierError,
+    ParseSpotMarketIdentifierError, ParseValueFormatError,
+  },
   http::{Json, RawJson, Request, RequestData, ResponseData},
   info::{
-    AllMids, DeployerFeeScale, InfoRequest, MarketIdentifier, ParseMarketIdentifierError,
-    SizeDecimals, TokenSymbol,
+    AllMids, DeployerFeeScale, InfoRequest, MarketIdentifier, SizeDecimals, TokenSymbol,
     perps::{
       self, DexName, GrowthMode, MarginMode, MarginTableId, MaxLeverage, PerpDexs,
       PerpsMarketIdentifier, PerpsMarketIndex, SubDeployerFunction, SubDeployerGrant,
       SubDeployerGrantOperation, SubDeployerPermission, SubDeployerTarget,
-      error::{ParseGrowthModeError, ParseMarginModeError},
     },
     prediction::{
       self, DescriptionText, OutcomeBalanceIdentifier, OutcomeId, OutcomeMarketIdentifier,
       OutcomeSide, OutcomeSideTokenId, OutcomeSubDeployerGrant, OutcomeSubDeployerOperation,
       OutcomeTokenIdentifier, QuestionId, QuestionIdentifier, TemplateId, TemplatedText,
-      ValueFormat, VenueName, error::ParseValueFormatError,
+      ValueFormat, VenueName,
     },
     spot::{
       self, DeployerTradingFeeShare, EvmExtraWeiDecimals, SpotMarketIdentifier, SpotPairIdentifier,
-      SpotPairIndex, TokenIndex, WeiDecimals, error::ParseSpotMarketIdentifierError,
+      SpotPairIndex, TokenIndex, WeiDecimals,
     },
   },
 };

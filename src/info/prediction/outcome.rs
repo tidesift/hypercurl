@@ -5,14 +5,11 @@ use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
 use triomphe::Arc;
 
-use super::{
-  super::TokenSymbol, OutcomeId, OutcomeSideTokenId, QuestionId, TemplateId, VenueName,
-  error::ParseValueFormatError,
-};
+use super::{super::TokenSymbol, OutcomeId, OutcomeSideTokenId, QuestionId, TemplateId, VenueName};
 
 #[cfg(feature = "serde")]
 use crate::utils::serde::arc_array;
-use crate::{Decimal, info::DeployerFeeScale};
+use crate::{Decimal, error::ParseValueFormatError, info::DeployerFeeScale};
 
 /// Description text for the Hyperliquid Core API.
 ///

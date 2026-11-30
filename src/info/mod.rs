@@ -5,7 +5,10 @@ use derive_more::{AsRef, Deref, From, Into, IsVariant, TryUnwrap, Unwrap};
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
 
-use crate::{Decimal, ParseDecimalError};
+use crate::{
+  Decimal,
+  error::{ParseDecimalError, ParseMarketIdentifierError},
+};
 
 macro_rules! numeric_str_impls {
   ($name:ident, $inner:ty) => {
@@ -548,29 +551,6 @@ impl<'a> IntoIterator for &'a AllMids {
   fn into_iter(self) -> Self::IntoIter {
     self.0.iter()
   }
-}
-
-/// Error returned when parsing a [`MarketIdentifier`] fails.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum ParseMarketIdentifierError {
-  /// Error returned when parsing a Spot market identifier fails.
-  ///
-  /// Wraps the underlying [`ParseSpotPairIdentifierError`].
-  #[error(transparent)]
-  Spot(#[from] spot::error::ParseSpotPairIdentifierError),
-  /// Error returned when parsing a Perpetual market identifier fails.
-  ///
-  /// Wraps the underlying [`ParsePerpsMarketIdentifierError`].
-  #[error(transparent)]
-  Perps(#[from] perps::error::ParsePerpsMarketIdentifierError),
-  /// Error returned when parsing an Outcome market identifier fails.
-  ///
-  /// Wraps the underlying [`ParseOutcomeIdentifierError`].
-  #[error(transparent)]
-  Outcome(#[from] prediction::error::ParseOutcomeIdentifierError),
-  /// Error returned when the market identifier is empty.
-  #[error("empty market identifier")]
-  Empty,
 }
 
 /// Unified market identifier across Spot, Perpetuals (Main & HIP-3), and HIP-4 Outcomes.

@@ -1,6 +1,7 @@
 use derive_more::{From, Into, IsVariant, TryUnwrap, Unwrap};
-use error::*;
 use smol_str::SmolStr;
+
+use crate::error::{ParseOutcomeIdentifierError, UnknownOutcomeSideValue};
 
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
@@ -8,9 +9,6 @@ use serde::{Deserialize, Serialize};
 pub use outcome::*;
 
 mod outcome;
-
-/// The error types for prediction-related operations.
-pub mod error;
 
 /// The ID of a parent question grouping multiple outcomes.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into)]

@@ -10,8 +10,9 @@ string_value!(
 );
 
 use derive_more::{AsRef, Deref, From, Into};
-use error::ParsePerpsMarketIdentifierError;
 use smol_str::SmolStr;
+
+use crate::error::ParsePerpsMarketIdentifierError;
 
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
@@ -28,9 +29,6 @@ mod perp_dex;
 
 /// The data structures for the sub-deployer of the Hyperliquid Core API.
 mod sub_deployer;
-
-/// Error types for perpetual markets in the Hyperliquid Core API.
-pub mod error;
 
 pub use super::pair_deploy_auction_status::PairDeployAuctionStatus;
 
