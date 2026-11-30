@@ -1,11 +1,63 @@
 use core::marker::PhantomData;
 
 use alloy_primitives::{Address, B128};
-use reqwest::{Body, Client as HttpClient, IntoUrl};
+use reqwest::{Body, Client as HttpClient, IntoUrl, RequestBuilder};
+use serde::{Serialize, de::DeserializeOwned};
+
+use crate::info::{self, InfoRequest, perps, prediction, spot};
 
 use super::*;
 
 type Result<T> = core::result::Result<T, reqwest::Error>;
+
+mod body_sealed {
+  use super::*;
+
+  /// Internal adapter that applies a typed or raw request payload to a `reqwest::RequestBuilder`.
+  pub trait ReqwestBody {
+    const HAS_JSON_CONTENT_TYPE: bool = true;
+
+    fn apply(self, builder: RequestBuilder) -> RequestBuilder;
+  }
+
+  impl ReqwestBody for InfoRequest<'_> {
+    fn apply(self, builder: RequestBuilder) -> RequestBuilder {
+      if let Some(raw) = self.as_static_json() {
+        builder.body(raw)
+      } else {
+        builder.json(&self)
+      }
+    }
+  }
+
+  impl<T: Serialize> ReqwestBody for Json<T> {
+    fn apply(self, builder: RequestBuilder) -> RequestBuilder {
+      builder.json(&self.0)
+    }
+  }
+
+  impl<B: Into<Body>> ReqwestBody for RawJson<B> {
+    fn apply(self, builder: RequestBuilder) -> RequestBuilder {
+      builder.body(self.0)
+    }
+  }
+
+  impl ReqwestBody for () {
+    const HAS_JSON_CONTENT_TYPE: bool = false;
+
+    fn apply(self, builder: RequestBuilder) -> RequestBuilder {
+      builder
+    }
+  }
+}
+
+/// Marker trait for payloads accepted by [`AsyncClient::send`] and [`AsyncClient::send_json`].
+///
+/// Implemented for [`InfoRequest`], [`Json<T>`] (any `T: Serialize`), [`RawJson<B>`]
+/// (pre-encoded raw JSON such as `&'static str`, `String`, or `Vec<u8>`), and `()`.
+pub trait IntoReqwestBody: body_sealed::ReqwestBody {}
+
+impl<T: body_sealed::ReqwestBody> IntoReqwestBody for T {}
 
 /// A generic HTTP client for interacting with different endpoints.
 #[derive(Debug, Clone)]
@@ -131,17 +183,19 @@ impl<Url> AsyncClient<Info, Url>
 where
   Url: IntoUrl + Clone,
 {
-  /// Sends a meta request to retrieve the spot metadata.
+  /// Sends a meta request to retrieve perpetuals metadata.
   pub async fn meta(&self) -> Result<Response<perps::Meta>> {
-    self.call(META_REQUEST_BODY).await
+    self.send(Request::post(InfoRequest::Meta(None))).await
   }
 
   /// Sends a request to retrieve the meta and asset contexts.
   pub async fn meta_and_asset_ctxs(&self) -> Result<Response<perps::MetaAndAssetContexts>> {
-    self.call(META_AND_ASSET_CTXS_REQUEST_BODY).await
+    self
+      .send(Request::post(InfoRequest::MetaAndAssetCtxs(None)))
+      .await
   }
 
-  /// Sends a request to retrieve the meta and asset contexts.
+  /// Sends a request to retrieve the meta and asset contexts for a specific HIP-3 DEX.
   pub async fn meta_and_asset_ctxs_with_dex<D>(
     &self,
     dex: D,
@@ -150,26 +204,27 @@ where
     D: AsRef<str>,
   {
     self
-      .call(format!(
-        "{{\"type\":\"metaAndAssetCtxs\",\"dex\":\"{}\"}}",
-        dex.as_ref()
-      ))
+      .send(Request::post(InfoRequest::MetaAndAssetCtxs(Some(
+        dex.as_ref(),
+      ))))
       .await
   }
 
   /// Sends a request to retrieve the perpetual DEXs.
   pub async fn perp_dexs(&self) -> Result<Response<Vec<perps::Dex>>> {
-    self.call(PERP_DEXS_REQUEST_BODY).await
+    self.send(Request::post(InfoRequest::PerpDexs)).await
   }
 
   /// Sends a request to retrieve the spot metadata.
   pub async fn spot_meta(&self) -> Result<Response<spot::Meta>> {
-    self.call(SPOT_META_REQUEST_BODY).await
+    self.send(Request::post(InfoRequest::SpotMeta)).await
   }
 
   /// Sends a request to retrieve the spot metadata and asset contexts.
   pub async fn spot_meta_and_asset_ctxs(&self) -> Result<Response<spot::MetaAndAssetContexts>> {
-    self.call(SPOT_META_AND_ASSET_CTXS_REQUEST_BODY).await
+    self
+      .send(Request::post(InfoRequest::SpotMetaAndAssetCtxs))
+      .await
   }
 
   /// Sends a request to retrieve the perps pair deploy auction status.
@@ -177,7 +232,7 @@ where
     &self,
   ) -> Result<Response<perps::PairDeployAuctionStatus>> {
     self
-      .call(PERPS_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY)
+      .send(Request::post(InfoRequest::PerpDeployAuctionStatus))
       .await
   }
 
@@ -186,17 +241,14 @@ where
     &self,
   ) -> Result<Response<spot::PairDeployAuctionStatus>> {
     self
-      .call(SPOT_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY)
+      .send(Request::post(InfoRequest::SpotPairDeployAuctionStatus))
       .await
   }
 
   /// Sends a request to retrieve the spot deploy state for a specific user.
   pub async fn spot_deploy_state(&self, user: Address) -> Result<Response<spot::DeployState>> {
     self
-      .call(format!(
-        "{{\"type\":\"spotDeployState\",\"user\":\"{}\"}}",
-        user
-      ))
+      .send(Request::post(InfoRequest::SpotDeployState(user)))
       .await
   }
 
@@ -206,10 +258,7 @@ where
     user: Address,
   ) -> Result<Response<spot::ClearinghouseState>> {
     self
-      .call(format!(
-        "{{\"type\":\"spotClearinghouseState\",\"user\":\"{}\"}}",
-        user
-      ))
+      .send(Request::post(InfoRequest::SpotClearinghouseState(user)))
       .await
   }
 
@@ -219,10 +268,7 @@ where
     outcome: prediction::OutcomeId,
   ) -> Result<Response<Option<prediction::SettledOutcome>>> {
     self
-      .call(format!(
-        "{{\"type\":\"settledOutcome\",\"outcome\":{}}}",
-        outcome.id()
-      ))
+      .send(Request::post(InfoRequest::SettledOutcome(outcome)))
       .await
   }
 
@@ -235,10 +281,9 @@ where
     V: AsRef<str>,
   {
     self
-      .call(format!(
-        "{{\"type\":\"outcomeDeployerLimits\",\"venue\":\"{}\"}}",
-        venue.as_ref()
-      ))
+      .send(Request::post(InfoRequest::OutcomeDeployerLimits(
+        venue.as_ref(),
+      )))
       .await
   }
 
@@ -248,28 +293,25 @@ where
     token_id: B128,
   ) -> Result<Response<Option<spot::TokenDetails>>> {
     self
-      .call(format!(
-        "{{\"type\":\"tokenDetails\",\"tokenId\":\"{}\"}}",
-        token_id
-      ))
+      .send(Request::post(InfoRequest::TokenDetails(token_id)))
       .await
   }
 
   /// Sends a request to retrieve the outcome templates.
   pub async fn outcome_templates(&self) -> Result<Response<Vec<prediction::OutcomeTemplate>>> {
-    self.call(OUTCOME_TEMPLATES_REQUEST_BODY).await
+    self
+      .send(Request::post(InfoRequest::OutcomeTemplates))
+      .await
   }
 
   /// Sends a request to retrieve the outcome meta.
   pub async fn outcome_meta(&self) -> Result<Response<prediction::OutcomeMeta>> {
-    self.call(OUTCOME_META_REQUEST_BODY).await
+    self.send(Request::post(InfoRequest::OutcomeMeta)).await
   }
 
   /// Sends a request to check if the current user is a VIP.
   pub async fn is_vip(&self, user: Address) -> Result<Response<bool>> {
-    self
-      .call(format!("{{\"type\":\"isVip\",\"user\":\"{}\"}}", user))
-      .await
+    self.send(Request::post(InfoRequest::IsVip(user))).await
   }
 
   /// Sends a request to retrieve all mid prices for a specific DEX.
@@ -278,30 +320,73 @@ where
     dex: impl AsRef<str>,
   ) -> Result<Response<Option<Vec<info::MidPrice>>>> {
     self
-      .call(format!(
-        "{{\"type\":\"allMids\",\"dex\":\"{}\"}}",
-        dex.as_ref()
-      ))
+      .send(Request::post(InfoRequest::AllMids(Some(dex.as_ref()))))
       .await
   }
 }
 
-impl<E, Url> AsyncClient<E, Url> {
-  #[inline(always)]
-  async fn call<O>(&self, body: impl Into<Body>) -> Result<Response<O>>
+impl<E, Url> AsyncClient<E, Url>
+where
+  Url: IntoUrl + Clone,
+{
+  /// Sends a customizable [`Request`] and deserializes the response via [`ResponseData<O>`].
+  ///
+  /// Use this for all built-in Hyperliquid response types (including custom wire shapes
+  /// such as `Vec<perps::Dex>` and `Option<Vec<info::MidPrice>>`), or wrap a custom response
+  /// type in [`Json<T>`] / call [`send_json`](Self::send_json).
+  pub async fn send<B, O>(&self, req: Request<B>) -> Result<Response<O>>
   where
-    ResponseData<O>: for<'de> serde::Deserialize<'de>,
-    Url: IntoUrl + Clone,
+    B: IntoReqwestBody,
+    ResponseData<O>: DeserializeOwned,
+  {
+    self
+      .execute(req, |resp| resp.json::<ResponseData<O>>())
+      .await
+  }
+
+  /// Sends a customizable [`Request`] and deserializes the response body directly as JSON into `O`.
+  ///
+  /// Intended for self-hosted nodes, proxies, or custom/experimental endpoints whose
+  /// response type does not have a specialized [`ResponseData`] implementation.
+  pub async fn send_json<B, O>(&self, req: Request<B>) -> Result<Response<O>>
+  where
+    B: IntoReqwestBody,
+    O: DeserializeOwned,
+  {
+    self
+      .execute(req, |resp| async move {
+        resp.json::<O>().await.map(ResponseData)
+      })
+      .await
+  }
+
+  async fn execute<B, O, F, Fut>(&self, req: Request<B>, decode: F) -> Result<Response<O>>
+  where
+    B: IntoReqwestBody,
+    F: FnOnce(reqwest::Response) -> Fut,
+    Fut: core::future::Future<Output = Result<ResponseData<O>>>,
   {
     use core::mem::take;
 
-    let mut resp = self
-      .client
-      .post(self.url.clone())
-      .header("content-type", "application/json")
-      .body(body)
-      .send()
-      .await?;
+    let (parts, RequestData(body)) = ::http::Request::from(req).into_parts();
+
+    let mut builder = if parts.uri.scheme().is_some() {
+      self.client.request(parts.method, parts.uri.to_string())
+    } else {
+      self.client.request(parts.method, self.url.clone())
+    };
+
+    if B::HAS_JSON_CONTENT_TYPE && !parts.headers.contains_key(::http::header::CONTENT_TYPE) {
+      builder = builder.header(::http::header::CONTENT_TYPE, "application/json");
+    }
+
+    if !parts.headers.is_empty() {
+      builder = builder.headers(parts.headers);
+    }
+
+    builder = body.apply(builder);
+
+    let mut resp = builder.send().await?;
 
     let headers = take(resp.headers_mut());
     let extensions = take(resp.extensions_mut());
@@ -309,9 +394,9 @@ impl<E, Url> AsyncClient<E, Url> {
     let status = resp.status();
     let remote_addr = resp.remote_addr();
 
-    let data = resp.json::<ResponseData<O>>().await?;
+    let data = decode(resp).await?;
 
-    let mut ret = http::Response::new(data);
+    let mut ret = ::http::Response::new(data);
     *ret.headers_mut() = headers;
     *ret.version_mut() = version;
     *ret.status_mut() = status;
