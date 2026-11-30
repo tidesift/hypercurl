@@ -26,7 +26,7 @@ async fn token_details_testnet() {
     assert_eq!(details.deployer().is_some(), deployed, "{id}");
     assert_eq!(details.deploy_time().is_some(), deployed, "{id}");
     assert_eq!(
-      details.deploy_gas().map(|value| value.as_str()),
+      details.deploy_gas().map(ToString::to_string).as_deref(),
       gas,
       "{id}"
     );

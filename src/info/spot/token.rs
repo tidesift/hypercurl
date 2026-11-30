@@ -1,6 +1,5 @@
 use alloy_primitives::Address;
 use jiff::Timestamp;
-use smol_str::SmolStr;
 
 use super::{TokenBalance, UserBalance, WeiDecimals};
 
@@ -8,7 +7,10 @@ use super::{TokenBalance, UserBalance, WeiDecimals};
 use serde::{Deserialize, Serialize};
 use triomphe::Arc;
 
-use crate::info::{SizeDecimals, TokenSymbol};
+use crate::{
+  Decimal,
+  info::{SizeDecimals, TokenSymbol},
+};
 
 #[cfg(feature = "serde")]
 use crate::utils::serde::arc_array;
@@ -71,20 +73,33 @@ impl TokenGenesis {
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct TokenDetails {
   name: TokenSymbol,
-  max_supply: SmolStr,
-  total_supply: SmolStr,
-  circulating_supply: SmolStr,
+  max_supply: Decimal,
+  total_supply: Decimal,
+  circulating_supply: Decimal,
   sz_decimals: SizeDecimals,
   wei_decimals: WeiDecimals,
-  mid_px: SmolStr,
-  mark_px: SmolStr,
-  prev_day_px: SmolStr,
-  #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+  #[cfg_attr(
+    feature = "serde",
+    serde(default, skip_serializing_if = "Option::is_none")
+  )]
+  mid_px: Option<Decimal>,
+  mark_px: Decimal,
+  prev_day_px: Decimal,
+  #[cfg_attr(
+    feature = "serde",
+    serde(default, skip_serializing_if = "Option::is_none")
+  )]
   genesis: Option<TokenGenesis>,
-  #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+  #[cfg_attr(
+    feature = "serde",
+    serde(default, skip_serializing_if = "Option::is_none")
+  )]
   deployer: Option<Address>,
-  #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
-  deploy_gas: Option<SmolStr>,
+  #[cfg_attr(
+    feature = "serde",
+    serde(default, skip_serializing_if = "Option::is_none")
+  )]
+  deploy_gas: Option<Decimal>,
   #[cfg_attr(
     feature = "serde",
     serde(
@@ -94,10 +109,10 @@ pub struct TokenDetails {
     )
   )]
   deploy_time: Option<Timestamp>,
-  seeded_usdc: SmolStr,
+  seeded_usdc: Decimal,
   #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
   non_circulating_user_balances: Arc<[UserBalance]>,
-  future_emissions: SmolStr,
+  future_emissions: Decimal,
 }
 
 impl TokenDetails {
@@ -115,37 +130,19 @@ impl TokenDetails {
 
   /// Returns the max supply of the token.
   #[inline(always)]
-  pub const fn max_supply(&self) -> &SmolStr {
-    &self.max_supply
-  }
-
-  /// Returns a reference to the max supply of the token as a string slice.
-  #[inline(always)]
-  pub fn max_supply_ref(&self) -> &str {
+  pub const fn max_supply(&self) -> &Decimal {
     &self.max_supply
   }
 
   /// Returns the total supply of the token.
   #[inline(always)]
-  pub const fn total_supply(&self) -> &SmolStr {
-    &self.total_supply
-  }
-
-  /// Returns a reference to the total supply of the token as a string slice.
-  #[inline(always)]
-  pub fn total_supply_ref(&self) -> &str {
+  pub const fn total_supply(&self) -> &Decimal {
     &self.total_supply
   }
 
   /// Returns the circulating supply of the token.
   #[inline(always)]
-  pub const fn circulating_supply(&self) -> &SmolStr {
-    &self.circulating_supply
-  }
-
-  /// Returns a reference to the circulating supply of the token as a string slice.
-  #[inline(always)]
-  pub fn circulating_supply_ref(&self) -> &str {
+  pub const fn circulating_supply(&self) -> &Decimal {
     &self.circulating_supply
   }
 
@@ -161,39 +158,21 @@ impl TokenDetails {
     self.wei_decimals
   }
 
-  /// Returns the mid price of the token.
+  /// Returns the mid price of the token, if available.
   #[inline(always)]
-  pub const fn mid_price(&self) -> &SmolStr {
-    &self.mid_px
-  }
-
-  /// Returns a reference to the mid price of the token as a string slice.
-  #[inline(always)]
-  pub fn mid_price_ref(&self) -> &str {
-    &self.mid_px
+  pub const fn mid_price(&self) -> Option<&Decimal> {
+    self.mid_px.as_ref()
   }
 
   /// Returns the mark price of the token.
   #[inline(always)]
-  pub const fn mark_price(&self) -> &SmolStr {
-    &self.mark_px
-  }
-
-  /// Returns a reference to the mark price of the token as a string slice.
-  #[inline(always)]
-  pub fn mark_price_ref(&self) -> &str {
+  pub const fn mark_price(&self) -> &Decimal {
     &self.mark_px
   }
 
   /// Returns the prev day price of the token.
   #[inline(always)]
-  pub const fn prev_day_price(&self) -> &SmolStr {
-    &self.prev_day_px
-  }
-
-  /// Returns a reference to the prev day price of the token as a string slice.
-  #[inline(always)]
-  pub fn prev_day_price_ref(&self) -> &str {
+  pub const fn prev_day_price(&self) -> &Decimal {
     &self.prev_day_px
   }
 
@@ -211,14 +190,8 @@ impl TokenDetails {
 
   /// Returns the deployment gas cost, if available.
   #[inline(always)]
-  pub const fn deploy_gas(&self) -> Option<&SmolStr> {
+  pub const fn deploy_gas(&self) -> Option<&Decimal> {
     self.deploy_gas.as_ref()
-  }
-
-  /// Returns a reference to the deployment gas cost as a string slice.
-  #[inline(always)]
-  pub fn deploy_gas_ref(&self) -> Option<&str> {
-    self.deploy_gas.as_deref()
   }
 
   /// Returns the UTC deployment timestamp of the token.
@@ -227,15 +200,9 @@ impl TokenDetails {
     self.deploy_time
   }
 
-  /// Returns the seeded USDC
+  /// Returns the seeded USDC.
   #[inline(always)]
-  pub const fn seeded_usdc(&self) -> &SmolStr {
-    &self.seeded_usdc
-  }
-
-  /// Returns a reference to the seeded USDC as a string slice.
-  #[inline(always)]
-  pub fn seeded_usdc_ref(&self) -> &str {
+  pub const fn seeded_usdc(&self) -> &Decimal {
     &self.seeded_usdc
   }
 
@@ -253,13 +220,7 @@ impl TokenDetails {
 
   /// Returns the future emissions.
   #[inline(always)]
-  pub const fn future_emissions(&self) -> &SmolStr {
-    &self.future_emissions
-  }
-
-  /// Returns a reference to the future emissions as a string slice.
-  #[inline(always)]
-  pub fn future_emissions_ref(&self) -> &str {
+  pub const fn future_emissions(&self) -> &Decimal {
     &self.future_emissions
   }
 }

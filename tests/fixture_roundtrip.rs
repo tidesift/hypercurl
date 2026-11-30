@@ -97,7 +97,14 @@ fn omitted_null(model: &str, path: &str) -> bool {
       "$.spec.sideSpecs[].token",
     ]
     .contains(&path),
-    "token_details" => ["$.genesis", "$.deployer", "$.deployGas", "$.deployTime"].contains(&path),
+    "token_details" => [
+      "$.midPx",
+      "$.genesis",
+      "$.deployer",
+      "$.deployGas",
+      "$.deployTime",
+    ]
+    .contains(&path),
     "outcome_meta" => [
       "$.outcomes[].deployer",
       "$.outcomes[].venue",
@@ -323,7 +330,7 @@ fn fixture_roundtrip() {
       ("perp_meta_contexts_optional", "metaAndAssetCtxs") => {
         replay::<ResponseData<Option<perps::MetaAndAssetContexts>>>(&raw, case, &expected)
       }
-      ("perp_dexs", "perpDexs") => replay::<ResponseData<Vec<perps::Dex>>>(&raw, case, &expected),
+      ("perp_dexs", "perpDexs") => replay::<ResponseData<perps::PerpDexs>>(&raw, case, &expected),
       ("auction", "perpDeployAuctionStatus" | "spotPairDeployAuctionStatus") => {
         replay::<ResponseData<spot::PairDeployAuctionStatus>>(&raw, case, &expected)
       }
@@ -405,13 +412,22 @@ fn mainnet_fixtures_cover_token_account_outcome_and_dex_branches() {
   assert!(usdc.genesis().is_none() && usdc.deploy_gas().is_none());
   assert_eq!(purr.name_ref(), "PURR");
   assert!(purr.genesis().is_none() && purr.deployer().is_none() && purr.deploy_time().is_none());
-  assert_eq!(purr.deploy_gas_ref(), Some("0.0"));
+  assert_eq!(
+    purr.deploy_gas().map(ToString::to_string).as_deref(),
+    Some("0.0")
+  );
   assert_eq!(hfun.name_ref(), "HFUN");
   assert!(hfun.genesis().is_some() && hfun.deployer().is_some() && hfun.deploy_time().is_some());
-  assert_eq!(hfun.deploy_gas_ref(), Some("0.0"));
+  assert_eq!(
+    hfun.deploy_gas().map(ToString::to_string).as_deref(),
+    Some("0.0")
+  );
   assert_eq!(ubtc.name_ref(), "UBTC");
   assert!(ubtc.genesis().is_some() && ubtc.deployer().is_some() && ubtc.deploy_time().is_some());
-  assert_eq!(ubtc.deploy_gas_ref(), Some("263397.569889"));
+  assert_eq!(
+    ubtc.deploy_gas().map(ToString::to_string).as_deref(),
+    Some("263397.569889")
+  );
 
   let deploy: spot::DeployState =
     serde_json::from_slice(include_bytes!("fixtures/mainnet/spot_deploy_ubtc.json")).unwrap();

@@ -4,7 +4,7 @@ async fn outcome_meta(client: AsyncClient) {
   let response = client.info().outcome_meta().await.unwrap();
   assert_eq!(response.status(), http::StatusCode::OK);
   let meta = response.into_data().into_inner();
-  assert!(!meta.fee_scale_ref().is_empty());
+  assert!(!meta.fee_scale().is_negative());
   assert!(
     meta
       .outcomes_ref()

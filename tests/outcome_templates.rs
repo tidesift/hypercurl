@@ -121,12 +121,12 @@ fn response_data_for_template_vectors_preserves_array_shape() {
 #[cfg(any(feature = "reqwest", feature = "ureq"))]
 #[test]
 fn response_data_nested_vectors_preserve_dex_leading_null() {
-  use hypercurl::{http::ResponseData, info::perps::Dex};
+  use hypercurl::{http::ResponseData, info::perps::PerpDexs};
 
   let raw = json!([[null], [null]]);
-  let nested: ResponseData<Vec<Vec<Dex>>> = serde_json::from_value(raw.clone()).unwrap();
+  let nested: ResponseData<Vec<PerpDexs>> = serde_json::from_value(raw.clone()).unwrap();
   assert_eq!(nested.as_inner().len(), 2);
-  assert!(nested.as_inner().iter().all(Vec::is_empty));
+  assert!(nested.as_inner().iter().all(|dexs| dexs.is_empty()));
   assert_eq!(serde_json::to_value(nested).unwrap(), raw);
 }
 

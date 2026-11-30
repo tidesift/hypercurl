@@ -8,6 +8,10 @@
 /// This is the core tier: it needs neither `std` nor `alloc`.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
+mod decimal;
+
+pub use decimal::{Decimal, ParseDecimalError};
+
 /// The data structures for the hyperliquid core API info.
 pub mod info;
 
