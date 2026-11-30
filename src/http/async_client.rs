@@ -235,6 +235,21 @@ where
       .await
   }
 
+  /// Sends a request to retrieve detailed annotation metadata for a perpetual coin.
+  pub async fn perp_annotation<C>(&self, coin: C) -> Result<Response<Option<perps::Annotation>>>
+  where
+    C: AsRef<str>,
+  {
+    self
+      .send(Request::post(InfoRequest::PerpAnnotation(coin.as_ref())))
+      .await
+  }
+
+  /// Sends a request to retrieve category labels for all annotated perpetual coins.
+  pub async fn perp_categories(&self) -> Result<Response<Vec<perps::CoinCategory>>> {
+    self.send(Request::post(InfoRequest::PerpCategories)).await
+  }
+
   /// Sends a request to retrieve the spot metadata.
   pub async fn spot_meta(&self) -> Result<Response<spot::Meta>> {
     self.send(Request::post(InfoRequest::SpotMeta)).await
