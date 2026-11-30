@@ -2,14 +2,10 @@ use alloy_primitives::{Address, B128};
 use smol_str::SmolStr;
 
 #[cfg(feature = "serde")]
-use crate::utils::serde::arc_array;
-#[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
-use triomphe::Arc;
-
 use crate::{
-  Decimal,
+  Decimal, ImmutableSlice,
   info::{
     SizeDecimals, TokenSymbol,
     spot::{
@@ -17,7 +13,6 @@ use crate::{
       SpotPairIndex, TokenIndex, TokenSpecification, WeiDecimals,
     },
   },
-  utils::TakeArc,
 };
 
 /// The metadata for a spot trading pair in the Hyperliquid Core API.
@@ -186,27 +181,25 @@ impl TokenInfo {
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct Meta {
-  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
-  universe: Arc<[PairMeta]>,
-  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
-  tokens: Arc<[TokenInfo]>,
+  universe: ImmutableSlice<PairMeta>,
+  tokens: ImmutableSlice<TokenInfo>,
 }
 
-impl From<Meta> for Arc<[TokenInfo]> {
+impl From<Meta> for ImmutableSlice<TokenInfo> {
   #[inline(always)]
   fn from(spot_meta: Meta) -> Self {
     spot_meta.tokens
   }
 }
 
-impl From<Meta> for Arc<[PairMeta]> {
+impl From<Meta> for ImmutableSlice<PairMeta> {
   #[inline(always)]
   fn from(spot_meta: Meta) -> Self {
     spot_meta.universe
   }
 }
 
-impl From<Meta> for (Arc<[PairMeta]>, Arc<[TokenInfo]>) {
+impl From<Meta> for (ImmutableSlice<PairMeta>, ImmutableSlice<TokenInfo>) {
   #[inline(always)]
   fn from(spot_meta: Meta) -> Self {
     (spot_meta.universe, spot_meta.tokens)
@@ -220,15 +213,15 @@ impl Meta {
     self.universe.as_ref()
   }
 
-  /// Returns the universe of spot pair metadata as an `Arc` slice.
+  /// Returns the universe of spot pair metadata as an [`ImmutableSlice`].
   #[inline(always)]
-  pub const fn universe(&self) -> &Arc<[PairMeta]> {
+  pub const fn universe(&self) -> &ImmutableSlice<PairMeta> {
     &self.universe
   }
 
   /// Returns the spot's base asset metadata.
   #[inline(always)]
-  pub const fn tokens(&self) -> &Arc<[TokenInfo]> {
+  pub const fn tokens(&self) -> &ImmutableSlice<TokenInfo> {
     &self.tokens
   }
 
@@ -238,33 +231,33 @@ impl Meta {
     self.tokens.as_ref()
   }
 
-  /// Takes the spot's base asset metadata, leaving an empty vector in its place.
+  /// Takes the spot's base asset metadata, leaving an empty slice in its place.
   #[inline(always)]
-  pub fn take_tokens(&mut self) -> Arc<[TokenInfo]> {
-    self.tokens.take_arc()
+  pub fn take_tokens(&mut self) -> ImmutableSlice<TokenInfo> {
+    self.tokens.take()
   }
 
-  /// Takes the universe of spot pair metadata, leaving an empty vector in its place.
+  /// Takes the universe of spot pair metadata, leaving an empty slice in its place.
   #[inline(always)]
-  pub fn take_universe(&mut self) -> Arc<[PairMeta]> {
-    self.universe.take_arc()
+  pub fn take_universe(&mut self) -> ImmutableSlice<PairMeta> {
+    self.universe.take()
   }
 
   /// Consumes the `Meta` instance and returns the spot's base asset metadata.
   #[inline(always)]
-  pub fn into_tokens(self) -> Arc<[TokenInfo]> {
+  pub fn into_tokens(self) -> ImmutableSlice<TokenInfo> {
     self.into()
   }
 
   /// Consumes the `Meta` instance and returns the universe of spot pair metadata.
   #[inline(always)]
-  pub fn into_universe(self) -> Arc<[PairMeta]> {
+  pub fn into_universe(self) -> ImmutableSlice<PairMeta> {
     self.into()
   }
 
   /// Consumes the `Meta` instance and returns both the universe and the spot's base asset metadata.
   #[inline(always)]
-  pub fn into_parts(self) -> (Arc<[PairMeta]>, Arc<[TokenInfo]>) {
+  pub fn into_parts(self) -> (ImmutableSlice<PairMeta>, ImmutableSlice<TokenInfo>) {
     self.into()
   }
 }
@@ -345,7 +338,7 @@ pub struct MetaAndAssetContexts {
   /// Represents spot metadata.
   meta: Meta,
   /// Represents spot asset contexts.
-  contexts: Arc<[AssetContext]>,
+  contexts: ImmutableSlice<AssetContext>,
 }
 
 impl From<MetaAndAssetContexts> for Meta {
@@ -355,14 +348,14 @@ impl From<MetaAndAssetContexts> for Meta {
   }
 }
 
-impl From<MetaAndAssetContexts> for Arc<[AssetContext]> {
+impl From<MetaAndAssetContexts> for ImmutableSlice<AssetContext> {
   #[inline(always)]
   fn from(value: MetaAndAssetContexts) -> Self {
     value.contexts
   }
 }
 
-impl From<MetaAndAssetContexts> for (Meta, Arc<[AssetContext]>) {
+impl From<MetaAndAssetContexts> for (Meta, ImmutableSlice<AssetContext>) {
   #[inline(always)]
   fn from(value: MetaAndAssetContexts) -> Self {
     (value.meta, value.contexts)
@@ -390,14 +383,14 @@ impl MetaAndAssetContexts {
 
   /// Returns a reference to the contexts field.
   #[inline(always)]
-  pub const fn contexts(&self) -> &Arc<[AssetContext]> {
+  pub const fn contexts(&self) -> &ImmutableSlice<AssetContext> {
     &self.contexts
   }
 
-  /// Takes the asset contexts out of the `MetaAndAssetContexts` instance, leaving an empty vector in its place.
+  /// Takes the asset contexts out of the `MetaAndAssetContexts` instance, leaving an empty slice in its place.
   #[inline(always)]
-  pub fn take_contexts(&mut self) -> Arc<[AssetContext]> {
-    self.contexts.take_arc()
+  pub fn take_contexts(&mut self) -> ImmutableSlice<AssetContext> {
+    self.contexts.take()
   }
 
   /// Consumes the `MetaAndAssetContexts` instance and returns the contained `Meta`.
@@ -408,13 +401,13 @@ impl MetaAndAssetContexts {
 
   /// Consumes the `MetaAndAssetContexts` instance and returns the contained asset contexts.
   #[inline(always)]
-  pub fn into_contexts(self) -> Arc<[AssetContext]> {
+  pub fn into_contexts(self) -> ImmutableSlice<AssetContext> {
     self.into()
   }
 
   /// Consumes the `MetaAndAssetContexts` instance and returns both the contained `Meta` and asset contexts.
   #[inline(always)]
-  pub fn into_parts(self) -> (Meta, Arc<[AssetContext]>) {
+  pub fn into_parts(self) -> (Meta, ImmutableSlice<AssetContext>) {
     self.into()
   }
 }
@@ -428,10 +421,8 @@ const _: () = {
     where
       D: Deserializer<'de>,
     {
-      <(Meta, Vec<AssetContext>)>::deserialize(deserializer).map(|(meta, contexts)| Self {
-        meta,
-        contexts: contexts.into(),
-      })
+      <(Meta, ImmutableSlice<AssetContext>)>::deserialize(deserializer)
+        .map(|(meta, contexts)| Self { meta, contexts })
     }
   }
 
