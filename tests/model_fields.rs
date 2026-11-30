@@ -11,7 +11,7 @@ use hypercurl::{
   info::{
     AllMids, DeployerFeeScale, InfoRequest, MarketIdentifier, SizeDecimals, TokenSymbol,
     perps::{
-      self, DexName, GrowthMode, MarginMode, MarginTableId, MaxLeverage, PerpDexs,
+      self, Dex, DexName, GrowthMode, MarginMode, MarginTableId, MaxLeverage,
       PerpsMarketIdentifier, PerpsMarketIndex, SubDeployerFunction, SubDeployerGrant,
       SubDeployerGrantOperation, SubDeployerPermission, SubDeployerTarget,
     },
@@ -1607,7 +1607,7 @@ fn all_mids_and_perp_dexs_deserialize_directly_with_decimal_values() {
       "assetToFundingClamp": [["xyz:AAPL", "0.0003"]]
     }
   ]);
-  let dexs: PerpDexs = serde_json::from_value(dexs_raw.clone()).unwrap();
+  let dexs: ResponseData<Vec<Dex>> = serde_json::from_value(dexs_raw.clone()).unwrap();
   assert_eq!(dexs.len(), 1);
   assert_eq!(
     dexs[0].asset_to_streaming_oi_cap_ref()[0].oi_cap(),
@@ -1626,13 +1626,18 @@ fn all_mids_and_perp_dexs_deserialize_directly_with_decimal_values() {
     &Decimal::try_from("0.0003").unwrap()
   );
   assert_eq!(serde_json::to_value(&dexs).unwrap(), dexs_raw);
-  assert_eq!(dexs.into_vec().len(), 1);
+  // Plain `Vec<Dex>` serializes as a normal array without the API's leading `null`.
+  let plain_dexs: Vec<Dex> = dexs.into_inner();
+  assert_eq!(
+    serde_json::to_value(&plain_dexs).unwrap(),
+    json!([dexs_raw[1].clone()])
+  );
 
-  assert!(serde_json::from_value::<PerpDexs>(json!([])).is_err());
-  assert!(serde_json::from_value::<PerpDexs>(json!([dexs_raw[1].clone()])).is_err());
+  assert!(serde_json::from_value::<ResponseData<Vec<Dex>>>(json!([])).is_err());
+  assert!(serde_json::from_value::<ResponseData<Vec<Dex>>>(json!([dexs_raw[1].clone()])).is_err());
   let mut numeric_rate = dexs_raw;
   numeric_rate[1]["assetToFundingInterestRate"][0][1] = json!(-0.0028);
-  assert!(serde_json::from_value::<PerpDexs>(numeric_rate).is_err());
+  assert!(serde_json::from_value::<ResponseData<Vec<Dex>>>(numeric_rate).is_err());
 }
 
 #[test]
