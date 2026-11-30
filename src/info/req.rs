@@ -3,9 +3,9 @@ use derive_more::{IsVariant, TryUnwrap, Unwrap};
 
 use crate::{
   http::{
-    ALL_MIDS_REQUEST_BODY, META_AND_ASSET_CTXS_REQUEST_BODY, META_REQUEST_BODY,
-    OUTCOME_META_REQUEST_BODY, OUTCOME_TEMPLATES_REQUEST_BODY, PERP_CATEGORIES_REQUEST_BODY,
-    PERP_CONCISE_ANNOTATIONS_REQUEST_BODY, PERP_DEXS_REQUEST_BODY,
+    ALL_MIDS_REQUEST_BODY, ALL_PERP_METAS_REQUEST_BODY, META_AND_ASSET_CTXS_REQUEST_BODY,
+    META_REQUEST_BODY, OUTCOME_META_REQUEST_BODY, OUTCOME_TEMPLATES_REQUEST_BODY,
+    PERP_CATEGORIES_REQUEST_BODY, PERP_CONCISE_ANNOTATIONS_REQUEST_BODY, PERP_DEXS_REQUEST_BODY,
     PERPS_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY, SPOT_META_AND_ASSET_CTXS_REQUEST_BODY,
     SPOT_META_REQUEST_BODY, SPOT_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY,
   },
@@ -20,6 +20,8 @@ use crate::{
 pub enum InfoRequest<'a> {
   /// Retrieves perpetuals metadata (`"meta"`), optionally scoped to a HIP-3 DEX name.
   Meta(Option<&'a str>),
+  /// Retrieves perpetuals metadata across the native DEX and all HIP-3 DEXs (`"allPerpMetas"`).
+  AllPerpMetas,
   /// Retrieves perpetuals metadata and asset contexts (`"metaAndAssetCtxs"`), optionally scoped to a HIP-3 DEX name.
   MetaAndAssetCtxs(Option<&'a str>),
   /// Retrieves all perpetual DEXs (`"perpDexs"`).
@@ -68,6 +70,7 @@ impl InfoRequest<'_> {
   pub const fn request_type(&self) -> &'static str {
     match self {
       Self::Meta(_) => "meta",
+      Self::AllPerpMetas => "allPerpMetas",
       Self::MetaAndAssetCtxs(_) => "metaAndAssetCtxs",
       Self::PerpDexs => "perpDexs",
       Self::SpotMeta => "spotMeta",
@@ -96,6 +99,7 @@ impl InfoRequest<'_> {
   pub const fn as_static_json(&self) -> Option<&'static str> {
     match self {
       Self::Meta(None) => Some(META_REQUEST_BODY),
+      Self::AllPerpMetas => Some(ALL_PERP_METAS_REQUEST_BODY),
       Self::MetaAndAssetCtxs(None) => Some(META_AND_ASSET_CTXS_REQUEST_BODY),
       Self::PerpDexs => Some(PERP_DEXS_REQUEST_BODY),
       Self::PerpCategories => Some(PERP_CATEGORIES_REQUEST_BODY),
@@ -197,6 +201,7 @@ const _: () = {
           state.end()
         }
         Self::Meta(None)
+        | Self::AllPerpMetas
         | Self::MetaAndAssetCtxs(None)
         | Self::PerpDexs
         | Self::PerpCategories
