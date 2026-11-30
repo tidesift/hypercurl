@@ -11,10 +11,11 @@ use hypercurl::{
   info::{
     AllMids, DeployerFeeScale, InfoRequest, MarketIdentifier, SizeDecimals, TokenSymbol,
     perps::{
-      self, Annotation, Category, CoinCategory, CoinOiCap, Dex, DexLimits, DexName, FundingClamp,
-      FundingInterestRate, FundingMultiplier, GrowthMode, MarginMode, MarginTableId, MaxLeverage,
-      PerpsMarketIdentifier, PerpsMarketIndex, StreamingOiCap, SubDeployerFunction,
-      SubDeployerGrant, SubDeployerGrantOperation, SubDeployerPermission, SubDeployerTarget,
+      self, Annotation, Category, CoinCategory, CoinConciseAnnotation, CoinOiCap,
+      ConciseAnnotation, Dex, DexLimits, DexName, FundingClamp, FundingInterestRate,
+      FundingMultiplier, GrowthMode, MarginMode, MarginTableId, MaxLeverage, PerpsMarketIdentifier,
+      PerpsMarketIndex, StreamingOiCap, SubDeployerFunction, SubDeployerGrant,
+      SubDeployerGrantOperation, SubDeployerPermission, SubDeployerTarget,
     },
     prediction::{
       self, DescriptionText, OutcomeBalanceIdentifier, OutcomeId, OutcomeMarketIdentifier,
@@ -395,6 +396,87 @@ fn perp_annotation_and_categories_round_trip_and_share_category_type() {
   assert_eq!(categories[0].coin(), "flx:BTC");
   assert_eq!(categories[0].category(), "crypto");
   assert_eq!(serde_json::to_value(&categories).unwrap(), raw_categories);
+
+  let concise_from_full = ConciseAnnotation::from(full);
+  assert_eq!(concise_from_full.category(), "stocks");
+  assert_eq!(concise_from_full.category_ref(), "stocks");
+  assert_eq!(concise_from_full.display_name_ref(), Some("TSLA"));
+  assert_eq!(concise_from_full.keywords().unwrap().len(), 2);
+  assert_eq!(concise_from_full.keywords_ref(), ["tesla", "ev"]);
+  assert_eq!(
+    serde_json::to_value(&concise_from_full).unwrap(),
+    json!({
+      "category": "stocks",
+      "displayName": "TSLA",
+      "keywords": ["tesla", "ev"]
+    })
+  );
+
+  let concise_minimal_raw = json!({"category": "crypto"});
+  let concise_minimal: ConciseAnnotation =
+    serde_json::from_value(concise_minimal_raw.clone()).unwrap();
+  assert_eq!(concise_minimal.display_name(), None);
+  assert!(concise_minimal.keywords().is_none());
+  assert!(concise_minimal.keywords_ref().is_empty());
+  assert_eq!(
+    serde_json::to_value(&concise_minimal).unwrap(),
+    concise_minimal_raw
+  );
+
+  let concise_with_nulls: ConciseAnnotation = serde_json::from_value(json!({
+    "category": "crypto",
+    "displayName": null,
+    "keywords": null
+  }))
+  .unwrap();
+  assert_eq!(concise_with_nulls, concise_minimal);
+
+  let mut concise_extra = concise_minimal_raw;
+  concise_extra["description"] = json!("not allowed here");
+  let concise_extra_res = serde_json::from_value::<ConciseAnnotation>(concise_extra);
+  if cfg!(feature = "strict-serde") {
+    assert!(concise_extra_res.is_err());
+  } else {
+    assert_eq!(concise_extra_res.unwrap(), concise_minimal);
+  }
+
+  let concise_entry_raw = json!([
+    "xyz:TSLA",
+    {
+      "category": "stocks",
+      "displayName": "TSLA",
+      "keywords": ["tesla", "ev"]
+    }
+  ]);
+  let concise_entry: CoinConciseAnnotation =
+    serde_json::from_value(concise_entry_raw.clone()).unwrap();
+  assert_eq!(concise_entry.coin(), &coin);
+  assert_eq!(concise_entry.annotation(), &concise_from_full);
+  assert_eq!(
+    CoinConciseAnnotation::from((coin.clone(), concise_from_full.clone())),
+    CoinConciseAnnotation::new(coin.clone(), concise_from_full.clone())
+  );
+  assert_eq!(
+    <(PerpsMarketIdentifier, ConciseAnnotation)>::from(concise_entry.clone()),
+    (coin.clone(), concise_from_full.clone())
+  );
+  assert_eq!(concise_entry.clone().into_coin(), coin);
+  assert_eq!(concise_entry.clone().into_annotation(), concise_from_full);
+  assert_eq!(
+    serde_json::to_value(&concise_entry).unwrap(),
+    concise_entry_raw
+  );
+
+  assert!(
+    serde_json::from_value::<CoinConciseAnnotation>(
+      json!({"coin": "xyz:TSLA", "annotation": {"category": "stocks"}})
+    )
+    .is_err()
+  );
+  assert!(
+    serde_json::from_value::<CoinConciseAnnotation>(json!(["@107", {"category": "stocks"}]))
+      .is_err()
+  );
 }
 
 #[test]
@@ -725,6 +807,7 @@ fn info_request_variants_serialize_cleanly_and_match_static_fast_paths() {
     InfoRequest::MetaAndAssetCtxs(None),
     InfoRequest::PerpDexs,
     InfoRequest::PerpCategories,
+    InfoRequest::PerpConciseAnnotations,
     InfoRequest::SpotMeta,
     InfoRequest::SpotMetaAndAssetCtxs,
     InfoRequest::SpotPairDeployAuctionStatus,

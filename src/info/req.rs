@@ -5,9 +5,9 @@ use crate::{
   http::{
     ALL_MIDS_REQUEST_BODY, META_AND_ASSET_CTXS_REQUEST_BODY, META_REQUEST_BODY,
     OUTCOME_META_REQUEST_BODY, OUTCOME_TEMPLATES_REQUEST_BODY, PERP_CATEGORIES_REQUEST_BODY,
-    PERP_DEXS_REQUEST_BODY, PERPS_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY,
-    SPOT_META_AND_ASSET_CTXS_REQUEST_BODY, SPOT_META_REQUEST_BODY,
-    SPOT_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY,
+    PERP_CONCISE_ANNOTATIONS_REQUEST_BODY, PERP_DEXS_REQUEST_BODY,
+    PERPS_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY, SPOT_META_AND_ASSET_CTXS_REQUEST_BODY,
+    SPOT_META_REQUEST_BODY, SPOT_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY,
   },
   info::prediction::OutcomeId,
 };
@@ -32,6 +32,8 @@ pub enum InfoRequest<'a> {
   PerpAnnotation(&'a str),
   /// Retrieves category labels for all annotated perpetual coins (`"perpCategories"`).
   PerpCategories,
+  /// Retrieves concise annotation metadata for all annotated perpetual coins (`"perpConciseAnnotations"`).
+  PerpConciseAnnotations,
   /// Retrieves spot metadata (`"spotMeta"`).
   SpotMeta,
   /// Retrieves spot metadata and asset contexts (`"spotMetaAndAssetCtxs"`).
@@ -84,6 +86,7 @@ impl InfoRequest<'_> {
       Self::PerpDexLimits(_) => "perpDexLimits",
       Self::PerpAnnotation(_) => "perpAnnotation",
       Self::PerpCategories => "perpCategories",
+      Self::PerpConciseAnnotations => "perpConciseAnnotations",
       Self::AllMids(_) => "allMids",
     }
   }
@@ -96,6 +99,7 @@ impl InfoRequest<'_> {
       Self::MetaAndAssetCtxs(None) => Some(META_AND_ASSET_CTXS_REQUEST_BODY),
       Self::PerpDexs => Some(PERP_DEXS_REQUEST_BODY),
       Self::PerpCategories => Some(PERP_CATEGORIES_REQUEST_BODY),
+      Self::PerpConciseAnnotations => Some(PERP_CONCISE_ANNOTATIONS_REQUEST_BODY),
       Self::SpotMeta => Some(SPOT_META_REQUEST_BODY),
       Self::SpotMetaAndAssetCtxs => Some(SPOT_META_AND_ASSET_CTXS_REQUEST_BODY),
       Self::SpotPairDeployAuctionStatus => Some(SPOT_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY),
@@ -196,6 +200,7 @@ const _: () = {
         | Self::MetaAndAssetCtxs(None)
         | Self::PerpDexs
         | Self::PerpCategories
+        | Self::PerpConciseAnnotations
         | Self::SpotMeta
         | Self::SpotMetaAndAssetCtxs
         | Self::SpotPairDeployAuctionStatus

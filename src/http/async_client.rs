@@ -250,6 +250,15 @@ where
     self.send(Request::post(InfoRequest::PerpCategories)).await
   }
 
+  /// Sends a request to retrieve concise annotation metadata for all annotated perpetual coins.
+  pub async fn perp_concise_annotations(
+    &self,
+  ) -> Result<Response<Vec<perps::CoinConciseAnnotation>>> {
+    self
+      .send(Request::post(InfoRequest::PerpConciseAnnotations))
+      .await
+  }
+
   /// Sends a request to retrieve the spot metadata.
   pub async fn spot_meta(&self) -> Result<Response<spot::Meta>> {
     self.send(Request::post(InfoRequest::SpotMeta)).await
