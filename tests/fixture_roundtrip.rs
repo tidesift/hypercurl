@@ -8,7 +8,7 @@ use std::{
 
 use hypercurl::{
   http::ResponseData,
-  info::{derivatives, spot},
+  info::{perps, prediction, spot},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -79,6 +79,10 @@ fn omitted_null(model: &str, path: &str) -> bool {
     "spot_clearing" => [
       "$.portfolioMarginEnabled",
       "$.portfolioMarginRatio",
+      "$.evmEscrows",
+      "$.tokenToPortfolioBorrowRatio",
+      "$.tokenToPortfolioSupplyRatio",
+      "$.tokenToAvailableAfterMaintenance",
       "$.balances[].spotHold",
       "$.balances[].ltv",
       "$.balances[].borrowed",
@@ -104,18 +108,6 @@ fn omitted_null(model: &str, path: &str) -> bool {
     "outcome_limits" => false,
     _ => false,
   }
-}
-
-// These optional arrays serialize None as null even if the input field was absent.
-fn emits_null_for_missing(model: &str, path: &str) -> bool {
-  model == "spot_clearing"
-    && [
-      "$.evmEscrows",
-      "$.tokenToPortfolioBorrowRatio",
-      "$.tokenToPortfolioSupplyRatio",
-      "$.tokenToAvailableAfterMaintenance",
-    ]
-    .contains(&path)
 }
 
 fn describe(value: Option<&Value>) -> String {
@@ -189,7 +181,6 @@ fn compare_wire(
         match (left.get(key), right.get(key)) {
           (Some(a), Some(b)) => compare_wire(a, b, model, shape, &next_pattern, &next_location)?,
           (Some(Value::Null), None) if omitted_null(model, &next_pattern) => {}
-          (None, Some(Value::Null)) if emits_null_for_missing(model, &next_pattern) => {}
           (a, b) => {
             return Err(format!(
               "{next_location}: expected {}, got {}",
@@ -325,16 +316,14 @@ fn fixture_roundtrip() {
       ("spot_meta_contexts", "spotMetaAndAssetCtxs") => {
         replay::<ResponseData<spot::MetaAndAssetContexts>>(&raw, case, &expected)
       }
-      ("perp_meta", "meta") => replay::<ResponseData<derivatives::Meta>>(&raw, case, &expected),
+      ("perp_meta", "meta") => replay::<ResponseData<perps::Meta>>(&raw, case, &expected),
       ("perp_meta_contexts", "metaAndAssetCtxs") => {
-        replay::<ResponseData<derivatives::MetaAndAssetContexts>>(&raw, case, &expected)
+        replay::<ResponseData<perps::MetaAndAssetContexts>>(&raw, case, &expected)
       }
       ("perp_meta_contexts_optional", "metaAndAssetCtxs") => {
-        replay::<ResponseData<Option<derivatives::MetaAndAssetContexts>>>(&raw, case, &expected)
+        replay::<ResponseData<Option<perps::MetaAndAssetContexts>>>(&raw, case, &expected)
       }
-      ("perp_dexs", "perpDexs") => {
-        replay::<ResponseData<Vec<derivatives::Dex>>>(&raw, case, &expected)
-      }
+      ("perp_dexs", "perpDexs") => replay::<ResponseData<Vec<perps::Dex>>>(&raw, case, &expected),
       ("auction", "perpDeployAuctionStatus" | "spotPairDeployAuctionStatus") => {
         replay::<ResponseData<spot::PairDeployAuctionStatus>>(&raw, case, &expected)
       }
@@ -345,20 +334,20 @@ fn fixture_roundtrip() {
         replay::<ResponseData<spot::ClearinghouseState>>(&raw, case, &expected)
       }
       ("settled_outcome", "settledOutcome") => {
-        replay::<ResponseData<Option<spot::SettledOutcome>>>(&raw, case, &expected)
+        replay::<ResponseData<Option<prediction::SettledOutcome>>>(&raw, case, &expected)
       }
       ("outcome_meta", "outcomeMeta") => {
-        replay::<ResponseData<spot::OutcomeMeta>>(&raw, case, &expected)
+        replay::<ResponseData<prediction::OutcomeMeta>>(&raw, case, &expected)
       }
       ("outcome_limits", "outcomeDeployerLimits") => {
-        replay::<ResponseData<Option<spot::OutcomeDeployerLimits>>>(&raw, case, &expected)
+        replay::<ResponseData<Option<prediction::OutcomeDeployerLimits>>>(&raw, case, &expected)
       }
       ("token_details", "tokenDetails") => {
         replay::<ResponseData<Option<spot::TokenDetails>>>(&raw, case, &expected)
       }
       // Testnet baseline: full https://api.hyperliquid-testnet.xyz/info response, 2026-11-29.
       ("outcome_templates", "outcomeTemplates") => {
-        replay::<ResponseData<Vec<spot::OutcomeTemplate>>>(&raw, case, &expected)
+        replay::<ResponseData<Vec<prediction::OutcomeTemplate>>>(&raw, case, &expected)
       }
       _ => panic!("{}: model/request mismatch", case.name),
     }
@@ -394,7 +383,8 @@ fn fixture_roundtrip() {
 
 #[test]
 fn empty_outcome_templates_response_round_trips() {
-  let templates: ResponseData<Vec<spot::OutcomeTemplate>> = serde_json::from_str("[]").unwrap();
+  let templates: ResponseData<Vec<prediction::OutcomeTemplate>> =
+    serde_json::from_str("[]").unwrap();
   assert!(templates.as_inner().is_empty());
   assert_eq!(serde_json::to_string(&templates).unwrap(), "[]");
 }
@@ -431,30 +421,30 @@ fn mainnet_fixtures_cover_token_account_outcome_and_dex_branches() {
   assert_eq!(deploy.token_states().len(), deploy.token_states_ref().len());
   assert!(!clearing.balances_ref().is_empty());
 
-  let settled: spot::SettledOutcome =
+  let settled: prediction::SettledOutcome =
     serde_json::from_slice(include_bytes!("fixtures/mainnet/raw/settledOutcome.json")).unwrap();
   assert!(matches!(
-    settled.parent_question().unwrap().identifier(),
-    spot::QuestionIdentifier::Settled(_)
+    settled.parent_question().unwrap().question(),
+    prediction::QuestionIdentifier::Settled(_)
   ));
-  let standalone: spot::SettledOutcome = serde_json::from_slice(include_bytes!(
+  let standalone: prediction::SettledOutcome = serde_json::from_slice(include_bytes!(
     "fixtures/mainnet/settled_outcome_10970.json"
   ))
   .unwrap();
   assert!(standalone.parent_question().is_none());
-  let missing: Option<spot::SettledOutcome> = serde_json::from_slice(include_bytes!(
+  let missing: Option<prediction::SettledOutcome> = serde_json::from_slice(include_bytes!(
     "fixtures/mainnet/settled_outcome_missing.json"
   ))
   .unwrap();
   assert!(missing.is_none());
 
-  let dex: Option<derivatives::MetaAndAssetContexts> = serde_json::from_slice(include_bytes!(
+  let dex: Option<perps::MetaAndAssetContexts> = serde_json::from_slice(include_bytes!(
     "fixtures/mainnet/perp_meta_contexts_xyz.json"
   ))
   .unwrap();
-  let missing_dex: Option<derivatives::MetaAndAssetContexts> = serde_json::from_slice(
-    include_bytes!("fixtures/mainnet/perp_meta_contexts_invalid.json"),
-  )
+  let missing_dex: Option<perps::MetaAndAssetContexts> = serde_json::from_slice(include_bytes!(
+    "fixtures/mainnet/perp_meta_contexts_invalid.json"
+  ))
   .unwrap();
   assert!(dex.is_some() && missing_dex.is_none());
 }
@@ -469,8 +459,8 @@ fn wire_comparison_only_allows_known_optional_nulls() {
   assert!(compare(json!({"deployGas": "0.0"}), json!({})).is_err());
   let clearing =
     |left: Value, right: Value| compare_wire(&left, &right, "spot_clearing", "object", "$", "$");
-  assert!(clearing(json!({}), json!({"evmEscrows": null})).is_ok());
-  assert!(clearing(json!({"evmEscrows": null}), json!({})).is_err());
+  assert!(clearing(json!({"evmEscrows": null}), json!({})).is_ok());
+  assert!(clearing(json!({}), json!({"evmEscrows": null})).is_err());
   assert!(compare(json!({"other": null}), json!({})).is_err());
   assert!(compare(json!({"amount": "1.0"}), json!({"amount": 1.0})).is_err());
   assert!(compare(json!({"array": [1, 2]}), json!({"array": [2, 1]})).is_err());

@@ -1,3 +1,7 @@
+use core::str::FromStr;
+
+use derive_more::{AsRef, Deref, From, Into};
+use rust_decimal::Decimal;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
@@ -34,32 +38,76 @@ numeric_value!(
   "The maximum number of decimal places allowed in an order quantity."
 );
 
-/// The data structures for the hyperliquid core API spot info.
+/// The data structures for the hyperliquid core API spot market info.
 pub mod spot;
 
-/// The data structures for the hyperliquid core API perpetuals info.
-pub mod derivatives;
+/// The data structures for the hyperliquid core API perpetuals market info.
+pub mod perps;
+
+/// The data structures for the hyperliquid core API prediction market info.
+pub mod prediction;
 
 /// The status of pair deploy auctions within the Hyperliquid Core API.
 mod pair_deploy_auction_status;
 
+/// Represents a single spot token symbol on Hyperliquid (e.g., `"USDC"`, `"USDH"`, `"HYPE"`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, From, Into, Deref, AsRef)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
+pub struct TokenSymbol(SmolStr);
+
+impl TokenSymbol {
+  /// Constant for the primary USDC quote token.
+  pub const USDC: Self = Self(SmolStr::new_inline("USDC"));
+
+  /// Returns the token symbol as a string slice.
+  #[inline(always)]
+  pub fn as_str(&self) -> &str {
+    &self.0
+  }
+}
+
+/// Multiplier for deployer fees in HIP-3 / HIP-4 markets (valid range: `0` to `10`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into, Deref, AsRef)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
+pub struct DeployerFeeScale(
+  #[cfg_attr(feature = "serde", serde(with = "rust_decimal::serde::str"))] Decimal,
+);
+
+impl FromStr for DeployerFeeScale {
+  type Err = <Decimal as FromStr>::Err;
+
+  fn from_str(s: &str) -> Result<Self, Self::Err> {
+    s.parse().map(Self)
+  }
+}
+
+impl DeployerFeeScale {
+  /// Returns the underlying `Decimal` multiplier.
+  #[inline(always)]
+  pub const fn value(&self) -> Decimal {
+    self.0
+  }
+
+  /// Checks whether the scale is within the protocol-allowed `[0, 10]` range.
+  #[inline]
+  pub fn is_valid(&self) -> bool {
+    self.0 >= Decimal::ZERO && self.0 <= Decimal::TEN
+  }
+}
+
 /// The mid price within the Hyperliquid Core API.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct MidPrice {
-  name: SmolStr,
+  name: MarketIdentifier,
   value: SmolStr,
 }
 
 impl MidPrice {
-  /// Returns the name of the mid price.
+  /// Returns the market identifier of the mid price.
   #[inline(always)]
-  pub const fn name(&self) -> &SmolStr {
-    &self.name
-  }
-
-  /// Returns the name of the mid price as a string slice.
-  #[inline(always)]
-  pub fn name_ref(&self) -> &str {
+  pub const fn name(&self) -> &MarketIdentifier {
     &self.name
   }
 
@@ -75,6 +123,159 @@ impl MidPrice {
     &self.value
   }
 }
+
+use derive_more::{IsVariant, TryUnwrap, Unwrap};
+
+/// Error returned when parsing a [`MarketIdentifier`] fails.
+#[derive(Debug, Clone, thiserror::Error)]
+pub enum ParseMarketIdentifierError {
+  /// Error returned when parsing a Spot market identifier fails.
+  ///
+  /// Wraps the underlying [`ParseSpotPairIdentifierError`].
+  #[error(transparent)]
+  Spot(#[from] spot::error::ParseSpotPairIdentifierError),
+  /// Error returned when parsing a Perpetual market identifier fails.
+  ///
+  /// Wraps the underlying [`ParsePerpsMarketIdentifierError`].
+  #[error(transparent)]
+  Perps(#[from] perps::error::ParsePerpsMarketIdentifierError),
+  /// Error returned when parsing an Outcome market identifier fails.
+  ///
+  /// Wraps the underlying [`ParseOutcomeIdentifierError`].
+  #[error(transparent)]
+  Outcome(#[from] prediction::error::ParseOutcomeIdentifierError),
+  /// Error returned when the market identifier is empty.
+  #[error("empty market identifier")]
+  Empty,
+}
+
+/// Unified market identifier across Spot, Perpetuals (Main & HIP-3), and HIP-4 Outcomes.
+///
+/// Directly usable as the key type in `allMids` responses (`HashMap<MarketIdentifier, Decimal>`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, From, IsVariant, TryUnwrap, Unwrap)]
+#[unwrap(ref, ref_mut)]
+#[try_unwrap(ref, ref_mut)]
+pub enum MarketIdentifier {
+  /// Spot trading pair (`"@107"` or `"PURR/USDC"`).
+  Spot(spot::SpotPairIdentifier),
+  /// Perpetual contract (`"BTC"` or `"xyz:AAPL"`).
+  Perps(perps::PerpsMarketIdentifier),
+  /// HIP-4 outcome side market (`"#459410"`).
+  Outcome(prediction::OutcomeMarketIdentifier),
+}
+
+impl core::fmt::Display for MarketIdentifier {
+  fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+    match self {
+      Self::Spot(id) => id.fmt(f),
+      Self::Perps(id) => id.fmt(f),
+      Self::Outcome(id) => id.fmt(f),
+    }
+  }
+}
+
+impl MarketIdentifier {
+  fn from_str_inner<S>(src: S) -> Result<Self, ParseMarketIdentifierError>
+  where
+    S: AsRef<str> + Into<SmolStr>,
+  {
+    match src.as_ref().as_bytes() {
+      [] => Err(ParseMarketIdentifierError::Empty),
+      b"PURR/USDC" | [b'@', ..] => spot::SpotPairIdentifier::from_str_inner(src)
+        .map(Self::Spot)
+        .map_err(Into::into),
+      [b'#', ..] => prediction::OutcomeMarketIdentifier::from_str_inner(src)
+        .map(Self::Outcome)
+        .map_err(Into::into),
+      _ => perps::PerpsMarketIdentifier::from_str_inner(src)
+        .map(Self::Perps)
+        .map_err(Into::into),
+    }
+  }
+}
+
+impl From<MarketIdentifier> for SmolStr {
+  #[inline(always)]
+  fn from(id: MarketIdentifier) -> Self {
+    match id {
+      MarketIdentifier::Spot(v) => v.into(),
+      MarketIdentifier::Perps(v) => v.into(),
+      MarketIdentifier::Outcome(v) => v.into(),
+    }
+  }
+}
+
+impl TryFrom<SmolStr> for MarketIdentifier {
+  type Error = ParseMarketIdentifierError;
+
+  #[inline(always)]
+  fn try_from(s: SmolStr) -> Result<Self, Self::Error> {
+    Self::from_str_inner(s)
+  }
+}
+
+impl FromStr for MarketIdentifier {
+  type Err = ParseMarketIdentifierError;
+
+  #[inline(always)]
+  fn from_str(s: &str) -> Result<Self, Self::Err> {
+    Self::from_str_inner(s)
+  }
+}
+
+#[cfg(feature = "serde")]
+const _: () = {
+  use serde::{
+    Deserializer, Serializer,
+    de::{Error, Visitor},
+  };
+
+  impl Serialize for MarketIdentifier {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+      S: Serializer,
+    {
+      match self {
+        Self::Spot(id) => id.serialize(serializer),
+        Self::Perps(id) => id.serialize(serializer),
+        Self::Outcome(id) => id.serialize(serializer),
+      }
+    }
+  }
+
+  impl<'de> Deserialize<'de> for MarketIdentifier {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+      D: Deserializer<'de>,
+    {
+      struct MarketIdentifierVisitor;
+
+      impl Visitor<'_> for MarketIdentifierVisitor {
+        type Value = MarketIdentifier;
+
+        fn expecting(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+          formatter.write_str("a market identifier string")
+        }
+
+        fn visit_str<E>(self, value: &str) -> Result<Self::Value, E>
+        where
+          E: Error,
+        {
+          value.parse().map_err(Error::custom)
+        }
+
+        fn visit_string<E>(self, v: String) -> Result<Self::Value, E>
+        where
+          E: Error,
+        {
+          Self::Value::try_from(SmolStr::from(v)).map_err(Error::custom)
+        }
+      }
+
+      deserializer.deserialize_str(MarketIdentifierVisitor)
+    }
+  }
+};
 
 #[cfg(feature = "serde")]
 const _: () = {
@@ -117,7 +318,7 @@ const _: () = {
           M: MapAccess<'de>,
         {
           let mut mid_prices = Vec::with_capacity(map.size_hint().unwrap_or(0));
-          while let Some((name, value)) = map.next_entry::<SmolStr, SmolStr>()? {
+          while let Some((name, value)) = map.next_entry()? {
             mid_prices.push(MidPrice { name, value });
           }
           Ok(mid_prices)

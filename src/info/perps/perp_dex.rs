@@ -4,12 +4,13 @@ use smol_str::SmolStr;
 use derive_more::Into;
 use triomphe::Arc;
 
-use super::sub_deployer::SubDeployerPermission;
+use super::{PerpsMarketIdentifier, sub_deployer::SubDeployerPermission};
 
-#[cfg(any(feature = "reqwest", feature = "ureq"))]
-use crate::http::ResponseData;
 #[cfg(feature = "serde")]
-use crate::utils::serde_arc_array;
+use crate::http::ResponseData;
+use crate::info::DeployerFeeScale;
+#[cfg(feature = "serde")]
+use crate::utils::serde::arc_array;
 
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
@@ -17,7 +18,7 @@ use serde::{Deserialize, Serialize};
 macro_rules! asset_to {
   ($((
     $(#[$meta:meta])*
-    $name:ident($field_name:ident: $to:ident: $description:literal)
+    $name:ident($field_name:ident: $from:ident:$to:ident: $description:literal)
   )), +$(,)?) => {
     paste::paste! {
       $(
@@ -26,12 +27,12 @@ macro_rules! asset_to {
         #[repr(transparent)]
         #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
         #[cfg_attr(feature = "serde", serde(transparent))]
-        pub struct [<AssetTo $name:camel >](AssetTo<$to>);
+        pub struct [<AssetTo $name:camel >](AssetTo<$to, $from>);
 
         impl [<AssetTo $name:camel >] {
           /// Returns a reference to the asset in the mapping.
           #[inline(always)]
-          pub const fn asset(&self) -> &SmolStr {
+          pub const fn asset(&self) -> &$from {
             self.0.asset()
           }
 
@@ -43,7 +44,7 @@ macro_rules! asset_to {
 
           #[doc = "Consumes the " [<AssetTo $name:camel>] " instance and returns the asset component."]
           #[inline(always)]
-          pub fn into_asset(self) -> SmolStr {
+          pub fn into_asset(self) -> $from {
             self.0.into_asset()
           }
 
@@ -55,7 +56,7 @@ macro_rules! asset_to {
 
           #[doc = "Consumes the " [<AssetTo $name:camel>] " instance and returns its components as a tuple `(asset, " $field_name ")"]
           #[inline(always)]
-          pub fn into_parts(self) -> (SmolStr, $to) {
+          pub fn into_parts(self) -> ($from, $to) {
             self.0.into_parts()
           }
         }
@@ -67,25 +68,25 @@ macro_rules! asset_to {
 asset_to!(
   (
     /// Mapping of asset symbols to their streaming open interest caps.
-    streaming_oi_cap(oi_cap:SmolStr: "streaming open interest caps")
+    streaming_oi_cap(oi_cap:PerpsMarketIdentifier:SmolStr: "streaming open interest caps")
   ),
   (
     /// Mapping of asset symbols to their funding multipliers.
-    funding_multiplier(multiplier:SmolStr: "funding multipliers")
+    funding_multiplier(multiplier:PerpsMarketIdentifier:SmolStr: "funding multipliers")
   ),
   (
     /// Mapping of asset symbols to their funding interest rates.
-    funding_interest_rate(rate:SmolStr: "funding interest rates")
+    funding_interest_rate(rate:PerpsMarketIdentifier:SmolStr: "funding interest rates")
   ),
   (
     /// Mapping of asset symbols to their funding clamps.
-    funding_clamp(clamp:SmolStr: "funding clamps")
+    funding_clamp(clamp:PerpsMarketIdentifier:SmolStr: "funding clamps")
   )
 );
 
 /// The mapping of an asset to another value, typically used to represent relationships between assets and their corresponding data.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct AssetTo<T, A = SmolStr> {
+pub struct AssetTo<T, A = PerpsMarketIdentifier> {
   asset: A,
   to: T,
 }
@@ -141,7 +142,7 @@ impl<T, A> AssetTo<T, A> {
 }
 
 /// The data structure representing a perpetual DEX in the Hyperliquid Core API.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
@@ -159,20 +160,20 @@ pub struct Dex {
     serde(skip_serializing_if = "Option::is_none", default)
   )]
   fee_recipient: Option<Address>,
-  #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
+  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
   asset_to_streaming_oi_cap: Arc<[AssetToStreamingOiCap]>,
-  #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
+  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
   sub_deployers: Arc<[SubDeployerPermission]>,
   #[cfg_attr(
     feature = "serde",
     serde(skip_serializing_if = "Option::is_none", default)
   )]
-  deployer_fee_scale: Option<SmolStr>,
-  #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
+  deployer_fee_scale: Option<DeployerFeeScale>,
+  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
   asset_to_funding_multiplier: Arc<[AssetToFundingMultiplier]>,
-  #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
+  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
   asset_to_funding_interest_rate: Arc<[AssetToFundingInterestRate]>,
-  #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
+  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
   asset_to_funding_clamp: Arc<[AssetToFundingClamp]>,
 }
 
@@ -205,7 +206,7 @@ impl Dex {
 
   /// Returns a reference to the deployer fee scale of the perpetual DEX.
   #[inline(always)]
-  pub const fn deployer_fee_scale(&self) -> Option<&SmolStr> {
+  pub const fn deployer_fee_scale(&self) -> Option<&DeployerFeeScale> {
     self.deployer_fee_scale.as_ref()
   }
 
@@ -299,7 +300,7 @@ const _: () = {
   }
 };
 
-#[cfg(any(feature = "reqwest", feature = "ureq"))]
+#[cfg(feature = "serde")]
 const _: () = {
   use serde::{
     Deserializer, Serializer,

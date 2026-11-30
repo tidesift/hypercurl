@@ -1,7 +1,7 @@
 #![cfg(feature = "serde")]
 
 use alloy_primitives::Address;
-use hypercurl::info::spot::{OutcomeMeta, OutcomeQuestion, QuestionId};
+use hypercurl::info::prediction::{OutcomeId, OutcomeMeta, OutcomeQuestion, QuestionId};
 use serde_json::{Value, json};
 
 const MAINNET: &[u8] = include_bytes!("fixtures/mainnet/raw/outcomeMeta.json");
@@ -77,17 +77,17 @@ fn testnet_questions_and_same_network_deployer_relationships() {
           .is_empty()
     })
     .unwrap();
-  let id = u32::try_from(source_question["question"].as_u64().unwrap()).unwrap();
+  let id = source_question["question"].as_u64().unwrap();
   let question: &OutcomeQuestion = meta
     .questions_ref()
     .iter()
-    .find(|question| *question.question_id() == QuestionId::new(id))
+    .find(|question| question.question_id() == QuestionId::new(id))
     .unwrap();
   assert_eq!(serde_json::to_value(question).unwrap(), *source_question);
   assert!(!question.named_outcomes_ref().is_empty());
   assert!(!question.settled_named_outcomes_ref().is_empty());
   assert_eq!(
-    u64::from(question.fallback_outcome().value()),
+    question.fallback_outcome().id(),
     source_question["fallbackOutcome"].as_u64().unwrap()
   );
 
@@ -163,10 +163,8 @@ fn root_fee_scale_and_per_outcome_fee_scale_remain_distinct_strings() {
   let meta: OutcomeMeta = serde_json::from_value(raw).unwrap();
   assert_eq!(meta.fee_scale_ref(), "1.234567890123456789");
   assert_eq!(
-    meta.outcomes_ref()[0]
-      .deployer_fee_scale()
-      .map(|value| value.as_str()),
-    Some("0.250000000000000001")
+    meta.outcomes_ref()[0].deployer_fee_scale(),
+    Some(&"0.250000000000000001".parse().unwrap())
   );
   let encoded = serde_json::to_value(meta).unwrap();
   assert_eq!(encoded["feeScale"], "1.234567890123456789");
@@ -176,12 +174,56 @@ fn root_fee_scale_and_per_outcome_fee_scale_remain_distinct_strings() {
   );
 }
 
+fn overflow_at(mut raw: Value, pointer: &str) -> String {
+  *raw.pointer_mut(pointer).unwrap() = json!("__u64_overflow__");
+  serde_json::to_string(&raw)
+    .unwrap()
+    .replace("\"__u64_overflow__\"", "18446744073709551616")
+}
+
 #[test]
-fn invalid_question_id_is_rejected() {
-  let mut raw: Value = serde_json::from_slice(TESTNET).unwrap();
-  let _: OutcomeMeta = serde_json::from_value(raw.clone()).unwrap();
-  raw["questions"][0]["question"] = json!(u64::from(u32::MAX) + 1);
-  assert!(serde_json::from_value::<OutcomeMeta>(raw).is_err());
+fn question_and_outcome_ids_accept_u64_boundaries_and_reject_invalid_values() {
+  let raw = json!({
+    "outcomes": [],
+    "questions": [{
+      "question": u64::MAX, "name": "question", "description": "",
+      "fallbackOutcome": u64::MAX - 1,
+      "namedOutcomes": [u64::MAX - 2],
+      "settledNamedOutcomes": [u64::MAX - 3]
+    }],
+    "deployers": [], "feeScale": "1.0"
+  });
+  let meta: OutcomeMeta = serde_json::from_value(raw.clone()).unwrap();
+  let question = &meta.questions_ref()[0];
+  assert_eq!(question.question_id(), QuestionId::new(u64::MAX));
+  assert_eq!(question.fallback_outcome(), OutcomeId::new(u64::MAX - 1));
+  assert_eq!(
+    question.named_outcomes_ref(),
+    &[OutcomeId::new(u64::MAX - 2)]
+  );
+  assert_eq!(
+    question.settled_named_outcomes_ref(),
+    &[OutcomeId::new(u64::MAX - 3)]
+  );
+  assert_eq!(serde_json::to_value(meta).unwrap(), raw);
+
+  for pointer in [
+    "/questions/0/question",
+    "/questions/0/fallbackOutcome",
+    "/questions/0/namedOutcomes/0",
+    "/questions/0/settledNamedOutcomes/0",
+  ] {
+    let mut negative = raw.clone();
+    *negative.pointer_mut(pointer).unwrap() = json!(-1);
+    assert!(
+      serde_json::from_value::<OutcomeMeta>(negative).is_err(),
+      "{pointer}"
+    );
+    assert!(
+      serde_json::from_str::<OutcomeMeta>(&overflow_at(raw.clone(), pointer)).is_err(),
+      "{pointer}"
+    );
+  }
 }
 
 #[test]

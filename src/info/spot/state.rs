@@ -3,7 +3,7 @@ use super::{
 };
 
 #[cfg(feature = "serde")]
-use crate::utils::{serde_arc_array, serde_optional_arc_array};
+use crate::utils::serde::{arc_array, optional_arc_array};
 use alloy_primitives::Address;
 use derive_more::{IsVariant, TryUnwrap, Unwrap};
 #[cfg(feature = "serde")]
@@ -14,7 +14,7 @@ use smol_str::SmolStr;
 use triomphe::Arc;
 
 /// The deployment state for a spot token.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
@@ -27,7 +27,7 @@ pub struct TokenDeployState {
   )]
   full_name: Option<SmolStr>,
   deployer_trading_fee_share: SmolStr,
-  #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
+  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
   spots: Arc<[SpotPairIndex]>,
   #[cfg_attr(
     feature = "serde",
@@ -36,11 +36,11 @@ pub struct TokenDeployState {
   max_supply: Option<SmolStr>,
   hyperliquidity_genesis_balance: SmolStr,
   total_genesis_balance_wei: SmolStr,
-  #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
+  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
   user_genesis_balances: Arc<[UserBalance]>,
-  #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
+  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
   existing_token_genesis_balances: Arc<[TokenBalance]>,
-  #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
+  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
   blacklist_users: Arc<[Address]>,
 }
 
@@ -137,12 +137,12 @@ impl TokenDeployState {
 }
 
 /// The deployment state for a spot market.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct DeployState {
-  #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
+  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
   states: Arc<[TokenDeployState]>,
   gas_auction: PairDeployAuctionStatus,
 }
@@ -383,7 +383,7 @@ impl TokenToAvailableAfterMaintenance {
 }
 
 /// Account summary for spot trading
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
@@ -393,20 +393,48 @@ pub struct ClearinghouseState {
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   portfolio_margin_enabled: Option<bool>,
-  #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
+  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
   balances: Arc<[AssetOrMarketBalance]>,
-  #[cfg_attr(feature = "serde", serde(default, with = "serde_optional_arc_array"))]
+  #[cfg_attr(
+    feature = "serde",
+    serde(
+      default,
+      skip_serializing_if = "Option::is_none",
+      with = "optional_arc_array"
+    )
+  )]
   evm_escrows: Option<Arc<[EvmEscrow]>>,
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   portfolio_margin_ratio: Option<SmolStr>,
-  #[cfg_attr(feature = "serde", serde(default, with = "serde_optional_arc_array"))]
+  #[cfg_attr(
+    feature = "serde",
+    serde(
+      default,
+      skip_serializing_if = "Option::is_none",
+      with = "optional_arc_array"
+    )
+  )]
   token_to_portfolio_borrow_ratio: Option<Arc<[TokenRatio]>>,
-  #[cfg_attr(feature = "serde", serde(default, with = "serde_optional_arc_array"))]
+  #[cfg_attr(
+    feature = "serde",
+    serde(
+      default,
+      skip_serializing_if = "Option::is_none",
+      with = "optional_arc_array"
+    )
+  )]
   token_to_portfolio_supply_ratio: Option<Arc<[TokenRatio]>>,
-  #[cfg_attr(feature = "serde", serde(default, with = "serde_optional_arc_array"))]
+  #[cfg_attr(
+    feature = "serde",
+    serde(
+      default,
+      skip_serializing_if = "Option::is_none",
+      with = "optional_arc_array"
+    )
+  )]
   token_to_available_after_maintenance: Option<Arc<[TokenToAvailableAfterMaintenance]>>,
 }
 

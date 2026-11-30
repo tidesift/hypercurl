@@ -11,9 +11,9 @@ use serde::{Deserialize, Serialize};
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct PairDeployAuctionStatus {
-  #[cfg_attr(feature = "serde", serde(with = "crate::utils::serde_seconds"))]
+  #[cfg_attr(feature = "serde", serde(with = "crate::utils::serde::seconds"))]
   start_time_seconds: Duration,
-  #[cfg_attr(feature = "serde", serde(with = "crate::utils::serde_seconds"))]
+  #[cfg_attr(feature = "serde", serde(with = "crate::utils::serde::seconds"))]
   duration_seconds: Duration,
   start_gas: SmolStr,
   #[cfg_attr(
