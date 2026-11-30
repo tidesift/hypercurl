@@ -330,7 +330,7 @@ fn fixture_roundtrip() {
       ("perp_meta_contexts_optional", "metaAndAssetCtxs") => {
         replay::<ResponseData<Option<perps::MetaAndAssetContexts>>>(&raw, case, &expected)
       }
-      ("perp_dexs", "perpDexs") => replay::<ResponseData<perps::PerpDexs>>(&raw, case, &expected),
+      ("perp_dexs", "perpDexs") => replay::<ResponseData<Vec<perps::Dex>>>(&raw, case, &expected),
       ("auction", "perpDeployAuctionStatus" | "spotPairDeployAuctionStatus") => {
         replay::<ResponseData<spot::PairDeployAuctionStatus>>(&raw, case, &expected)
       }

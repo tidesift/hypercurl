@@ -10,11 +10,11 @@ use hypercurl::{
 
 #[test]
 fn perp_dexs_serde_preserves_leading_null() {
-  use hypercurl::{http::ResponseData, info::perps::PerpDexs};
+  use hypercurl::{http::ResponseData, info::perps::Dex};
   use serde_json::{Value, json};
 
   let raw: Value = serde_json::from_str(include_str!("fixtures/testnet/perp_dexs.json")).unwrap();
-  let dexes: ResponseData<PerpDexs> = serde_json::from_value(raw.clone()).unwrap();
+  let dexes: ResponseData<Vec<Dex>> = serde_json::from_value(raw.clone()).unwrap();
   assert_eq!(dexes.as_inner()[0].name(), "test");
   let dex = dexes
     .as_inner()
@@ -32,9 +32,9 @@ fn perp_dexs_serde_preserves_leading_null() {
     encoded.as_array().unwrap().len(),
     raw.as_array().unwrap().len()
   );
-  assert!(serde_json::from_value::<ResponseData<PerpDexs>>(json!([])).is_err());
-  assert!(serde_json::from_value::<ResponseData<PerpDexs>>(json!([raw[1].clone()])).is_err());
-  assert!(serde_json::from_value::<ResponseData<PerpDexs>>(json!([null, null])).is_err());
+  assert!(serde_json::from_value::<ResponseData<Vec<Dex>>>(json!([])).is_err());
+  assert!(serde_json::from_value::<ResponseData<Vec<Dex>>>(json!([raw[1].clone()])).is_err());
+  assert!(serde_json::from_value::<ResponseData<Vec<Dex>>>(json!([null, null])).is_err());
 }
 
 #[test]

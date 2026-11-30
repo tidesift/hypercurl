@@ -248,6 +248,71 @@ const _: () = {
       Json::<T>::deserialize(deserializer).map(ResponseData)
     }
   }
+
+  impl Serialize for ResponseData<Vec<perps::Dex>> {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+      S: Serializer,
+    {
+      let mut seq = serializer.serialize_seq(Some(self.len() + 1))?;
+      seq.serialize_element(&Option::<perps::Dex>::None)?;
+      for dex in &self.0 {
+        seq.serialize_element(&Some(dex))?;
+      }
+      seq.end()
+    }
+  }
+
+  struct PerpDexsVisitor;
+
+  impl<'de> Visitor<'de> for PerpDexsVisitor {
+    type Value = Vec<perps::Dex>;
+
+    fn expecting(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+      formatter.write_str("a sequence starting with null followed by Dex objects")
+    }
+
+    fn visit_seq<A>(self, mut seq: A) -> Result<Self::Value, A::Error>
+    where
+      A: SeqAccess<'de>,
+    {
+      match seq.next_element::<Option<perps::Dex>>()? {
+        Some(Some(_)) => {
+          return Err(serde::de::Error::custom(
+            "first element of perpDexs must be null",
+          ));
+        }
+        Some(None) => {}
+        None => return Err(serde::de::Error::custom("perpDexs cannot be empty")),
+      }
+
+      // Bound the initial allocation implied by an untrusted size hint.
+      let max_initial = (1024 * 1024usize)
+        .checked_div(size_of::<perps::Dex>())
+        .unwrap_or(0);
+      let capacity = seq
+        .size_hint()
+        .unwrap_or_default()
+        .saturating_sub(1)
+        .min(max_initial);
+      let mut dexes = Vec::with_capacity(capacity);
+      while let Some(dex) = seq.next_element()? {
+        dexes.push(dex);
+      }
+      Ok(dexes)
+    }
+  }
+
+  impl<'de> Deserialize<'de> for ResponseData<Vec<perps::Dex>> {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+      D: Deserializer<'de>,
+    {
+      deserializer
+        .deserialize_seq(PerpDexsVisitor)
+        .map(ResponseData)
+    }
+  }
 };
 
 #[cfg(feature = "serde")]
@@ -293,5 +358,5 @@ serde_response_data!(@forward
   prediction::OutcomeMeta,
   perps::MetaAndAssetContexts,
   perps::Meta,
-  perps::PerpDexs,
+  perps::DexStatus,
 );

@@ -23,6 +23,8 @@ pub enum InfoRequest<'a> {
   MetaAndAssetCtxs(Option<&'a str>),
   /// Retrieves all perpetual DEXs (`"perpDexs"`).
   PerpDexs,
+  /// Retrieves the status of a perpetual DEX (`"perpDexStatus"`).
+  PerpDexStatus(&'a str),
   /// Retrieves spot metadata (`"spotMeta"`).
   SpotMeta,
   /// Retrieves spot metadata and asset contexts (`"spotMetaAndAssetCtxs"`).
@@ -71,6 +73,7 @@ impl InfoRequest<'_> {
       Self::OutcomeTemplates => "outcomeTemplates",
       Self::OutcomeMeta => "outcomeMeta",
       Self::IsVip(_) => "isVip",
+      Self::PerpDexStatus(_) => "perpDexStatus",
       Self::AllMids(_) => "allMids",
     }
   }
@@ -157,6 +160,12 @@ const _: () = {
         Self::AllMids(Some(dex)) => {
           let mut state = serializer.serialize_struct("InfoRequest", 2)?;
           state.serialize_field("type", "allMids")?;
+          state.serialize_field("dex", dex)?;
+          state.end()
+        }
+        Self::PerpDexStatus(dex) => {
+          let mut state = serializer.serialize_struct("InfoRequest", 2)?;
+          state.serialize_field("type", "perpDexStatus")?;
           state.serialize_field("dex", dex)?;
           state.end()
         }
