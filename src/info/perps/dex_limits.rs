@@ -1,12 +1,8 @@
-use triomphe::Arc;
-
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
 use super::PerpsMarketIdentifier;
-use crate::Decimal;
-#[cfg(feature = "serde")]
-use crate::utils::serde::arc_array;
+use crate::{Decimal, ImmutableSlice};
 
 crate::utils::array_key_value_newtype!(
   (
@@ -27,8 +23,7 @@ pub struct DexLimits {
   total_oi_cap: Decimal,
   oi_sz_cap_per_perp: Decimal,
   max_transfer_ntl: Decimal,
-  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
-  coin_to_oi_cap: Arc<[CoinOiCap]>,
+  coin_to_oi_cap: ImmutableSlice<CoinOiCap>,
 }
 
 impl DexLimits {
@@ -50,9 +45,9 @@ impl DexLimits {
     &self.max_transfer_ntl
   }
 
-  /// Returns the per-coin open interest caps as an `Arc` slice.
+  /// Returns the per-coin open interest caps as an [`ImmutableSlice`].
   #[inline(always)]
-  pub const fn coin_to_oi_cap(&self) -> &Arc<[CoinOiCap]> {
+  pub const fn coin_to_oi_cap(&self) -> &ImmutableSlice<CoinOiCap> {
     &self.coin_to_oi_cap
   }
 

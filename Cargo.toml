@@ -14,7 +14,7 @@ exclude = ["/.github/", "/ci/", "/.codecov.yml", "/deny.toml", "/postman/"]
 [features]
 default = []
 
-serde = ["dep:serde", "smol_str/serde", "alloy-primitives/serde", "jiff/serde", "either/serde", "triomphe/serde", "rust_decimal/serde-str"]
+serde = ["dep:serde", "smol_str/serde", "alloy-primitives/serde", "jiff/serde", "either/serde", "rust_decimal/serde-str"]
 strict-serde = ["serde"]
 
 reqwest = ["dep:reqwest", "serde"]

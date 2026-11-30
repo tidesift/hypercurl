@@ -1,12 +1,9 @@
 use alloy_primitives::Address;
 use smol_str::SmolStr;
-use triomphe::Arc;
 
 use super::{DexName, PerpsMarketIdentifier, sub_deployer::SubDeployerPermission};
 
-#[cfg(feature = "serde")]
-use crate::utils::serde::arc_array;
-use crate::{Decimal, info::DeployerFeeScale};
+use crate::{Decimal, ImmutableSlice, info::DeployerFeeScale};
 
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
@@ -61,21 +58,16 @@ pub struct Dex {
     serde(skip_serializing_if = "Option::is_none", default)
   )]
   fee_recipient: Option<Address>,
-  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
-  asset_to_streaming_oi_cap: Arc<[StreamingOiCap]>,
-  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
-  sub_deployers: Arc<[SubDeployerPermission]>,
+  asset_to_streaming_oi_cap: ImmutableSlice<StreamingOiCap>,
+  sub_deployers: ImmutableSlice<SubDeployerPermission>,
   #[cfg_attr(
     feature = "serde",
     serde(skip_serializing_if = "Option::is_none", default)
   )]
   deployer_fee_scale: Option<DeployerFeeScale>,
-  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
-  asset_to_funding_multiplier: Arc<[FundingMultiplier]>,
-  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
-  asset_to_funding_interest_rate: Arc<[FundingInterestRate]>,
-  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
-  asset_to_funding_clamp: Arc<[FundingClamp]>,
+  asset_to_funding_multiplier: ImmutableSlice<FundingMultiplier>,
+  asset_to_funding_interest_rate: ImmutableSlice<FundingInterestRate>,
+  asset_to_funding_clamp: ImmutableSlice<FundingClamp>,
 }
 
 impl Dex {
@@ -123,31 +115,31 @@ impl Dex {
 
   /// Returns a reference to the asset to streaming OI cap mapping of the perpetual DEX.
   #[inline(always)]
-  pub const fn asset_to_streaming_oi_cap(&self) -> &Arc<[StreamingOiCap]> {
+  pub const fn asset_to_streaming_oi_cap(&self) -> &ImmutableSlice<StreamingOiCap> {
     &self.asset_to_streaming_oi_cap
   }
 
   /// Returns the sub-deployer permissions of the perpetual DEX.
   #[inline(always)]
-  pub const fn sub_deployer_permissions(&self) -> &Arc<[SubDeployerPermission]> {
+  pub const fn sub_deployer_permissions(&self) -> &ImmutableSlice<SubDeployerPermission> {
     &self.sub_deployers
   }
 
   /// Returns a reference to the asset to funding multiplier mapping of the perpetual DEX.
   #[inline(always)]
-  pub const fn asset_to_funding_multiplier(&self) -> &Arc<[FundingMultiplier]> {
+  pub const fn asset_to_funding_multiplier(&self) -> &ImmutableSlice<FundingMultiplier> {
     &self.asset_to_funding_multiplier
   }
 
   /// Returns a reference to the asset to funding interest rate mapping of the perpetual DEX.
   #[inline(always)]
-  pub const fn asset_to_funding_interest_rate(&self) -> &Arc<[FundingInterestRate]> {
+  pub const fn asset_to_funding_interest_rate(&self) -> &ImmutableSlice<FundingInterestRate> {
     &self.asset_to_funding_interest_rate
   }
 
   /// Returns a reference to the asset to funding clamp mapping of the perpetual DEX.
   #[inline(always)]
-  pub const fn asset_to_funding_clamp(&self) -> &Arc<[FundingClamp]> {
+  pub const fn asset_to_funding_clamp(&self) -> &ImmutableSlice<FundingClamp> {
     &self.asset_to_funding_clamp
   }
 

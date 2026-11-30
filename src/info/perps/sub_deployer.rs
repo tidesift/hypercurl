@@ -1,11 +1,10 @@
-use core::mem::replace;
-
 use alloy_primitives::Address;
 use derive_more::{Display, From, IsVariant, TryUnwrap, Unwrap};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
-use triomphe::Arc;
+
+use crate::ImmutableSlice;
 
 /// Delegated HIP-3* sub-deployer grant operation.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, Display)]
@@ -203,7 +202,7 @@ pub enum SubDeployerTarget {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SubDeployerPermission {
   target: SubDeployerTarget,
-  executors: Arc<[Address]>,
+  executors: ImmutableSlice<Address>,
 }
 
 impl SubDeployerPermission {
@@ -245,8 +244,8 @@ impl SubDeployerPermission {
 
   /// Takes the executors out of the `SubDeployerPermission`, leaving an empty slice in its place.
   #[inline(always)]
-  pub fn take_executors(&mut self) -> Arc<[Address]> {
-    replace(&mut self.executors, Arc::from_iter([]))
+  pub fn take_executors(&mut self) -> ImmutableSlice<Address> {
+    self.executors.take()
   }
 }
 
@@ -328,12 +327,8 @@ const _: () = {
     where
       D: Deserializer<'de>,
     {
-      <(SubDeployerTarget, Vec<Address>)>::deserialize(deserializer).map(|(target, executors)| {
-        Self {
-          target,
-          executors: executors.into(),
-        }
-      })
+      <(SubDeployerTarget, ImmutableSlice<Address>)>::deserialize(deserializer)
+        .map(|(target, executors)| Self { target, executors })
     }
   }
 };

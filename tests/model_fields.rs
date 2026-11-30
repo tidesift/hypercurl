@@ -2,7 +2,7 @@
 
 use alloy_primitives::{Address, B128};
 use hypercurl::{
-  Decimal,
+  Decimal, ImmutableSlice,
   error::{
     ParseDecimalError, ParseGrowthModeError, ParseMarginModeError, ParseMarketIdentifierError,
     ParseSpotMarketIdentifierError, ParseValueFormatError,
@@ -81,7 +81,7 @@ fn spot_indices_and_tuple_fields_use_large_numeric_values() {
   let meta: spot::Meta =
     serde_json::from_value(json!({"universe": [raw.clone()], "tokens": []})).unwrap();
   let _: &[spot::PairMeta] = meta.universe_ref();
-  let _: triomphe::Arc<[spot::PairMeta]> = meta.into();
+  let _: ImmutableSlice<spot::PairMeta> = meta.into();
   assert_eq!(serde_json::to_value(pair).unwrap(), raw);
 
   let raw = json!([large, "0.1"]);

@@ -3,20 +3,18 @@ use super::{
   TokenSpecification, UserBalance,
 };
 use crate::{
-  Decimal,
+  Decimal, ImmutableSlice,
   info::{TokenSymbol, prediction::OutcomeBalanceIdentifier},
 };
 
 #[cfg(feature = "serde")]
-use crate::utils::serde::{arc_array, optional_arc_array, str_u128};
+use crate::utils::serde::str_u128;
 use alloy_primitives::Address;
 use derive_more::{From, IsVariant, TryUnwrap, Unwrap};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
 use smol_str::SmolStr;
-
-use triomphe::Arc;
 
 /// The deployment state for a spot token.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,8 +30,7 @@ pub struct TokenDeployState {
   )]
   full_name: Option<SmolStr>,
   deployer_trading_fee_share: DeployerTradingFeeShare,
-  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
-  spots: Arc<[SpotPairIndex]>,
+  spots: ImmutableSlice<SpotPairIndex>,
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
@@ -42,12 +39,9 @@ pub struct TokenDeployState {
   hyperliquidity_genesis_balance: Decimal,
   #[cfg_attr(feature = "serde", serde(with = "str_u128"))]
   total_genesis_balance_wei: u128,
-  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
-  user_genesis_balances: Arc<[UserBalance]>,
-  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
-  existing_token_genesis_balances: Arc<[TokenBalance]>,
-  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
-  blacklist_users: Arc<[Address]>,
+  user_genesis_balances: ImmutableSlice<UserBalance>,
+  existing_token_genesis_balances: ImmutableSlice<TokenBalance>,
+  blacklist_users: ImmutableSlice<Address>,
 }
 
 impl TokenDeployState {
@@ -77,7 +71,7 @@ impl TokenDeployState {
 
   /// Returns the spots associated with the token.
   #[inline(always)]
-  pub const fn spots(&self) -> &Arc<[SpotPairIndex]> {
+  pub const fn spots(&self) -> &ImmutableSlice<SpotPairIndex> {
     &self.spots
   }
 
@@ -107,7 +101,7 @@ impl TokenDeployState {
 
   /// Returns the user genesis balances.
   #[inline(always)]
-  pub const fn user_genesis_balances(&self) -> &Arc<[UserBalance]> {
+  pub const fn user_genesis_balances(&self) -> &ImmutableSlice<UserBalance> {
     &self.user_genesis_balances
   }
 
@@ -119,7 +113,7 @@ impl TokenDeployState {
 
   /// Returns the existing token genesis balances.
   #[inline(always)]
-  pub const fn existing_token_genesis_balances(&self) -> &Arc<[TokenBalance]> {
+  pub const fn existing_token_genesis_balances(&self) -> &ImmutableSlice<TokenBalance> {
     &self.existing_token_genesis_balances
   }
 
@@ -131,7 +125,7 @@ impl TokenDeployState {
 
   /// Returns the blacklist users.
   #[inline(always)]
-  pub const fn blacklist_users(&self) -> &Arc<[Address]> {
+  pub const fn blacklist_users(&self) -> &ImmutableSlice<Address> {
     &self.blacklist_users
   }
 
@@ -148,15 +142,14 @@ impl TokenDeployState {
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct DeployState {
-  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
-  states: Arc<[TokenDeployState]>,
+  states: ImmutableSlice<TokenDeployState>,
   gas_auction: PairDeployAuctionStatus,
 }
 
 impl DeployState {
   /// Returns the states associated with the deploy.
   #[inline(always)]
-  pub const fn token_states(&self) -> &Arc<[TokenDeployState]> {
+  pub const fn token_states(&self) -> &ImmutableSlice<TokenDeployState> {
     &self.states
   }
 
@@ -398,17 +391,12 @@ pub struct ClearinghouseState {
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   portfolio_margin_enabled: Option<bool>,
-  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
-  balances: Arc<[AssetOrMarketBalance]>,
+  balances: ImmutableSlice<AssetOrMarketBalance>,
   #[cfg_attr(
     feature = "serde",
-    serde(
-      default,
-      skip_serializing_if = "Option::is_none",
-      with = "optional_arc_array"
-    )
+    serde(default, skip_serializing_if = "Option::is_none")
   )]
-  evm_escrows: Option<Arc<[EvmEscrow]>>,
+  evm_escrows: Option<ImmutableSlice<EvmEscrow>>,
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
@@ -416,31 +404,19 @@ pub struct ClearinghouseState {
   portfolio_margin_ratio: Option<Decimal>,
   #[cfg_attr(
     feature = "serde",
-    serde(
-      default,
-      skip_serializing_if = "Option::is_none",
-      with = "optional_arc_array"
-    )
+    serde(default, skip_serializing_if = "Option::is_none")
   )]
-  token_to_portfolio_borrow_ratio: Option<Arc<[TokenRatio]>>,
+  token_to_portfolio_borrow_ratio: Option<ImmutableSlice<TokenRatio>>,
   #[cfg_attr(
     feature = "serde",
-    serde(
-      default,
-      skip_serializing_if = "Option::is_none",
-      with = "optional_arc_array"
-    )
+    serde(default, skip_serializing_if = "Option::is_none")
   )]
-  token_to_portfolio_supply_ratio: Option<Arc<[TokenRatio]>>,
+  token_to_portfolio_supply_ratio: Option<ImmutableSlice<TokenRatio>>,
   #[cfg_attr(
     feature = "serde",
-    serde(
-      default,
-      skip_serializing_if = "Option::is_none",
-      with = "optional_arc_array"
-    )
+    serde(default, skip_serializing_if = "Option::is_none")
   )]
-  token_to_available_after_maintenance: Option<Arc<[TokenToAvailableAfterMaintenance]>>,
+  token_to_available_after_maintenance: Option<ImmutableSlice<TokenToAvailableAfterMaintenance>>,
 }
 
 impl ClearinghouseState {
@@ -452,7 +428,7 @@ impl ClearinghouseState {
 
   /// Returns the balances for the clearing house state.
   #[inline(always)]
-  pub const fn balances(&self) -> &Arc<[AssetOrMarketBalance]> {
+  pub const fn balances(&self) -> &ImmutableSlice<AssetOrMarketBalance> {
     &self.balances
   }
 
@@ -464,7 +440,7 @@ impl ClearinghouseState {
 
   /// Returns the EVM escrows for the clearing house state.
   #[inline(always)]
-  pub const fn evm_escrows(&self) -> Option<&Arc<[EvmEscrow]>> {
+  pub const fn evm_escrows(&self) -> Option<&ImmutableSlice<EvmEscrow>> {
     self.evm_escrows.as_ref()
   }
 
@@ -482,7 +458,7 @@ impl ClearinghouseState {
 
   /// Returns the token to portfolio borrow ratio.
   #[inline(always)]
-  pub const fn token_to_portfolio_borrow_ratio(&self) -> Option<&Arc<[TokenRatio]>> {
+  pub const fn token_to_portfolio_borrow_ratio(&self) -> Option<&ImmutableSlice<TokenRatio>> {
     self.token_to_portfolio_borrow_ratio.as_ref()
   }
 
@@ -497,7 +473,7 @@ impl ClearinghouseState {
 
   /// Returns the token to portfolio supply ratio.
   #[inline(always)]
-  pub const fn token_to_portfolio_supply_ratio(&self) -> Option<&Arc<[TokenRatio]>> {
+  pub const fn token_to_portfolio_supply_ratio(&self) -> Option<&ImmutableSlice<TokenRatio>> {
     self.token_to_portfolio_supply_ratio.as_ref()
   }
 
@@ -514,7 +490,7 @@ impl ClearinghouseState {
   #[inline(always)]
   pub const fn token_to_available_after_maintenance(
     &self,
-  ) -> Option<&Arc<[TokenToAvailableAfterMaintenance]>> {
+  ) -> Option<&ImmutableSlice<TokenToAvailableAfterMaintenance>> {
     self.token_to_available_after_maintenance.as_ref()
   }
 

@@ -1,12 +1,10 @@
 use smol_str::SmolStr;
-use triomphe::Arc;
 
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
 use super::PerpsMarketIdentifier;
-#[cfg(feature = "serde")]
-use crate::utils::serde::optional_arc_array;
+use crate::ImmutableSlice;
 
 string_value!(
   Category,
@@ -38,13 +36,9 @@ pub struct Annotation {
   display_name: Option<SmolStr>,
   #[cfg_attr(
     feature = "serde",
-    serde(
-      default,
-      skip_serializing_if = "Option::is_none",
-      with = "optional_arc_array"
-    )
+    serde(default, skip_serializing_if = "Option::is_none")
   )]
-  keywords: Option<Arc<[SmolStr]>>,
+  keywords: Option<ImmutableSlice<SmolStr>>,
 }
 
 impl Annotation {
@@ -84,9 +78,9 @@ impl Annotation {
     self.display_name.as_deref()
   }
 
-  /// Returns the search keywords as an `Arc` slice, if present.
+  /// Returns the search keywords as an [`ImmutableSlice`], if present.
   #[inline(always)]
-  pub const fn keywords(&self) -> Option<&Arc<[SmolStr]>> {
+  pub const fn keywords(&self) -> Option<&ImmutableSlice<SmolStr>> {
     self.keywords.as_ref()
   }
 
