@@ -17,14 +17,14 @@ use crate::error::ParsePerpsMarketIdentifierError;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
-pub use meta::*;
-pub use dex::*;
 pub use dex_status::*;
+pub use dexs::*;
+pub use meta::*;
 pub use sub_deployer::*;
 
-mod meta;
-mod dex;
 mod dex_status;
+mod dexs;
+mod meta;
 mod sub_deployer;
 
 pub use super::pair_deploy_auction_status::PairDeployAuctionStatus;
