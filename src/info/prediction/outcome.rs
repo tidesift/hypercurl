@@ -1,17 +1,51 @@
 use alloy_primitives::Address;
-use derive_more::{Display, From, IsVariant, TryUnwrap, Unwrap};
+use derive_more::{AsRef, Deref, Display, From, Into, IsVariant, TryUnwrap, Unwrap};
+use rust_decimal::Decimal;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
 use triomphe::Arc;
 
-use super::{OutcomeId, OutcomeSideTokenId, QuestionId};
+use super::{super::TokenSymbol, OutcomeId, OutcomeSideTokenId, QuestionId};
 
+use crate::info::DeployerFeeScale;
 #[cfg(feature = "serde")]
-use crate::utils::serde_arc_array;
+use crate::utils::serde::arc_array;
+
+/// Description text for the Hyperliquid Core API.
+///
+/// May contain either a plain human-readable text or pipe-delimited `key:value` pairs
+/// when the associated `name` field is a `template:` directive.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, From, Into, AsRef, Deref)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
+pub struct DescriptionText(SmolStr);
+
+impl DescriptionText {
+  /// Returns the description text as a string slice.
+  #[inline(always)]
+  pub fn as_str(&self) -> &str {
+    &self.0
+  }
+
+  /// Returns an iterator over the `key:value` pairs in a pipe-delimited description text.
+  #[inline]
+  pub fn pairs(&self) -> impl Iterator<Item = (&str, &str)> {
+    self
+      .0
+      .split('|')
+      .filter_map(|segment| segment.split_once(':'))
+  }
+
+  /// Looks up a specific parameter value by key (zero allocation).
+  #[inline]
+  pub fn get_param(&self, key: &str) -> Option<&str> {
+    self.pairs().find_map(|(k, v)| (k == key).then_some(v))
+  }
+}
 
 /// Outcome deployer limits for the Hyperliquid Core API.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
@@ -40,7 +74,7 @@ impl OutcomeDeployerLimits {
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct SideSpecification {
-  name: SmolStr,
+  name: TemplatedText,
   #[cfg_attr(
     feature = "serde",
     serde(skip_serializing_if = "Option::is_none", default)
@@ -49,10 +83,22 @@ pub struct SideSpecification {
 }
 
 impl SideSpecification {
+  /// Creates a new `SideSpecification`.
+  #[inline(always)]
+  pub const fn new(name: TemplatedText, token: Option<OutcomeSideTokenId>) -> Self {
+    Self { name, token }
+  }
+
   /// Returns the name of the side.
   #[inline(always)]
-  pub const fn name(&self) -> &SmolStr {
+  pub const fn name(&self) -> &TemplatedText {
     &self.name
+  }
+
+  /// Returns the name of the side as a string slice.
+  #[inline(always)]
+  pub fn name_ref(&self) -> &str {
+    self.name.as_str()
   }
 
   /// Returns the token ID associated with the side, if any.
@@ -69,11 +115,11 @@ impl SideSpecification {
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct Outcome {
   outcome: OutcomeId,
-  name: SmolStr,
-  description: SmolStr,
-  #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
+  name: TemplatedText,
+  description: DescriptionText,
+  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
   side_specs: Arc<[SideSpecification]>,
-  quote_token: SmolStr,
+  quote_token: TokenSymbol,
   #[cfg_attr(
     feature = "serde",
     serde(skip_serializing_if = "Option::is_none", default)
@@ -88,7 +134,7 @@ pub struct Outcome {
     feature = "serde",
     serde(skip_serializing_if = "Option::is_none", default)
   )]
-  deployer_fee_scale: Option<SmolStr>,
+  deployer_fee_scale: Option<DeployerFeeScale>,
 }
 
 impl Outcome {
@@ -100,14 +146,26 @@ impl Outcome {
 
   /// Returns the name of the outcome.
   #[inline(always)]
-  pub const fn name(&self) -> &SmolStr {
+  pub const fn name(&self) -> &TemplatedText {
     &self.name
+  }
+
+  /// Returns the name of the outcome as a string slice.
+  #[inline(always)]
+  pub fn name_ref(&self) -> &str {
+    self.name.as_str()
   }
 
   /// Returns the description of the outcome.
   #[inline(always)]
-  pub const fn description(&self) -> &SmolStr {
+  pub const fn description(&self) -> &DescriptionText {
     &self.description
+  }
+
+  /// Returns the description text as a string slice.
+  #[inline(always)]
+  pub fn description_ref(&self) -> &str {
+    self.description.as_str()
   }
 
   /// Returns the side specifications for the outcome.
@@ -124,8 +182,14 @@ impl Outcome {
 
   /// Returns the quote token for the outcome.
   #[inline(always)]
-  pub const fn quote_token(&self) -> &SmolStr {
+  pub const fn quote_token(&self) -> &TokenSymbol {
     &self.quote_token
+  }
+
+  /// Returns the quote token for the outcome as a string slice.
+  #[inline(always)]
+  pub fn quote_token_ref(&self) -> &str {
+    self.quote_token.as_str()
   }
 
   /// Returns the deployer address for the outcome, if any.
@@ -142,13 +206,13 @@ impl Outcome {
 
   /// Returns the deployer fee scale for the outcome, if any.
   #[inline(always)]
-  pub const fn deployer_fee_scale(&self) -> Option<&SmolStr> {
+  pub const fn deployer_fee_scale(&self) -> Option<&DeployerFeeScale> {
     self.deployer_fee_scale.as_ref()
   }
 }
 
 /// Identifier for an active question in the Hyperliquid Core API.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
@@ -165,7 +229,7 @@ impl ActiveQuestionIdentifier {
 }
 
 /// Identifier for a settled question in the Hyperliquid Core API.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
@@ -182,11 +246,9 @@ impl SettledQuestionIdentifier {
 }
 
 /// Identifier for a question in the Hyperliquid Core API, which can be either active or settled.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, From, IsVariant, TryUnwrap, Unwrap)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, From, IsVariant, TryUnwrap, Unwrap)]
 #[unwrap(ref, ref_mut)]
 #[try_unwrap(ref, ref_mut)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "serde", serde(untagged))]
 pub enum QuestionIdentifier {
   /// Active question identifier.
   /// Contains the ID of an active question.
@@ -196,6 +258,17 @@ pub enum QuestionIdentifier {
   Settled(SettledQuestionIdentifier),
 }
 
+impl QuestionIdentifier {
+  /// Returns the underlying question ID regardless of whether it is active or settled.
+  #[inline(always)]
+  pub const fn id(&self) -> QuestionId {
+    match self {
+      Self::Active(id) => id.active(),
+      Self::Settled(id) => id.settled(),
+    }
+  }
+}
+
 /// Summary of a parent question associated with a settled outcome.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
@@ -203,27 +276,39 @@ pub enum QuestionIdentifier {
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct ParentQuestionSummary {
   question: QuestionIdentifier,
-  name: SmolStr,
-  description: SmolStr,
+  name: TemplatedText,
+  description: DescriptionText,
 }
 
 impl ParentQuestionSummary {
-  /// Returns the question identifier.
+  /// Returns the parent question identifier (active or settled).
   #[inline(always)]
-  pub const fn identifier(&self) -> &QuestionIdentifier {
+  pub const fn question(&self) -> &QuestionIdentifier {
     &self.question
   }
 
-  /// Returns the name of the question.
+  /// Returns the name of the parent question.
   #[inline(always)]
-  pub const fn name(&self) -> &SmolStr {
+  pub const fn name(&self) -> &TemplatedText {
     &self.name
   }
 
-  /// Returns the description of the question.
+  /// Returns the name of the parent question as a string slice.
   #[inline(always)]
-  pub const fn description(&self) -> &SmolStr {
+  pub fn name_ref(&self) -> &str {
+    self.name.as_str()
+  }
+
+  /// Returns the description of the parent question.
+  #[inline(always)]
+  pub const fn description(&self) -> &DescriptionText {
     &self.description
+  }
+
+  /// Returns the description text as a string slice.
+  #[inline(always)]
+  pub fn description_ref(&self) -> &str {
+    self.description.as_str()
   }
 }
 
@@ -234,8 +319,9 @@ impl ParentQuestionSummary {
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct SettledOutcome {
   spec: Outcome,
-  settle_fraction: SmolStr,
-  details: SmolStr,
+  #[cfg_attr(feature = "serde", serde(with = "rust_decimal::serde::str"))]
+  settle_fraction: Decimal,
+  details: DescriptionText,
   #[cfg_attr(
     feature = "serde",
     serde(skip_serializing_if = "Option::is_none", default)
@@ -252,14 +338,20 @@ impl SettledOutcome {
 
   /// Returns the settle fraction.
   #[inline(always)]
-  pub const fn settle_fraction(&self) -> &SmolStr {
+  pub const fn settle_fraction(&self) -> &Decimal {
     &self.settle_fraction
   }
 
   /// Returns the details of the settled outcome.
   #[inline(always)]
-  pub const fn details(&self) -> &SmolStr {
+  pub const fn details(&self) -> &DescriptionText {
     &self.details
+  }
+
+  /// Returns the details of the settled outcome as a string slice.
+  #[inline(always)]
+  pub fn details_ref(&self) -> &str {
+    self.details.as_str()
   }
 
   /// Returns the associated question, if any.
@@ -410,8 +502,45 @@ impl Keyword {
   }
 }
 
+/// Represents a text field in the Hyperliquid HIP-4 API that can either be
+/// a raw string or a structured template directive (prefixed with `"template:"`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, From, Into, Deref, AsRef)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
+pub struct TemplatedText(SmolStr);
+
+impl From<&str> for TemplatedText {
+  #[inline(always)]
+  fn from(s: &str) -> Self {
+    Self(SmolStr::new(s))
+  }
+}
+
+impl TemplatedText {
+  const TEMPLATE_PREFIX: &str = "template:";
+
+  /// Returns the underlying string slice.
+  #[inline(always)]
+  pub fn as_str(&self) -> &str {
+    &self.0
+  }
+
+  /// Returns `true` if this text represents a template directive.
+  #[inline(always)]
+  pub fn is_template(&self) -> bool {
+    self.0.starts_with(Self::TEMPLATE_PREFIX)
+  }
+
+  /// Returns the template identifier without the `"template:"` prefix if it is a template,
+  /// or `None` if it is a plain text string.
+  #[inline]
+  pub fn template_name(&self) -> Option<&str> {
+    self.0.strip_prefix(Self::TEMPLATE_PREFIX)
+  }
+}
+
 /// Represents an outcome template in the Hyperliquid Core API.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
@@ -420,7 +549,7 @@ pub struct OutcomeTemplate {
   role: TemplateRole,
   name: SmolStr,
   description: SmolStr,
-  #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
+  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
   keywords: Arc<[Keyword]>,
 }
 
@@ -481,38 +610,38 @@ impl OutcomeTemplate {
 }
 
 /// Prediction market question in the Hyperliquid Core API.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct OutcomeQuestion {
   question: QuestionId,
-  name: SmolStr,
+  name: TemplatedText,
   description: SmolStr,
   fallback_outcome: OutcomeId,
-  #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
+  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
   named_outcomes: Arc<[OutcomeId]>,
-  #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
+  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
   settled_named_outcomes: Arc<[OutcomeId]>,
 }
 
 impl OutcomeQuestion {
   /// Returns the question ID of the prediction market question.
   #[inline(always)]
-  pub const fn question_id(&self) -> &QuestionId {
-    &self.question
+  pub const fn question_id(&self) -> QuestionId {
+    self.question
   }
 
   /// Returns the name of the prediction market question.
   #[inline(always)]
-  pub const fn name(&self) -> &SmolStr {
+  pub const fn name(&self) -> &TemplatedText {
     &self.name
   }
 
   /// Returns the name of the prediction market question as a string slice.
   #[inline(always)]
   pub fn name_ref(&self) -> &str {
-    &self.name
+    self.name.as_str()
   }
 
   /// Returns the description of the prediction market question.
@@ -529,8 +658,8 @@ impl OutcomeQuestion {
 
   /// Returns the fallback outcome of the prediction market question.
   #[inline(always)]
-  pub const fn fallback_outcome(&self) -> &OutcomeId {
-    &self.fallback_outcome
+  pub const fn fallback_outcome(&self) -> OutcomeId {
+    self.fallback_outcome
   }
 
   /// Returns the named outcomes of the prediction market question.
@@ -559,7 +688,7 @@ impl OutcomeQuestion {
 }
 
 /// A delegated outcome-deployer operation and its authorized addresses.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OutcomeSubDeployerGrant {
   operation: SmolStr,
   executors: Arc<[Address]>,
@@ -592,14 +721,14 @@ impl OutcomeSubDeployerGrant {
 }
 
 /// An outcome deployer and the operations it has delegated.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct OutcomeDeployer {
   deployer: Address,
   venue: SmolStr,
-  #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
+  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
   sub_deployers: Arc<[OutcomeSubDeployerGrant]>,
 }
 
@@ -636,16 +765,16 @@ impl OutcomeDeployer {
 }
 
 /// Prediction market outcomes.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct OutcomeMeta {
-  #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
+  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
   outcomes: Arc<[Outcome]>,
-  #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
+  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
   questions: Arc<[OutcomeQuestion]>,
-  #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
+  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
   deployers: Arc<[OutcomeDeployer]>,
   fee_scale: SmolStr,
 }
@@ -702,7 +831,120 @@ impl OutcomeMeta {
 
 #[cfg(feature = "serde")]
 const _: () = {
-  use serde::{Deserializer, Serializer};
+  use serde::{
+    Deserializer, Serializer,
+    de::{self, MapAccess, Visitor},
+  };
+
+  impl Serialize for QuestionIdentifier {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+      S: Serializer,
+    {
+      match self {
+        Self::Active(id) => id.serialize(serializer),
+        Self::Settled(id) => id.serialize(serializer),
+      }
+    }
+  }
+
+  impl<'de> Deserialize<'de> for QuestionIdentifier {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+      D: Deserializer<'de>,
+    {
+      enum Field {
+        Active,
+        Settled,
+        #[cfg(not(feature = "strict-serde"))]
+        Ignore,
+      }
+
+      impl<'de> Deserialize<'de> for Field {
+        fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+        where
+          D: Deserializer<'de>,
+        {
+          struct FieldVisitor;
+
+          impl Visitor<'_> for FieldVisitor {
+            type Value = Field;
+
+            fn expecting(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+              formatter.write_str("`active` or `settled`")
+            }
+
+            fn visit_str<E>(self, value: &str) -> Result<Self::Value, E>
+            where
+              E: de::Error,
+            {
+              match value {
+                "active" => Ok(Field::Active),
+                "settled" => Ok(Field::Settled),
+                #[cfg(feature = "strict-serde")]
+                _ => Err(de::Error::unknown_field(value, &["active", "settled"])),
+                #[cfg(not(feature = "strict-serde"))]
+                _ => Ok(Field::Ignore),
+              }
+            }
+          }
+
+          deserializer.deserialize_identifier(FieldVisitor)
+        }
+      }
+
+      struct QuestionIdentifierVisitor;
+
+      impl<'de> Visitor<'de> for QuestionIdentifierVisitor {
+        type Value = QuestionIdentifier;
+
+        fn expecting(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+          formatter.write_str("a map with either `active` or `settled` question ID")
+        }
+
+        fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+        where
+          A: MapAccess<'de>,
+        {
+          let mut result: Option<QuestionIdentifier> = None;
+          while let Some(key) = map.next_key::<Field>()? {
+            match key {
+              Field::Active => {
+                if result.is_some() {
+                  return Err(de::Error::custom(
+                    "duplicate or conflicting `active`/`settled` field in QuestionIdentifier",
+                  ));
+                }
+                let active = map.next_value::<QuestionId>()?;
+                result = Some(QuestionIdentifier::Active(ActiveQuestionIdentifier {
+                  active,
+                }));
+              }
+              Field::Settled => {
+                if result.is_some() {
+                  return Err(de::Error::custom(
+                    "duplicate or conflicting `active`/`settled` field in QuestionIdentifier",
+                  ));
+                }
+                let settled = map.next_value::<QuestionId>()?;
+                result = Some(QuestionIdentifier::Settled(SettledQuestionIdentifier {
+                  settled,
+                }));
+              }
+              #[cfg(not(feature = "strict-serde"))]
+              Field::Ignore => {
+                let _ = map.next_value::<de::IgnoredAny>()?;
+              }
+            }
+          }
+
+          result.ok_or_else(|| de::Error::custom("missing `active` or `settled` field"))
+        }
+      }
+
+      deserializer.deserialize_map(QuestionIdentifierVisitor)
+    }
+  }
 
   impl Serialize for OutcomeSubDeployerGrant {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>

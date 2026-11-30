@@ -1,6 +1,6 @@
 #![cfg(feature = "serde")]
 
-use hypercurl::info::spot::{
+use hypercurl::info::prediction::{
   OutcomeTemplate, QuestionOutcomeRole, StandaloneOutcomeRole, ValueFormat,
 };
 use serde_json::{Value, json};
@@ -121,7 +121,7 @@ fn response_data_for_template_vectors_preserves_array_shape() {
 #[cfg(any(feature = "reqwest", feature = "ureq"))]
 #[test]
 fn response_data_nested_vectors_preserve_dex_leading_null() {
-  use hypercurl::{http::ResponseData, info::derivatives::Dex};
+  use hypercurl::{http::ResponseData, info::perps::Dex};
 
   let raw = json!([[null], [null]]);
   let nested: ResponseData<Vec<Vec<Dex>>> = serde_json::from_value(raw.clone()).unwrap();

@@ -132,12 +132,12 @@ where
   Url: IntoUrl + Clone,
 {
   /// Sends a meta request to retrieve the spot metadata.
-  pub async fn meta(&self) -> Result<Response<derivatives::Meta>> {
+  pub async fn meta(&self) -> Result<Response<perps::Meta>> {
     self.call(META_REQUEST_BODY).await
   }
 
   /// Sends a request to retrieve the meta and asset contexts.
-  pub async fn meta_and_asset_ctxs(&self) -> Result<Response<derivatives::MetaAndAssetContexts>> {
+  pub async fn meta_and_asset_ctxs(&self) -> Result<Response<perps::MetaAndAssetContexts>> {
     self.call(META_AND_ASSET_CTXS_REQUEST_BODY).await
   }
 
@@ -145,7 +145,7 @@ where
   pub async fn meta_and_asset_ctxs_with_dex<D>(
     &self,
     dex: D,
-  ) -> Result<Response<Option<derivatives::MetaAndAssetContexts>>>
+  ) -> Result<Response<Option<perps::MetaAndAssetContexts>>>
   where
     D: AsRef<str>,
   {
@@ -158,7 +158,7 @@ where
   }
 
   /// Sends a request to retrieve the perpetual DEXs.
-  pub async fn perp_dexs(&self) -> Result<Response<Vec<derivatives::Dex>>> {
+  pub async fn perp_dexs(&self) -> Result<Response<Vec<perps::Dex>>> {
     self.call(PERP_DEXS_REQUEST_BODY).await
   }
 
@@ -175,7 +175,7 @@ where
   /// Sends a request to retrieve the perps pair deploy auction status.
   pub async fn perps_pair_deploy_auction_status(
     &self,
-  ) -> Result<Response<derivatives::PairDeployAuctionStatus>> {
+  ) -> Result<Response<perps::PairDeployAuctionStatus>> {
     self
       .call(PERPS_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY)
       .await
@@ -216,12 +216,12 @@ where
   /// Sends a request to retrieve the settled outcome for a specific outcome ID.
   pub async fn settled_outcome(
     &self,
-    outcome: spot::OutcomeId,
-  ) -> Result<Response<Option<spot::SettledOutcome>>> {
+    outcome: prediction::OutcomeId,
+  ) -> Result<Response<Option<prediction::SettledOutcome>>> {
     self
       .call(format!(
         "{{\"type\":\"settledOutcome\",\"outcome\":{}}}",
-        outcome.value()
+        outcome.id()
       ))
       .await
   }
@@ -230,7 +230,7 @@ where
   pub async fn outcome_deployer_limits<V>(
     &self,
     venue: &V,
-  ) -> Result<Response<Option<spot::OutcomeDeployerLimits>>>
+  ) -> Result<Response<Option<prediction::OutcomeDeployerLimits>>>
   where
     V: AsRef<str>,
   {
@@ -256,12 +256,12 @@ where
   }
 
   /// Sends a request to retrieve the outcome templates.
-  pub async fn outcome_templates(&self) -> Result<Response<Vec<spot::OutcomeTemplate>>> {
+  pub async fn outcome_templates(&self) -> Result<Response<Vec<prediction::OutcomeTemplate>>> {
     self.call(OUTCOME_TEMPLATES_REQUEST_BODY).await
   }
 
   /// Sends a request to retrieve the outcome meta.
-  pub async fn outcome_meta(&self) -> Result<Response<spot::OutcomeMeta>> {
+  pub async fn outcome_meta(&self) -> Result<Response<prediction::OutcomeMeta>> {
     self.call(OUTCOME_META_REQUEST_BODY).await
   }
 

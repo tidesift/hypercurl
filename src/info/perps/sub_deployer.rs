@@ -69,7 +69,7 @@ impl SubDeployerGrant {
   }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(untagged))]
 enum Source {
@@ -78,7 +78,7 @@ enum Source {
 }
 
 /// Delegated function names and their authorized executor addresses
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SubDeployerPermission {
   source: Source,
   executors: Arc<[Address]>,

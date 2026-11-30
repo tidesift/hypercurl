@@ -1,17 +1,23 @@
+use core::str::FromStr;
+
 use alloy_primitives::Address;
 use derive_more::{From, Into};
-use smol_str::SmolStr;
+use smol_str::{SmolStr, format_smolstr};
+
+use error::ParseSpotPairIdentifierError;
 
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
 pub use meta::*;
-pub use outcome::*;
 pub use state::*;
 pub use token::*;
 
+/// The error types for the spot.
+pub mod error;
+
 mod meta;
-mod outcome;
+
 mod state;
 mod token;
 
@@ -56,6 +62,9 @@ impl TokenIndex {
 pub struct SpotPairIndex(u64);
 
 impl SpotPairIndex {
+  /// The `PURR/USDC` pair index.
+  pub const PURR_USDC: Self = Self(0);
+
   /// Creates a new index of a spot trading pair with the specified value.
   #[inline(always)]
   pub const fn new(value: u64) -> Self {
@@ -64,54 +73,110 @@ impl SpotPairIndex {
 
   /// Returns the value of the index of a spot trading pair.
   #[inline(always)]
-  pub const fn value(&self) -> u64 {
+  pub const fn index(&self) -> u64 {
     self.0
+  }
+
+  /// Returns the identifier of the spot pair corresponding to this index.
+  #[inline(always)]
+  pub const fn name(&self) -> SpotPairIdentifier {
+    SpotPairIdentifier::from_index(*self)
   }
 }
 
-/// The ID of an outcome contract, distinct from its parent [`QuestionId`].
-///
-/// See [asset IDs] for how outcome IDs identify tradable sides.
-///
-/// [asset IDs]: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/asset-ids
-#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into)]
-#[repr(transparent)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "serde", serde(transparent))]
-pub struct OutcomeId(u32);
-
-impl OutcomeId {
-  /// Creates a new ID of an outcome with the specified value.
+impl From<SpotPairIndex> for SpotPairIdentifier {
   #[inline(always)]
-  pub const fn new(value: u32) -> Self {
-    Self(value)
-  }
-
-  /// Returns the value of the ID of an outcome.
-  #[inline(always)]
-  pub const fn value(&self) -> u32 {
-    self.0
+  fn from(index: SpotPairIndex) -> Self {
+    Self::from_index(index)
   }
 }
 
-/// Identifies the parent question shared by related outcome contracts.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into)]
-#[repr(transparent)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "serde", serde(transparent))]
-pub struct QuestionId(u32);
-
-impl QuestionId {
-  /// Creates a new ID of an outcome question with the specified value.
+impl From<SpotPairIdentifier> for SpotPairIndex {
   #[inline(always)]
-  pub const fn new(value: u32) -> Self {
-    Self(value)
+  fn from(id: SpotPairIdentifier) -> Self {
+    id.0
+  }
+}
+
+/// The identifier of a spot pair within the Hyperliquid Core API
+/// (`"PURR/USDC"` for index `0`, or `"@<index>"` for index `> 0`).
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[repr(transparent)]
+pub struct SpotPairIdentifier(SpotPairIndex);
+
+impl core::fmt::Display for SpotPairIdentifier {
+  fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+    let idx = self.0.index();
+    if idx == 0 {
+      f.write_str("PURR/USDC")
+    } else {
+      let mut buf = itoa::Buffer::new();
+      f.write_str("@")?;
+      f.write_str(buf.format(idx))
+    }
+  }
+}
+
+impl From<SpotPairIdentifier> for SmolStr {
+  #[inline]
+  fn from(id: SpotPairIdentifier) -> Self {
+    let idx = id.0.index();
+    if idx == 0 {
+      SmolStr::new_inline("PURR/USDC")
+    } else {
+      format_smolstr!("@{idx}")
+    }
+  }
+}
+
+impl TryFrom<SmolStr> for SpotPairIdentifier {
+  type Error = ParseSpotPairIdentifierError;
+
+  #[inline(always)]
+  fn try_from(s: SmolStr) -> Result<Self, Self::Error> {
+    Self::from_str_inner(s)
+  }
+}
+
+impl FromStr for SpotPairIdentifier {
+  type Err = ParseSpotPairIdentifierError;
+
+  #[inline(always)]
+  fn from_str(s: &str) -> Result<Self, Self::Err> {
+    Self::from_str_inner(s)
+  }
+}
+
+impl SpotPairIdentifier {
+  /// The spot pair identifier for the `PURR/USDC` trading pair.
+  pub const PURR_USDC: Self = Self(SpotPairIndex::PURR_USDC);
+
+  /// Creates a spot pair identifier from its [`SpotPairIndex`].
+  #[inline(always)]
+  pub const fn from_index(index: SpotPairIndex) -> Self {
+    Self(index)
   }
 
-  /// Returns the value of the ID of an outcome question.
+  /// Returns the index of the spot trading pair corresponding to this identifier.
   #[inline(always)]
-  pub const fn value(&self) -> u32 {
+  pub const fn id(&self) -> SpotPairIndex {
     self.0
+  }
+
+  pub(crate) fn from_str_inner<S>(src: S) -> Result<Self, ParseSpotPairIdentifierError>
+  where
+    S: AsRef<str> + Into<SmolStr>,
+  {
+    match src.as_ref().as_bytes() {
+      b"PURR/USDC" => Ok(Self::PURR_USDC),
+      [b'@', remaining @ ..] if !remaining.is_empty() && remaining[0] != b'0' => {
+        match atoi_simd::parse::<u64, false, false>(remaining) {
+          Ok(idx) => Ok(Self(SpotPairIndex::new(idx))),
+          Err(_) => Err(ParseSpotPairIdentifierError(src.into())),
+        }
+      }
+      _ => Err(ParseSpotPairIdentifierError(src.into())),
+    }
   }
 }
 
@@ -124,11 +189,6 @@ numeric_value!(
   EvmExtraWeiDecimals,
   i8,
   "The signed difference in decimal places between a token's EVM and HyperCore representations."
-);
-numeric_value!(
-  OutcomeSideTokenId,
-  u64,
-  "The numeric token ID reported for an outcome side."
 );
 
 /// The metadata for a token in the Hyperliquid Core API.
@@ -206,7 +266,10 @@ impl TokenBalance {
 
 #[cfg(feature = "serde")]
 const _: () = {
-  use serde::{Deserializer, Serializer};
+  use serde::{
+    Deserializer, Serializer,
+    de::{Error, Visitor},
+  };
 
   impl Serialize for UserBalance {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
@@ -243,6 +306,55 @@ const _: () = {
     {
       let (token, balance) = <(TokenIndex, SmolStr)>::deserialize(deserializer)?;
       Ok(TokenBalance { token, balance })
+    }
+  }
+
+  impl Serialize for SpotPairIdentifier {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+      S: Serializer,
+    {
+      let idx = self.0.index();
+      if idx == 0 {
+        serializer.serialize_str("PURR/USDC")
+      } else {
+        let mut buf = [0u8; 40];
+        let s = crate::utils::serde::format_prefixed_u128(b'@', u128::from(idx), &mut buf);
+        serializer.serialize_str(s)
+      }
+    }
+  }
+
+  impl<'de> Deserialize<'de> for SpotPairIdentifier {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+      D: Deserializer<'de>,
+    {
+      struct SpotPairIdentifierVisitor;
+
+      impl Visitor<'_> for SpotPairIdentifierVisitor {
+        type Value = SpotPairIdentifier;
+
+        fn expecting(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+          formatter.write_str("a spot pair identifier string (\"PURR/USDC\" or \"@<index>\")")
+        }
+
+        fn visit_str<E>(self, value: &str) -> Result<Self::Value, E>
+        where
+          E: Error,
+        {
+          value.parse().map_err(Error::custom)
+        }
+
+        fn visit_string<E>(self, v: String) -> Result<Self::Value, E>
+        where
+          E: Error,
+        {
+          Self::Value::try_from(SmolStr::from(v)).map_err(Error::custom)
+        }
+      }
+
+      deserializer.deserialize_str(SpotPairIdentifierVisitor)
     }
   }
 };

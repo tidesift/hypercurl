@@ -1,7 +1,7 @@
 use alloy_primitives::Address;
 use hypercurl::{
   http::AsyncClient,
-  info::spot::{OutcomeId, QuestionId, QuestionIdentifier, SettledOutcome},
+  info::prediction::{OutcomeId, QuestionId, QuestionIdentifier, SettledOutcome},
 };
 
 async fn outcome_deployer_limits_valid(client: AsyncClient, venue: &str) {
@@ -40,7 +40,7 @@ async fn test_outcome_deployer_limits_testnet_exist() {
   outcome_deployer_limits_valid(AsyncClient::testnet(), "ao").await;
 }
 
-async fn settled_outcome(client: &AsyncClient, outcome: u32) -> Option<SettledOutcome> {
+async fn settled_outcome(client: &AsyncClient, outcome: u64) -> Option<SettledOutcome> {
   let outcome = OutcomeId::new(outcome);
   let resp = client
     .clone()
@@ -53,7 +53,6 @@ async fn settled_outcome(client: &AsyncClient, outcome: u32) -> Option<SettledOu
     assert_eq!(data.spec().outcome(), outcome);
     assert!(!data.spec().name().is_empty());
     assert!(!data.spec().side_specs_ref().is_empty());
-    assert!(!data.settle_fraction().is_empty());
   }
   resp.into_data().into_inner()
 }
@@ -64,8 +63,7 @@ async fn test_settled_outcome_mainnet() {
   assert!(settled_outcome(&client, 999_999_999).await.is_none());
 
   let outcome = settled_outcome(&client, 100).await.unwrap();
-  let QuestionIdentifier::Settled(question) = outcome.parent_question().unwrap().identifier()
-  else {
+  let QuestionIdentifier::Settled(question) = outcome.parent_question().unwrap().question() else {
     panic!("expected a settled question");
   };
   assert_eq!(question.settled(), QuestionId::new(19));
@@ -77,11 +75,8 @@ async fn test_settled_outcome_mainnet() {
     Some("skew")
   );
   assert_eq!(
-    outcome
-      .spec()
-      .deployer_fee_scale()
-      .map(|scale| scale.as_str()),
-    Some("1.0")
+    outcome.spec().deployer_fee_scale(),
+    Some(&"1.0".parse().unwrap())
   );
   if let Some(deployer) = outcome.spec().deployer() {
     let expected: Address = "0x08e9c89f46dccee91bdb85c6532eb93a4c335efe"
@@ -100,8 +95,7 @@ async fn test_settled_outcome_testnet() {
   assert!(outcome.parent_question().is_none());
 
   let outcome = settled_outcome(&client, 10207).await.unwrap();
-  let QuestionIdentifier::Settled(question) = outcome.parent_question().unwrap().identifier()
-  else {
+  let QuestionIdentifier::Settled(question) = outcome.parent_question().unwrap().question() else {
     panic!("expected a settled question");
   };
   assert_eq!(question.settled(), QuestionId::new(818));
