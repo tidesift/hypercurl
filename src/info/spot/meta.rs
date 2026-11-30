@@ -2,7 +2,7 @@ use alloy_primitives::{Address, B128};
 use smol_str::SmolStr;
 
 #[cfg(feature = "serde")]
-use crate::utils::serde_arc_array;
+use crate::utils::serde::arc_array;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
@@ -11,7 +11,10 @@ use triomphe::Arc;
 use crate::{
   info::{
     SizeDecimals,
-    spot::{EvmExtraWeiDecimals, SpotPairIndex, TokenIndex, TokenSpecification, WeiDecimals},
+    spot::{
+      EvmExtraWeiDecimals, SpotPairIdentifier, SpotPairIndex, TokenIndex, TokenSpecification,
+      WeiDecimals,
+    },
   },
   utils::TakeArc,
 };
@@ -23,7 +26,7 @@ use crate::{
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct PairMeta {
   tokens: [TokenIndex; 2],
-  name: SmolStr,
+  name: SpotPairIdentifier,
   index: SpotPairIndex,
   is_canonical: bool,
 }
@@ -37,7 +40,7 @@ impl PairMeta {
 
   /// Returns the name of the spot pair.
   #[inline(always)]
-  pub const fn name(&self) -> &SmolStr {
+  pub const fn name(&self) -> &SpotPairIdentifier {
     &self.name
   }
 
@@ -171,14 +174,14 @@ impl TokenInfo {
 }
 
 /// The metadata associated with a spot.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct Meta {
-  #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
+  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
   universe: Arc<[PairMeta]>,
-  #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
+  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
   tokens: Arc<[TokenInfo]>,
 }
 
@@ -254,7 +257,7 @@ impl Meta {
 
   /// Consumes the `Meta` instance and returns both the universe and the spot's base asset metadata.
   #[inline(always)]
-  pub fn into_part(self) -> (Arc<[PairMeta]>, Arc<[TokenInfo]>) {
+  pub fn into_parts(self) -> (Arc<[PairMeta]>, Arc<[TokenInfo]>) {
     self.into()
   }
 }
@@ -329,12 +332,12 @@ impl AssetContext {
   }
 }
 
-/// Represents the metadata and asset contexts for derivatives.
-#[derive(Debug, Clone)]
+/// Represents the metadata and asset contexts for spot markets.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MetaAndAssetContexts {
-  /// Represents derivatives metadata.
+  /// Represents spot metadata.
   meta: Meta,
-  /// Represents asset contexts.
+  /// Represents spot asset contexts.
   contexts: Arc<[AssetContext]>,
 }
 

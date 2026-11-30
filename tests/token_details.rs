@@ -16,8 +16,9 @@ fn carsea_details_preserve_genesis_tuples_and_deploy_gas() {
   let raw = include_str!("fixtures/testnet/token_details_carsea.json");
   let details = parse_details(raw);
   assert_eq!(details.name_ref(), "CARSEA");
-  assert_eq!(*details.size_decimals(), SizeDecimals::new(0));
-  assert_eq!(*details.wei_decimals(), WeiDecimals::new(5));
+  assert_eq!(details.size_decimals(), SizeDecimals::new(0));
+  assert_eq!(details.wei_decimals(), WeiDecimals::new(5));
+  assert_eq!(details.mark_price_ref(), "0.00002701");
   let deployer: Address = "0xfe636473dcb6d86bbbb6165dd4b080c2f0decc31"
     .parse()
     .unwrap();
@@ -28,7 +29,7 @@ fn carsea_details_preserve_genesis_tuples_and_deploy_gas() {
   );
   assert_eq!(
     details.deploy_time().unwrap().to_string(),
-    "2024-07-06T20:00:48.846"
+    "2024-07-06T20:00:48.846Z"
   );
   let genesis = details.genesis().unwrap();
   let users = genesis.user_balances_ref();
@@ -64,6 +65,7 @@ fn carsea_details_preserve_genesis_tuples_and_deploy_gas() {
   assert_eq!(encoded["totalSupply"], "694195051.3731900454");
   assert_eq!(encoded["midPx"], "0.00002697");
   assert_eq!(encoded["deployGas"], "1718.332065");
+  assert_eq!(encoded["deployTime"], "2024-07-06T20:00:48.846");
 }
 
 #[test]
@@ -86,8 +88,8 @@ fn purr_and_usdc_distinguish_zero_deploy_gas_from_absence() {
   ] {
     let details = parse_details(raw);
     assert_eq!(details.name_ref(), name);
-    assert_eq!(*details.size_decimals(), SizeDecimals::new(size));
-    assert_eq!(*details.wei_decimals(), WeiDecimals::new(wei));
+    assert_eq!(details.size_decimals(), SizeDecimals::new(size));
+    assert_eq!(details.wei_decimals(), WeiDecimals::new(wei));
     assert!(details.genesis().is_none());
     assert!(details.deployer().is_none());
     assert!(details.deploy_time().is_none());

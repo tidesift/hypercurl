@@ -1,5 +1,5 @@
 use derive_more::{Display, From, Into, IsVariant};
-use jiff::civil::DateTime;
+use jiff::Timestamp;
 use smol_str::SmolStr;
 
 use triomphe::Arc;
@@ -8,9 +8,13 @@ use triomphe::Arc;
 use serde::{Deserialize, Serialize};
 
 #[cfg(feature = "serde")]
-use crate::utils::serde_arc_array;
+use crate::utils::serde::arc_array;
 use crate::{
-  info::{SizeDecimals, derivatives::MaxLeverage, spot::TokenIndex},
+  info::{
+    DeployerFeeScale, SizeDecimals,
+    perps::{MaxLeverage, PerpsMarketIdentifier},
+    spot::TokenIndex,
+  },
   utils::TakeArc,
 };
 
@@ -43,18 +47,18 @@ impl MarginTier {
 #[repr(transparent)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
-pub struct MarginTableId(u32);
+pub struct MarginTableId(u64);
 
 impl MarginTableId {
   /// Creates a new margin table ID with the specified value.
   #[inline(always)]
-  pub const fn new(value: u32) -> Self {
+  pub const fn new(value: u64) -> Self {
     Self(value)
   }
 
   /// Returns the value of the margin table ID.
   #[inline(always)]
-  pub const fn value(&self) -> u32 {
+  pub const fn value(&self) -> u64 {
     self.0
   }
 }
@@ -106,14 +110,17 @@ impl MarginTable {
 }
 
 /// Growth mode for a perpetual market.
-/// Determines how the growth of positions is managed.
+/// Determines how fee scaling and growth incentives are managed.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, IsVariant, Display)]
+#[non_exhaustive]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[display("{}", self.as_str())]
 pub enum GrowthMode {
   /// Growth mode is enabled.
   Enabled,
+  /// Growth mode is disabled.
+  Disabled,
 }
 
 impl GrowthMode {
@@ -122,6 +129,7 @@ impl GrowthMode {
   pub const fn as_str(&self) -> &'static str {
     match self {
       Self::Enabled => "enabled",
+      Self::Disabled => "disabled",
     }
   }
 }
@@ -129,10 +137,13 @@ impl GrowthMode {
 /// Margin mode for a perpetual market.
 /// Determines how margin is managed across positions.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, IsVariant, Display)]
+#[non_exhaustive]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[display("{}", self.as_str())]
 pub enum MarginMode {
+  /// Standard margin mode allowing both cross and isolated margin.
+  Normal,
   /// Strict isolated margin mode.
   StrictIsolated,
   /// No cross margin mode.
@@ -144,6 +155,7 @@ impl MarginMode {
   #[inline(always)]
   pub const fn as_str(&self) -> &'static str {
     match self {
+      Self::Normal => "normal",
       Self::StrictIsolated => "strictIsolated",
       Self::NoCross => "noCross",
     }
@@ -157,7 +169,7 @@ impl MarginMode {
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct AssetMeta {
   sz_decimals: SizeDecimals,
-  name: SmolStr,
+  name: PerpsMarketIdentifier,
   max_leverage: MaxLeverage,
   margin_table_id: MarginTableId,
   #[cfg_attr(
@@ -180,23 +192,31 @@ pub struct AssetMeta {
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   growth_mode: Option<GrowthMode>,
-  /// Date and time of the last growth mode change, as reported without a UTC offset.
+  /// UTC timestamp of the last growth mode change (reported on the wire without a UTC offset).
+  #[cfg_attr(
+    feature = "serde",
+    serde(
+      default,
+      skip_serializing_if = "Option::is_none",
+      with = "crate::utils::serde::optional_utc_timestamp"
+    )
+  )]
+  last_growth_mode_change_time: Option<Timestamp>,
+  /// UTC timestamp of the last fee scale change (reported on the wire without a UTC offset).
+  #[cfg_attr(
+    feature = "serde",
+    serde(
+      default,
+      skip_serializing_if = "Option::is_none",
+      with = "crate::utils::serde::optional_utc_timestamp"
+    )
+  )]
+  last_fee_scale_change_time: Option<Timestamp>,
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
-  last_growth_mode_change_time: Option<DateTime>,
-  /// Date and time of the last fee scale change, as reported without a UTC offset.
-  #[cfg_attr(
-    feature = "serde",
-    serde(default, skip_serializing_if = "Option::is_none")
-  )]
-  last_fee_scale_change_time: Option<DateTime>,
-  #[cfg_attr(
-    feature = "serde",
-    serde(default, skip_serializing_if = "Option::is_none")
-  )]
-  deployer_fee_scale: Option<SmolStr>,
+  deployer_fee_scale: Option<DeployerFeeScale>,
 }
 
 impl AssetMeta {
@@ -208,7 +228,13 @@ impl AssetMeta {
 
   /// Returns the trading pair symbol.
   #[inline(always)]
-  pub const fn name(&self) -> &SmolStr {
+  pub const fn name(&self) -> &PerpsMarketIdentifier {
+    &self.name
+  }
+
+  /// Returns the trading pair identifier for this derivative market.
+  #[inline(always)]
+  pub fn name_ref(&self) -> &str {
     &self.name
   }
 
@@ -248,34 +274,34 @@ impl AssetMeta {
     self.growth_mode
   }
 
-  /// Returns the date and time of the last growth mode change, as reported without a UTC offset.
+  /// Returns the UTC timestamp of the last growth mode change.
   #[inline(always)]
-  pub const fn last_growth_mode_change_time(&self) -> Option<DateTime> {
+  pub const fn last_growth_mode_change_time(&self) -> Option<Timestamp> {
     self.last_growth_mode_change_time
   }
 
-  /// Returns the date and time of the last fee scale change, as reported without a UTC offset.
+  /// Returns the UTC timestamp of the last fee scale change.
   #[inline(always)]
-  pub const fn last_fee_scale_change_time(&self) -> Option<DateTime> {
+  pub const fn last_fee_scale_change_time(&self) -> Option<Timestamp> {
     self.last_fee_scale_change_time
   }
 
   /// Returns the deployer fee scale.
   #[inline(always)]
-  pub const fn deployer_fee_scale(&self) -> Option<&SmolStr> {
+  pub const fn deployer_fee_scale(&self) -> Option<&DeployerFeeScale> {
     self.deployer_fee_scale.as_ref()
   }
 }
 
 /// Metadata for the derivatives market, including the universe of assets, collateral token, and margin tables.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct Meta {
-  #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
+  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
   universe: Arc<[AssetMeta]>,
-  #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
+  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
   margin_tables: Arc<[MarginTable]>,
   collateral_token: TokenIndex,
 }
@@ -477,7 +503,7 @@ impl AssetContext {
 }
 
 /// Represents the metadata and asset contexts for derivatives.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MetaAndAssetContexts {
   /// Represents derivatives metadata.
   meta: Meta,
@@ -552,7 +578,7 @@ impl MetaAndAssetContexts {
 
 #[cfg(feature = "serde")]
 const _: () = {
-  use crate::utils::serde_arc_array;
+  use crate::utils::serde::arc_array;
   use serde::{Deserializer, Serializer};
 
   #[derive(Deserialize)]
@@ -560,7 +586,7 @@ const _: () = {
   #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
   struct MarginTableFields {
     description: SmolStr,
-    #[serde(with = "serde_arc_array")]
+    #[serde(with = "arc_array")]
     margin_tiers: Arc<[MarginTier]>,
   }
 

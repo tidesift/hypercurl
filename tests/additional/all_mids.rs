@@ -30,3 +30,13 @@ async fn test_all_mids_mainnet() {
 async fn test_all_mids_testnet() {
   all_mids(AsyncClient::testnet(), "", false).await;
 }
+
+#[tokio::test]
+async fn test_all_mids_mainnet_xyz() {
+  all_mids(AsyncClient::mainnet(), "xyz", false).await;
+}
+
+#[tokio::test]
+async fn test_all_mids_testnet_xyz() {
+  all_mids(AsyncClient::testnet(), "xyz", false).await;
+}

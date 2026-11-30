@@ -1,6 +1,6 @@
 use core::net::SocketAddr;
 
-use crate::info::{self, derivatives, spot};
+use crate::info::{self, perps, prediction, spot};
 use derive_more::{AsMut, AsRef, Deref, DerefMut};
 
 #[cfg(feature = "reqwest")]
@@ -304,11 +304,11 @@ serde_response_data!(@forward
   spot::ClearinghouseState,
   spot::MetaAndAssetContexts,
   spot::Meta,
-  spot::OutcomeDeployerLimits,
-  spot::SettledOutcome,
+  prediction::OutcomeDeployerLimits,
+  prediction::SettledOutcome,
   spot::TokenDetails,
-  spot::OutcomeTemplate,
-  spot::OutcomeMeta,
-  derivatives::MetaAndAssetContexts,
-  derivatives::Meta,
+  prediction::OutcomeTemplate,
+  prediction::OutcomeMeta,
+  perps::MetaAndAssetContexts,
+  perps::Meta,
 );

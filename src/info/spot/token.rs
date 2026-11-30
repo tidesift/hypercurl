@@ -1,5 +1,5 @@
 use alloy_primitives::Address;
-use jiff::civil::DateTime;
+use jiff::Timestamp;
 use smol_str::SmolStr;
 
 use super::{TokenBalance, UserBalance, WeiDecimals};
@@ -11,19 +11,19 @@ use triomphe::Arc;
 use crate::info::SizeDecimals;
 
 #[cfg(feature = "serde")]
-use crate::utils::serde_arc_array;
+use crate::utils::serde::arc_array;
 
 /// The genesis details for a spot token in the Hyperliquid Core API.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct TokenGenesis {
-  #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
+  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
   user_balances: Arc<[UserBalance]>,
-  #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
+  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
   existing_token_balances: Arc<[TokenBalance]>,
-  #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
+  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
   blacklist_users: Arc<[Address]>,
 }
 
@@ -65,7 +65,7 @@ impl TokenGenesis {
 }
 
 /// The details for a spot token in the Hyperliquid Core API.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
@@ -85,10 +85,17 @@ pub struct TokenDetails {
   deployer: Option<Address>,
   #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
   deploy_gas: Option<SmolStr>,
-  #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
-  deploy_time: Option<DateTime>,
+  #[cfg_attr(
+    feature = "serde",
+    serde(
+      default,
+      skip_serializing_if = "Option::is_none",
+      with = "crate::utils::serde::optional_utc_timestamp"
+    )
+  )]
+  deploy_time: Option<Timestamp>,
   seeded_usdc: SmolStr,
-  #[cfg_attr(feature = "serde", serde(with = "serde_arc_array"))]
+  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
   non_circulating_user_balances: Arc<[UserBalance]>,
   future_emissions: SmolStr,
 }
@@ -142,16 +149,16 @@ impl TokenDetails {
     &self.circulating_supply
   }
 
-  /// Returns the size decimal of the token.
+  /// Returns the size decimals of the token.
   #[inline(always)]
-  pub const fn size_decimals(&self) -> &SizeDecimals {
-    &self.sz_decimals
+  pub const fn size_decimals(&self) -> SizeDecimals {
+    self.sz_decimals
   }
 
   /// Returns the wei decimals of the token.
   #[inline(always)]
-  pub const fn wei_decimals(&self) -> &WeiDecimals {
-    &self.wei_decimals
+  pub const fn wei_decimals(&self) -> WeiDecimals {
+    self.wei_decimals
   }
 
   /// Returns the mid price of the token.
@@ -166,15 +173,15 @@ impl TokenDetails {
     &self.mid_px
   }
 
-  /// Returns the market price of the token.
+  /// Returns the mark price of the token.
   #[inline(always)]
-  pub const fn market_price(&self) -> &SmolStr {
+  pub const fn mark_price(&self) -> &SmolStr {
     &self.mark_px
   }
 
-  /// Returns a reference to the market price of the token as a string slice.
+  /// Returns a reference to the mark price of the token as a string slice.
   #[inline(always)]
-  pub fn market_price_ref(&self) -> &str {
+  pub fn mark_price_ref(&self) -> &str {
     &self.mark_px
   }
 
@@ -214,10 +221,10 @@ impl TokenDetails {
     self.deploy_gas.as_deref()
   }
 
-  /// Returns the deployed time of the token.
+  /// Returns the UTC deployment timestamp of the token.
   #[inline(always)]
-  pub const fn deploy_time(&self) -> Option<&DateTime> {
-    self.deploy_time.as_ref()
+  pub const fn deploy_time(&self) -> Option<Timestamp> {
+    self.deploy_time
   }
 
   /// Returns the seeded USDC
