@@ -211,7 +211,7 @@ where
   }
 
   /// Sends a request to retrieve the perpetual DEXs.
-  pub async fn perp_dexs(&self) -> Result<Response<Vec<perps::Dex>>> {
+  pub async fn perp_dexs(&self) -> Result<Response<perps::PerpDexs>> {
     self.send(Request::post(InfoRequest::PerpDexs)).await
   }
 
@@ -315,10 +315,7 @@ where
   }
 
   /// Sends a request to retrieve all mid prices for a specific DEX.
-  pub async fn all_mids(
-    &self,
-    dex: impl AsRef<str>,
-  ) -> Result<Response<Option<Vec<info::MidPrice>>>> {
+  pub async fn all_mids(&self, dex: impl AsRef<str>) -> Result<Response<Option<info::AllMids>>> {
     self
       .send(Request::post(InfoRequest::AllMids(Some(dex.as_ref()))))
       .await
@@ -331,9 +328,9 @@ where
 {
   /// Sends a customizable [`Request`] and deserializes the response via [`ResponseData<O>`].
   ///
-  /// Use this for all built-in Hyperliquid response types (including custom wire shapes
-  /// such as `Vec<perps::Dex>` and `Option<Vec<info::MidPrice>>`), or wrap a custom response
-  /// type in [`Json<T>`] / call [`send_json`](Self::send_json).
+  /// Use this for all built-in Hyperliquid response types (including [`perps::PerpDexs`] and
+  /// [`Option<info::AllMids>`]), or wrap a custom response type in [`Json<T>`] / call
+  /// [`send_json`](Self::send_json).
   pub async fn send<B, O>(&self, req: Request<B>) -> Result<Response<O>>
   where
     B: IntoReqwestBody,

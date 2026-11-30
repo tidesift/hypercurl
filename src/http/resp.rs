@@ -5,7 +5,7 @@ use derive_more::{AsMut, AsRef, Deref, DerefMut};
 #[cfg(feature = "serde")]
 use super::Json;
 #[cfg(feature = "serde")]
-use crate::info::{perps, prediction, spot};
+use crate::info::{self, perps, prediction, spot};
 
 /// The response data wrapper.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, AsRef, AsMut, Deref, DerefMut)]
@@ -280,6 +280,7 @@ macro_rules! serde_response_data {
 #[cfg(feature = "serde")]
 serde_response_data!(@forward
   bool,
+  info::AllMids,
   spot::PairDeployAuctionStatus,
   spot::DeployState,
   spot::ClearinghouseState,
@@ -292,4 +293,5 @@ serde_response_data!(@forward
   prediction::OutcomeMeta,
   perps::MetaAndAssetContexts,
   perps::Meta,
+  perps::PerpDexs,
 );

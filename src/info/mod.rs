@@ -1,10 +1,11 @@
 use core::str::FromStr;
 
-use derive_more::{AsRef, Deref, From, Into};
-use rust_decimal::Decimal;
+use derive_more::{AsRef, Deref, From, Into, IsVariant, TryUnwrap, Unwrap};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
+
+use crate::{Decimal, ParseDecimalError};
 
 macro_rules! numeric_str_impls {
   ($name:ident, $inner:ty) => {
@@ -414,9 +415,7 @@ string_newtype_impls!(TokenSymbol);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into, Deref, AsRef)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
-pub struct DeployerFeeScale(
-  #[cfg_attr(feature = "serde", serde(with = "rust_decimal::serde::str"))] Decimal,
-);
+pub struct DeployerFeeScale(Decimal);
 
 impl core::fmt::Display for DeployerFeeScale {
   #[inline]
@@ -426,7 +425,7 @@ impl core::fmt::Display for DeployerFeeScale {
 }
 
 impl FromStr for DeployerFeeScale {
-  type Err = <Decimal as FromStr>::Err;
+  type Err = ParseDecimalError;
 
   #[inline]
   fn from_str(s: &str) -> Result<Self, Self::Err> {
@@ -435,7 +434,7 @@ impl FromStr for DeployerFeeScale {
 }
 
 impl TryFrom<&str> for DeployerFeeScale {
-  type Error = <Decimal as FromStr>::Err;
+  type Error = ParseDecimalError;
 
   #[inline]
   fn try_from(s: &str) -> Result<Self, Self::Error> {
@@ -444,7 +443,7 @@ impl TryFrom<&str> for DeployerFeeScale {
 }
 
 impl TryFrom<SmolStr> for DeployerFeeScale {
-  type Error = <Decimal as FromStr>::Err;
+  type Error = ParseDecimalError;
 
   #[inline]
   fn try_from(s: SmolStr) -> Result<Self, Self::Error> {
@@ -453,7 +452,7 @@ impl TryFrom<SmolStr> for DeployerFeeScale {
 }
 
 impl TryFrom<String> for DeployerFeeScale {
-  type Error = <Decimal as FromStr>::Err;
+  type Error = ParseDecimalError;
 
   #[inline]
   fn try_from(s: String) -> Result<Self, Self::Error> {
@@ -479,7 +478,7 @@ impl DeployerFeeScale {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct MidPrice {
   name: MarketIdentifier,
-  value: SmolStr,
+  value: Decimal,
 }
 
 impl MidPrice {
@@ -489,20 +488,67 @@ impl MidPrice {
     &self.name
   }
 
-  /// Returns the value of the mid price.
+  /// Returns the mid price value.
   #[inline(always)]
-  pub const fn value(&self) -> &SmolStr {
-    &self.value
-  }
-
-  /// Returns the value of the mid price as a string slice.
-  #[inline(always)]
-  pub fn value_ref(&self) -> &str {
+  pub const fn value(&self) -> &Decimal {
     &self.value
   }
 }
 
-use derive_more::{IsVariant, TryUnwrap, Unwrap};
+/// Collection of market mid prices returned by the `allMids` info endpoint.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, From, Into)]
+#[repr(transparent)]
+pub struct AllMids(Vec<MidPrice>);
+
+impl AllMids {
+  /// Returns the mid prices as a slice.
+  #[inline(always)]
+  pub fn as_slice(&self) -> &[MidPrice] {
+    &self.0
+  }
+
+  /// Consumes the collection and returns the underlying `Vec<MidPrice>`.
+  #[inline(always)]
+  pub fn into_vec(self) -> Vec<MidPrice> {
+    self.0
+  }
+}
+
+impl core::ops::Deref for AllMids {
+  type Target = [MidPrice];
+
+  #[inline(always)]
+  fn deref(&self) -> &Self::Target {
+    &self.0
+  }
+}
+
+impl AsRef<[MidPrice]> for AllMids {
+  #[inline(always)]
+  fn as_ref(&self) -> &[MidPrice] {
+    &self.0
+  }
+}
+
+impl IntoIterator for AllMids {
+  type Item = MidPrice;
+  type IntoIter = std::vec::IntoIter<MidPrice>;
+
+  #[inline]
+  fn into_iter(self) -> Self::IntoIter {
+    self.0.into_iter()
+  }
+}
+
+impl<'a> IntoIterator for &'a AllMids {
+  type Item = &'a MidPrice;
+  type IntoIter = core::slice::Iter<'a, MidPrice>;
+
+  #[inline]
+  fn into_iter(self) -> Self::IntoIter {
+    self.0.iter()
+  }
+}
 
 /// Error returned when parsing a [`MarketIdentifier`] fails.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -666,9 +712,7 @@ const _: () = {
 const _: () = {
   use serde::{Deserializer, Serializer, ser::SerializeMap};
 
-  use crate::http::ResponseData;
-
-  impl Serialize for ResponseData<Vec<MidPrice>> {
+  impl Serialize for AllMids {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
       S: Serializer,
@@ -681,7 +725,7 @@ const _: () = {
     }
   }
 
-  impl<'de> Deserialize<'de> for ResponseData<Vec<MidPrice>> {
+  impl<'de> Deserialize<'de> for AllMids {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
       D: Deserializer<'de>,
@@ -689,30 +733,32 @@ const _: () = {
       use core::fmt;
       use serde::de::{MapAccess, Visitor};
 
-      struct MidPriceVisitor;
+      struct AllMidsVisitor;
 
-      impl<'de> Visitor<'de> for MidPriceVisitor {
-        type Value = Vec<MidPrice>;
+      impl<'de> Visitor<'de> for AllMidsVisitor {
+        type Value = AllMids;
 
         fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-          formatter.write_str("a map with a single key-value pair representing the mid price")
+          formatter.write_str("a map of market identifiers to mid prices")
         }
 
         fn visit_map<M>(self, mut map: M) -> Result<Self::Value, M::Error>
         where
           M: MapAccess<'de>,
         {
-          let mut mid_prices = Vec::with_capacity(map.size_hint().unwrap_or(0));
+          let max_initial = (1024 * 1024usize)
+            .checked_div(core::mem::size_of::<MidPrice>())
+            .unwrap_or(0);
+          let capacity = map.size_hint().unwrap_or_default().min(max_initial);
+          let mut mid_prices = Vec::with_capacity(capacity);
           while let Some((name, value)) = map.next_entry()? {
             mid_prices.push(MidPrice { name, value });
           }
-          Ok(mid_prices)
+          Ok(AllMids(mid_prices))
         }
       }
 
-      deserializer
-        .deserialize_map(MidPriceVisitor)
-        .map(ResponseData)
+      deserializer.deserialize_map(AllMidsVisitor)
     }
   }
 };
