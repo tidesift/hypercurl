@@ -1,10 +1,9 @@
-use core::str::FromStr;
-
 use alloy_primitives::Address;
-use derive_more::{From, Into};
+use derive_more::{From, Into, IsVariant, TryUnwrap, Unwrap};
 use smol_str::{SmolStr, format_smolstr};
 
-use error::ParseSpotPairIdentifierError;
+use crate::info::prediction::OutcomeMarketIdentifier;
+use error::{ParseSpotMarketIdentifierError, ParseSpotPairIdentifierError};
 
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
@@ -21,8 +20,8 @@ mod meta;
 mod state;
 mod token;
 
-use super::SizeDecimals;
 pub use super::pair_deploy_auction_status::PairDeployAuctionStatus;
+use super::{SizeDecimals, TokenSymbol};
 
 /// The official default endpoint for the Hyperliquid Core info API.
 pub const DEFAULT_ENDPOINT: &str = "https://api.hyperliquid.xyz/info";
@@ -49,6 +48,8 @@ impl TokenIndex {
     self.0
   }
 }
+
+numeric_str_impls!(TokenIndex, u64);
 
 /// The raw index of a spot pair in the spot universe.
 ///
@@ -83,6 +84,8 @@ impl SpotPairIndex {
     SpotPairIdentifier::from_index(*self)
   }
 }
+
+numeric_str_impls!(SpotPairIndex, u64);
 
 impl From<SpotPairIndex> for SpotPairIdentifier {
   #[inline(always)]
@@ -129,23 +132,7 @@ impl From<SpotPairIdentifier> for SmolStr {
   }
 }
 
-impl TryFrom<SmolStr> for SpotPairIdentifier {
-  type Error = ParseSpotPairIdentifierError;
-
-  #[inline(always)]
-  fn try_from(s: SmolStr) -> Result<Self, Self::Error> {
-    Self::from_str_inner(s)
-  }
-}
-
-impl FromStr for SpotPairIdentifier {
-  type Err = ParseSpotPairIdentifierError;
-
-  #[inline(always)]
-  fn from_str(s: &str) -> Result<Self, Self::Err> {
-    Self::from_str_inner(s)
-  }
-}
+try_from_str_impls!(SpotPairIdentifier, ParseSpotPairIdentifierError);
 
 impl SpotPairIdentifier {
   /// The spot pair identifier for the `PURR/USDC` trading pair.
@@ -180,6 +167,61 @@ impl SpotPairIdentifier {
   }
 }
 
+/// Market identifier appearing in `spotMetaAndAssetCtxs` asset contexts.
+///
+/// Covers standard spot pairs (`"PURR/USDC"`, `"@<index>"`) and HIP-4
+/// prediction outcome markets (`"#<encoding>"`).
+#[derive(
+  Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, IsVariant, TryUnwrap, Unwrap,
+)]
+#[unwrap(ref, ref_mut)]
+#[try_unwrap(ref, ref_mut)]
+pub enum SpotMarketIdentifier {
+  /// Spot trading pair (`"PURR/USDC"` or `"@<index>"`).
+  Spot(SpotPairIdentifier),
+  /// HIP-4 outcome side market (`"#<encoding>"`).
+  Outcome(OutcomeMarketIdentifier),
+}
+
+impl core::fmt::Display for SpotMarketIdentifier {
+  fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+    match self {
+      Self::Spot(id) => id.fmt(f),
+      Self::Outcome(id) => id.fmt(f),
+    }
+  }
+}
+
+impl From<SpotMarketIdentifier> for SmolStr {
+  #[inline]
+  fn from(id: SpotMarketIdentifier) -> Self {
+    match id {
+      SpotMarketIdentifier::Spot(v) => v.into(),
+      SpotMarketIdentifier::Outcome(v) => v.into(),
+    }
+  }
+}
+
+try_from_str_impls!(SpotMarketIdentifier, ParseSpotMarketIdentifierError);
+
+impl SpotMarketIdentifier {
+  pub(crate) fn from_str_inner<S>(src: S) -> Result<Self, ParseSpotMarketIdentifierError>
+  where
+    S: AsRef<str> + Into<SmolStr>,
+  {
+    match src.as_ref().as_bytes() {
+      [] => Err(ParseSpotMarketIdentifierError::Empty),
+      b"PURR/USDC" | [b'@', ..] => SpotPairIdentifier::from_str_inner(src)
+        .map(Self::Spot)
+        .map_err(Into::into),
+      [b'#', ..] => OutcomeMarketIdentifier::from_str_inner(src)
+        .map(Self::Outcome)
+        .map_err(Into::into),
+      _ => Err(ParseSpotMarketIdentifierError::Invalid(src.into())),
+    }
+  }
+}
+
 numeric_value!(
   WeiDecimals,
   u8,
@@ -197,16 +239,22 @@ numeric_value!(
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct TokenSpecification {
-  name: SmolStr,
+  name: TokenSymbol,
   sz_decimals: SizeDecimals,
   wei_decimals: WeiDecimals,
 }
 
 impl TokenSpecification {
-  /// Returns the name of the token.
+  /// Returns the symbol of the token.
   #[inline(always)]
-  pub const fn name(&self) -> &SmolStr {
+  pub const fn name(&self) -> &TokenSymbol {
     &self.name
+  }
+
+  /// Returns the symbol of the token as a string slice.
+  #[inline(always)]
+  pub fn name_ref(&self) -> &str {
+    self.name.as_str()
   }
 
   /// Returns the maximum number of decimal places allowed in an order quantity.
@@ -355,6 +403,53 @@ const _: () = {
       }
 
       deserializer.deserialize_str(SpotPairIdentifierVisitor)
+    }
+  }
+
+  impl Serialize for SpotMarketIdentifier {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+      S: Serializer,
+    {
+      match self {
+        Self::Spot(id) => id.serialize(serializer),
+        Self::Outcome(id) => id.serialize(serializer),
+      }
+    }
+  }
+
+  impl<'de> Deserialize<'de> for SpotMarketIdentifier {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+      D: Deserializer<'de>,
+    {
+      struct SpotMarketIdentifierVisitor;
+
+      impl Visitor<'_> for SpotMarketIdentifierVisitor {
+        type Value = SpotMarketIdentifier;
+
+        fn expecting(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+          formatter.write_str(
+            "a spot market identifier string (\"PURR/USDC\", \"@<index>\", or \"#<encoding>\")",
+          )
+        }
+
+        fn visit_str<E>(self, value: &str) -> Result<Self::Value, E>
+        where
+          E: Error,
+        {
+          value.parse().map_err(Error::custom)
+        }
+
+        fn visit_string<E>(self, v: String) -> Result<Self::Value, E>
+        where
+          E: Error,
+        {
+          Self::Value::try_from(SmolStr::from(v)).map_err(Error::custom)
+        }
+      }
+
+      deserializer.deserialize_str(SpotMarketIdentifierVisitor)
     }
   }
 };
