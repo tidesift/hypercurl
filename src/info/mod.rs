@@ -50,6 +50,11 @@ pub mod prediction;
 /// The status of pair deploy auctions within the Hyperliquid Core API.
 mod pair_deploy_auction_status;
 
+/// Request payloads for the Hyperliquid Core `/info` endpoint.
+mod req;
+
+pub use req::InfoRequest;
+
 /// Represents a single spot token symbol on Hyperliquid (e.g., `"USDC"`, `"USDH"`, `"HYPE"`).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, From, Into, Deref, AsRef)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]

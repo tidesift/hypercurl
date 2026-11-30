@@ -14,12 +14,8 @@ pub mod info;
 /// The data structures for the hyperliquid core API exchange.
 pub mod exchange;
 
-/// The http client and related utilities for the hyperliquid core API.
-#[cfg(any(feature = "reqwest", feature = "ureq"))]
-#[cfg_attr(docsrs, doc(cfg(any(feature = "reqwest", feature = "ureq"))))]
+/// The http request/response types, client, and related utilities for the hyperliquid core API.
 pub mod http;
-
-mod req;
 
 mod utils;
 
