@@ -225,6 +225,16 @@ where
       .await
   }
 
+  /// Sends a request to retrieve open interest and transfer limits for a builder-deployed perpetual DEX.
+  pub async fn perp_dex_limits<D>(&self, dex: D) -> Result<Response<Option<perps::DexLimits>>>
+  where
+    D: AsRef<str>,
+  {
+    self
+      .send(Request::post(InfoRequest::PerpDexLimits(dex.as_ref())))
+      .await
+  }
+
   /// Sends a request to retrieve the spot metadata.
   pub async fn spot_meta(&self) -> Result<Response<spot::Meta>> {
     self.send(Request::post(InfoRequest::SpotMeta)).await
