@@ -94,6 +94,45 @@ fn perp_annotation_and_categories_mainnet_fixtures_round_trip() {
 }
 
 #[test]
+fn perp_concise_annotations_mainnet_fixture_round_trips() {
+  use hypercurl::{http::ResponseData, info::perps::CoinConciseAnnotation};
+  use serde_json::Value;
+
+  let raw: Value = serde_json::from_str(include_str!(
+    "fixtures/mainnet/raw/perpConciseAnnotations.json"
+  ))
+  .unwrap();
+  let entries: ResponseData<Vec<CoinConciseAnnotation>> =
+    serde_json::from_value(raw.clone()).unwrap();
+  assert_eq!(entries.len(), 241);
+  assert!(
+    entries
+      .iter()
+      .any(|entry| entry.annotation().display_name().is_none()
+        && entry.annotation().keywords().is_none())
+  );
+  assert!(
+    entries
+      .iter()
+      .any(|entry| entry.annotation().display_name().is_some()
+        && entry.annotation().keywords().is_none())
+  );
+  assert!(
+    entries
+      .iter()
+      .any(|entry| entry.annotation().display_name().is_none()
+        && entry.annotation().keywords().is_some())
+  );
+  assert!(
+    entries
+      .iter()
+      .any(|entry| entry.annotation().display_name().is_some()
+        && entry.annotation().keywords().is_some())
+  );
+  assert_eq!(serde_json::to_value(&entries).unwrap(), raw);
+}
+
+#[test]
 fn test_settled_outcome_active_question_fixture() {
   let resp: ResponseData<Option<SettledOutcome>> = serde_json::from_str(include_str!(
     "fixtures/testnet/settled_outcome_active_10235.json"

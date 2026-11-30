@@ -111,3 +111,21 @@ async fn perp_categories_testnet() {
     .await
     .unwrap();
 }
+
+#[tokio::test]
+async fn perp_concise_annotations_mainnet() {
+  AsyncClient::mainnet()
+    .info()
+    .perp_concise_annotations()
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn perp_concise_annotations_testnet() {
+  AsyncClient::testnet()
+    .info()
+    .perp_concise_annotations()
+    .await
+    .unwrap();
+}

@@ -362,4 +362,5 @@ serde_response_data!(@forward
   perps::DexLimits,
   perps::Annotation,
   perps::CoinCategory,
+  perps::CoinConciseAnnotation,
 );
