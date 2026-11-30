@@ -1,13 +1,17 @@
 #![cfg(feature = "serde")]
 
-use hypercurl::info::{
-  MarketIdentifier, ParseMarketIdentifierError, SizeDecimals,
-  perps::{self, GrowthMode, MarginMode, MarginTableId, MaxLeverage, PerpsMarketIdentifier},
-  prediction::{
-    self, OutcomeId, OutcomeMarketIdentifier, OutcomeSide, OutcomeSideTokenId,
-    OutcomeTokenIdentifier, QuestionId, QuestionIdentifier,
+use alloy_primitives::{Address, B128};
+use hypercurl::{
+  http::{Json, RawJson, Request, RequestData, ResponseData},
+  info::{
+    InfoRequest, MarketIdentifier, ParseMarketIdentifierError, SizeDecimals,
+    perps::{self, GrowthMode, MarginMode, MarginTableId, MaxLeverage, PerpsMarketIdentifier},
+    prediction::{
+      self, OutcomeId, OutcomeMarketIdentifier, OutcomeSide, OutcomeSideTokenId,
+      OutcomeTokenIdentifier, QuestionId, QuestionIdentifier,
+    },
+    spot::{self, EvmExtraWeiDecimals, SpotPairIdentifier, SpotPairIndex, TokenIndex, WeiDecimals},
   },
-  spot::{self, EvmExtraWeiDecimals, SpotPairIdentifier, SpotPairIndex, TokenIndex, WeiDecimals},
 };
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
@@ -487,6 +491,132 @@ fn growth_mode_and_margin_mode_round_trip_all_variants() {
     assert_eq!(expected.to_string(), text);
   }
   assert!(serde_json::from_value::<MarginMode>(json!("unknown")).is_err());
+}
+
+#[test]
+fn info_request_variants_serialize_cleanly_and_match_static_fast_paths() {
+  let user: Address = "0x051dbfc562d44e4a01ebb986da35a47ab4f346db"
+    .parse()
+    .unwrap();
+  let token_id: B128 = "0x6d1e7cde53ba9467b783cb7c530ce054".parse().unwrap();
+
+  let static_cases = [
+    InfoRequest::Meta(None),
+    InfoRequest::MetaAndAssetCtxs(None),
+    InfoRequest::PerpDexs,
+    InfoRequest::SpotMeta,
+    InfoRequest::SpotMetaAndAssetCtxs,
+    InfoRequest::SpotPairDeployAuctionStatus,
+    InfoRequest::PerpDeployAuctionStatus,
+    InfoRequest::OutcomeTemplates,
+    InfoRequest::OutcomeMeta,
+    InfoRequest::AllMids(None),
+  ];
+  for req in static_cases {
+    let static_json = req.as_static_json().expect("expected static json");
+    assert_eq!(serde_json::to_string(&req).unwrap(), static_json);
+    assert_eq!(
+      serde_json::to_value(req).unwrap(),
+      json!({"type": req.request_type()})
+    );
+  }
+
+  assert_eq!(
+    serde_json::to_value(InfoRequest::Meta(Some("xyz"))).unwrap(),
+    json!({"type": "meta", "dex": "xyz"})
+  );
+  assert_eq!(
+    serde_json::to_value(InfoRequest::MetaAndAssetCtxs(Some("gato"))).unwrap(),
+    json!({"type": "metaAndAssetCtxs", "dex": "gato"})
+  );
+  assert_eq!(
+    serde_json::to_value(InfoRequest::AllMids(Some(""))).unwrap(),
+    json!({"type": "allMids", "dex": ""})
+  );
+  assert_eq!(
+    serde_json::to_value(InfoRequest::SpotDeployState(user)).unwrap(),
+    json!({"type": "spotDeployState", "user": "0x051dbfc562d44e4a01ebb986da35a47ab4f346db"})
+  );
+  assert_eq!(
+    serde_json::to_value(InfoRequest::SpotClearinghouseState(user)).unwrap(),
+    json!({"type": "spotClearinghouseState", "user": "0x051dbfc562d44e4a01ebb986da35a47ab4f346db"})
+  );
+  assert_eq!(
+    serde_json::to_value(InfoRequest::SettledOutcome(OutcomeId::new(10970))).unwrap(),
+    json!({"type": "settledOutcome", "outcome": 10970})
+  );
+  assert_eq!(
+    serde_json::to_value(InfoRequest::OutcomeDeployerLimits("out")).unwrap(),
+    json!({"type": "outcomeDeployerLimits", "venue": "out"})
+  );
+  assert_eq!(
+    serde_json::to_value(InfoRequest::TokenDetails(token_id)).unwrap(),
+    json!({"type": "tokenDetails", "tokenId": "0x6d1e7cde53ba9467b783cb7c530ce054"})
+  );
+  assert_eq!(
+    serde_json::to_value(InfoRequest::IsVip(user)).unwrap(),
+    json!({"type": "isVip", "user": "0x051dbfc562d44e4a01ebb986da35a47ab4f346db"})
+  );
+
+  let injection_payload = r#"foo","injected":true,"x":""#;
+  let escaped = InfoRequest::AllMids(Some(injection_payload));
+  assert!(escaped.as_static_json().is_none());
+  let serialized = serde_json::to_value(escaped).unwrap();
+  assert_eq!(serialized.as_object().unwrap().len(), 2);
+  assert_eq!(serialized["type"], "allMids");
+  assert_eq!(serialized["dex"], injection_payload);
+
+  assert!(escaped.is_all_mids());
+  assert_eq!(
+    escaped.try_unwrap_all_mids().unwrap(),
+    Some(injection_payload)
+  );
+}
+
+#[test]
+fn http_request_wrapper_supports_custom_headers_uri_and_node_bodies() {
+  let req = Request::post(InfoRequest::SpotMeta)
+    .with_uri("http://127.0.0.1:3001/info".parse().unwrap())
+    .with_header(
+      http::header::HeaderName::from_static("x-api-key"),
+      http::header::HeaderValue::from_static("node-secret"),
+    );
+  assert_eq!(req.method(), http::Method::POST);
+  assert_eq!(req.uri(), "http://127.0.0.1:3001/info");
+  assert_eq!(req.headers().get("x-api-key").unwrap(), "node-secret");
+  assert_eq!(req.body().as_inner(), &InfoRequest::SpotMeta);
+
+  let mapped = req.map_data(|_| RawJson::new(r#"{"type":"liquidatable"}"#));
+  assert_eq!(mapped.uri(), "http://127.0.0.1:3001/info");
+  assert_eq!(mapped.headers().get("x-api-key").unwrap(), "node-secret");
+  assert_eq!(
+    mapped.into_inner().into_inner(),
+    r#"{"type":"liquidatable"}"#
+  );
+
+  let custom = Request::json(json!({"type": "liquidatable", "custom": 1}));
+  assert_eq!(
+    serde_json::to_value(custom.body()).unwrap(),
+    json!({"type": "liquidatable", "custom": 1})
+  );
+  let raw = Request::raw(r#"{"type":"liquidatable"}"#);
+  assert_eq!(
+    raw.body().as_inner().as_inner(),
+    &r#"{"type":"liquidatable"}"#
+  );
+  let data = RequestData::new(InfoRequest::PerpDexs);
+  assert_eq!(
+    serde_json::to_value(&data).unwrap(),
+    json!({"type": "perpDexs"})
+  );
+
+  let wrapped: ResponseData<Json<Value>> =
+    serde_json::from_value(json!({"customNodeField": 42})).unwrap();
+  assert_eq!(wrapped.as_inner().as_inner()["customNodeField"], 42);
+  assert_eq!(
+    serde_json::to_value(&wrapped).unwrap(),
+    json!({"customNodeField": 42})
+  );
 }
 
 #[test]
