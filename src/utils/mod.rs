@@ -86,10 +86,24 @@ const _: () = {
 };
 
 macro_rules! array_key_value_newtype {
+  (@key_getter copy $key_field:ident: $key_ty:ty => $key_desc:literal) => {
+    #[doc = concat!("Returns the ", $key_desc, ".")]
+    #[inline(always)]
+    pub const fn $key_field(&self) -> $key_ty {
+      *self.0.key()
+    }
+  };
+  (@key_getter $key_field:ident: $key_ty:ty => $key_desc:literal) => {
+    #[doc = concat!("Returns a reference to the ", $key_desc, ".")]
+    #[inline(always)]
+    pub const fn $key_field(&self) -> &$key_ty {
+      self.0.key()
+    }
+  };
   ($((
     $(#[$meta:meta])*
     $name:ident {
-      $key_field:ident: $key_ty:ty => $key_desc:literal,
+      $(@$key_mode:ident)? $key_field:ident: $key_ty:ty => $key_desc:literal,
       $value_field:ident: $value_ty:ty => $value_desc:literal $(,)?
     }
   )),+ $(,)?) => {
@@ -109,11 +123,7 @@ macro_rules! array_key_value_newtype {
             Self($crate::utils::ArrayKeyValue::new($key_field, $value_field))
           }
 
-          #[doc = concat!("Returns a reference to the ", $key_desc, ".")]
-          #[inline(always)]
-          pub const fn $key_field(&self) -> &$key_ty {
-            self.0.key()
-          }
+          $crate::utils::array_key_value_newtype!(@key_getter $($key_mode)? $key_field: $key_ty => $key_desc);
 
           #[doc = concat!("Returns a reference to the ", $value_desc, ".")]
           #[inline(always)]

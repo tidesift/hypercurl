@@ -62,28 +62,30 @@ impl MarginTableId {
 
 numeric_str_impls!(MarginTableId, u64);
 
-/// The margin table fields
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Margin tier specification for a perpetual margin table.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
+#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct MarginTable {
-  id: MarginTableId,
   description: SmolStr,
   margin_tiers: ImmutableSlice<MarginTier>,
 }
 
 impl MarginTable {
-  /// Returns the ID of the margin table.
-  #[inline(always)]
-  pub const fn id(&self) -> MarginTableId {
-    self.id
-  }
-
   /// Returns the description of the margin table.
   #[inline(always)]
   pub const fn description(&self) -> &SmolStr {
     &self.description
   }
 
-  /// Returns the margin tiers of the margin table.
+  /// Returns the description of the margin table as a string slice.
+  #[inline(always)]
+  pub fn description_ref(&self) -> &str {
+    self.description.as_str()
+  }
+
+  /// Returns the margin tiers of the margin table as a slice.
   #[inline(always)]
   pub fn margin_tiers_ref(&self) -> &[MarginTier] {
     self.margin_tiers.as_ref()
@@ -107,6 +109,16 @@ impl MarginTable {
     self.margin_tiers
   }
 }
+
+crate::utils::array_key_value_newtype!(
+  (
+    /// A margin table entry (`[id, table]`) in perpetual market metadata.
+    MarginTableEntry {
+      @copy id: MarginTableId => "margin table ID",
+      table: MarginTable => "margin table specification",
+    }
+  ),
+);
 
 /// Growth mode for a perpetual market.
 /// Determines how fee scaling and growth incentives are managed.
@@ -326,7 +338,7 @@ impl AssetMeta {
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct Meta {
   universe: ImmutableSlice<AssetMeta>,
-  margin_tables: ImmutableSlice<MarginTable>,
+  margin_tables: ImmutableSlice<MarginTableEntry>,
   collateral_token: TokenIndex,
 }
 
@@ -343,9 +355,9 @@ impl Meta {
     self.collateral_token
   }
 
-  /// Returns a reference to the margin tables.
+  /// Returns a reference to the margin table entries.
   #[inline(always)]
-  pub fn margin_tables(&self) -> &[MarginTable] {
+  pub fn margin_tables(&self) -> &[MarginTableEntry] {
     self.margin_tables.as_ref()
   }
 
@@ -355,9 +367,9 @@ impl Meta {
     self.universe.take()
   }
 
-  /// Returns the margin tables, replacing them with an empty slice.
+  /// Returns the margin table entries, replacing them with an empty slice.
   #[inline(always)]
-  pub fn take_margin_tables(&mut self) -> ImmutableSlice<MarginTable> {
+  pub fn take_margin_tables(&mut self) -> ImmutableSlice<MarginTableEntry> {
     self.margin_tables.take()
   }
 
@@ -367,9 +379,9 @@ impl Meta {
     self.universe
   }
 
-  /// Consumes the `Meta` instance and returns the margin tables.
+  /// Consumes the `Meta` instance and returns the margin table entries.
   #[inline(always)]
-  pub fn into_margin_tables(self) -> ImmutableSlice<MarginTable> {
+  pub fn into_margin_tables(self) -> ImmutableSlice<MarginTableEntry> {
     self.margin_tables
   }
 
@@ -379,7 +391,7 @@ impl Meta {
     self,
   ) -> (
     ImmutableSlice<AssetMeta>,
-    ImmutableSlice<MarginTable>,
+    ImmutableSlice<MarginTableEntry>,
     TokenIndex,
   ) {
     (self.universe, self.margin_tables, self.collateral_token)
@@ -593,49 +605,6 @@ const _: () = {
     {
       let [bid, ask] = <[Decimal; 2]>::deserialize(deserializer)?;
       Ok(Self { bid, ask })
-    }
-  }
-
-  #[derive(Deserialize)]
-  #[serde(rename_all = "camelCase")]
-  #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
-  struct MarginTableFields {
-    description: SmolStr,
-    margin_tiers: ImmutableSlice<MarginTier>,
-  }
-
-  #[derive(Serialize)]
-  #[serde(rename_all = "camelCase")]
-  #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
-  struct MarginTableFieldsRef<'a> {
-    description: &'a str,
-    margin_tiers: &'a [MarginTier],
-  }
-
-  impl<'de> Deserialize<'de> for MarginTable {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-      D: Deserializer<'de>,
-    {
-      let (id, fields) = <(MarginTableId, MarginTableFields)>::deserialize(deserializer)?;
-      Ok(MarginTable {
-        id,
-        description: fields.description,
-        margin_tiers: fields.margin_tiers,
-      })
-    }
-  }
-
-  impl Serialize for MarginTable {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-      S: Serializer,
-    {
-      let fields = MarginTableFieldsRef {
-        description: &self.description,
-        margin_tiers: &self.margin_tiers,
-      };
-      (self.id, fields).serialize(serializer)
     }
   }
 

@@ -13,9 +13,10 @@ use hypercurl::{
     perps::{
       self, Annotation, Category, CoinCategory, CoinConciseAnnotation, CoinOiCap,
       ConciseAnnotation, Dex, DexLimits, DexName, FundingClamp, FundingInterestRate,
-      FundingMultiplier, GrowthMode, MarginMode, MarginTableId, MaxLeverage, PerpsMarketIdentifier,
-      PerpsMarketIndex, StreamingOiCap, SubDeployerFunction, SubDeployerGrant,
-      SubDeployerGrantOperation, SubDeployerPermission, SubDeployerTarget,
+      FundingMultiplier, GrowthMode, MarginMode, MarginTable, MarginTableEntry, MarginTableId,
+      MaxLeverage, PerpDexIndex, PerpsMarketIdentifier, PerpsMarketIndex, StreamingOiCap,
+      SubDeployerFunction, SubDeployerGrant, SubDeployerGrantOperation, SubDeployerPermission,
+      SubDeployerTarget,
     },
     prediction::{
       self, DescriptionText, OutcomeBalanceIdentifier, OutcomeId, OutcomeMarketIdentifier,
@@ -112,9 +113,10 @@ fn derivatives_widths_and_collateral_round_trip() {
   );
   assert_eq!(meta.margin_tables()[0].id(), MarginTableId::new(u64::MAX));
   assert_eq!(
-    meta.margin_tables()[0].margin_tiers_ref()[0].max_leverage(),
+    meta.margin_tables()[0].table().margin_tiers_ref()[0].max_leverage(),
     MaxLeverage::new(50)
   );
+  assert_eq!(meta.margin_tables()[0].table().description_ref(), "tier");
   let collateral = TokenIndex::new(u64::from(u32::MAX) + 1);
   assert_eq!(meta.collateral_token(), collateral);
   assert_eq!(serde_json::to_value(&meta).unwrap(), raw);
@@ -480,6 +482,64 @@ fn perp_annotation_and_categories_round_trip_and_share_category_type() {
 }
 
 #[test]
+fn perp_dex_index_and_margin_table_entry_round_trip() {
+  assert_eq!(PerpDexIndex::MAINNET, PerpDexIndex::new(0));
+  assert!(PerpDexIndex::MAINNET.is_mainnet());
+  assert!(!PerpDexIndex::MAINNET.is_hip3());
+  assert_eq!(PerpDexIndex::MAINNET.to_string(), "0");
+  assert_eq!("1".parse::<PerpDexIndex>().unwrap(), PerpDexIndex::new(1));
+  assert!(PerpDexIndex::new(1).is_hip3());
+  assert!(!PerpDexIndex::new(1).is_mainnet());
+  assert_round_trip(json!(u64::MAX), PerpDexIndex::new(u64::MAX));
+  assert!(serde_json::from_value::<PerpDexIndex>(json!(-1)).is_err());
+
+  let market_idx = PerpsMarketIndex::new(7);
+  assert_eq!(market_idx.to_asset_id(PerpDexIndex::MAINNET), 7);
+  assert_eq!(market_idx.to_asset_id(PerpDexIndex::new(1)), 110_007);
+  assert_eq!(market_idx.to_asset_id(PerpDexIndex::new(2)), 120_007);
+
+  let raw_table: Value =
+    serde_json::from_str(include_str!("fixtures/mainnet/raw/marginTable.json")).unwrap();
+  let table: MarginTable = serde_json::from_value(raw_table.clone()).unwrap();
+  assert_eq!(table.description_ref(), "");
+  assert_eq!(table.margin_tiers().len(), 1);
+  assert_eq!(
+    table.margin_tiers_ref()[0].max_leverage(),
+    MaxLeverage::new(1)
+  );
+  assert_eq!(serde_json::to_value(&table).unwrap(), raw_table);
+
+  let mut extra = raw_table.clone();
+  extra["unexpected"] = json!(true);
+  let extra_res = serde_json::from_value::<MarginTable>(extra);
+  if cfg!(feature = "strict-serde") {
+    assert!(extra_res.is_err());
+  } else {
+    assert_eq!(extra_res.unwrap(), table);
+  }
+
+  let entry_raw = json!([1, raw_table]);
+  let entry: MarginTableEntry = serde_json::from_value(entry_raw.clone()).unwrap();
+  let id: MarginTableId = entry.id();
+  assert_eq!(id, MarginTableId::new(1));
+  assert_eq!(entry.table(), &table);
+  assert_eq!(
+    MarginTableEntry::from((id, table.clone())),
+    MarginTableEntry::new(id, table.clone())
+  );
+  assert_eq!(
+    <(MarginTableId, MarginTable)>::from(entry.clone()),
+    (id, table.clone())
+  );
+  assert_eq!(entry.clone().into_id(), id);
+  assert_eq!(entry.clone().into_table(), table);
+  assert_eq!(serde_json::to_value(&entry).unwrap(), entry_raw);
+  assert!(
+    serde_json::from_value::<MarginTableEntry>(json!({"id": 1, "table": raw_table})).is_err()
+  );
+}
+
+#[test]
 fn numeric_domains_are_transparent_at_integer_boundaries() {
   const SIZE: SizeDecimals = SizeDecimals::new(0);
   const VALUE: u8 = SIZE.value();
@@ -804,6 +864,7 @@ fn info_request_variants_serialize_cleanly_and_match_static_fast_paths() {
 
   let static_cases = [
     InfoRequest::Meta(None),
+    InfoRequest::AllPerpMetas,
     InfoRequest::MetaAndAssetCtxs(None),
     InfoRequest::PerpDexs,
     InfoRequest::PerpCategories,

@@ -33,6 +33,45 @@ mod sub_deployer;
 
 pub use super::pair_deploy_auction_status::PairDeployAuctionStatus;
 
+/// The index of a perpetual DEX within `allPerpMetas` (`0` for the native mainnet DEX,
+/// `1..` for builder-deployed HIP-3 DEXs matching `perpDexs[1..]`).
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into)]
+#[repr(transparent)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
+pub struct PerpDexIndex(u64);
+
+impl PerpDexIndex {
+  /// Index of the native mainnet perpetual DEX (`0`).
+  pub const MAINNET: Self = Self(0);
+
+  /// Creates a new perpetual DEX index.
+  #[inline(always)]
+  pub const fn new(value: u64) -> Self {
+    Self(value)
+  }
+
+  /// Returns the raw perpetual DEX index.
+  #[inline(always)]
+  pub const fn index(&self) -> u64 {
+    self.0
+  }
+
+  /// Returns `true` if this index refers to the native mainnet perpetual DEX (`0`).
+  #[inline(always)]
+  pub const fn is_mainnet(&self) -> bool {
+    self.0 == 0
+  }
+
+  /// Returns `true` if this index refers to a builder-deployed HIP-3 perpetual DEX (`> 0`).
+  #[inline(always)]
+  pub const fn is_hip3(&self) -> bool {
+    self.0 > 0
+  }
+}
+
+numeric_str_impls!(PerpDexIndex, u64);
+
 /// The raw index of a perpetual market within its DEX's `meta` universe.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into)]
 #[repr(transparent)]
@@ -53,14 +92,14 @@ impl PerpsMarketIndex {
     self.0
   }
 
-  /// Calculates the order `asset` ID for mainnet (`perp_dex_index == 0`)
-  /// or a builder-deployed HIP-3 DEX (`perp_dex_index > 0`).
+  /// Calculates the order `asset` ID for the native mainnet DEX ([`PerpDexIndex::MAINNET`])
+  /// or a builder-deployed HIP-3 DEX (`perp_dex_index.is_hip3()`).
   #[inline(always)]
-  pub const fn to_asset_id(&self, perp_dex_index: u64) -> u64 {
-    if perp_dex_index == 0 {
+  pub const fn to_asset_id(&self, perp_dex_index: PerpDexIndex) -> u64 {
+    if perp_dex_index.is_mainnet() {
       self.0
     } else {
-      100_000 + perp_dex_index * 10_000 + self.0
+      100_000 + perp_dex_index.index() * 10_000 + self.0
     }
   }
 }

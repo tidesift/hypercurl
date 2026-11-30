@@ -133,6 +133,51 @@ fn perp_concise_annotations_mainnet_fixture_round_trips() {
 }
 
 #[test]
+fn all_perp_metas_mainnet_fixture_round_trips() {
+  use hypercurl::{
+    http::ResponseData,
+    info::perps::{Dex, Meta, PerpDexIndex, PerpsMarketIndex},
+  };
+  use serde_json::Value;
+
+  let raw: Value =
+    serde_json::from_str(include_str!("fixtures/mainnet/raw/allPerpMetas.json")).unwrap();
+  let metas: ResponseData<Vec<Meta>> = serde_json::from_value(raw.clone()).unwrap();
+  assert_eq!(metas.len(), 11);
+  assert_eq!(metas[0].universe()[0].name_ref(), "BTC");
+  assert_eq!(metas[1].universe()[0].name_ref(), "xyz:XYZ100");
+  assert_eq!(
+    PerpsMarketIndex::new(0).to_asset_id(PerpDexIndex::MAINNET),
+    0
+  );
+  assert_eq!(
+    PerpsMarketIndex::new(0).to_asset_id(PerpDexIndex::new(1)),
+    110_000
+  );
+
+  // Builder DEXs at indices 1.. align 1-to-1 with `perpDexs`.
+  let dexs: ResponseData<Vec<Dex>> =
+    serde_json::from_str(include_str!("fixtures/mainnet/raw/perpDexs.json")).unwrap();
+  assert_eq!(metas.len(), dexs.len() + 1);
+  for (offset, dex) in dexs.iter().enumerate() {
+    let meta = &metas[offset + 1];
+    assert_eq!(
+      meta.universe()[0].name().split_dex().0,
+      Some(dex.name_ref())
+    );
+  }
+
+  let encoded = serde_json::to_value(&metas).unwrap();
+  assert_eq!(
+    encoded.as_array().unwrap().len(),
+    raw.as_array().unwrap().len()
+  );
+  let redecoded: ResponseData<Vec<Meta>> = serde_json::from_value(encoded.clone()).unwrap();
+  assert_eq!(redecoded, metas);
+  assert_eq!(serde_json::to_value(&redecoded).unwrap(), encoded);
+}
+
+#[test]
 fn test_settled_outcome_active_question_fixture() {
   let resp: ResponseData<Option<SettledOutcome>> = serde_json::from_str(include_str!(
     "fixtures/testnet/settled_outcome_active_10235.json"

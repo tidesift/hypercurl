@@ -23,6 +23,8 @@ pub const SPOT_META_REQUEST_BODY: &str = r#"{"type":"spotMeta"}"#;
 pub const SPOT_META_AND_ASSET_CTXS_REQUEST_BODY: &str = r#"{"type":"spotMetaAndAssetCtxs"}"#;
 /// The body of the meta request.
 pub const META_REQUEST_BODY: &str = r#"{"type":"meta"}"#;
+/// The body of the all perpetual metas request.
+pub const ALL_PERP_METAS_REQUEST_BODY: &str = r#"{"type":"allPerpMetas"}"#;
 /// The body of the meta and asset contexts request.
 pub const META_AND_ASSET_CTXS_REQUEST_BODY: &str = r#"{"type":"metaAndAssetCtxs"}"#;
 /// The body of the perpetual DEXs request.

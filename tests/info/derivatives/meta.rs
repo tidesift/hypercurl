@@ -14,6 +14,20 @@ async fn meta_testnet() {
   meta(AsyncClient::testnet()).await;
 }
 
+async fn all_perp_metas(client: AsyncClient) {
+  let _ = client.info().all_perp_metas().await.unwrap();
+}
+
+#[tokio::test]
+async fn all_perp_metas_mainnet() {
+  all_perp_metas(AsyncClient::mainnet()).await;
+}
+
+#[tokio::test]
+async fn all_perp_metas_testnet() {
+  all_perp_metas(AsyncClient::testnet()).await;
+}
+
 async fn meta_and_asset_contexts(client: AsyncClient) {
   let _ = client.info().meta_and_asset_ctxs().await.unwrap();
 }
