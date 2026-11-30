@@ -310,9 +310,9 @@ const _: () = {
 /// followed by each builder-deployed [`Dex`].
 #[derive(Debug, Clone, Default, PartialEq, Eq, From, Into)]
 #[repr(transparent)]
-pub struct PerpDexs(Vec<Dex>);
+pub struct Dexs(Vec<Dex>);
 
-impl PerpDexs {
+impl Dexs {
   /// Returns the builder-deployed perpetual DEXs as a slice.
   #[inline(always)]
   pub fn as_slice(&self) -> &[Dex] {
@@ -326,7 +326,7 @@ impl PerpDexs {
   }
 }
 
-impl core::ops::Deref for PerpDexs {
+impl core::ops::Deref for Dexs {
   type Target = [Dex];
 
   #[inline(always)]
@@ -335,14 +335,14 @@ impl core::ops::Deref for PerpDexs {
   }
 }
 
-impl AsRef<[Dex]> for PerpDexs {
+impl AsRef<[Dex]> for Dexs {
   #[inline(always)]
   fn as_ref(&self) -> &[Dex] {
     &self.0
   }
 }
 
-impl IntoIterator for PerpDexs {
+impl IntoIterator for Dexs {
   type Item = Dex;
   type IntoIter = std::vec::IntoIter<Dex>;
 
@@ -352,7 +352,7 @@ impl IntoIterator for PerpDexs {
   }
 }
 
-impl<'a> IntoIterator for &'a PerpDexs {
+impl<'a> IntoIterator for &'a Dexs {
   type Item = &'a Dex;
   type IntoIter = core::slice::Iter<'a, Dex>;
 
@@ -370,7 +370,7 @@ const _: () = {
     ser::SerializeSeq,
   };
 
-  impl Serialize for PerpDexs {
+  impl Serialize for Dexs {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
       S: Serializer,
@@ -387,7 +387,7 @@ const _: () = {
   struct DexsVisitor;
 
   impl<'de> Visitor<'de> for DexsVisitor {
-    type Value = PerpDexs;
+    type Value = Dexs;
 
     fn expecting(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
       formatter.write_str("a sequence starting with null followed by Dex objects")
@@ -415,11 +415,11 @@ const _: () = {
       while let Some(dex) = seq.next_element()? {
         dexes.push(dex);
       }
-      Ok(PerpDexs(dexes))
+      Ok(Dexs(dexes))
     }
   }
 
-  impl<'de> Deserialize<'de> for PerpDexs {
+  impl<'de> Deserialize<'de> for Dexs {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
       D: Deserializer<'de>,

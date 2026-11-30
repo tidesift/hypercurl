@@ -293,5 +293,6 @@ serde_response_data!(@forward
   prediction::OutcomeMeta,
   perps::MetaAndAssetContexts,
   perps::Meta,
-  perps::PerpDexs,
+  perps::Dexs,
+  perps::DexStatus,
 );

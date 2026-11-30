@@ -211,8 +211,21 @@ where
   }
 
   /// Sends a request to retrieve the perpetual DEXs.
-  pub async fn perp_dexs(&self) -> Result<Response<perps::PerpDexs>> {
+  pub async fn perp_dexs(&self) -> Result<Response<perps::Dexs>> {
     self.send(Request::post(InfoRequest::PerpDexs)).await
+  }
+
+  /// Sends a request to retrieve the status of a perpetual DEX.
+  pub async fn perp_dex_status<D>(
+    &self,
+    dex: D,
+  ) -> Result<Response<perps::DexStatus>>
+  where
+    D: AsRef<str>,
+  {
+    self
+      .send(Request::post(InfoRequest::PerpDexStatus(dex.as_ref())))
+      .await
   }
 
   /// Sends a request to retrieve the spot metadata.
@@ -328,7 +341,7 @@ where
 {
   /// Sends a customizable [`Request`] and deserializes the response via [`ResponseData<O>`].
   ///
-  /// Use this for all built-in Hyperliquid response types (including [`perps::PerpDexs`] and
+  /// Use this for all built-in Hyperliquid response types (including [`perps::Dexs`] and
   /// [`Option<info::AllMids>`]), or wrap a custom response type in [`Json<T>`] / call
   /// [`send_json`](Self::send_json).
   pub async fn send<B, O>(&self, req: Request<B>) -> Result<Response<O>>

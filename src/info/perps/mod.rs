@@ -18,16 +18,13 @@ use crate::error::ParsePerpsMarketIdentifierError;
 use serde::{Deserialize, Serialize};
 
 pub use meta::*;
-pub use perp_dex::*;
+pub use dex::*;
+pub use dex_status::*;
 pub use sub_deployer::*;
 
-/// The metadata data structures for perpetuals of the Hyperliquid Core API.
 mod meta;
-
-/// The data structures for perpetual DEX of the Hyperliquid Core API.
-mod perp_dex;
-
-/// The data structures for the sub-deployer of the Hyperliquid Core API.
+mod dex;
+mod dex_status;
 mod sub_deployer;
 
 pub use super::pair_deploy_auction_status::PairDeployAuctionStatus;
