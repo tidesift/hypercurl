@@ -25,6 +25,8 @@ pub enum InfoRequest<'a> {
   PerpDexs,
   /// Retrieves the status of a perpetual DEX (`"perpDexStatus"`).
   PerpDexStatus(&'a str),
+  /// Retrieves open interest and transfer limits for a builder-deployed perpetual DEX (`"perpDexLimits"`).
+  PerpDexLimits(&'a str),
   /// Retrieves spot metadata (`"spotMeta"`).
   SpotMeta,
   /// Retrieves spot metadata and asset contexts (`"spotMetaAndAssetCtxs"`).
@@ -74,6 +76,7 @@ impl InfoRequest<'_> {
       Self::OutcomeMeta => "outcomeMeta",
       Self::IsVip(_) => "isVip",
       Self::PerpDexStatus(_) => "perpDexStatus",
+      Self::PerpDexLimits(_) => "perpDexLimits",
       Self::AllMids(_) => "allMids",
     }
   }
@@ -166,6 +169,12 @@ const _: () = {
         Self::PerpDexStatus(dex) => {
           let mut state = serializer.serialize_struct("InfoRequest", 2)?;
           state.serialize_field("type", "perpDexStatus")?;
+          state.serialize_field("dex", dex)?;
+          state.end()
+        }
+        Self::PerpDexLimits(dex) => {
+          let mut state = serializer.serialize_struct("InfoRequest", 2)?;
+          state.serialize_field("type", "perpDexLimits")?;
           state.serialize_field("dex", dex)?;
           state.end()
         }

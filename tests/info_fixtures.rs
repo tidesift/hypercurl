@@ -38,6 +38,34 @@ fn perp_dexs_serde_preserves_leading_null() {
 }
 
 #[test]
+fn perp_dex_limits_mainnet_fixture_round_trips() {
+  use hypercurl::{Decimal, http::ResponseData, info::perps::DexLimits};
+  use serde_json::{Value, json};
+
+  let raw: Value =
+    serde_json::from_str(include_str!("fixtures/mainnet/raw/perpDexLimits.json")).unwrap();
+  let resp: ResponseData<Option<DexLimits>> = serde_json::from_value(raw.clone()).unwrap();
+  let limits = resp.as_inner().as_ref().unwrap();
+  assert_eq!(
+    limits.total_oi_cap(),
+    &Decimal::try_from("10000000000.0").unwrap()
+  );
+  assert_eq!(
+    limits.oi_sz_cap_per_perp(),
+    &Decimal::try_from("20000000000.0").unwrap()
+  );
+  assert_eq!(
+    limits.max_transfer_ntl(),
+    &Decimal::try_from("3000000000.0").unwrap()
+  );
+  assert!(!limits.coin_to_oi_cap_ref().is_empty());
+  assert_eq!(serde_json::to_value(&resp).unwrap(), raw);
+
+  let null_resp: ResponseData<Option<DexLimits>> = serde_json::from_value(json!(null)).unwrap();
+  assert!(null_resp.into_inner().is_none());
+}
+
+#[test]
 fn test_settled_outcome_active_question_fixture() {
   let resp: ResponseData<Option<SettledOutcome>> = serde_json::from_str(include_str!(
     "fixtures/testnet/settled_outcome_active_10235.json"
