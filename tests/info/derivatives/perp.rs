@@ -18,7 +18,7 @@ async fn perp_dexs_testnet() {
 async fn perps_pair_deploy_auction_status_mainnet() {
   AsyncClient::mainnet()
     .info()
-    .perps_pair_deploy_auction_status()
+    .perp_deploy_auction_status()
     .await
     .unwrap();
 }
@@ -27,7 +27,7 @@ async fn perps_pair_deploy_auction_status_mainnet() {
 async fn perps_pair_deploy_auction_status_testnet() {
   AsyncClient::testnet()
     .info()
-    .perps_pair_deploy_auction_status()
+    .perp_deploy_auction_status()
     .await
     .unwrap();
 }
