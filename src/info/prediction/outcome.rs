@@ -1,6 +1,5 @@
 use alloy_primitives::Address;
 use derive_more::{AsRef, Deref, Display, From, Into, IsVariant, TryUnwrap, Unwrap};
-use rust_decimal::Decimal;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
@@ -11,9 +10,9 @@ use super::{
   error::ParseValueFormatError,
 };
 
-use crate::info::DeployerFeeScale;
 #[cfg(feature = "serde")]
 use crate::utils::serde::arc_array;
+use crate::{Decimal, info::DeployerFeeScale};
 
 /// Description text for the Hyperliquid Core API.
 ///
@@ -330,7 +329,6 @@ impl ParentQuestionSummary {
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct SettledOutcome {
   spec: Outcome,
-  #[cfg_attr(feature = "serde", serde(with = "rust_decimal::serde::str"))]
   settle_fraction: Decimal,
   details: DescriptionText,
   #[cfg_attr(
@@ -857,7 +855,7 @@ pub struct OutcomeMeta {
   questions: Arc<[OutcomeQuestion]>,
   #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
   deployers: Arc<[OutcomeDeployer]>,
-  fee_scale: SmolStr,
+  fee_scale: Decimal,
 }
 
 impl OutcomeMeta {
@@ -899,13 +897,7 @@ impl OutcomeMeta {
 
   /// Returns the root outcome fee scale.
   #[inline(always)]
-  pub const fn fee_scale(&self) -> &SmolStr {
-    &self.fee_scale
-  }
-
-  /// Returns the root outcome fee scale as a string slice.
-  #[inline(always)]
-  pub fn fee_scale_ref(&self) -> &str {
+  pub const fn fee_scale(&self) -> &Decimal {
     &self.fee_scale
   }
 }

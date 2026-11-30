@@ -1,7 +1,10 @@
 #![cfg(feature = "serde")]
 
 use alloy_primitives::Address;
-use hypercurl::info::prediction::{OutcomeId, OutcomeMeta, OutcomeQuestion, QuestionId};
+use hypercurl::{
+  Decimal,
+  info::prediction::{OutcomeId, OutcomeMeta, OutcomeQuestion, QuestionId},
+};
 use serde_json::{Value, json};
 
 const MAINNET: &[u8] = include_bytes!("fixtures/mainnet/raw/outcomeMeta.json");
@@ -18,7 +21,7 @@ fn both_networks_preserve_the_complete_outcome_meta_response() {
   for (network, raw) in [("mainnet", MAINNET), ("testnet", TESTNET)] {
     let (meta, captured) = decode(raw);
     assert_eq!(
-      meta.fee_scale_ref(),
+      meta.fee_scale().to_string(),
       captured["feeScale"].as_str().unwrap(),
       "{network}"
     );
@@ -156,12 +159,15 @@ fn testnet_questions_and_same_network_deployer_relationships() {
 }
 
 #[test]
-fn root_fee_scale_and_per_outcome_fee_scale_remain_distinct_strings() {
+fn root_fee_scale_and_per_outcome_fee_scale_remain_distinct_decimals() {
   let mut raw: Value = serde_json::from_slice(TESTNET).unwrap();
   raw["feeScale"] = json!("1.234567890123456789");
   raw["outcomes"][0]["deployerFeeScale"] = json!("0.250000000000000001");
   let meta: OutcomeMeta = serde_json::from_value(raw).unwrap();
-  assert_eq!(meta.fee_scale_ref(), "1.234567890123456789");
+  assert_eq!(
+    meta.fee_scale(),
+    &"1.234567890123456789".parse::<Decimal>().unwrap()
+  );
   assert_eq!(
     meta.outcomes_ref()[0].deployer_fee_scale(),
     Some(&"0.250000000000000001".parse().unwrap())

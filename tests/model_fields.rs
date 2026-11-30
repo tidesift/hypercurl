@@ -2,14 +2,15 @@
 
 use alloy_primitives::{Address, B128};
 use hypercurl::{
+  Decimal, ParseDecimalError,
   http::{Json, RawJson, Request, RequestData, ResponseData},
   info::{
-    DeployerFeeScale, InfoRequest, MarketIdentifier, ParseMarketIdentifierError, SizeDecimals,
-    TokenSymbol,
+    AllMids, DeployerFeeScale, InfoRequest, MarketIdentifier, ParseMarketIdentifierError,
+    SizeDecimals, TokenSymbol,
     perps::{
-      self, DexName, GrowthMode, MarginMode, MarginTableId, MaxLeverage, PerpsMarketIdentifier,
-      PerpsMarketIndex, SubDeployerFunction, SubDeployerGrant, SubDeployerGrantOperation,
-      SubDeployerPermission, SubDeployerTarget,
+      self, DexName, GrowthMode, MarginMode, MarginTableId, MaxLeverage, PerpDexs,
+      PerpsMarketIdentifier, PerpsMarketIndex, SubDeployerFunction, SubDeployerGrant,
+      SubDeployerGrantOperation, SubDeployerPermission, SubDeployerTarget,
       error::{ParseGrowthModeError, ParseMarginModeError},
     },
     prediction::{
@@ -19,8 +20,8 @@ use hypercurl::{
       ValueFormat, VenueName, error::ParseValueFormatError,
     },
     spot::{
-      self, EvmExtraWeiDecimals, SpotMarketIdentifier, SpotPairIdentifier, SpotPairIndex,
-      TokenIndex, WeiDecimals, error::ParseSpotMarketIdentifierError,
+      self, DeployerTradingFeeShare, EvmExtraWeiDecimals, SpotMarketIdentifier, SpotPairIdentifier,
+      SpotPairIndex, TokenIndex, WeiDecimals, error::ParseSpotMarketIdentifierError,
     },
   },
 };
@@ -1300,4 +1301,443 @@ fn spot_models_and_outcome_question_reuse_token_symbol_and_description_text() {
   assert_eq!(desc.get_param("award"), Some("MVP"));
   assert_eq!(desc.get_param("year"), Some("2026"));
   assert_eq!(question.description_ref(), "award:MVP|year:2026");
+}
+
+#[test]
+fn decimal_wrapper_preserves_wire_scale_and_rejects_json_numbers() {
+  let zero_point_zero: Decimal = "0.0".parse().unwrap();
+  assert_eq!(zero_point_zero, Decimal::ZERO);
+  assert!(zero_point_zero.is_zero());
+  assert!(!zero_point_zero.is_negative());
+  assert!(!zero_point_zero.is_positive());
+  assert_eq!(zero_point_zero.to_string(), "0.0");
+  assert_round_trip(json!("0.0"), zero_point_zero);
+
+  let neg_zero: Decimal = "-0.0".parse().unwrap();
+  assert!(neg_zero.is_zero());
+  assert!(!neg_zero.is_negative());
+
+  let neg = Decimal::try_from("-0.00280339").unwrap();
+  assert!(neg.is_negative());
+  assert!(!neg.is_positive());
+  assert_eq!(neg.abs(), Decimal::try_from("0.00280339").unwrap());
+  assert_eq!(-neg, neg.abs());
+  assert_round_trip(json!("-0.00280339"), neg);
+
+  let wide = Decimal::try_from(String::from("184467440737095.53125")).unwrap();
+  assert!(wide.is_positive());
+  assert_round_trip(json!("184467440737095.53125"), wide);
+
+  assert_eq!(
+    Decimal::try_from(smol_str::SmolStr::new("1.50")).unwrap(),
+    Decimal::try_from("1.5").unwrap()
+  );
+  assert_eq!(Decimal::from(10u64), Decimal::TEN);
+  assert_eq!(Decimal::ONE + Decimal::ONE, Decimal::from(2i32));
+  assert_eq!(Decimal::TEN - Decimal::ONE, Decimal::from(9u8));
+  assert_eq!(
+    Decimal::from(3u8).checked_mul(Decimal::from(4u8)),
+    Some(Decimal::from(12u8))
+  );
+  assert_eq!(Decimal::ONE.checked_div(Decimal::ZERO), None);
+
+  assert!(matches!(
+    "not-a-decimal".parse::<Decimal>(),
+    Err(ParseDecimalError { .. })
+  ));
+  for bare_number in [json!(0), json!(1.0), json!(-5), json!(true)] {
+    assert!(serde_json::from_value::<Decimal>(bare_number).is_err());
+  }
+}
+
+#[test]
+fn spot_clearinghouse_and_token_details_decimals_round_trip_strictly() {
+  let state_raw = json!({
+    "balances": [],
+    "evmEscrows": [{"coin": "HYPE", "token": 150, "total": "2.50"}],
+    "portfolioMarginRatio": "0.125",
+    "tokenToPortfolioBorrowRatio": [[0, "0.0"]],
+    "tokenToPortfolioSupplyRatio": [[1, "0.75"]],
+    "tokenToAvailableAfterMaintenance": [[0, "10.1003657"]]
+  });
+  let state: spot::ClearinghouseState = serde_json::from_value(state_raw.clone()).unwrap();
+  assert_eq!(
+    state.evm_escrows_ref()[0].total(),
+    &Decimal::try_from("2.50").unwrap()
+  );
+  assert_eq!(
+    state.portfolio_margin_ratio(),
+    Some(&Decimal::try_from("0.125").unwrap())
+  );
+  let ratio: spot::TokenRatio = state.token_to_portfolio_borrow_ratio_ref()[0];
+  let ratio_copy: spot::TokenRatio = ratio;
+  assert_eq!(ratio_copy.ratio(), &Decimal::ZERO);
+  let avail: spot::TokenToAvailableAfterMaintenance =
+    state.token_to_available_after_maintenance_ref()[0];
+  let avail_copy: spot::TokenToAvailableAfterMaintenance = avail;
+  assert_eq!(
+    avail_copy.amount(),
+    &Decimal::try_from("10.1003657").unwrap()
+  );
+  assert_eq!(serde_json::to_value(&state).unwrap(), state_raw);
+
+  for mut invalid in [
+    {
+      let mut v = state_raw.clone();
+      v["portfolioMarginRatio"] = json!(0.125);
+      v
+    },
+    {
+      let mut v = state_raw.clone();
+      v["evmEscrows"][0]["total"] = json!(2.5);
+      v
+    },
+    {
+      let mut v = state_raw.clone();
+      v["tokenToPortfolioBorrowRatio"][0][1] = json!(0.0);
+      v
+    },
+    {
+      let mut v = state_raw.clone();
+      v["tokenToAvailableAfterMaintenance"][0][1] = json!(10.1);
+      v
+    },
+  ] {
+    assert!(serde_json::from_value::<spot::ClearinghouseState>(invalid.take()).is_err());
+  }
+
+  let base_details = json!({
+    "name": "NEWTOK",
+    "maxSupply": "1000000.0",
+    "totalSupply": "500000.0",
+    "circulatingSupply": "250000.5",
+    "szDecimals": 2,
+    "weiDecimals": 8,
+    "midPx": null,
+    "markPx": "1.25",
+    "prevDayPx": "1.0",
+    "deployGas": "0.0",
+    "seededUsdc": "1000.0",
+    "nonCirculatingUserBalances": [],
+    "futureEmissions": "0.0"
+  });
+  let parsed: spot::TokenDetails = serde_json::from_value(base_details.clone()).unwrap();
+  assert_eq!(parsed.mid_price(), None);
+  assert_eq!(parsed.mark_price(), &Decimal::try_from("1.25").unwrap());
+  assert_eq!(parsed.deploy_gas(), Some(&Decimal::ZERO));
+  assert_eq!(parsed.seeded_usdc(), &Decimal::from(1000u64));
+  let encoded = serde_json::to_value(&parsed).unwrap();
+  assert!(encoded.get("midPx").is_none());
+  assert_eq!(encoded["deployGas"], "0.0");
+
+  let mut with_mid = base_details.clone();
+  with_mid["midPx"] = json!("1.245");
+  let parsed_with_mid: spot::TokenDetails = serde_json::from_value(with_mid.clone()).unwrap();
+  assert_eq!(
+    parsed_with_mid.mid_price(),
+    Some(&Decimal::try_from("1.245").unwrap())
+  );
+  assert_eq!(serde_json::to_value(&parsed_with_mid).unwrap(), with_mid);
+
+  let mut numeric_mid = base_details;
+  numeric_mid["midPx"] = json!(1.245);
+  assert!(serde_json::from_value::<spot::TokenDetails>(numeric_mid).is_err());
+}
+
+#[test]
+fn spot_deploy_state_balances_and_outcome_meta_fee_scale_use_typed_numerics() {
+  let share = DeployerTradingFeeShare::try_from("0.22").unwrap();
+  assert!(share.is_valid());
+  assert_eq!(share.to_string(), "0.22");
+  assert_eq!(share.value(), Decimal::try_from("0.22").unwrap());
+  assert!(DeployerTradingFeeShare::try_from("0.0").unwrap().is_valid());
+  assert!(DeployerTradingFeeShare::try_from("1.0").unwrap().is_valid());
+  assert!(
+    !DeployerTradingFeeShare::try_from("-0.01")
+      .unwrap()
+      .is_valid()
+  );
+  assert!(
+    !DeployerTradingFeeShare::try_from("1.01")
+      .unwrap()
+      .is_valid()
+  );
+  assert!(serde_json::from_value::<DeployerTradingFeeShare>(json!(0.22)).is_err());
+
+  let deploy_raw = json!({
+    "token": 1000,
+    "spec": {"name": "TEST", "szDecimals": 3, "weiDecimals": 8},
+    "deployerTradingFeeShare": "0.22",
+    "spots": [],
+    "maxSupply": "100000000000.0",
+    "hyperliquidityGenesisBalance": "1000000000.0",
+    "totalGenesisBalanceWei": "10000000000000000000",
+    "userGenesisBalances": [],
+    "existingTokenGenesisBalances": [],
+    "blacklistUsers": []
+  });
+  let deploy: spot::TokenDeployState = serde_json::from_value(deploy_raw.clone()).unwrap();
+  assert_eq!(deploy.deployer_trading_fee_share(), &share);
+  assert_eq!(
+    deploy.max_supply(),
+    Some(&Decimal::try_from("100000000000.0").unwrap())
+  );
+  assert_eq!(
+    deploy.hyperliquidity_genesis_balance(),
+    &Decimal::try_from("1000000000.0").unwrap()
+  );
+  assert_eq!(
+    deploy.total_genesis_balance_wei(),
+    10_000_000_000_000_000_000_u128
+  );
+  assert_eq!(serde_json::to_value(&deploy).unwrap(), deploy_raw);
+
+  let mut max_wei = deploy_raw.clone();
+  max_wei["totalGenesisBalanceWei"] = json!(u128::MAX.to_string());
+  let max_deploy: spot::TokenDeployState = serde_json::from_value(max_wei.clone()).unwrap();
+  assert_eq!(max_deploy.total_genesis_balance_wei(), u128::MAX);
+  assert_eq!(serde_json::to_value(&max_deploy).unwrap(), max_wei);
+
+  for bad_wei in [
+    json!(0),
+    json!(""),
+    json!("00"),
+    json!("01"),
+    json!("-1"),
+    json!("1.0"),
+    json!("340282366920938463463374607431768211456"),
+  ] {
+    let mut invalid = deploy_raw.clone();
+    invalid["totalGenesisBalanceWei"] = bad_wei;
+    assert!(serde_json::from_value::<spot::TokenDeployState>(invalid).is_err());
+  }
+
+  let asset_raw = json!({
+    "coin": "USDC",
+    "token": 0,
+    "total": "10.1003657",
+    "hold": "0.0",
+    "entryNtl": "0.0",
+    "spotHold": "1.25",
+    "ltv": "0.0",
+    "borrowed": "2.5",
+    "supplied": "10.1003657"
+  });
+  let asset: spot::AssetBalance = serde_json::from_value(asset_raw.clone()).unwrap();
+  assert_eq!(asset.total(), &Decimal::try_from("10.1003657").unwrap());
+  assert_eq!(asset.hold(), &Decimal::ZERO);
+  assert_eq!(asset.entry_ntl(), &Decimal::ZERO);
+  assert_eq!(asset.spot_hold(), Some(&Decimal::try_from("1.25").unwrap()));
+  assert_eq!(asset.ltv(), Some(&Decimal::ZERO));
+  assert_eq!(asset.borrowed(), Some(&Decimal::try_from("2.5").unwrap()));
+  assert_eq!(
+    asset.supplied(),
+    Some(&Decimal::try_from("10.1003657").unwrap())
+  );
+  assert_eq!(serde_json::to_value(&asset).unwrap(), asset_raw);
+
+  let market_raw = json!({
+    "coin": "+459410",
+    "total": "10.0",
+    "hold": "1.5",
+    "entryNtl": "4.25"
+  });
+  let market: spot::MarketBalance = serde_json::from_value(market_raw.clone()).unwrap();
+  let market_copy: spot::MarketBalance = market;
+  assert_eq!(market_copy.total(), &Decimal::from(10u64));
+  assert_eq!(market_copy.hold(), &Decimal::try_from("1.5").unwrap());
+  assert_eq!(market_copy.entry_ntl(), &Decimal::try_from("4.25").unwrap());
+  assert_eq!(serde_json::to_value(market_copy).unwrap(), market_raw);
+
+  let meta_raw = json!({
+    "outcomes": [],
+    "questions": [],
+    "deployers": [],
+    "feeScale": "1.0"
+  });
+  let meta: prediction::OutcomeMeta = serde_json::from_value(meta_raw.clone()).unwrap();
+  assert_eq!(meta.fee_scale(), &Decimal::ONE);
+  assert_eq!(serde_json::to_value(&meta).unwrap(), meta_raw);
+
+  let mut numeric_fee = meta_raw;
+  numeric_fee["feeScale"] = json!(1.0);
+  assert!(serde_json::from_value::<prediction::OutcomeMeta>(numeric_fee).is_err());
+}
+
+#[test]
+fn all_mids_and_perp_dexs_deserialize_directly_with_decimal_values() {
+  let mids_raw = json!({
+    "BTC": "68000.5",
+    "@107": "15.25",
+    "#512040": "0.60"
+  });
+  let mids: AllMids = serde_json::from_value(mids_raw.clone()).unwrap();
+  assert_eq!(mids.len(), 3);
+  assert_eq!(
+    mids
+      .iter()
+      .find(|entry| entry.name() == &MarketIdentifier::try_from("BTC").unwrap())
+      .unwrap()
+      .value(),
+    &Decimal::try_from("68000.5").unwrap()
+  );
+  assert_eq!(serde_json::to_value(&mids).unwrap(), mids_raw);
+  assert_eq!(mids.clone().into_vec().len(), 3);
+  assert!(serde_json::from_value::<AllMids>(json!({"BTC": 68000.5})).is_err());
+  let wrong_type_err = serde_json::from_value::<AllMids>(json!([])).unwrap_err();
+  assert!(
+    wrong_type_err
+      .to_string()
+      .contains("a map of market identifiers to mid prices"),
+    "{wrong_type_err}"
+  );
+
+  let dexs_raw = json!([
+    null,
+    {
+      "name": "xyz",
+      "fullName": "XYZ Exchange",
+      "deployer": "0x051dbfc562d44e4a01ebb986da35a47ab4f346db",
+      "assetToStreamingOiCap": [["xyz:AAPL", "25000000.0"]],
+      "subDeployers": [],
+      "assetToFundingMultiplier": [["xyz:AAPL", "0.5"]],
+      "assetToFundingInterestRate": [["xyz:AAPL", "-0.00280339"]],
+      "assetToFundingClamp": [["xyz:AAPL", "0.0003"]]
+    }
+  ]);
+  let dexs: PerpDexs = serde_json::from_value(dexs_raw.clone()).unwrap();
+  assert_eq!(dexs.len(), 1);
+  assert_eq!(
+    dexs[0].asset_to_streaming_oi_cap_ref()[0].oi_cap(),
+    &Decimal::try_from("25000000.0").unwrap()
+  );
+  assert_eq!(
+    dexs[0].asset_to_funding_multiplier_ref()[0].multiplier(),
+    &Decimal::try_from("0.5").unwrap()
+  );
+  assert_eq!(
+    dexs[0].asset_to_funding_interest_rate_ref()[0].rate(),
+    &Decimal::try_from("-0.00280339").unwrap()
+  );
+  assert_eq!(
+    dexs[0].asset_to_funding_clamp_ref()[0].clamp(),
+    &Decimal::try_from("0.0003").unwrap()
+  );
+  assert_eq!(serde_json::to_value(&dexs).unwrap(), dexs_raw);
+  assert_eq!(dexs.into_vec().len(), 1);
+
+  assert!(serde_json::from_value::<PerpDexs>(json!([])).is_err());
+  assert!(serde_json::from_value::<PerpDexs>(json!([dexs_raw[1].clone()])).is_err());
+  let mut numeric_rate = dexs_raw;
+  numeric_rate[1]["assetToFundingInterestRate"][0][1] = json!(-0.0028);
+  assert!(serde_json::from_value::<PerpDexs>(numeric_rate).is_err());
+}
+
+#[test]
+fn auction_status_and_market_contexts_are_copy_and_handle_non_borrowed_inputs() {
+  let auction_raw = json!({
+    "startTimeSeconds": 1795867200,
+    "durationSeconds": 111600,
+    "startGas": "500.0",
+    "currentGas": "250.5",
+    "endGas": "100.0"
+  });
+  let auction: spot::PairDeployAuctionStatus = serde_json::from_value(auction_raw.clone()).unwrap();
+  let auction_copy: spot::PairDeployAuctionStatus = auction;
+  assert_eq!(
+    auction_copy.start_time().to_string(),
+    "2026-11-28T12:00:00Z"
+  );
+  assert_eq!(auction_copy.duration_seconds().as_secs(), 111600);
+  assert_eq!(
+    auction_copy.start_gas(),
+    &Decimal::try_from("500.0").unwrap()
+  );
+  assert_eq!(
+    auction_copy.current_gas(),
+    Some(&Decimal::try_from("250.5").unwrap())
+  );
+  assert_eq!(
+    auction_copy.end_gas(),
+    Some(&Decimal::try_from("100.0").unwrap())
+  );
+  assert_eq!(serde_json::to_value(auction_copy).unwrap(), auction_raw);
+
+  let tier: perps::MarginTier =
+    serde_json::from_value(json!({"lowerBound": "3000000.0", "maxLeverage": 50})).unwrap();
+  let tier_copy: perps::MarginTier = tier;
+  assert_eq!(
+    tier_copy.lower_bound(),
+    &Decimal::try_from("3000000.0").unwrap()
+  );
+
+  let perp_ctx_raw = json!({
+    "prevDayPx": "67000.0",
+    "dayNtlVlm": "123456789.5",
+    "markPx": "68000.0",
+    "midPx": "68000.5",
+    "funding": "-0.0000053753",
+    "openInterest": "1234.56",
+    "premium": "-0.0004874113",
+    "oraclePx": "68010.0",
+    "impactPxs": ["67999.5", "68001.5"],
+    "dayBaseVlm": "1800.25"
+  });
+  // `from_value`, `from_reader`, and escaped strings cannot lend `&str` to serde.
+  let from_val: perps::AssetContext = serde_json::from_value(perp_ctx_raw.clone()).unwrap();
+  let from_val_copy: perps::AssetContext = from_val;
+  let escaped_json = br#"{"prevDayPx":"67000.0","dayNtlVlm":"123456789.5","markPx":"68000.0","midPx":"68000.5","funding":"-0.0000053753","openInterest":"1234.56","premium":"-0.0004874113","oraclePx":"68010.0","impactPxs":["67999\u002e5","68001\u002e5"],"dayBaseVlm":"1800.25"}"#;
+  let from_reader: perps::AssetContext = serde_json::from_reader(&escaped_json[..]).unwrap();
+  assert_eq!(from_val_copy, from_reader);
+  let impact: perps::ImpactPrices = *from_val_copy.impact_pxs().unwrap();
+  assert_eq!(impact.bid(), &Decimal::try_from("67999.5").unwrap());
+  assert_eq!(impact.ask(), &Decimal::try_from("68001.5").unwrap());
+  assert_eq!(
+    from_val_copy.funding(),
+    &Decimal::try_from("-0.0000053753").unwrap()
+  );
+  assert_eq!(serde_json::to_value(from_val_copy).unwrap(), perp_ctx_raw);
+
+  let spot_ctx_raw = json!({
+    "prevDayPx": "1.0",
+    "dayNtlVlm": "100.0",
+    "markPx": "1.05",
+    "midPx": "1.04",
+    "circulatingSupply": "1000.0",
+    "coin": "@107",
+    "totalSupply": "1000.0",
+    "dayBaseVlm": "95.0"
+  });
+  let spot_ctx: spot::AssetContext = serde_json::from_value(spot_ctx_raw.clone()).unwrap();
+  let spot_ctx_copy: spot::AssetContext = spot_ctx;
+  assert_eq!(spot_ctx_copy.mark_px(), &Decimal::try_from("1.05").unwrap());
+  assert_eq!(serde_json::to_value(spot_ctx_copy).unwrap(), spot_ctx_raw);
+
+  let user_bal: spot::UserBalance = serde_json::from_value(json!([
+    "0x051dbfc562d44e4a01ebb986da35a47ab4f346db",
+    "42.5"
+  ]))
+  .unwrap();
+  let user_bal_copy: spot::UserBalance = user_bal;
+  assert_eq!(user_bal_copy.balance(), &Decimal::try_from("42.5").unwrap());
+
+  let tok_bal: spot::TokenBalance = serde_json::from_value(json!([1, "100.0"])).unwrap();
+  let tok_bal_copy: spot::TokenBalance = tok_bal;
+  assert_eq!(tok_bal_copy.balance(), &Decimal::try_from("100.0").unwrap());
+
+  let token_info: spot::TokenInfo = serde_json::from_value(json!({
+    "name": "HYPE",
+    "szDecimals": 2,
+    "weiDecimals": 8,
+    "index": 150,
+    "tokenId": "0x00000000000000000000000000000001",
+    "isCanonical": true,
+    "deployerTradingFeeShare": "0.5"
+  }))
+  .unwrap();
+  assert_eq!(
+    token_info.deployer_trading_fee_share(),
+    &DeployerTradingFeeShare::try_from("0.5").unwrap()
+  );
+  assert!(token_info.deployer_trading_fee_share().is_valid());
 }

@@ -1,16 +1,14 @@
 use alloy_primitives::Address;
 use smol_str::SmolStr;
 
-use derive_more::Into;
+use derive_more::{From, Into};
 use triomphe::Arc;
 
 use super::{DexName, PerpsMarketIdentifier, sub_deployer::SubDeployerPermission};
 
 #[cfg(feature = "serde")]
-use crate::http::ResponseData;
-use crate::info::DeployerFeeScale;
-#[cfg(feature = "serde")]
 use crate::utils::serde::arc_array;
+use crate::{Decimal, info::DeployerFeeScale};
 
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
@@ -68,19 +66,19 @@ macro_rules! asset_to {
 asset_to!(
   (
     /// Mapping of asset symbols to their streaming open interest caps.
-    streaming_oi_cap(oi_cap:PerpsMarketIdentifier:SmolStr: "streaming open interest caps")
+    streaming_oi_cap(oi_cap:PerpsMarketIdentifier:Decimal: "streaming open interest caps")
   ),
   (
     /// Mapping of asset symbols to their funding multipliers.
-    funding_multiplier(multiplier:PerpsMarketIdentifier:SmolStr: "funding multipliers")
+    funding_multiplier(multiplier:PerpsMarketIdentifier:Decimal: "funding multipliers")
   ),
   (
     /// Mapping of asset symbols to their funding interest rates.
-    funding_interest_rate(rate:PerpsMarketIdentifier:SmolStr: "funding interest rates")
+    funding_interest_rate(rate:PerpsMarketIdentifier:Decimal: "funding interest rates")
   ),
   (
     /// Mapping of asset symbols to their funding clamps.
-    funding_clamp(clamp:PerpsMarketIdentifier:SmolStr: "funding clamps")
+    funding_clamp(clamp:PerpsMarketIdentifier:Decimal: "funding clamps")
   )
 );
 
@@ -306,6 +304,64 @@ const _: () = {
   }
 };
 
+/// Collection of builder-deployed HIP-3 perpetual DEXs returned by the `perpDexs` endpoint.
+///
+/// The wire format is a JSON array whose first element is always `null` (the main DEX),
+/// followed by each builder-deployed [`Dex`].
+#[derive(Debug, Clone, Default, PartialEq, Eq, From, Into)]
+#[repr(transparent)]
+pub struct PerpDexs(Vec<Dex>);
+
+impl PerpDexs {
+  /// Returns the builder-deployed perpetual DEXs as a slice.
+  #[inline(always)]
+  pub fn as_slice(&self) -> &[Dex] {
+    &self.0
+  }
+
+  /// Consumes the collection and returns the underlying `Vec<Dex>`.
+  #[inline(always)]
+  pub fn into_vec(self) -> Vec<Dex> {
+    self.0
+  }
+}
+
+impl core::ops::Deref for PerpDexs {
+  type Target = [Dex];
+
+  #[inline(always)]
+  fn deref(&self) -> &Self::Target {
+    &self.0
+  }
+}
+
+impl AsRef<[Dex]> for PerpDexs {
+  #[inline(always)]
+  fn as_ref(&self) -> &[Dex] {
+    &self.0
+  }
+}
+
+impl IntoIterator for PerpDexs {
+  type Item = Dex;
+  type IntoIter = std::vec::IntoIter<Dex>;
+
+  #[inline]
+  fn into_iter(self) -> Self::IntoIter {
+    self.0.into_iter()
+  }
+}
+
+impl<'a> IntoIterator for &'a PerpDexs {
+  type Item = &'a Dex;
+  type IntoIter = core::slice::Iter<'a, Dex>;
+
+  #[inline]
+  fn into_iter(self) -> Self::IntoIter {
+    self.0.iter()
+  }
+}
+
 #[cfg(feature = "serde")]
 const _: () = {
   use serde::{
@@ -314,7 +370,7 @@ const _: () = {
     ser::SerializeSeq,
   };
 
-  impl Serialize for ResponseData<Vec<Dex>> {
+  impl Serialize for PerpDexs {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
       S: Serializer,
@@ -331,37 +387,44 @@ const _: () = {
   struct DexsVisitor;
 
   impl<'de> Visitor<'de> for DexsVisitor {
-    type Value = Vec<Dex>;
+    type Value = PerpDexs;
 
     fn expecting(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-      formatter.write_str("a sequence of optional Dex elements")
+      formatter.write_str("a sequence starting with null followed by Dex objects")
     }
 
     fn visit_seq<A>(self, mut seq: A) -> Result<Self::Value, A::Error>
     where
       A: SeqAccess<'de>,
     {
-      let mut dexes = Vec::new();
-
       match seq.next_element::<Option<Dex>>()? {
         Some(Some(_)) => return Err(de::Error::custom("first element of Dexs must be null")),
         Some(None) => {}
         None => return Err(de::Error::custom("`Dexs` cannot be empty")),
       }
 
+      let max_initial = (1024 * 1024usize)
+        .checked_div(core::mem::size_of::<Dex>())
+        .unwrap_or(0);
+      let capacity = seq
+        .size_hint()
+        .unwrap_or_default()
+        .saturating_sub(1)
+        .min(max_initial);
+      let mut dexes = Vec::with_capacity(capacity);
       while let Some(dex) = seq.next_element()? {
         dexes.push(dex);
       }
-      Ok(dexes)
+      Ok(PerpDexs(dexes))
     }
   }
 
-  impl<'de> Deserialize<'de> for ResponseData<Vec<Dex>> {
+  impl<'de> Deserialize<'de> for PerpDexs {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
       D: Deserializer<'de>,
     {
-      deserializer.deserialize_seq(DexsVisitor).map(ResponseData)
+      deserializer.deserialize_seq(DexsVisitor)
     }
   }
 };

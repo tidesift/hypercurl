@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "serde")]
 use crate::utils::serde::arc_array;
 use crate::{
+  Decimal,
   info::{
     DeployerFeeScale, SizeDecimals,
     perps::{
@@ -22,19 +23,19 @@ use crate::{
 };
 
 /// The margin tier for derivatives trading.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct MarginTier {
-  lower_bound: SmolStr,
+  lower_bound: Decimal,
   max_leverage: MaxLeverage,
 }
 
 impl MarginTier {
   /// Returns the lower bound of the margin tier.
   #[inline(always)]
-  pub const fn lower_bound(&self) -> &SmolStr {
+  pub const fn lower_bound(&self) -> &Decimal {
     &self.lower_bound
   }
 
@@ -389,139 +390,106 @@ impl Meta {
 }
 
 /// The impact price for a derivative asset, containing bid and ask prices.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub struct ImpactPrices {
-  bid: SmolStr,
-  ask: SmolStr,
+  bid: Decimal,
+  ask: Decimal,
 }
 
 impl ImpactPrices {
   /// Returns the bid price of the impact price.
   #[inline(always)]
-  pub const fn bid(&self) -> &SmolStr {
+  pub const fn bid(&self) -> &Decimal {
     &self.bid
   }
 
   /// Returns the ask price of the impact price.
   #[inline(always)]
-  pub const fn ask(&self) -> &SmolStr {
+  pub const fn ask(&self) -> &Decimal {
     &self.ask
   }
 }
 
-#[cfg(feature = "serde")]
-mod impact_price_serde {
-  use serde::Serializer;
-
-  use super::*;
-
-  pub fn serialize<S>(impact_price: &Option<ImpactPrices>, serializer: S) -> Result<S::Ok, S::Error>
-  where
-    S: Serializer,
-  {
-    match impact_price {
-      Some(pxs) => <[&str; 2]>::serialize(&[&pxs.bid, &pxs.ask], serializer),
-      None => serializer.serialize_unit(),
-    }
-  }
-
-  pub fn deserialize<'de, D>(deserializer: D) -> Result<Option<ImpactPrices>, D::Error>
-  where
-    D: serde::Deserializer<'de>,
-  {
-    <Option<[&str; 2]>>::deserialize(deserializer).map(|opt_arr| {
-      opt_arr.map(|arr| ImpactPrices {
-        bid: arr[0].into(),
-        ask: arr[1].into(),
-      })
-    })
-  }
-}
-
 /// Perpetual asset context.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct AssetContext {
-  prev_day_px: SmolStr,
-  day_ntl_vlm: SmolStr,
-  mark_px: SmolStr,
+  prev_day_px: Decimal,
+  day_ntl_vlm: Decimal,
+  mark_px: Decimal,
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
-  mid_px: Option<SmolStr>,
-  funding: SmolStr,
-  open_interest: SmolStr,
+  mid_px: Option<Decimal>,
+  funding: Decimal,
+  open_interest: Decimal,
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
-  premium: Option<SmolStr>,
-  oracle_px: SmolStr,
+  premium: Option<Decimal>,
+  oracle_px: Decimal,
   #[cfg_attr(
     feature = "serde",
-    serde(
-      default,
-      skip_serializing_if = "Option::is_none",
-      with = "impact_price_serde"
-    )
+    serde(default, skip_serializing_if = "Option::is_none")
   )]
   impact_pxs: Option<ImpactPrices>,
-  day_base_vlm: SmolStr,
+  day_base_vlm: Decimal,
 }
 
 impl AssetContext {
   /// Returns the previous day's price.
   #[inline(always)]
-  pub const fn prev_day_px(&self) -> &SmolStr {
+  pub const fn prev_day_px(&self) -> &Decimal {
     &self.prev_day_px
   }
 
   /// Returns the day notional volume.
   #[inline(always)]
-  pub const fn day_ntl_vlm(&self) -> &SmolStr {
+  pub const fn day_ntl_vlm(&self) -> &Decimal {
     &self.day_ntl_vlm
   }
 
   /// Returns the mark price.
   #[inline(always)]
-  pub const fn mark_px(&self) -> &SmolStr {
+  pub const fn mark_px(&self) -> &Decimal {
     &self.mark_px
   }
 
   /// Returns the mid price, if available.
   #[inline(always)]
-  pub const fn mid_px(&self) -> Option<&SmolStr> {
+  pub const fn mid_px(&self) -> Option<&Decimal> {
     self.mid_px.as_ref()
   }
 
-  /// Returns the funding.
+  /// Returns the funding rate.
   #[inline(always)]
-  pub const fn funding(&self) -> &SmolStr {
+  pub const fn funding(&self) -> &Decimal {
     &self.funding
   }
 
   /// Returns the open interest.
   #[inline(always)]
-  pub const fn open_interest(&self) -> &SmolStr {
+  pub const fn open_interest(&self) -> &Decimal {
     &self.open_interest
   }
 
-  /// Returns the premium.
+  /// Returns the premium, if available.
   #[inline(always)]
-  pub const fn premium(&self) -> Option<&SmolStr> {
+  pub const fn premium(&self) -> Option<&Decimal> {
     self.premium.as_ref()
   }
 
   /// Returns the oracle price.
   #[inline(always)]
-  pub const fn oracle_px(&self) -> &SmolStr {
+  pub const fn oracle_px(&self) -> &Decimal {
     &self.oracle_px
   }
 
-  /// Returns the impact price.
+  /// Returns the impact prices, if available.
   #[inline(always)]
   pub const fn impact_pxs(&self) -> Option<&ImpactPrices> {
     self.impact_pxs.as_ref()
@@ -529,7 +497,7 @@ impl AssetContext {
 
   /// Returns the day base volume.
   #[inline(always)]
-  pub const fn day_base_vlm(&self) -> &SmolStr {
+  pub const fn day_base_vlm(&self) -> &Decimal {
     &self.day_base_vlm
   }
 }
@@ -612,6 +580,25 @@ impl MetaAndAssetContexts {
 const _: () = {
   use crate::utils::serde::arc_array;
   use serde::{Deserializer, Serializer};
+
+  impl Serialize for ImpactPrices {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+      S: Serializer,
+    {
+      [&self.bid, &self.ask].serialize(serializer)
+    }
+  }
+
+  impl<'de> Deserialize<'de> for ImpactPrices {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+      D: Deserializer<'de>,
+    {
+      let [bid, ask] = <[Decimal; 2]>::deserialize(deserializer)?;
+      Ok(Self { bid, ask })
+    }
+  }
 
   #[derive(Deserialize)]
   #[serde(rename_all = "camelCase")]

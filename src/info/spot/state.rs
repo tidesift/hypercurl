@@ -1,10 +1,14 @@
 use super::{
-  PairDeployAuctionStatus, SpotPairIndex, TokenBalance, TokenIndex, TokenSpecification, UserBalance,
+  DeployerTradingFeeShare, PairDeployAuctionStatus, SpotPairIndex, TokenBalance, TokenIndex,
+  TokenSpecification, UserBalance,
 };
-use crate::info::{TokenSymbol, prediction::OutcomeBalanceIdentifier};
+use crate::{
+  Decimal,
+  info::{TokenSymbol, prediction::OutcomeBalanceIdentifier},
+};
 
 #[cfg(feature = "serde")]
-use crate::utils::serde::{arc_array, optional_arc_array};
+use crate::utils::serde::{arc_array, optional_arc_array, str_u128};
 use alloy_primitives::Address;
 use derive_more::{From, IsVariant, TryUnwrap, Unwrap};
 #[cfg(feature = "serde")]
@@ -27,16 +31,17 @@ pub struct TokenDeployState {
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   full_name: Option<SmolStr>,
-  deployer_trading_fee_share: SmolStr,
+  deployer_trading_fee_share: DeployerTradingFeeShare,
   #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
   spots: Arc<[SpotPairIndex]>,
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
-  max_supply: Option<SmolStr>,
-  hyperliquidity_genesis_balance: SmolStr,
-  total_genesis_balance_wei: SmolStr,
+  max_supply: Option<Decimal>,
+  hyperliquidity_genesis_balance: Decimal,
+  #[cfg_attr(feature = "serde", serde(with = "str_u128"))]
+  total_genesis_balance_wei: u128,
   #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
   user_genesis_balances: Arc<[UserBalance]>,
   #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
@@ -66,7 +71,7 @@ impl TokenDeployState {
 
   /// Returns the deployer trading fee share.
   #[inline(always)]
-  pub const fn deployer_trading_fee_share(&self) -> &SmolStr {
+  pub const fn deployer_trading_fee_share(&self) -> &DeployerTradingFeeShare {
     &self.deployer_trading_fee_share
   }
 
@@ -84,20 +89,20 @@ impl TokenDeployState {
 
   /// Returns the maximum supply of the token, if available.
   #[inline(always)]
-  pub const fn max_supply(&self) -> Option<&SmolStr> {
+  pub const fn max_supply(&self) -> Option<&Decimal> {
     self.max_supply.as_ref()
   }
 
   /// Returns the hyperliquidity genesis balance.
   #[inline(always)]
-  pub const fn hyperliquidity_genesis_balance(&self) -> &SmolStr {
+  pub const fn hyperliquidity_genesis_balance(&self) -> &Decimal {
     &self.hyperliquidity_genesis_balance
   }
 
   /// Returns the total genesis balance in wei.
   #[inline(always)]
-  pub const fn total_genesis_balance_wei(&self) -> &SmolStr {
-    &self.total_genesis_balance_wei
+  pub const fn total_genesis_balance_wei(&self) -> u128 {
+    self.total_genesis_balance_wei
   }
 
   /// Returns the user genesis balances.
@@ -176,29 +181,29 @@ impl DeployState {
 pub struct AssetBalance {
   coin: TokenSymbol,
   token: TokenIndex,
-  total: SmolStr,
-  hold: SmolStr,
-  entry_ntl: SmolStr,
+  total: Decimal,
+  hold: Decimal,
+  entry_ntl: Decimal,
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
-  spot_hold: Option<SmolStr>,
+  spot_hold: Option<Decimal>,
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
-  ltv: Option<SmolStr>,
+  ltv: Option<Decimal>,
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
-  borrowed: Option<SmolStr>,
+  borrowed: Option<Decimal>,
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
-  supplied: Option<SmolStr>,
+  supplied: Option<Decimal>,
 }
 
 impl AssetBalance {
@@ -216,57 +221,57 @@ impl AssetBalance {
 
   /// Returns the total balance for the token.
   #[inline(always)]
-  pub const fn total(&self) -> &SmolStr {
+  pub const fn total(&self) -> &Decimal {
     &self.total
   }
 
   /// Returns the hold balance for the token.
   #[inline(always)]
-  pub const fn hold(&self) -> &SmolStr {
+  pub const fn hold(&self) -> &Decimal {
     &self.hold
   }
 
   /// Returns the entry NTL for the token.
   #[inline(always)]
-  pub const fn entry_ntl(&self) -> &SmolStr {
+  pub const fn entry_ntl(&self) -> &Decimal {
     &self.entry_ntl
   }
 
   /// Returns the spot hold for the token, if available.
   #[inline(always)]
-  pub const fn spot_hold(&self) -> Option<&SmolStr> {
+  pub const fn spot_hold(&self) -> Option<&Decimal> {
     self.spot_hold.as_ref()
   }
 
   /// Returns the LTV for the token, if available.
   #[inline(always)]
-  pub const fn ltv(&self) -> Option<&SmolStr> {
+  pub const fn ltv(&self) -> Option<&Decimal> {
     self.ltv.as_ref()
   }
 
   /// Returns the borrowed amount for the token, if available.
   #[inline(always)]
-  pub const fn borrowed(&self) -> Option<&SmolStr> {
+  pub const fn borrowed(&self) -> Option<&Decimal> {
     self.borrowed.as_ref()
   }
 
   /// Returns the supplied amount for the token, if available.
   #[inline(always)]
-  pub const fn supplied(&self) -> Option<&SmolStr> {
+  pub const fn supplied(&self) -> Option<&Decimal> {
     self.supplied.as_ref()
   }
 }
 
 /// The balance information for an outcome market position in `spotClearinghouseState`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct MarketBalance {
   coin: OutcomeBalanceIdentifier,
-  total: SmolStr,
-  hold: SmolStr,
-  entry_ntl: SmolStr,
+  total: Decimal,
+  hold: Decimal,
+  entry_ntl: Decimal,
 }
 
 impl MarketBalance {
@@ -279,19 +284,19 @@ impl MarketBalance {
 
   /// Returns the total balance for the market token.
   #[inline(always)]
-  pub const fn total(&self) -> &SmolStr {
+  pub const fn total(&self) -> &Decimal {
     &self.total
   }
 
   /// Returns the hold balance for the market token.
   #[inline(always)]
-  pub const fn hold(&self) -> &SmolStr {
+  pub const fn hold(&self) -> &Decimal {
     &self.hold
   }
 
   /// Returns the entry NTL for the market token.
   #[inline(always)]
-  pub const fn entry_ntl(&self) -> &SmolStr {
+  pub const fn entry_ntl(&self) -> &Decimal {
     &self.entry_ntl
   }
 }
@@ -317,7 +322,7 @@ pub enum AssetOrMarketBalance {
 pub struct EvmEscrow {
   coin: TokenSymbol,
   token: TokenIndex,
-  total: SmolStr,
+  total: Decimal,
 }
 
 impl EvmEscrow {
@@ -335,16 +340,16 @@ impl EvmEscrow {
 
   /// Returns the total balance for the escrowed token.
   #[inline(always)]
-  pub const fn total(&self) -> &SmolStr {
+  pub const fn total(&self) -> &Decimal {
     &self.total
   }
 }
 
 /// Token ratio information
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub struct TokenRatio {
   token: TokenIndex,
-  ratio: SmolStr,
+  ratio: Decimal,
 }
 
 impl TokenRatio {
@@ -356,16 +361,16 @@ impl TokenRatio {
 
   /// Returns the ratio for the token.
   #[inline(always)]
-  pub const fn ratio(&self) -> &SmolStr {
+  pub const fn ratio(&self) -> &Decimal {
     &self.ratio
   }
 }
 
 /// Token availability information after maintenance.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub struct TokenToAvailableAfterMaintenance {
   token: TokenIndex,
-  amount: SmolStr,
+  amount: Decimal,
 }
 
 impl TokenToAvailableAfterMaintenance {
@@ -377,7 +382,7 @@ impl TokenToAvailableAfterMaintenance {
 
   /// Returns the amount available after maintenance for the token.
   #[inline(always)]
-  pub const fn amount(&self) -> &SmolStr {
+  pub const fn amount(&self) -> &Decimal {
     &self.amount
   }
 }
@@ -408,7 +413,7 @@ pub struct ClearinghouseState {
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
-  portfolio_margin_ratio: Option<SmolStr>,
+  portfolio_margin_ratio: Option<Decimal>,
   #[cfg_attr(
     feature = "serde",
     serde(
@@ -471,7 +476,7 @@ impl ClearinghouseState {
 
   /// Returns the portfolio margin ratio.
   #[inline(always)]
-  pub const fn portfolio_margin_ratio(&self) -> Option<&SmolStr> {
+  pub const fn portfolio_margin_ratio(&self) -> Option<&Decimal> {
     self.portfolio_margin_ratio.as_ref()
   }
 
@@ -541,7 +546,7 @@ const _: () = {
     where
       D: Deserializer<'de>,
     {
-      let (token, ratio) = <(TokenIndex, SmolStr)>::deserialize(deserializer)?;
+      let (token, ratio) = <(TokenIndex, Decimal)>::deserialize(deserializer)?;
       Ok(TokenRatio { token, ratio })
     }
   }
@@ -560,7 +565,7 @@ const _: () = {
     where
       D: Deserializer<'de>,
     {
-      let (token, amount) = <(TokenIndex, SmolStr)>::deserialize(deserializer)?;
+      let (token, amount) = <(TokenIndex, Decimal)>::deserialize(deserializer)?;
       Ok(TokenToAvailableAfterMaintenance { token, amount })
     }
   }

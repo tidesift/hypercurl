@@ -9,11 +9,12 @@ use serde::{Deserialize, Serialize};
 use triomphe::Arc;
 
 use crate::{
+  Decimal,
   info::{
     SizeDecimals, TokenSymbol,
     spot::{
-      EvmExtraWeiDecimals, SpotMarketIdentifier, SpotPairIdentifier, SpotPairIndex, TokenIndex,
-      TokenSpecification, WeiDecimals,
+      DeployerTradingFeeShare, EvmExtraWeiDecimals, SpotMarketIdentifier, SpotPairIdentifier,
+      SpotPairIndex, TokenIndex, TokenSpecification, WeiDecimals,
     },
   },
   utils::TakeArc,
@@ -103,7 +104,7 @@ pub struct TokenInfo {
     serde(skip_serializing_if = "Option::is_none", default)
   )]
   full_name: Option<SmolStr>,
-  deployer_trading_fee_share: SmolStr,
+  deployer_trading_fee_share: DeployerTradingFeeShare,
   #[cfg_attr(
     feature = "serde",
     serde(skip_serializing_if = "Option::is_none", default)
@@ -168,7 +169,7 @@ impl TokenInfo {
 
   /// Returns the deployer trading fee share associated with the token.
   #[inline(always)]
-  pub const fn deployer_trading_fee_share(&self) -> &SmolStr {
+  pub const fn deployer_trading_fee_share(&self) -> &DeployerTradingFeeShare {
     &self.deployer_trading_fee_share
   }
 
@@ -269,53 +270,53 @@ impl Meta {
 }
 
 /// The asset context for a spot asset.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct AssetContext {
-  prev_day_px: SmolStr,
-  day_ntl_vlm: SmolStr,
-  mark_px: SmolStr,
+  prev_day_px: Decimal,
+  day_ntl_vlm: Decimal,
+  mark_px: Decimal,
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
-  mid_px: Option<SmolStr>,
-  circulating_supply: SmolStr,
+  mid_px: Option<Decimal>,
+  circulating_supply: Decimal,
   coin: SpotMarketIdentifier,
-  total_supply: SmolStr,
-  day_base_vlm: SmolStr,
+  total_supply: Decimal,
+  day_base_vlm: Decimal,
 }
 
 impl AssetContext {
   /// Returns the day notional volume.
   #[inline(always)]
-  pub const fn day_ntl_vlm(&self) -> &SmolStr {
+  pub const fn day_ntl_vlm(&self) -> &Decimal {
     &self.day_ntl_vlm
   }
 
   /// Returns the mark price.
   #[inline(always)]
-  pub const fn mark_px(&self) -> &SmolStr {
+  pub const fn mark_px(&self) -> &Decimal {
     &self.mark_px
   }
 
   /// Returns the mid price, if available.
   #[inline(always)]
-  pub const fn mid_px(&self) -> Option<&SmolStr> {
+  pub const fn mid_px(&self) -> Option<&Decimal> {
     self.mid_px.as_ref()
   }
 
   /// Returns the previous day's price.
   #[inline(always)]
-  pub const fn prev_day_px(&self) -> &SmolStr {
+  pub const fn prev_day_px(&self) -> &Decimal {
     &self.prev_day_px
   }
 
   /// Returns the circulating supply.
   #[inline(always)]
-  pub const fn circulating_supply(&self) -> &SmolStr {
+  pub const fn circulating_supply(&self) -> &Decimal {
     &self.circulating_supply
   }
 
@@ -327,13 +328,13 @@ impl AssetContext {
 
   /// Returns the total supply.
   #[inline(always)]
-  pub const fn total_supply(&self) -> &SmolStr {
+  pub const fn total_supply(&self) -> &Decimal {
     &self.total_supply
   }
 
   /// Returns the day base volume.
   #[inline(always)]
-  pub const fn day_base_vlm(&self) -> &SmolStr {
+  pub const fn day_base_vlm(&self) -> &Decimal {
     &self.day_base_vlm
   }
 }

@@ -1,8 +1,8 @@
 use alloy_primitives::Address;
-use derive_more::{From, Into, IsVariant, TryUnwrap, Unwrap};
+use derive_more::{AsRef, Deref, From, Into, IsVariant, TryUnwrap, Unwrap};
 use smol_str::{SmolStr, format_smolstr};
 
-use crate::info::prediction::OutcomeMarketIdentifier;
+use crate::{Decimal, ParseDecimalError, info::prediction::OutcomeMarketIdentifier};
 use error::{ParseSpotMarketIdentifierError, ParseSpotPairIdentifierError};
 
 #[cfg(feature = "serde")]
@@ -233,6 +233,69 @@ numeric_value!(
   "The signed difference in decimal places between a token's EVM and HyperCore representations."
 );
 
+/// Share of spot trading fees retained by a HIP-1 token deployer (valid range: `0` to `1`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into, Deref, AsRef)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
+pub struct DeployerTradingFeeShare(Decimal);
+
+impl core::fmt::Display for DeployerTradingFeeShare {
+  #[inline]
+  fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+    self.0.fmt(f)
+  }
+}
+
+impl core::str::FromStr for DeployerTradingFeeShare {
+  type Err = ParseDecimalError;
+
+  #[inline]
+  fn from_str(s: &str) -> Result<Self, Self::Err> {
+    s.parse().map(Self)
+  }
+}
+
+impl TryFrom<&str> for DeployerTradingFeeShare {
+  type Error = ParseDecimalError;
+
+  #[inline]
+  fn try_from(s: &str) -> Result<Self, Self::Error> {
+    s.parse()
+  }
+}
+
+impl TryFrom<SmolStr> for DeployerTradingFeeShare {
+  type Error = ParseDecimalError;
+
+  #[inline]
+  fn try_from(s: SmolStr) -> Result<Self, Self::Error> {
+    s.as_str().parse()
+  }
+}
+
+impl TryFrom<String> for DeployerTradingFeeShare {
+  type Error = ParseDecimalError;
+
+  #[inline]
+  fn try_from(s: String) -> Result<Self, Self::Error> {
+    s.as_str().parse()
+  }
+}
+
+impl DeployerTradingFeeShare {
+  /// Returns the underlying `Decimal` share.
+  #[inline(always)]
+  pub const fn value(&self) -> Decimal {
+    self.0
+  }
+
+  /// Checks whether the fee share is within the protocol-allowed `[0, 1]` range.
+  #[inline]
+  pub fn is_valid(&self) -> bool {
+    self.0 >= Decimal::ZERO && self.0 <= Decimal::ONE
+  }
+}
+
 /// The metadata for a token in the Hyperliquid Core API.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
@@ -271,10 +334,10 @@ impl TokenSpecification {
 }
 
 /// User genesis balances for the token.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub struct UserBalance {
   address: Address,
-  balance: SmolStr,
+  balance: Decimal,
 }
 
 impl UserBalance {
@@ -286,16 +349,16 @@ impl UserBalance {
 
   /// Returns the balance of the user.
   #[inline(always)]
-  pub const fn balance(&self) -> &SmolStr {
+  pub const fn balance(&self) -> &Decimal {
     &self.balance
   }
 }
 
-/// User genesis balances for the token.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Token genesis balances for the token.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub struct TokenBalance {
   token: TokenIndex,
-  balance: SmolStr,
+  balance: Decimal,
 }
 
 impl TokenBalance {
@@ -307,7 +370,7 @@ impl TokenBalance {
 
   /// Returns the balance of the token.
   #[inline(always)]
-  pub const fn balance(&self) -> &SmolStr {
+  pub const fn balance(&self) -> &Decimal {
     &self.balance
   }
 }
@@ -333,7 +396,7 @@ const _: () = {
     where
       D: Deserializer<'de>,
     {
-      let (address, balance) = <(Address, SmolStr)>::deserialize(deserializer)?;
+      let (address, balance) = <(Address, Decimal)>::deserialize(deserializer)?;
       Ok(UserBalance { address, balance })
     }
   }
@@ -352,7 +415,7 @@ const _: () = {
     where
       D: Deserializer<'de>,
     {
-      let (token, balance) = <(TokenIndex, SmolStr)>::deserialize(deserializer)?;
+      let (token, balance) = <(TokenIndex, Decimal)>::deserialize(deserializer)?;
       Ok(TokenBalance { token, balance })
     }
   }
