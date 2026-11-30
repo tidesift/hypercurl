@@ -11,10 +11,10 @@ use hypercurl::{
   info::{
     AllMids, DeployerFeeScale, InfoRequest, MarketIdentifier, SizeDecimals, TokenSymbol,
     perps::{
-      self, CoinOiCap, Dex, DexLimits, DexName, FundingClamp, FundingInterestRate,
-      FundingMultiplier, GrowthMode, MarginMode, MarginTableId, MaxLeverage, PerpsMarketIdentifier,
-      PerpsMarketIndex, StreamingOiCap, SubDeployerFunction, SubDeployerGrant,
-      SubDeployerGrantOperation, SubDeployerPermission, SubDeployerTarget,
+      self, Annotation, Category, CoinCategory, CoinOiCap, Dex, DexLimits, DexName, FundingClamp,
+      FundingInterestRate, FundingMultiplier, GrowthMode, MarginMode, MarginTableId, MaxLeverage,
+      PerpsMarketIdentifier, PerpsMarketIndex, StreamingOiCap, SubDeployerFunction,
+      SubDeployerGrant, SubDeployerGrantOperation, SubDeployerPermission, SubDeployerTarget,
     },
     prediction::{
       self, DescriptionText, OutcomeBalanceIdentifier, OutcomeId, OutcomeMarketIdentifier,
@@ -296,6 +296,105 @@ fn perp_dex_limits_round_trips_and_validates_wire_shape() {
   } else {
     assert_eq!(extra_result.unwrap(), empty);
   }
+}
+
+#[test]
+fn perp_annotation_and_categories_round_trip_and_share_category_type() {
+  use std::collections::HashMap;
+
+  let full_raw = json!({
+    "category": "stocks",
+    "description": "Tesla, Inc.",
+    "displayName": "TSLA",
+    "keywords": ["tesla", "ev"]
+  });
+  let full: Annotation = serde_json::from_value(full_raw.clone()).unwrap();
+  assert_eq!(full.category(), "stocks");
+  assert_eq!(full.category_ref(), "stocks");
+  assert_eq!(full.description(), "Tesla, Inc.");
+  assert_eq!(full.description_ref(), "Tesla, Inc.");
+  assert_eq!(full.display_name_ref(), Some("TSLA"));
+  assert_eq!(full.keywords().unwrap().len(), 2);
+  assert_eq!(full.keywords_ref(), ["tesla", "ev"]);
+  assert_eq!(serde_json::to_value(&full).unwrap(), full_raw);
+
+  let wrapped_full: ResponseData<Option<Annotation>> =
+    serde_json::from_value(full_raw.clone()).unwrap();
+  assert_eq!(wrapped_full.as_inner().as_ref(), Some(&full));
+  assert_eq!(serde_json::to_value(&wrapped_full).unwrap(), full_raw);
+
+  let missing: ResponseData<Option<Annotation>> = serde_json::from_value(json!(null)).unwrap();
+  assert!(missing.as_inner().is_none());
+  assert_eq!(serde_json::to_value(&missing).unwrap(), json!(null));
+
+  let minimal_raw = json!({
+    "category": "FX",
+    "description": "Euro"
+  });
+  let minimal: Annotation = serde_json::from_value(minimal_raw.clone()).unwrap();
+  assert_eq!(minimal.category(), "FX");
+  assert_eq!(minimal.display_name(), None);
+  assert_eq!(minimal.display_name_ref(), None);
+  assert!(minimal.keywords().is_none());
+  assert!(minimal.keywords_ref().is_empty());
+  assert_eq!(serde_json::to_value(&minimal).unwrap(), minimal_raw);
+
+  let with_nulls: Annotation = serde_json::from_value(json!({
+    "category": "FX",
+    "description": "Euro",
+    "displayName": null,
+    "keywords": null
+  }))
+  .unwrap();
+  assert_eq!(with_nulls, minimal);
+  assert_eq!(serde_json::to_value(&with_nulls).unwrap(), minimal_raw);
+
+  let mut with_extra = minimal_raw;
+  with_extra["extra"] = json!(1);
+  let extra_result = serde_json::from_value::<Annotation>(with_extra);
+  if cfg!(feature = "strict-serde") {
+    assert!(extra_result.is_err());
+  } else {
+    assert_eq!(extra_result.unwrap(), minimal);
+  }
+
+  let coin: PerpsMarketIdentifier = "xyz:TSLA".parse().unwrap();
+  let category: Category = "stocks".parse().unwrap();
+  assert_eq!(full.category(), &category);
+  let mut by_category: HashMap<Category, usize> = HashMap::new();
+  by_category.insert(category.clone(), 1);
+  assert_eq!(by_category.get("stocks"), Some(&1));
+
+  let entry_raw = json!(["xyz:TSLA", "stocks"]);
+  let entry: CoinCategory = serde_json::from_value(entry_raw.clone()).unwrap();
+  assert_eq!(entry.coin(), &coin);
+  assert_eq!(entry.category(), &category);
+  assert_eq!(
+    CoinCategory::from((coin.clone(), category.clone())),
+    CoinCategory::new(coin.clone(), category.clone())
+  );
+  assert_eq!(
+    <(PerpsMarketIdentifier, Category)>::from(entry.clone()),
+    (coin.clone(), category.clone())
+  );
+  assert_eq!(entry.clone().into_coin(), coin);
+  assert_eq!(entry.clone().into_category(), category);
+  assert_eq!(serde_json::to_value(&entry).unwrap(), entry_raw);
+
+  assert!(
+    serde_json::from_value::<CoinCategory>(json!({"coin": "xyz:TSLA", "category": "stocks"}))
+      .is_err()
+  );
+  assert!(serde_json::from_value::<CoinCategory>(json!(["@107", "stocks"])).is_err());
+
+  let raw_categories: Value =
+    serde_json::from_str(include_str!("fixtures/mainnet/raw/perpCategories.json")).unwrap();
+  let categories: ResponseData<Vec<CoinCategory>> =
+    serde_json::from_value(raw_categories.clone()).unwrap();
+  assert_eq!(categories.len(), raw_categories.as_array().unwrap().len());
+  assert_eq!(categories[0].coin(), "flx:BTC");
+  assert_eq!(categories[0].category(), "crypto");
+  assert_eq!(serde_json::to_value(&categories).unwrap(), raw_categories);
 }
 
 #[test]
@@ -625,6 +724,7 @@ fn info_request_variants_serialize_cleanly_and_match_static_fast_paths() {
     InfoRequest::Meta(None),
     InfoRequest::MetaAndAssetCtxs(None),
     InfoRequest::PerpDexs,
+    InfoRequest::PerpCategories,
     InfoRequest::SpotMeta,
     InfoRequest::SpotMetaAndAssetCtxs,
     InfoRequest::SpotPairDeployAuctionStatus,
@@ -678,6 +778,26 @@ fn info_request_variants_serialize_cleanly_and_match_static_fast_paths() {
       .try_unwrap_perp_dex_limits()
       .unwrap(),
     "xyz"
+  );
+  assert_eq!(
+    serde_json::to_value(InfoRequest::PerpAnnotation("xyz:TSLA")).unwrap(),
+    json!({"type": "perpAnnotation", "coin": "xyz:TSLA"})
+  );
+  assert_eq!(
+    InfoRequest::PerpAnnotation("xyz:TSLA").request_type(),
+    "perpAnnotation"
+  );
+  assert!(
+    InfoRequest::PerpAnnotation("xyz:TSLA")
+      .as_static_json()
+      .is_none()
+  );
+  assert!(InfoRequest::PerpAnnotation("xyz:TSLA").is_perp_annotation());
+  assert_eq!(
+    InfoRequest::PerpAnnotation("xyz:TSLA")
+      .try_unwrap_perp_annotation()
+      .unwrap(),
+    "xyz:TSLA"
   );
   assert_eq!(
     serde_json::to_value(InfoRequest::SpotDeployState(user)).unwrap(),
