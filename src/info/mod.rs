@@ -387,13 +387,21 @@ pub mod perps;
 /// The data structures for the hyperliquid core API prediction market info.
 pub mod prediction;
 
+/// Generic timestamped user ledger updates.
+mod ledger;
+
 /// The status of pair deploy auctions within the Hyperliquid Core API.
 mod pair_deploy_auction_status;
 
 /// Request payloads for the Hyperliquid Core `/info` endpoint.
 mod req;
 
-pub use req::InfoRequest;
+/// Inclusive millisecond time windows for time-ranged `/info` queries.
+mod time_range;
+
+pub use ledger::LedgerUpdate;
+pub use req::{FundingHistoryRequest, InfoRequest, UserFundingRequest};
+pub use time_range::TimeRange;
 
 /// Represents a single spot token symbol on Hyperliquid (e.g., `"USDC"`, `"USDH"`, `"HYPE"`).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, From, Into, Deref, AsRef)]

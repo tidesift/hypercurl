@@ -33,6 +33,8 @@ pub const PERP_DEXS_REQUEST_BODY: &str = r#"{"type":"perpDexs"}"#;
 pub const PERP_CATEGORIES_REQUEST_BODY: &str = r#"{"type":"perpCategories"}"#;
 /// The body of the perpetual concise annotations request.
 pub const PERP_CONCISE_ANNOTATIONS_REQUEST_BODY: &str = r#"{"type":"perpConciseAnnotations"}"#;
+/// The body of the predicted fundings request.
+pub const PREDICTED_FUNDINGS_REQUEST_BODY: &str = r#"{"type":"predictedFundings"}"#;
 /// The body of the spot pair deploy auction status request.
 pub const SPOT_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY: &str =
   r#"{"type":"spotPairDeployAuctionStatus"}"#;
