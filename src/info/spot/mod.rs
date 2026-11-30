@@ -2,8 +2,11 @@ use alloy_primitives::Address;
 use derive_more::{AsRef, Deref, From, Into, IsVariant, TryUnwrap, Unwrap};
 use smol_str::{SmolStr, format_smolstr};
 
-use crate::{Decimal, ParseDecimalError, info::prediction::OutcomeMarketIdentifier};
-use error::{ParseSpotMarketIdentifierError, ParseSpotPairIdentifierError};
+use crate::{
+  Decimal,
+  error::{ParseDecimalError, ParseSpotMarketIdentifierError, ParseSpotPairIdentifierError},
+  info::prediction::OutcomeMarketIdentifier,
+};
 
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
@@ -11,9 +14,6 @@ use serde::{Deserialize, Serialize};
 pub use meta::*;
 pub use state::*;
 pub use token::*;
-
-/// The error types for the spot.
-pub mod error;
 
 mod meta;
 

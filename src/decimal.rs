@@ -6,10 +6,7 @@ use core::{
 
 use smol_str::SmolStr;
 
-/// Error returned when parsing a [`Decimal`] fails.
-#[derive(Debug, Clone, PartialEq, thiserror::Error)]
-#[error("{0}")]
-pub struct ParseDecimalError(rust_decimal::Error);
+use crate::error::ParseDecimalError;
 
 /// Exact base-10 decimal number serialized as a JSON string on the wire.
 ///
