@@ -66,6 +66,34 @@ fn perp_dex_limits_mainnet_fixture_round_trips() {
 }
 
 #[test]
+fn perp_annotation_and_categories_mainnet_fixtures_round_trip() {
+  use hypercurl::{
+    http::ResponseData,
+    info::perps::{Annotation, CoinCategory},
+  };
+  use serde_json::{Value, json};
+
+  let raw_annotation: Value =
+    serde_json::from_str(include_str!("fixtures/mainnet/raw/perpAnnotation.json")).unwrap();
+  assert!(raw_annotation.is_null());
+  let null_annotation: ResponseData<Option<Annotation>> =
+    serde_json::from_value(raw_annotation).unwrap();
+  assert!(null_annotation.as_inner().is_none());
+  assert_eq!(serde_json::to_value(&null_annotation).unwrap(), json!(null));
+
+  let raw_categories: Value =
+    serde_json::from_str(include_str!("fixtures/mainnet/raw/perpCategories.json")).unwrap();
+  let categories: ResponseData<Vec<CoinCategory>> =
+    serde_json::from_value(raw_categories.clone()).unwrap();
+  assert_eq!(categories.len(), 241);
+  assert!(categories.iter().any(|entry| entry.category() == "FX"));
+  assert!(categories.iter().any(|entry| entry.category() == "fx"));
+  assert!(categories.iter().any(|entry| entry.category() == "stock"));
+  assert!(categories.iter().any(|entry| entry.category() == "stocks"));
+  assert_eq!(serde_json::to_value(&categories).unwrap(), raw_categories);
+}
+
+#[test]
 fn test_settled_outcome_active_question_fixture() {
   let resp: ResponseData<Option<SettledOutcome>> = serde_json::from_str(include_str!(
     "fixtures/testnet/settled_outcome_active_10235.json"

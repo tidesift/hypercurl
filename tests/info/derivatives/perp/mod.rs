@@ -71,3 +71,43 @@ async fn perp_dex_limits_testnet() {
     perp_dex_limits(AsyncClient::testnet(), dex).await;
   }
 }
+
+async fn perp_annotation(client: AsyncClient, coin: &str) {
+  let _ = client.info().perp_annotation(coin).await.unwrap();
+}
+
+const fn annotated_coins() -> &'static [&'static str] {
+  &["BTC", "xyz:TSLA", "flx:BTC"]
+}
+
+#[tokio::test]
+async fn perp_annotation_mainnet() {
+  for &coin in annotated_coins() {
+    perp_annotation(AsyncClient::mainnet(), coin).await;
+  }
+}
+
+#[tokio::test]
+async fn perp_annotation_testnet() {
+  for &coin in annotated_coins() {
+    perp_annotation(AsyncClient::testnet(), coin).await;
+  }
+}
+
+#[tokio::test]
+async fn perp_categories_mainnet() {
+  AsyncClient::mainnet()
+    .info()
+    .perp_categories()
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn perp_categories_testnet() {
+  AsyncClient::testnet()
+    .info()
+    .perp_categories()
+    .await
+    .unwrap();
+}

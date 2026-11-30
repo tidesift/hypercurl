@@ -360,4 +360,6 @@ serde_response_data!(@forward
   perps::Meta,
   perps::DexStatus,
   perps::DexLimits,
+  perps::Annotation,
+  perps::CoinCategory,
 );

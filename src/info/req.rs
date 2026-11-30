@@ -4,9 +4,10 @@ use derive_more::{IsVariant, TryUnwrap, Unwrap};
 use crate::{
   http::{
     ALL_MIDS_REQUEST_BODY, META_AND_ASSET_CTXS_REQUEST_BODY, META_REQUEST_BODY,
-    OUTCOME_META_REQUEST_BODY, OUTCOME_TEMPLATES_REQUEST_BODY, PERP_DEXS_REQUEST_BODY,
-    PERPS_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY, SPOT_META_AND_ASSET_CTXS_REQUEST_BODY,
-    SPOT_META_REQUEST_BODY, SPOT_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY,
+    OUTCOME_META_REQUEST_BODY, OUTCOME_TEMPLATES_REQUEST_BODY, PERP_CATEGORIES_REQUEST_BODY,
+    PERP_DEXS_REQUEST_BODY, PERPS_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY,
+    SPOT_META_AND_ASSET_CTXS_REQUEST_BODY, SPOT_META_REQUEST_BODY,
+    SPOT_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY,
   },
   info::prediction::OutcomeId,
 };
@@ -27,6 +28,10 @@ pub enum InfoRequest<'a> {
   PerpDexStatus(&'a str),
   /// Retrieves open interest and transfer limits for a builder-deployed perpetual DEX (`"perpDexLimits"`).
   PerpDexLimits(&'a str),
+  /// Retrieves detailed annotation metadata for a perpetual coin (`"perpAnnotation"`).
+  PerpAnnotation(&'a str),
+  /// Retrieves category labels for all annotated perpetual coins (`"perpCategories"`).
+  PerpCategories,
   /// Retrieves spot metadata (`"spotMeta"`).
   SpotMeta,
   /// Retrieves spot metadata and asset contexts (`"spotMetaAndAssetCtxs"`).
@@ -77,6 +82,8 @@ impl InfoRequest<'_> {
       Self::IsVip(_) => "isVip",
       Self::PerpDexStatus(_) => "perpDexStatus",
       Self::PerpDexLimits(_) => "perpDexLimits",
+      Self::PerpAnnotation(_) => "perpAnnotation",
+      Self::PerpCategories => "perpCategories",
       Self::AllMids(_) => "allMids",
     }
   }
@@ -88,6 +95,7 @@ impl InfoRequest<'_> {
       Self::Meta(None) => Some(META_REQUEST_BODY),
       Self::MetaAndAssetCtxs(None) => Some(META_AND_ASSET_CTXS_REQUEST_BODY),
       Self::PerpDexs => Some(PERP_DEXS_REQUEST_BODY),
+      Self::PerpCategories => Some(PERP_CATEGORIES_REQUEST_BODY),
       Self::SpotMeta => Some(SPOT_META_REQUEST_BODY),
       Self::SpotMetaAndAssetCtxs => Some(SPOT_META_AND_ASSET_CTXS_REQUEST_BODY),
       Self::SpotPairDeployAuctionStatus => Some(SPOT_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY),
@@ -178,9 +186,16 @@ const _: () = {
           state.serialize_field("dex", dex)?;
           state.end()
         }
+        Self::PerpAnnotation(coin) => {
+          let mut state = serializer.serialize_struct("InfoRequest", 2)?;
+          state.serialize_field("type", "perpAnnotation")?;
+          state.serialize_field("coin", coin)?;
+          state.end()
+        }
         Self::Meta(None)
         | Self::MetaAndAssetCtxs(None)
         | Self::PerpDexs
+        | Self::PerpCategories
         | Self::SpotMeta
         | Self::SpotMetaAndAssetCtxs
         | Self::SpotPairDeployAuctionStatus
