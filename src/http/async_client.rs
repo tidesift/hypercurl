@@ -228,7 +228,7 @@ where
   }
 
   /// Sends a request to retrieve the perps pair deploy auction status.
-  pub async fn perps_pair_deploy_auction_status(
+  pub async fn perp_deploy_auction_status(
     &self,
   ) -> Result<Response<perps::PairDeployAuctionStatus>> {
     self

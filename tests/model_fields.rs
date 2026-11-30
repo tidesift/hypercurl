@@ -760,7 +760,7 @@ fn spot_market_identifier_covers_spot_pairs_and_outcome_markets() {
     });
     let ctx: spot::AssetContext = serde_json::from_value(raw.clone()).unwrap();
     assert_eq!(ctx.coin(), &expected);
-    assert_eq!(serde_json::to_value(&ctx).unwrap(), raw);
+    assert_eq!(serde_json::to_value(ctx).unwrap(), raw);
   }
 
   let invalid_ctx = json!({
