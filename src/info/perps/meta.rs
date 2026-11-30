@@ -11,12 +11,10 @@ use serde::{Deserialize, Serialize};
 use crate::utils::serde::arc_array;
 use crate::{
   Decimal,
+  error::{ParseGrowthModeError, ParseMarginModeError},
   info::{
     DeployerFeeScale, SizeDecimals,
-    perps::{
-      MaxLeverage, PerpsMarketIdentifier,
-      error::{ParseGrowthModeError, ParseMarginModeError},
-    },
+    perps::{MaxLeverage, PerpsMarketIdentifier},
     spot::TokenIndex,
   },
   utils::TakeArc,
