@@ -216,7 +216,7 @@ where
   }
 
   /// Sends a request to retrieve the status of a perpetual DEX.
-  pub async fn perp_dex_status<D>(&self, dex: D) -> Result<Response<perps::DexStatus>>
+  pub async fn perp_dex_status<D>(&self, dex: D) -> Result<Response<Option<perps::DexStatus>>>
   where
     D: AsRef<str>,
   {
