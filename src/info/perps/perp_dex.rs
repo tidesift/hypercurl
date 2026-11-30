@@ -4,7 +4,7 @@ use smol_str::SmolStr;
 use derive_more::Into;
 use triomphe::Arc;
 
-use super::{PerpsMarketIdentifier, sub_deployer::SubDeployerPermission};
+use super::{DexName, PerpsMarketIdentifier, sub_deployer::SubDeployerPermission};
 
 #[cfg(feature = "serde")]
 use crate::http::ResponseData;
@@ -147,7 +147,7 @@ impl<T, A> AssetTo<T, A> {
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct Dex {
-  name: SmolStr,
+  name: DexName,
   full_name: SmolStr,
   deployer: Address,
   #[cfg_attr(
@@ -178,10 +178,16 @@ pub struct Dex {
 }
 
 impl Dex {
-  /// Returns a reference to the name of the perpetual DEX.
+  /// Returns a reference to the short identifier of the perpetual DEX.
   #[inline(always)]
-  pub const fn name(&self) -> &SmolStr {
+  pub const fn name(&self) -> &DexName {
     &self.name
+  }
+
+  /// Returns the short identifier of the perpetual DEX as a string slice.
+  #[inline(always)]
+  pub fn name_ref(&self) -> &str {
+    self.name.as_str()
   }
   /// Returns a reference to the full name of the perpetual DEX.
   #[inline(always)]

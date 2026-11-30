@@ -4,13 +4,24 @@ use alloy_primitives::{Address, B128};
 use hypercurl::{
   http::{Json, RawJson, Request, RequestData, ResponseData},
   info::{
-    InfoRequest, MarketIdentifier, ParseMarketIdentifierError, SizeDecimals,
-    perps::{self, GrowthMode, MarginMode, MarginTableId, MaxLeverage, PerpsMarketIdentifier},
-    prediction::{
-      self, OutcomeId, OutcomeMarketIdentifier, OutcomeSide, OutcomeSideTokenId,
-      OutcomeTokenIdentifier, QuestionId, QuestionIdentifier,
+    DeployerFeeScale, InfoRequest, MarketIdentifier, ParseMarketIdentifierError, SizeDecimals,
+    TokenSymbol,
+    perps::{
+      self, DexName, GrowthMode, MarginMode, MarginTableId, MaxLeverage, PerpsMarketIdentifier,
+      PerpsMarketIndex, SubDeployerFunction, SubDeployerGrant, SubDeployerGrantOperation,
+      SubDeployerPermission, SubDeployerTarget,
+      error::{ParseGrowthModeError, ParseMarginModeError},
     },
-    spot::{self, EvmExtraWeiDecimals, SpotPairIdentifier, SpotPairIndex, TokenIndex, WeiDecimals},
+    prediction::{
+      self, DescriptionText, OutcomeBalanceIdentifier, OutcomeId, OutcomeMarketIdentifier,
+      OutcomeSide, OutcomeSideTokenId, OutcomeSubDeployerGrant, OutcomeSubDeployerOperation,
+      OutcomeTokenIdentifier, QuestionId, QuestionIdentifier, TemplateId, TemplatedText,
+      ValueFormat, VenueName, error::ParseValueFormatError,
+    },
+    spot::{
+      self, EvmExtraWeiDecimals, SpotMarketIdentifier, SpotPairIdentifier, SpotPairIndex,
+      TokenIndex, WeiDecimals, error::ParseSpotMarketIdentifierError,
+    },
   },
 };
 use serde::{Serialize, de::DeserializeOwned};
@@ -634,4 +645,659 @@ fn copy_and_equality_semantics() {
   assert_eq!(spot_meta, spot_meta.clone());
   let (universe, tokens) = spot_meta.into_parts();
   assert!(universe.is_empty() && tokens.is_empty());
+}
+
+#[test]
+fn domain_string_identifiers_round_trip_and_interoperate_with_str() {
+  use std::collections::HashMap;
+
+  let dex: DexName = "xyz".into();
+  assert_eq!(dex, "xyz");
+  assert_eq!("xyz", dex);
+  assert_eq!(dex.to_string(), "xyz");
+  assert_eq!(dex.as_ref(), "xyz");
+  assert_round_trip(json!("i<3fl"), DexName::from("i<3fl"));
+
+  let venue: VenueName = "skew".parse().unwrap();
+  assert_eq!(venue, "skew");
+  assert_eq!(venue.as_str(), "skew");
+  assert_round_trip(json!("out"), VenueName::from("out"));
+
+  let template_id = TemplateId::from("awardWinner");
+  assert_eq!(template_id, "awardWinner");
+  assert_round_trip(json!("binaryPrice"), TemplateId::from("binaryPrice"));
+
+  let mut by_template: HashMap<TemplateId, u8> = HashMap::new();
+  by_template.insert(template_id, 1);
+  assert_eq!(by_template.get("awardWinner"), Some(&1));
+
+  let outcome: prediction::Outcome = serde_json::from_value(json!({
+    "outcome": 1,
+    "name": "template:awardWinner",
+    "description": "",
+    "sideSpecs": [{"name": "Yes"}, {"name": "No"}],
+    "quoteToken": "USDC",
+    "venue": "skew"
+  }))
+  .unwrap();
+  assert_eq!(outcome.venue(), Some(&venue));
+  assert_eq!(outcome.venue_ref(), Some("skew"));
+  assert_eq!(outcome.name().template_name(), Some("awardWinner"));
+  assert_eq!(
+    by_template.get(outcome.name().template_name().unwrap()),
+    Some(&1)
+  );
+}
+
+#[test]
+fn spot_market_identifier_covers_spot_pairs_and_outcome_markets() {
+  const PURR: SpotMarketIdentifier = SpotMarketIdentifier::Spot(SpotPairIdentifier::PURR_USDC);
+  const PAIR_107: SpotMarketIdentifier =
+    SpotMarketIdentifier::Spot(SpotPairIdentifier::from_index(SpotPairIndex::new(107)));
+  const OUTCOME_512040: SpotMarketIdentifier =
+    SpotMarketIdentifier::Outcome(OutcomeId::new(51204).market_identifier(OutcomeSide::Yes));
+
+  assert_round_trip(json!("PURR/USDC"), PURR);
+  assert_round_trip(json!("@107"), PAIR_107);
+  assert_round_trip(json!("#512040"), OUTCOME_512040);
+  assert_eq!(PURR.to_string(), "PURR/USDC");
+  assert_eq!(PAIR_107.to_string(), "@107");
+  assert_eq!(OUTCOME_512040.to_string(), "#512040");
+  assert_eq!(
+    MarketIdentifier::from(PURR),
+    MarketIdentifier::Spot(SpotPairIdentifier::PURR_USDC)
+  );
+  assert_eq!(
+    MarketIdentifier::from(OUTCOME_512040),
+    MarketIdentifier::Outcome(OutcomeId::new(51204).market_identifier(OutcomeSide::Yes))
+  );
+  assert!(PURR.is_spot());
+  assert!(OUTCOME_512040.is_outcome());
+
+  assert!(matches!(
+    "".parse::<SpotMarketIdentifier>(),
+    Err(ParseSpotMarketIdentifierError::Empty)
+  ));
+  assert!(matches!(
+    "@0".parse::<SpotMarketIdentifier>(),
+    Err(ParseSpotMarketIdentifierError::Spot(_))
+  ));
+  assert!(matches!(
+    "#12".parse::<SpotMarketIdentifier>(),
+    Err(ParseSpotMarketIdentifierError::Outcome(_))
+  ));
+  for invalid in ["BTC", "xyz:AAPL", "+10", "o10"] {
+    assert!(
+      matches!(
+        invalid.parse::<SpotMarketIdentifier>(),
+        Err(ParseSpotMarketIdentifierError::Invalid(_))
+      ),
+      "{invalid}"
+    );
+    assert!(
+      serde_json::from_value::<SpotMarketIdentifier>(json!(invalid)).is_err(),
+      "{invalid}"
+    );
+  }
+
+  for (coin, expected) in [
+    ("PURR/USDC", PURR),
+    ("@107", PAIR_107),
+    ("#512040", OUTCOME_512040),
+  ] {
+    let raw = json!({
+      "prevDayPx": "1.0",
+      "dayNtlVlm": "100.0",
+      "markPx": "1.05",
+      "midPx": "1.04",
+      "circulatingSupply": "1000.0",
+      "coin": coin,
+      "totalSupply": "1000.0",
+      "dayBaseVlm": "95.0"
+    });
+    let ctx: spot::AssetContext = serde_json::from_value(raw.clone()).unwrap();
+    assert_eq!(ctx.coin(), &expected);
+    assert_eq!(serde_json::to_value(&ctx).unwrap(), raw);
+  }
+
+  let invalid_ctx = json!({
+    "prevDayPx": "1.0",
+    "dayNtlVlm": "100.0",
+    "markPx": "1.05",
+    "circulatingSupply": "1000.0",
+    "coin": "BTC",
+    "totalSupply": "1000.0",
+    "dayBaseVlm": "95.0"
+  });
+  assert!(serde_json::from_value::<spot::AssetContext>(invalid_ctx).is_err());
+}
+
+#[test]
+fn outcome_balance_identifier_blocks_asset_balance_fallthrough() {
+  const ACTIVE_ZERO: OutcomeBalanceIdentifier =
+    OutcomeBalanceIdentifier::Active(OutcomeId::new(0).token_identifier(OutcomeSide::Yes));
+  const ACTIVE_459410: OutcomeBalanceIdentifier =
+    OutcomeBalanceIdentifier::Active(OutcomeId::new(45941).token_identifier(OutcomeSide::Yes));
+  const SETTLED_ZERO: OutcomeBalanceIdentifier =
+    OutcomeBalanceIdentifier::Settled(OutcomeId::new(0));
+  const SETTLED_10970: OutcomeBalanceIdentifier =
+    OutcomeBalanceIdentifier::Settled(OutcomeId::new(10970));
+  const SETTLED_MAX: OutcomeBalanceIdentifier =
+    OutcomeBalanceIdentifier::Settled(OutcomeId::new(u64::MAX));
+
+  assert_round_trip(json!("+0"), ACTIVE_ZERO);
+  assert_round_trip(json!("+459410"), ACTIVE_459410);
+  assert_round_trip(json!("o0"), SETTLED_ZERO);
+  assert_round_trip(json!("o10970"), SETTLED_10970);
+  assert_round_trip(json!(format!("o{}", u64::MAX)), SETTLED_MAX);
+
+  assert_eq!(ACTIVE_459410.outcome(), OutcomeId::new(45941));
+  assert_eq!(ACTIVE_459410.side(), Some(OutcomeSide::Yes));
+  assert_eq!(ACTIVE_459410.to_string(), "+459410");
+  assert_eq!(SETTLED_10970.outcome(), OutcomeId::new(10970));
+  assert_eq!(SETTLED_10970.side(), None);
+  assert_eq!(SETTLED_10970.to_string(), "o10970");
+  assert!(ACTIVE_459410.is_active());
+  assert!(SETTLED_10970.is_settled());
+
+  for invalid in [
+    "",
+    "+",
+    "+00",
+    "+01",
+    "+12",
+    "o",
+    "o00",
+    "o01",
+    "o-1",
+    "oabc",
+    "o18446744073709551616",
+    "USDC",
+    "#10",
+    "@1",
+  ] {
+    assert!(
+      invalid.parse::<OutcomeBalanceIdentifier>().is_err(),
+      "{invalid}"
+    );
+    assert!(
+      serde_json::from_value::<OutcomeBalanceIdentifier>(json!(invalid)).is_err(),
+      "{invalid}"
+    );
+  }
+
+  for (coin, expected) in [("+459410", ACTIVE_459410), ("o10970", SETTLED_10970)] {
+    let raw = json!({
+      "coin": coin,
+      "total": "10.0",
+      "hold": "0.0",
+      "entryNtl": "4.5"
+    });
+    let balance: spot::AssetOrMarketBalance = serde_json::from_value(raw.clone()).unwrap();
+    let market = balance.try_unwrap_market_ref().unwrap();
+    assert_eq!(market.coin(), &expected);
+    assert_eq!(serde_json::to_value(&balance).unwrap(), raw);
+  }
+
+  let valid_asset = json!({
+    "coin": "USDC",
+    "token": 0,
+    "total": "100.0",
+    "hold": "0.0",
+    "entryNtl": "0.0"
+  });
+  let asset: spot::AssetOrMarketBalance = serde_json::from_value(valid_asset.clone()).unwrap();
+  assert!(asset.is_asset());
+  assert_eq!(serde_json::to_value(&asset).unwrap(), valid_asset);
+
+  // A malformed optional field on an asset balance must fail rather than fall through
+  // into MarketBalance when `strict-serde` is disabled.
+  let malformed_asset = json!({
+    "coin": "USDC",
+    "token": 0,
+    "total": "100.0",
+    "hold": "0.0",
+    "entryNtl": "0.0",
+    "ltv": 123
+  });
+  assert!(serde_json::from_value::<spot::AssetOrMarketBalance>(malformed_asset).is_err());
+}
+
+#[test]
+fn outcome_sub_deployer_operation_covers_known_variants_and_unknown_fallback() {
+  let known = [
+    (
+      "registerStandaloneOutcomeFromTemplate",
+      OutcomeSubDeployerOperation::RegisterStandaloneOutcomeFromTemplate,
+    ),
+    (
+      "registerQuestionFromTemplate",
+      OutcomeSubDeployerOperation::RegisterQuestionFromTemplate,
+    ),
+    (
+      "registerAndAssociateNamedOutcomeFromTemplate",
+      OutcomeSubDeployerOperation::RegisterAndAssociateNamedOutcomeFromTemplate,
+    ),
+    ("settleOutcome", OutcomeSubDeployerOperation::SettleOutcome),
+    (
+      "settleQuestion",
+      OutcomeSubDeployerOperation::SettleQuestion,
+    ),
+  ];
+
+  for (wire, expected) in known {
+    assert_round_trip(json!(wire), expected.clone());
+    assert_eq!(expected.as_str(), wire);
+    assert_eq!(expected.to_string(), wire);
+    assert_eq!(expected, wire);
+    assert_eq!(wire, expected);
+    assert_eq!(OutcomeSubDeployerOperation::from(wire), expected);
+    assert!(!expected.is_other());
+  }
+
+  let unknown = OutcomeSubDeployerOperation::from("futureTemplateOp");
+  assert!(unknown.is_other());
+  assert_eq!(unknown.as_str(), "futureTemplateOp");
+  assert_round_trip(json!("futureTemplateOp"), unknown);
+
+  let raw_grant = json!([
+    "futureTemplateOp",
+    ["0x051dbfc562d44e4a01ebb986da35a47ab4f346db"]
+  ]);
+  let grant: OutcomeSubDeployerGrant = serde_json::from_value(raw_grant.clone()).unwrap();
+  assert!(grant.operation().is_other());
+  assert_eq!(grant.operation_ref(), "futureTemplateOp");
+  assert_eq!(serde_json::to_value(&grant).unwrap(), raw_grant);
+
+  assert!(serde_json::from_value::<OutcomeSubDeployerOperation>(json!(123)).is_err());
+}
+
+#[test]
+fn perps_sub_deployer_permission_models_functions_grants_and_unknowns() {
+  let known_functions = [
+    ("registerAsset", SubDeployerFunction::RegisterAsset),
+    ("registerAsset2", SubDeployerFunction::RegisterAsset2),
+    ("setOracle", SubDeployerFunction::SetOracle),
+    (
+      "setFundingMultipliers",
+      SubDeployerFunction::SetFundingMultipliers,
+    ),
+    (
+      "setFundingInterestRates",
+      SubDeployerFunction::SetFundingInterestRates,
+    ),
+    ("setFundingClamps", SubDeployerFunction::SetFundingClamps),
+    ("haltTrading", SubDeployerFunction::HaltTrading),
+    ("insertMarginTable", SubDeployerFunction::InsertMarginTable),
+    ("setMarginTableIds", SubDeployerFunction::SetMarginTableIds),
+    ("setFeeRecipient", SubDeployerFunction::SetFeeRecipient),
+    (
+      "setOpenInterestCaps",
+      SubDeployerFunction::SetOpenInterestCaps,
+    ),
+    ("setMarginModes", SubDeployerFunction::SetMarginModes),
+    ("setDeployerFees", SubDeployerFunction::SetDeployerFees),
+    ("setPerpAnnotation", SubDeployerFunction::SetPerpAnnotation),
+    ("disableDex", SubDeployerFunction::DisableDex),
+  ];
+
+  for (wire, expected) in known_functions {
+    assert_round_trip(json!(wire), expected.clone());
+    assert_eq!(expected.as_str(), wire);
+    assert_eq!(expected.to_string(), wire);
+    assert_eq!(expected, wire);
+    assert!(!expected.is_other());
+  }
+
+  let unknown_fn = SubDeployerFunction::from("setGrowthModes");
+  assert!(unknown_fn.is_other());
+  assert_round_trip(json!("setGrowthModes"), unknown_fn.clone());
+
+  let known_grants = [
+    ("modifyApproval", SubDeployerGrantOperation::ModifyApproval),
+    (
+      "modifyBackstopLiquidatorApproval",
+      SubDeployerGrantOperation::ModifyBackstopLiquidatorApproval,
+    ),
+    ("setReduceOnly", SubDeployerGrantOperation::SetReduceOnly),
+    ("cancel", SubDeployerGrantOperation::Cancel),
+    ("cancelAll", SubDeployerGrantOperation::CancelAll),
+    ("order", SubDeployerGrantOperation::Order),
+    ("sendAsset", SubDeployerGrantOperation::SendAsset),
+    ("setOracle", SubDeployerGrantOperation::SetOracle),
+  ];
+
+  for (wire, expected) in known_grants {
+    assert_round_trip(json!(wire), expected.clone());
+    assert_eq!(expected.as_str(), wire);
+    assert_eq!(expected.to_string(), wire);
+    assert_eq!(expected, wire);
+    assert!(!expected.is_other());
+  }
+
+  let unknown_grant_op = SubDeployerGrantOperation::from("futureHip3StarOp");
+  assert!(unknown_grant_op.is_other());
+  assert_round_trip(json!("futureHip3StarOp"), unknown_grant_op.clone());
+
+  let fn_perm_raw = json!(["setOracle", ["0x051dbfc562d44e4a01ebb986da35a47ab4f346db"]]);
+  let fn_perm: SubDeployerPermission = serde_json::from_value(fn_perm_raw.clone()).unwrap();
+  assert!(fn_perm.target().is_function());
+  assert_eq!(fn_perm.function(), Some(&SubDeployerFunction::SetOracle));
+  assert_eq!(fn_perm.function_name(), Some("setOracle"));
+  assert!(fn_perm.grant().is_none());
+  assert_eq!(serde_json::to_value(&fn_perm).unwrap(), fn_perm_raw);
+
+  let unknown_fn_perm_raw = json!([
+    "setGrowthModes",
+    ["0x051dbfc562d44e4a01ebb986da35a47ab4f346db"]
+  ]);
+  let unknown_fn_perm: SubDeployerPermission =
+    serde_json::from_value(unknown_fn_perm_raw.clone()).unwrap();
+  assert_eq!(unknown_fn_perm.function(), Some(&unknown_fn));
+  assert_eq!(unknown_fn_perm.function_name(), Some("setGrowthModes"));
+  assert_eq!(
+    serde_json::to_value(&unknown_fn_perm).unwrap(),
+    unknown_fn_perm_raw
+  );
+
+  let grant_perm_raw = json!([
+    {"hip3Star": "futureHip3StarOp"},
+    ["0x051dbfc562d44e4a01ebb986da35a47ab4f346db"]
+  ]);
+  let grant_perm: SubDeployerPermission = serde_json::from_value(grant_perm_raw.clone()).unwrap();
+  assert!(grant_perm.target().is_grant());
+  assert!(grant_perm.function().is_none());
+  assert!(grant_perm.function_name().is_none());
+  let grant: &SubDeployerGrant = grant_perm.grant().unwrap();
+  assert_eq!(grant.hip3_star(), &unknown_grant_op);
+  assert_eq!(grant.hip3_star_ref(), "futureHip3StarOp");
+  assert_eq!(serde_json::to_value(&grant_perm).unwrap(), grant_perm_raw);
+
+  for invalid in [json!(123), json!([]), json!(null), json!({})] {
+    assert!(serde_json::from_value::<SubDeployerTarget>(invalid).is_err());
+  }
+
+  let with_extra =
+    serde_json::from_value::<SubDeployerTarget>(json!({"hip3Star": "order", "extra": true}));
+  if cfg!(feature = "strict-serde") {
+    assert!(with_extra.is_err());
+  } else {
+    assert_eq!(
+      with_extra.unwrap().try_unwrap_grant().unwrap().hip3_star(),
+      &SubDeployerGrantOperation::Order
+    );
+  }
+}
+
+#[test]
+fn closed_enums_support_from_str_and_try_from_conversions() {
+  for (wire, expected) in [
+    ("enabled", GrowthMode::Enabled),
+    ("disabled", GrowthMode::Disabled),
+  ] {
+    assert_eq!(wire.parse::<GrowthMode>().unwrap(), expected);
+    assert_eq!(GrowthMode::try_from(wire).unwrap(), expected);
+    assert_eq!(
+      GrowthMode::try_from(smol_str::SmolStr::new(wire)).unwrap(),
+      expected
+    );
+    assert_eq!(GrowthMode::try_from(wire.to_string()).unwrap(), expected);
+    assert_eq!(expected.as_ref(), wire);
+    assert_eq!(expected, wire);
+    assert_eq!(wire, expected);
+  }
+  assert!(matches!(
+    "unknown".parse::<GrowthMode>(),
+    Err(ParseGrowthModeError { .. })
+  ));
+  assert!(GrowthMode::try_from("unknown").is_err());
+
+  for (wire, expected) in [
+    ("normal", MarginMode::Normal),
+    ("strictIsolated", MarginMode::StrictIsolated),
+    ("noCross", MarginMode::NoCross),
+  ] {
+    assert_eq!(wire.parse::<MarginMode>().unwrap(), expected);
+    assert_eq!(MarginMode::try_from(wire).unwrap(), expected);
+    assert_eq!(
+      MarginMode::try_from(smol_str::SmolStr::new(wire)).unwrap(),
+      expected
+    );
+    assert_eq!(MarginMode::try_from(wire.to_string()).unwrap(), expected);
+    assert_eq!(expected.as_ref(), wire);
+    assert_eq!(expected, wire);
+  }
+  assert!(matches!(
+    "unknown".parse::<MarginMode>(),
+    Err(ParseMarginModeError { .. })
+  ));
+
+  for (wire, expected) in [
+    ("dateTime", ValueFormat::DateTime),
+    ("date", ValueFormat::Date),
+    ("string", ValueFormat::String),
+    ("shortString", ValueFormat::ShortString),
+    ("hlPerp", ValueFormat::HlPerp),
+    ("uInt", ValueFormat::UInt),
+    ("uDecimal", ValueFormat::UDecimal),
+  ] {
+    let copied: ValueFormat = expected;
+    assert_eq!(wire.parse::<ValueFormat>().unwrap(), copied);
+    assert_eq!(ValueFormat::try_from(wire).unwrap(), copied);
+    assert_eq!(
+      ValueFormat::try_from(smol_str::SmolStr::new(wire)).unwrap(),
+      copied
+    );
+    assert_eq!(ValueFormat::try_from(wire.to_string()).unwrap(), copied);
+    assert_eq!(copied.as_ref(), wire);
+    assert_eq!(copied, wire);
+  }
+  assert!(matches!(
+    "unknown".parse::<ValueFormat>(),
+    Err(ParseValueFormatError { .. })
+  ));
+
+  assert_eq!(u8::from(OutcomeSide::Yes), 0);
+  assert_eq!(u8::from(OutcomeSide::No), 1);
+  assert_eq!(OutcomeSide::try_from(0).unwrap(), OutcomeSide::Yes);
+  assert_eq!(OutcomeSide::try_from(1).unwrap(), OutcomeSide::No);
+  assert!(OutcomeSide::try_from(2).is_err());
+}
+
+#[test]
+fn identifiers_and_newtypes_support_try_from_from_str_and_display() {
+  use std::collections::HashMap;
+
+  assert_eq!(
+    SpotPairIdentifier::try_from("PURR/USDC").unwrap(),
+    SpotPairIdentifier::PURR_USDC
+  );
+  assert_eq!(
+    SpotPairIdentifier::try_from(String::from("@107")).unwrap(),
+    SpotPairIdentifier::from_index(SpotPairIndex::new(107))
+  );
+  assert_eq!(
+    SpotMarketIdentifier::try_from("#512040").unwrap(),
+    SpotMarketIdentifier::Outcome(OutcomeId::new(51204).market_identifier(OutcomeSide::Yes))
+  );
+  assert_eq!(
+    SpotMarketIdentifier::try_from(String::from("@107")).unwrap(),
+    SpotMarketIdentifier::Spot(SpotPairIdentifier::from_index(SpotPairIndex::new(107)))
+  );
+  assert_eq!(
+    PerpsMarketIdentifier::try_from("xyz:AAPL").unwrap(),
+    PerpsMarketIdentifier::try_from(String::from("xyz:AAPL")).unwrap()
+  );
+  assert_eq!(
+    OutcomeMarketIdentifier::try_from("#10").unwrap(),
+    OutcomeId::new(1).market_identifier(OutcomeSide::Yes)
+  );
+  assert_eq!(
+    OutcomeTokenIdentifier::try_from(String::from("+11")).unwrap(),
+    OutcomeId::new(1).token_identifier(OutcomeSide::No)
+  );
+  assert_eq!(
+    OutcomeBalanceIdentifier::try_from("o42").unwrap(),
+    OutcomeBalanceIdentifier::Settled(OutcomeId::new(42))
+  );
+  assert_eq!(
+    OutcomeBalanceIdentifier::try_from(String::from("+420")).unwrap(),
+    OutcomeBalanceIdentifier::Active(OutcomeId::new(42).token_identifier(OutcomeSide::Yes))
+  );
+
+  let spot_mkt = MarketIdentifier::try_from("@107").unwrap();
+  assert_eq!(
+    SpotMarketIdentifier::try_from(spot_mkt).unwrap(),
+    SpotMarketIdentifier::Spot(SpotPairIdentifier::from_index(SpotPairIndex::new(107)))
+  );
+  let perp_mkt = MarketIdentifier::try_from(String::from("BTC")).unwrap();
+  assert_eq!(SpotMarketIdentifier::try_from(perp_mkt).unwrap_err(), "BTC");
+
+  let mut by_perp: HashMap<PerpsMarketIdentifier, u8> = HashMap::new();
+  by_perp.insert(PerpsMarketIdentifier::try_from("xyz:AAPL").unwrap(), 1);
+  assert_eq!(by_perp.get("xyz:AAPL"), Some(&1));
+
+  assert_eq!("8".parse::<SizeDecimals>().unwrap(), SizeDecimals::new(8));
+  assert_eq!(SizeDecimals::new(8).to_string(), "8");
+  assert_eq!("18".parse::<WeiDecimals>().unwrap(), WeiDecimals::new(18));
+  assert_eq!(
+    "-5".parse::<EvmExtraWeiDecimals>().unwrap(),
+    EvmExtraWeiDecimals::new(-5)
+  );
+  assert_eq!(EvmExtraWeiDecimals::new(-5).to_string(), "-5");
+  assert_eq!("50".parse::<MaxLeverage>().unwrap(), MaxLeverage::new(50));
+  assert_eq!("42".parse::<TokenIndex>().unwrap(), TokenIndex::new(42));
+  assert_eq!(
+    "107".parse::<SpotPairIndex>().unwrap(),
+    SpotPairIndex::new(107)
+  );
+  assert_eq!(
+    "7".parse::<PerpsMarketIndex>().unwrap(),
+    PerpsMarketIndex::new(7)
+  );
+  assert_eq!(
+    "30".parse::<MarginTableId>().unwrap(),
+    MarginTableId::new(30)
+  );
+  assert_eq!("823".parse::<QuestionId>().unwrap(), QuestionId::new(823));
+  assert_eq!("10970".parse::<OutcomeId>().unwrap(), OutcomeId::new(10970));
+  assert_eq!(
+    "99".parse::<OutcomeSideTokenId>().unwrap(),
+    OutcomeSideTokenId::new(99)
+  );
+  assert_eq!(OutcomeId::new(10970).to_string(), "10970");
+  assert!("not-a-number".parse::<OutcomeId>().is_err());
+
+  let fee = DeployerFeeScale::try_from("0.25").unwrap();
+  assert_eq!(
+    fee,
+    DeployerFeeScale::try_from(String::from("0.25")).unwrap()
+  );
+  assert_eq!(
+    fee,
+    DeployerFeeScale::try_from(smol_str::SmolStr::new("0.25")).unwrap()
+  );
+  assert_eq!(fee.to_string(), "0.25");
+  assert!(DeployerFeeScale::try_from("bad").is_err());
+
+  let sym: TokenSymbol = "HYPE".parse().unwrap();
+  assert_eq!(sym, "HYPE");
+  assert_eq!(sym.to_string(), "HYPE");
+  assert_eq!(TokenSymbol::from(String::from("HYPE")), sym);
+  let mut by_sym: HashMap<TokenSymbol, u8> = HashMap::new();
+  by_sym.insert(sym, 1);
+  assert_eq!(by_sym.get("HYPE"), Some(&1));
+
+  let desc: DescriptionText = "a:1|b:2".parse().unwrap();
+  assert_eq!(desc, "a:1|b:2");
+  assert_eq!(desc.to_string(), "a:1|b:2");
+  assert_eq!(desc.get_param("b"), Some("2"));
+
+  let tmpl: TemplatedText = "template:binaryPrice".parse().unwrap();
+  assert_eq!(tmpl, "template:binaryPrice");
+  assert_eq!(tmpl.to_string(), "template:binaryPrice");
+  assert_eq!(tmpl.template_name(), Some("binaryPrice"));
+}
+
+#[test]
+fn spot_models_and_outcome_question_reuse_token_symbol_and_description_text() {
+  let token_info: spot::TokenInfo = serde_json::from_value(json!({
+    "name": "USDC",
+    "szDecimals": 8,
+    "weiDecimals": 0,
+    "index": 0,
+    "tokenId": "0x00000000000000000000000000000001",
+    "isCanonical": true,
+    "deployerTradingFeeShare": "0"
+  }))
+  .unwrap();
+  let symbol: &TokenSymbol = token_info.name();
+  assert_eq!(symbol, &TokenSymbol::USDC);
+  assert_eq!(token_info.name_ref(), "USDC");
+
+  let spec: spot::TokenSpecification = serde_json::from_value(json!({
+    "name": "HYPE",
+    "szDecimals": 2,
+    "weiDecimals": 8
+  }))
+  .unwrap();
+  let spec_symbol: &TokenSymbol = spec.name();
+  assert_eq!(spec_symbol, "HYPE");
+  assert_eq!(spec.name_ref(), "HYPE");
+
+  let details: spot::TokenDetails = serde_json::from_value(json!({
+    "name": "USDC",
+    "maxSupply": "1000.0",
+    "totalSupply": "1000.0",
+    "circulatingSupply": "1000.0",
+    "szDecimals": 8,
+    "weiDecimals": 0,
+    "midPx": "1.0",
+    "markPx": "1.0",
+    "prevDayPx": "1.0",
+    "seededUsdc": "0.0",
+    "nonCirculatingUserBalances": [],
+    "futureEmissions": "0.0"
+  }))
+  .unwrap();
+  let details_symbol: &TokenSymbol = details.name();
+  assert_eq!(details_symbol, &TokenSymbol::USDC);
+  assert_eq!(details.name_ref(), "USDC");
+
+  let state: spot::ClearinghouseState = serde_json::from_value(json!({
+    "balances": [{
+      "coin": "USDC",
+      "token": 0,
+      "total": "10.0",
+      "hold": "0.0",
+      "entryNtl": "0.0"
+    }],
+    "evmEscrows": [{
+      "coin": "HYPE",
+      "token": 150,
+      "total": "2.5"
+    }]
+  }))
+  .unwrap();
+  let asset_coin: &TokenSymbol = state.balances_ref()[0]
+    .try_unwrap_asset_ref()
+    .unwrap()
+    .coin();
+  assert_eq!(asset_coin, &TokenSymbol::USDC);
+  let escrow_coin: &TokenSymbol = state.evm_escrows_ref()[0].coin();
+  assert_eq!(escrow_coin, "HYPE");
+
+  let question: prediction::OutcomeQuestion = serde_json::from_value(json!({
+    "question": 42,
+    "name": "template:awardWinner",
+    "description": "award:MVP|year:2026",
+    "fallbackOutcome": 100,
+    "namedOutcomes": [101],
+    "settledNamedOutcomes": []
+  }))
+  .unwrap();
+  let desc: &DescriptionText = question.description();
+  assert_eq!(desc.get_param("award"), Some("MVP"));
+  assert_eq!(desc.get_param("year"), Some("2026"));
+  assert_eq!(question.description_ref(), "award:MVP|year:2026");
 }

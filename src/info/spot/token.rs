@@ -8,7 +8,7 @@ use super::{TokenBalance, UserBalance, WeiDecimals};
 use serde::{Deserialize, Serialize};
 use triomphe::Arc;
 
-use crate::info::SizeDecimals;
+use crate::info::{SizeDecimals, TokenSymbol};
 
 #[cfg(feature = "serde")]
 use crate::utils::serde::arc_array;
@@ -70,7 +70,7 @@ impl TokenGenesis {
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct TokenDetails {
-  name: SmolStr,
+  name: TokenSymbol,
   max_supply: SmolStr,
   total_supply: SmolStr,
   circulating_supply: SmolStr,
@@ -101,16 +101,16 @@ pub struct TokenDetails {
 }
 
 impl TokenDetails {
-  /// Returns the name of the token.
+  /// Returns the symbol of the token.
   #[inline(always)]
-  pub const fn name(&self) -> &SmolStr {
+  pub const fn name(&self) -> &TokenSymbol {
     &self.name
   }
 
-  /// Returns a reference to the name of the token as a string slice.
+  /// Returns a reference to the symbol of the token as a string slice.
   #[inline(always)]
   pub fn name_ref(&self) -> &str {
-    &self.name
+    self.name.as_str()
   }
 
   /// Returns the max supply of the token.

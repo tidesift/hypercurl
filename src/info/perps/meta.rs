@@ -12,7 +12,10 @@ use crate::utils::serde::arc_array;
 use crate::{
   info::{
     DeployerFeeScale, SizeDecimals,
-    perps::{MaxLeverage, PerpsMarketIdentifier},
+    perps::{
+      MaxLeverage, PerpsMarketIdentifier,
+      error::{ParseGrowthModeError, ParseMarginModeError},
+    },
     spot::TokenIndex,
   },
   utils::TakeArc,
@@ -62,6 +65,8 @@ impl MarginTableId {
     self.0
   }
 }
+
+numeric_str_impls!(MarginTableId, u64);
 
 /// The margin table fields
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -132,7 +137,20 @@ impl GrowthMode {
       Self::Disabled => "disabled",
     }
   }
+
+  fn from_str_inner<S>(src: S) -> Result<Self, ParseGrowthModeError>
+  where
+    S: AsRef<str> + Into<SmolStr>,
+  {
+    match src.as_ref() {
+      "enabled" => Ok(Self::Enabled),
+      "disabled" => Ok(Self::Disabled),
+      _ => Err(ParseGrowthModeError(src.into())),
+    }
+  }
 }
+
+closed_str_enum_impls!(GrowthMode, ParseGrowthModeError);
 
 /// Margin mode for a perpetual market.
 /// Determines how margin is managed across positions.
@@ -160,7 +178,21 @@ impl MarginMode {
       Self::NoCross => "noCross",
     }
   }
+
+  fn from_str_inner<S>(src: S) -> Result<Self, ParseMarginModeError>
+  where
+    S: AsRef<str> + Into<SmolStr>,
+  {
+    match src.as_ref() {
+      "normal" => Ok(Self::Normal),
+      "strictIsolated" => Ok(Self::StrictIsolated),
+      "noCross" => Ok(Self::NoCross),
+      _ => Err(ParseMarginModeError(src.into())),
+    }
+  }
 }
+
+closed_str_enum_impls!(MarginMode, ParseMarginModeError);
 
 /// Trading pair metadata for derivatives trading.
 #[derive(Debug, Clone, PartialEq, Eq)]

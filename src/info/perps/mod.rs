@@ -4,7 +4,10 @@ numeric_value!(
   "The maximum leverage reported for a perpetual asset or margin tier."
 );
 
-use core::str::FromStr;
+string_value!(
+  DexName,
+  "The short identifier of a builder-deployed HIP-3 perpetual DEX (e.g., `\"xyz\"`, `\"flx\"`)."
+);
 
 use derive_more::{AsRef, Deref, From, Into};
 use error::ParsePerpsMarketIdentifierError;
@@ -63,6 +66,8 @@ impl PerpsMarketIndex {
   }
 }
 
+numeric_str_impls!(PerpsMarketIndex, u64);
+
 /// The identifier of a perpetual market in the Hyperliquid Core API
 /// (e.g., `"BTC"` for mainnet or `"xyz:AAPL"` for HIP-3 DEXs).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Into, AsRef, Deref)]
@@ -74,6 +79,20 @@ impl core::fmt::Display for PerpsMarketIdentifier {
   #[inline]
   fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
     f.write_str(&self.0)
+  }
+}
+
+impl AsRef<str> for PerpsMarketIdentifier {
+  #[inline(always)]
+  fn as_ref(&self) -> &str {
+    &self.0
+  }
+}
+
+impl core::borrow::Borrow<str> for PerpsMarketIdentifier {
+  #[inline(always)]
+  fn borrow(&self) -> &str {
+    &self.0
   }
 }
 
@@ -147,20 +166,4 @@ impl PerpsMarketIdentifier {
   }
 }
 
-impl TryFrom<SmolStr> for PerpsMarketIdentifier {
-  type Error = ParsePerpsMarketIdentifierError;
-
-  #[inline(always)]
-  fn try_from(s: SmolStr) -> Result<Self, Self::Error> {
-    Self::from_str_inner(s)
-  }
-}
-
-impl FromStr for PerpsMarketIdentifier {
-  type Err = ParsePerpsMarketIdentifierError;
-
-  #[inline(always)]
-  fn from_str(s: &str) -> Result<Self, Self::Err> {
-    Self::from_str_inner(s)
-  }
-}
+try_from_str_impls!(PerpsMarketIdentifier, ParsePerpsMarketIdentifierError);
