@@ -1,6 +1,4 @@
-use core::str::FromStr;
-
-use derive_more::{From, Into};
+use derive_more::{From, Into, IsVariant, TryUnwrap, Unwrap};
 use error::*;
 use smol_str::SmolStr;
 
@@ -35,6 +33,8 @@ impl QuestionId {
   }
 }
 
+numeric_str_impls!(QuestionId, u64);
+
 /// Binary side of an outcome (`0` for Yes/Primary, `1` for No/Secondary).
 ///
 /// This is used to distinguish between the two possible sides of a prediction outcome.
@@ -64,6 +64,13 @@ impl OutcomeSide {
   #[inline(always)]
   pub const fn as_u8(self) -> u8 {
     self as u8
+  }
+}
+
+impl From<OutcomeSide> for u8 {
+  #[inline(always)]
+  fn from(side: OutcomeSide) -> Self {
+    side.as_u8()
   }
 }
 
@@ -119,6 +126,8 @@ impl OutcomeId {
     OutcomeTokenIdentifier::new(*self, side)
   }
 }
+
+numeric_str_impls!(OutcomeId, u64);
 
 fn parse_prefixed_outcome<S>(
   prefix: u8,
@@ -211,23 +220,7 @@ impl From<OutcomeMarketIdentifier> for SmolStr {
   }
 }
 
-impl TryFrom<SmolStr> for OutcomeMarketIdentifier {
-  type Error = ParseOutcomeIdentifierError;
-
-  #[inline(always)]
-  fn try_from(s: SmolStr) -> Result<Self, Self::Error> {
-    Self::from_str_inner(s)
-  }
-}
-
-impl FromStr for OutcomeMarketIdentifier {
-  type Err = ParseOutcomeIdentifierError;
-
-  #[inline(always)]
-  fn from_str(s: &str) -> Result<Self, Self::Err> {
-    Self::from_str_inner(s)
-  }
-}
+try_from_str_impls!(OutcomeMarketIdentifier, ParseOutcomeIdentifierError);
 
 /// The wallet balance token identifier of an outcome side (`+<encoding>`, e.g. `"+10"`).
 #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -296,23 +289,87 @@ impl From<OutcomeTokenIdentifier> for SmolStr {
   }
 }
 
-impl TryFrom<SmolStr> for OutcomeTokenIdentifier {
-  type Error = ParseOutcomeIdentifierError;
+try_from_str_impls!(OutcomeTokenIdentifier, ParseOutcomeIdentifierError);
 
+/// Wallet balance identifier for a HIP-4 outcome position in `spotClearinghouseState`.
+///
+/// - `+<encoding>` ([`Self::Active`]): an active outcome side position, where
+///   `encoding = 10 * outcome + side`.
+/// - `o<outcome>` ([`Self::Settled`]): a settled outcome position keyed by [`OutcomeId`].
+#[derive(
+  Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, IsVariant, TryUnwrap, Unwrap,
+)]
+#[unwrap(ref, ref_mut)]
+#[try_unwrap(ref, ref_mut)]
+pub enum OutcomeBalanceIdentifier {
+  /// Active outcome side balance (`+<encoding>`).
+  Active(OutcomeTokenIdentifier),
+  /// Settled outcome balance (`o<outcome>`).
+  Settled(OutcomeId),
+}
+
+impl OutcomeBalanceIdentifier {
+  /// Returns the underlying outcome ID for either an active or settled balance.
   #[inline(always)]
-  fn try_from(s: SmolStr) -> Result<Self, Self::Error> {
-    Self::from_str_inner(s)
+  pub const fn outcome(&self) -> OutcomeId {
+    match self {
+      Self::Active(token) => token.outcome(),
+      Self::Settled(outcome) => *outcome,
+    }
+  }
+
+  /// Returns the outcome side if this balance is active, or `None` if settled.
+  #[inline(always)]
+  pub const fn side(&self) -> Option<OutcomeSide> {
+    match self {
+      Self::Active(token) => Some(token.side()),
+      Self::Settled(_) => None,
+    }
+  }
+
+  pub(crate) fn from_str_inner<S>(src: S) -> Result<Self, ParseOutcomeIdentifierError>
+  where
+    S: AsRef<str> + Into<SmolStr>,
+  {
+    match src.as_ref().as_bytes() {
+      [b'+', ..] => OutcomeTokenIdentifier::from_str_inner(src).map(Self::Active),
+      [b'o', remaining @ ..]
+        if !remaining.is_empty() && !(remaining.len() > 1 && remaining[0] == b'0') =>
+      {
+        match atoi_simd::parse::<u64, false, false>(remaining) {
+          Ok(id) => Ok(Self::Settled(OutcomeId::new(id))),
+          Err(_) => Err(ParseOutcomeIdentifierError(src.into())),
+        }
+      }
+      _ => Err(ParseOutcomeIdentifierError(src.into())),
+    }
   }
 }
 
-impl FromStr for OutcomeTokenIdentifier {
-  type Err = ParseOutcomeIdentifierError;
-
-  #[inline(always)]
-  fn from_str(s: &str) -> Result<Self, Self::Err> {
-    Self::from_str_inner(s)
+impl core::fmt::Display for OutcomeBalanceIdentifier {
+  fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+    match self {
+      Self::Active(id) => id.fmt(f),
+      Self::Settled(id) => {
+        let mut buf = itoa::Buffer::new();
+        f.write_str("o")?;
+        f.write_str(buf.format(id.id()))
+      }
+    }
   }
 }
+
+impl From<OutcomeBalanceIdentifier> for SmolStr {
+  #[inline]
+  fn from(id: OutcomeBalanceIdentifier) -> Self {
+    match id {
+      OutcomeBalanceIdentifier::Active(token) => token.into(),
+      OutcomeBalanceIdentifier::Settled(outcome) => smol_str::format_smolstr!("o{}", outcome.id()),
+    }
+  }
+}
+
+try_from_str_impls!(OutcomeBalanceIdentifier, ParseOutcomeIdentifierError);
 
 #[cfg(feature = "serde")]
 const _: () = {
@@ -408,10 +465,69 @@ const _: () = {
       deserializer.deserialize_str(OutcomeTokenIdentifierVisitor)
     }
   }
+
+  impl Serialize for OutcomeBalanceIdentifier {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+      S: Serializer,
+    {
+      match self {
+        Self::Active(id) => id.serialize(serializer),
+        Self::Settled(id) => {
+          let mut buf = [0u8; 40];
+          let s = crate::utils::serde::format_prefixed_u128(b'o', u128::from(id.id()), &mut buf);
+          serializer.serialize_str(s)
+        }
+      }
+    }
+  }
+
+  impl<'de> Deserialize<'de> for OutcomeBalanceIdentifier {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+      D: Deserializer<'de>,
+    {
+      struct OutcomeBalanceIdentifierVisitor;
+
+      impl Visitor<'_> for OutcomeBalanceIdentifierVisitor {
+        type Value = OutcomeBalanceIdentifier;
+
+        fn expecting(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+          formatter.write_str("an outcome balance identifier string (\"+<encoding>\" or \"o<id>\")")
+        }
+
+        fn visit_str<E>(self, value: &str) -> Result<Self::Value, E>
+        where
+          E: Error,
+        {
+          value.parse().map_err(Error::custom)
+        }
+
+        fn visit_string<E>(self, v: String) -> Result<Self::Value, E>
+        where
+          E: Error,
+        {
+          Self::Value::try_from(SmolStr::from(v)).map_err(Error::custom)
+        }
+      }
+
+      deserializer.deserialize_str(OutcomeBalanceIdentifierVisitor)
+    }
+  }
 };
 
 numeric_value!(
   OutcomeSideTokenId,
   u64,
   "The numeric token ID reported for an outcome side."
+);
+
+string_value!(
+  VenueName,
+  "The short venue identifier of a HIP-4 outcome deployer (e.g., `\"out\"`, `\"skew\"`)."
+);
+
+string_value!(
+  TemplateId,
+  "The identifier of a HIP-4 outcome template (e.g., `\"binaryPrice\"`, `\"awardWinner\"`)."
 );

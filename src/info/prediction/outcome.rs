@@ -6,7 +6,10 @@ use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
 use triomphe::Arc;
 
-use super::{super::TokenSymbol, OutcomeId, OutcomeSideTokenId, QuestionId};
+use super::{
+  super::TokenSymbol, OutcomeId, OutcomeSideTokenId, QuestionId, TemplateId, VenueName,
+  error::ParseValueFormatError,
+};
 
 use crate::info::DeployerFeeScale;
 #[cfg(feature = "serde")]
@@ -43,6 +46,8 @@ impl DescriptionText {
     self.pairs().find_map(|(k, v)| (k == key).then_some(v))
   }
 }
+
+string_newtype_impls!(DescriptionText);
 
 /// Outcome deployer limits for the Hyperliquid Core API.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
@@ -129,7 +134,7 @@ pub struct Outcome {
     feature = "serde",
     serde(skip_serializing_if = "Option::is_none", default)
   )]
-  venue: Option<SmolStr>,
+  venue: Option<VenueName>,
   #[cfg_attr(
     feature = "serde",
     serde(skip_serializing_if = "Option::is_none", default)
@@ -200,8 +205,14 @@ impl Outcome {
 
   /// Returns the venue for the outcome, if any.
   #[inline(always)]
-  pub const fn venue(&self) -> Option<&SmolStr> {
+  pub const fn venue(&self) -> Option<&VenueName> {
     self.venue.as_ref()
+  }
+
+  /// Returns the venue for the outcome as a string slice, if any.
+  #[inline(always)]
+  pub fn venue_ref(&self) -> Option<&str> {
+    self.venue.as_ref().map(VenueName::as_str)
   }
 
   /// Returns the deployer fee scale for the outcome, if any.
@@ -419,25 +430,25 @@ impl TemplateRole {
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct QuestionOutcomeRole {
-  parent: SmolStr,
+  parent: TemplateId,
 }
 
 impl QuestionOutcomeRole {
   /// Returns the parent question template ID.
   #[inline(always)]
-  pub const fn parent_template_id(&self) -> &SmolStr {
+  pub const fn parent_template_id(&self) -> &TemplateId {
     &self.parent
   }
 
   /// Returns the parent question template ID as a string slice.
   #[inline(always)]
   pub fn parent_template_id_ref(&self) -> &str {
-    &self.parent
+    self.parent.as_str()
   }
 }
 
 /// Represents the value format of an outcome template in the Hyperliquid Core API.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, Display)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, IsVariant, Display)]
 #[display("{}", self.as_str())]
 #[non_exhaustive]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
@@ -462,7 +473,7 @@ pub enum ValueFormat {
 impl ValueFormat {
   /// Returns the string representation of the value format.
   #[inline(always)]
-  pub const fn as_str(&self) -> &str {
+  pub const fn as_str(&self) -> &'static str {
     match self {
       Self::DateTime => "dateTime",
       Self::Date => "date",
@@ -473,7 +484,25 @@ impl ValueFormat {
       Self::UDecimal => "uDecimal",
     }
   }
+
+  fn from_str_inner<S>(src: S) -> Result<Self, ParseValueFormatError>
+  where
+    S: AsRef<str> + Into<SmolStr>,
+  {
+    match src.as_ref() {
+      "dateTime" => Ok(Self::DateTime),
+      "date" => Ok(Self::Date),
+      "string" => Ok(Self::String),
+      "shortString" => Ok(Self::ShortString),
+      "hlPerp" => Ok(Self::HlPerp),
+      "uInt" => Ok(Self::UInt),
+      "uDecimal" => Ok(Self::UDecimal),
+      _ => Err(ParseValueFormatError(src.into())),
+    }
+  }
 }
+
+closed_str_enum_impls!(ValueFormat, ParseValueFormatError);
 
 /// Represents a keyword in the outcome template of the Hyperliquid Core API.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -509,12 +538,7 @@ impl Keyword {
 #[cfg_attr(feature = "serde", serde(transparent))]
 pub struct TemplatedText(SmolStr);
 
-impl From<&str> for TemplatedText {
-  #[inline(always)]
-  fn from(s: &str) -> Self {
-    Self(SmolStr::new(s))
-  }
-}
+string_newtype_impls!(TemplatedText);
 
 impl TemplatedText {
   const TEMPLATE_PREFIX: &str = "template:";
@@ -545,7 +569,7 @@ impl TemplatedText {
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct OutcomeTemplate {
-  id: SmolStr,
+  id: TemplateId,
   role: TemplateRole,
   name: SmolStr,
   description: SmolStr,
@@ -556,14 +580,14 @@ pub struct OutcomeTemplate {
 impl OutcomeTemplate {
   /// Returns the ID of the outcome template.
   #[inline(always)]
-  pub const fn id(&self) -> &SmolStr {
+  pub const fn id(&self) -> &TemplateId {
     &self.id
   }
 
   /// Returns the ID of the outcome template as a string slice.
   #[inline(always)]
   pub fn id_ref(&self) -> &str {
-    &self.id
+    self.id.as_str()
   }
 
   /// Returns the role of the outcome template.
@@ -617,7 +641,7 @@ impl OutcomeTemplate {
 pub struct OutcomeQuestion {
   question: QuestionId,
   name: TemplatedText,
-  description: SmolStr,
+  description: DescriptionText,
   fallback_outcome: OutcomeId,
   #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
   named_outcomes: Arc<[OutcomeId]>,
@@ -646,14 +670,14 @@ impl OutcomeQuestion {
 
   /// Returns the description of the prediction market question.
   #[inline(always)]
-  pub const fn description(&self) -> &SmolStr {
+  pub const fn description(&self) -> &DescriptionText {
     &self.description
   }
 
   /// Returns the description of the prediction market question as a string slice.
   #[inline(always)]
   pub fn description_ref(&self) -> &str {
-    &self.description
+    self.description.as_str()
   }
 
   /// Returns the fallback outcome of the prediction market question.
@@ -687,24 +711,81 @@ impl OutcomeQuestion {
   }
 }
 
+/// Delegated HIP-4 outcome-deployer operation name.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, Display)]
+#[display("{}", self.as_str())]
+#[non_exhaustive]
+pub enum OutcomeSubDeployerOperation {
+  /// Register a standalone outcome from an approved template.
+  RegisterStandaloneOutcomeFromTemplate,
+  /// Register a question from an approved template.
+  RegisterQuestionFromTemplate,
+  /// Register a named outcome and associate it with a question from an approved template.
+  RegisterAndAssociateNamedOutcomeFromTemplate,
+  /// Settle an individual outcome.
+  SettleOutcome,
+  /// Settle a parent question.
+  SettleQuestion,
+  /// An operation name not recognized by this version of the crate.
+  Other(SmolStr),
+}
+
+impl OutcomeSubDeployerOperation {
+  /// Returns the wire-format name of the delegated operation.
+  #[inline(always)]
+  pub fn as_str(&self) -> &str {
+    match self {
+      Self::RegisterStandaloneOutcomeFromTemplate => "registerStandaloneOutcomeFromTemplate",
+      Self::RegisterQuestionFromTemplate => "registerQuestionFromTemplate",
+      Self::RegisterAndAssociateNamedOutcomeFromTemplate => {
+        "registerAndAssociateNamedOutcomeFromTemplate"
+      }
+      Self::SettleOutcome => "settleOutcome",
+      Self::SettleQuestion => "settleQuestion",
+      Self::Other(other) => other.as_str(),
+    }
+  }
+
+  fn from_str_inner<S>(src: S) -> Self
+  where
+    S: AsRef<str> + Into<SmolStr>,
+  {
+    match src.as_ref() {
+      "registerStandaloneOutcomeFromTemplate" => Self::RegisterStandaloneOutcomeFromTemplate,
+      "registerQuestionFromTemplate" => Self::RegisterQuestionFromTemplate,
+      "registerAndAssociateNamedOutcomeFromTemplate" => {
+        Self::RegisterAndAssociateNamedOutcomeFromTemplate
+      }
+      "settleOutcome" => Self::SettleOutcome,
+      "settleQuestion" => Self::SettleQuestion,
+      _ => Self::Other(src.into()),
+    }
+  }
+}
+
+open_str_enum_impls!(
+  OutcomeSubDeployerOperation,
+  "an outcome sub-deployer operation name string"
+);
+
 /// A delegated outcome-deployer operation and its authorized addresses.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OutcomeSubDeployerGrant {
-  operation: SmolStr,
+  operation: OutcomeSubDeployerOperation,
   executors: Arc<[Address]>,
 }
 
 impl OutcomeSubDeployerGrant {
-  /// Returns the delegated operation name.
+  /// Returns the delegated operation.
   #[inline(always)]
-  pub const fn operation(&self) -> &SmolStr {
+  pub const fn operation(&self) -> &OutcomeSubDeployerOperation {
     &self.operation
   }
 
   /// Returns the delegated operation name as a string slice.
   #[inline(always)]
   pub fn operation_ref(&self) -> &str {
-    &self.operation
+    self.operation.as_str()
   }
 
   /// Returns the authorized executor addresses.
@@ -727,7 +808,7 @@ impl OutcomeSubDeployerGrant {
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct OutcomeDeployer {
   deployer: Address,
-  venue: SmolStr,
+  venue: VenueName,
   #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
   sub_deployers: Arc<[OutcomeSubDeployerGrant]>,
 }
@@ -741,14 +822,14 @@ impl OutcomeDeployer {
 
   /// Returns the deployer's venue.
   #[inline(always)]
-  pub const fn venue(&self) -> &SmolStr {
+  pub const fn venue(&self) -> &VenueName {
     &self.venue
   }
 
   /// Returns the deployer's venue as a string slice.
   #[inline(always)]
   pub fn venue_ref(&self) -> &str {
-    &self.venue
+    self.venue.as_str()
   }
 
   /// Returns the delegated operations.
@@ -951,7 +1032,7 @@ const _: () = {
     where
       S: Serializer,
     {
-      (self.operation_ref(), self.executors_ref()).serialize(serializer)
+      (self.operation(), self.executors_ref()).serialize(serializer)
     }
   }
 
@@ -960,7 +1041,8 @@ const _: () = {
     where
       D: Deserializer<'de>,
     {
-      let (operation, executors) = <(SmolStr, Vec<Address>)>::deserialize(deserializer)?;
+      let (operation, executors) =
+        <(OutcomeSubDeployerOperation, Vec<Address>)>::deserialize(deserializer)?;
       Ok(Self {
         operation,
         executors: executors.into(),

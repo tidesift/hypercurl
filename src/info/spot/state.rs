@@ -1,11 +1,12 @@
 use super::{
   PairDeployAuctionStatus, SpotPairIndex, TokenBalance, TokenIndex, TokenSpecification, UserBalance,
 };
+use crate::info::{TokenSymbol, prediction::OutcomeBalanceIdentifier};
 
 #[cfg(feature = "serde")]
 use crate::utils::serde::{arc_array, optional_arc_array};
 use alloy_primitives::Address;
-use derive_more::{IsVariant, TryUnwrap, Unwrap};
+use derive_more::{From, IsVariant, TryUnwrap, Unwrap};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
@@ -173,7 +174,7 @@ impl DeployState {
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct AssetBalance {
-  coin: SmolStr,
+  coin: TokenSymbol,
   token: TokenIndex,
   total: SmolStr,
   hold: SmolStr,
@@ -201,9 +202,9 @@ pub struct AssetBalance {
 }
 
 impl AssetBalance {
-  /// Returns the coin associated with the token balance.
+  /// Returns the token symbol associated with the balance.
   #[inline(always)]
-  pub const fn coin(&self) -> &SmolStr {
+  pub const fn coin(&self) -> &TokenSymbol {
     &self.coin
   }
 
@@ -256,24 +257,23 @@ impl AssetBalance {
   }
 }
 
-/// The balance information for a specific token in the Hyperliquid Core API.
+/// The balance information for an outcome market position in `spotClearinghouseState`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct MarketBalance {
-  coin: SmolStr,
+  coin: OutcomeBalanceIdentifier,
   total: SmolStr,
   hold: SmolStr,
   entry_ntl: SmolStr,
 }
 
 impl MarketBalance {
-  /// Returns the outcome market identifier:
-  /// - `+N`: `N` is `assetId - 100000000` of an active outcome market.
-  /// - `oN`: `N` is the identifier of a settled outcome.
+  /// Returns the outcome market balance identifier (`+<encoding>` for an active
+  /// outcome side position, or `o<id>` for a settled outcome).
   #[inline(always)]
-  pub const fn coin(&self) -> &SmolStr {
+  pub const fn coin(&self) -> &OutcomeBalanceIdentifier {
     &self.coin
   }
 
@@ -297,7 +297,7 @@ impl MarketBalance {
 }
 
 /// The balance information for a specific token, which can be either a spot token or a market token.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, Unwrap, TryUnwrap)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, From, IsVariant, Unwrap, TryUnwrap)]
 #[unwrap(ref, ref_mut)]
 #[try_unwrap(ref, ref_mut)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
@@ -315,15 +315,15 @@ pub enum AssetOrMarketBalance {
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct EvmEscrow {
-  coin: SmolStr,
+  coin: TokenSymbol,
   token: TokenIndex,
   total: SmolStr,
 }
 
 impl EvmEscrow {
-  /// Returns the coin for the escrowed balance.
+  /// Returns the token symbol for the escrowed balance.
   #[inline(always)]
-  pub const fn coin(&self) -> &SmolStr {
+  pub const fn coin(&self) -> &TokenSymbol {
     &self.coin
   }
 

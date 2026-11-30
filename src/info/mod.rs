@@ -6,6 +6,26 @@ use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
 
+macro_rules! numeric_str_impls {
+  ($name:ident, $inner:ty) => {
+    impl core::fmt::Display for $name {
+      #[inline]
+      fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        self.0.fmt(f)
+      }
+    }
+
+    impl core::str::FromStr for $name {
+      type Err = core::num::ParseIntError;
+
+      #[inline]
+      fn from_str(s: &str) -> Result<Self, Self::Err> {
+        s.parse::<$inner>().map(Self)
+      }
+    }
+  };
+}
+
 macro_rules! numeric_value {
   ($name:ident, $inner:ty, $description:literal) => {
     #[doc = $description]
@@ -29,6 +49,322 @@ macro_rules! numeric_value {
         self.0
       }
     }
+
+    numeric_str_impls!($name, $inner);
+  };
+}
+
+macro_rules! string_newtype_impls {
+  ($name:ident) => {
+    impl core::fmt::Display for $name {
+      #[inline]
+      fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(&self.0)
+      }
+    }
+
+    impl AsRef<str> for $name {
+      #[inline(always)]
+      fn as_ref(&self) -> &str {
+        &self.0
+      }
+    }
+
+    impl core::borrow::Borrow<str> for $name {
+      #[inline(always)]
+      fn borrow(&self) -> &str {
+        &self.0
+      }
+    }
+
+    impl From<&str> for $name {
+      #[inline(always)]
+      fn from(s: &str) -> Self {
+        Self(smol_str::SmolStr::new(s))
+      }
+    }
+
+    impl From<String> for $name {
+      #[inline(always)]
+      fn from(s: String) -> Self {
+        Self(smol_str::SmolStr::from(s))
+      }
+    }
+
+    impl core::str::FromStr for $name {
+      type Err = core::convert::Infallible;
+
+      #[inline(always)]
+      fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Ok(Self::from(s))
+      }
+    }
+
+    impl PartialEq<str> for $name {
+      #[inline(always)]
+      fn eq(&self, other: &str) -> bool {
+        self.0 == other
+      }
+    }
+
+    impl PartialEq<&str> for $name {
+      #[inline(always)]
+      fn eq(&self, other: &&str) -> bool {
+        self.0 == *other
+      }
+    }
+
+    impl PartialEq<$name> for str {
+      #[inline(always)]
+      fn eq(&self, other: &$name) -> bool {
+        other.0 == self
+      }
+    }
+
+    impl PartialEq<$name> for &str {
+      #[inline(always)]
+      fn eq(&self, other: &$name) -> bool {
+        other.0 == *self
+      }
+    }
+  };
+}
+
+macro_rules! string_value {
+  ($name:ident, $description:literal) => {
+    #[doc = $description]
+    #[derive(
+      Debug,
+      Clone,
+      PartialEq,
+      Eq,
+      PartialOrd,
+      Ord,
+      Hash,
+      derive_more::From,
+      derive_more::Into,
+      derive_more::Deref,
+    )]
+    #[repr(transparent)]
+    #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+    #[cfg_attr(feature = "serde", serde(transparent))]
+    pub struct $name(smol_str::SmolStr);
+
+    impl $name {
+      /// Creates a value from its underlying `SmolStr`.
+      #[inline(always)]
+      pub const fn new(value: smol_str::SmolStr) -> Self {
+        Self(value)
+      }
+
+      /// Returns the underlying string slice.
+      #[inline(always)]
+      pub fn as_str(&self) -> &str {
+        &self.0
+      }
+    }
+
+    string_newtype_impls!($name);
+  };
+}
+
+macro_rules! try_from_str_impls {
+  ($name:ident, $err:ty) => {
+    impl TryFrom<&str> for $name {
+      type Error = $err;
+
+      #[inline(always)]
+      fn try_from(s: &str) -> Result<Self, Self::Error> {
+        Self::from_str_inner(s)
+      }
+    }
+
+    impl TryFrom<smol_str::SmolStr> for $name {
+      type Error = $err;
+
+      #[inline(always)]
+      fn try_from(s: smol_str::SmolStr) -> Result<Self, Self::Error> {
+        Self::from_str_inner(s)
+      }
+    }
+
+    impl TryFrom<String> for $name {
+      type Error = $err;
+
+      #[inline(always)]
+      fn try_from(s: String) -> Result<Self, Self::Error> {
+        Self::from_str_inner(s)
+      }
+    }
+
+    impl core::str::FromStr for $name {
+      type Err = $err;
+
+      #[inline(always)]
+      fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::from_str_inner(s)
+      }
+    }
+  };
+}
+
+macro_rules! closed_str_enum_impls {
+  ($name:ident, $err:ty) => {
+    try_from_str_impls!($name, $err);
+
+    impl AsRef<str> for $name {
+      #[inline(always)]
+      fn as_ref(&self) -> &str {
+        self.as_str()
+      }
+    }
+
+    impl PartialEq<str> for $name {
+      #[inline(always)]
+      fn eq(&self, other: &str) -> bool {
+        self.as_str() == other
+      }
+    }
+
+    impl PartialEq<&str> for $name {
+      #[inline(always)]
+      fn eq(&self, other: &&str) -> bool {
+        self.as_str() == *other
+      }
+    }
+
+    impl PartialEq<$name> for str {
+      #[inline(always)]
+      fn eq(&self, other: &$name) -> bool {
+        other.as_str() == self
+      }
+    }
+
+    impl PartialEq<$name> for &str {
+      #[inline(always)]
+      fn eq(&self, other: &$name) -> bool {
+        other.as_str() == *self
+      }
+    }
+  };
+}
+
+macro_rules! open_str_enum_impls {
+  ($name:ident, $expecting:literal) => {
+    impl AsRef<str> for $name {
+      #[inline(always)]
+      fn as_ref(&self) -> &str {
+        self.as_str()
+      }
+    }
+
+    impl From<&str> for $name {
+      #[inline(always)]
+      fn from(s: &str) -> Self {
+        Self::from_str_inner(s)
+      }
+    }
+
+    impl From<smol_str::SmolStr> for $name {
+      #[inline(always)]
+      fn from(s: smol_str::SmolStr) -> Self {
+        Self::from_str_inner(s)
+      }
+    }
+
+    impl From<String> for $name {
+      #[inline(always)]
+      fn from(s: String) -> Self {
+        Self::from_str_inner(s)
+      }
+    }
+
+    impl core::str::FromStr for $name {
+      type Err = core::convert::Infallible;
+
+      #[inline(always)]
+      fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Ok(Self::from_str_inner(s))
+      }
+    }
+
+    impl PartialEq<str> for $name {
+      #[inline(always)]
+      fn eq(&self, other: &str) -> bool {
+        self.as_str() == other
+      }
+    }
+
+    impl PartialEq<&str> for $name {
+      #[inline(always)]
+      fn eq(&self, other: &&str) -> bool {
+        self.as_str() == *other
+      }
+    }
+
+    impl PartialEq<$name> for str {
+      #[inline(always)]
+      fn eq(&self, other: &$name) -> bool {
+        other.as_str() == self
+      }
+    }
+
+    impl PartialEq<$name> for &str {
+      #[inline(always)]
+      fn eq(&self, other: &$name) -> bool {
+        other.as_str() == *self
+      }
+    }
+
+    #[cfg(feature = "serde")]
+    const _: () = {
+      use serde::{
+        Deserialize, Deserializer, Serialize, Serializer,
+        de::{Error, Visitor},
+      };
+
+      impl Serialize for $name {
+        fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+        where
+          S: Serializer,
+        {
+          serializer.serialize_str(self.as_str())
+        }
+      }
+
+      impl<'de> Deserialize<'de> for $name {
+        fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+        where
+          D: Deserializer<'de>,
+        {
+          struct EnumVisitor;
+
+          impl Visitor<'_> for EnumVisitor {
+            type Value = $name;
+
+            fn expecting(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+              formatter.write_str($expecting)
+            }
+
+            fn visit_str<E>(self, value: &str) -> Result<Self::Value, E>
+            where
+              E: Error,
+            {
+              Ok($name::from_str_inner(value))
+            }
+
+            fn visit_string<E>(self, value: String) -> Result<Self::Value, E>
+            where
+              E: Error,
+            {
+              Ok($name::from_str_inner(value))
+            }
+          }
+
+          deserializer.deserialize_str(EnumVisitor)
+        }
+      }
+    };
   };
 }
 
@@ -72,6 +408,8 @@ impl TokenSymbol {
   }
 }
 
+string_newtype_impls!(TokenSymbol);
+
 /// Multiplier for deployer fees in HIP-3 / HIP-4 markets (valid range: `0` to `10`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into, Deref, AsRef)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
@@ -80,11 +418,46 @@ pub struct DeployerFeeScale(
   #[cfg_attr(feature = "serde", serde(with = "rust_decimal::serde::str"))] Decimal,
 );
 
+impl core::fmt::Display for DeployerFeeScale {
+  #[inline]
+  fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+    self.0.fmt(f)
+  }
+}
+
 impl FromStr for DeployerFeeScale {
   type Err = <Decimal as FromStr>::Err;
 
+  #[inline]
   fn from_str(s: &str) -> Result<Self, Self::Err> {
     s.parse().map(Self)
+  }
+}
+
+impl TryFrom<&str> for DeployerFeeScale {
+  type Error = <Decimal as FromStr>::Err;
+
+  #[inline]
+  fn try_from(s: &str) -> Result<Self, Self::Error> {
+    s.parse()
+  }
+}
+
+impl TryFrom<SmolStr> for DeployerFeeScale {
+  type Error = <Decimal as FromStr>::Err;
+
+  #[inline]
+  fn try_from(s: SmolStr) -> Result<Self, Self::Error> {
+    s.as_str().parse()
+  }
+}
+
+impl TryFrom<String> for DeployerFeeScale {
+  type Error = <Decimal as FromStr>::Err;
+
+  #[inline]
+  fn try_from(s: String) -> Result<Self, Self::Error> {
+    s.as_str().parse()
   }
 }
 
@@ -132,7 +505,7 @@ impl MidPrice {
 use derive_more::{IsVariant, TryUnwrap, Unwrap};
 
 /// Error returned when parsing a [`MarketIdentifier`] fails.
-#[derive(Debug, Clone, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ParseMarketIdentifierError {
   /// Error returned when parsing a Spot market identifier fails.
   ///
@@ -199,6 +572,29 @@ impl MarketIdentifier {
   }
 }
 
+impl From<spot::SpotMarketIdentifier> for MarketIdentifier {
+  #[inline(always)]
+  fn from(id: spot::SpotMarketIdentifier) -> Self {
+    match id {
+      spot::SpotMarketIdentifier::Spot(v) => Self::Spot(v),
+      spot::SpotMarketIdentifier::Outcome(v) => Self::Outcome(v),
+    }
+  }
+}
+
+impl TryFrom<MarketIdentifier> for spot::SpotMarketIdentifier {
+  type Error = perps::PerpsMarketIdentifier;
+
+  #[inline(always)]
+  fn try_from(id: MarketIdentifier) -> Result<Self, Self::Error> {
+    match id {
+      MarketIdentifier::Spot(v) => Ok(Self::Spot(v)),
+      MarketIdentifier::Outcome(v) => Ok(Self::Outcome(v)),
+      MarketIdentifier::Perps(v) => Err(v),
+    }
+  }
+}
+
 impl From<MarketIdentifier> for SmolStr {
   #[inline(always)]
   fn from(id: MarketIdentifier) -> Self {
@@ -210,23 +606,7 @@ impl From<MarketIdentifier> for SmolStr {
   }
 }
 
-impl TryFrom<SmolStr> for MarketIdentifier {
-  type Error = ParseMarketIdentifierError;
-
-  #[inline(always)]
-  fn try_from(s: SmolStr) -> Result<Self, Self::Error> {
-    Self::from_str_inner(s)
-  }
-}
-
-impl FromStr for MarketIdentifier {
-  type Err = ParseMarketIdentifierError;
-
-  #[inline(always)]
-  fn from_str(s: &str) -> Result<Self, Self::Err> {
-    Self::from_str_inner(s)
-  }
-}
+try_from_str_impls!(MarketIdentifier, ParseMarketIdentifierError);
 
 #[cfg(feature = "serde")]
 const _: () = {

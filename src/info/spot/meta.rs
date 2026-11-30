@@ -10,10 +10,10 @@ use triomphe::Arc;
 
 use crate::{
   info::{
-    SizeDecimals,
+    SizeDecimals, TokenSymbol,
     spot::{
-      EvmExtraWeiDecimals, SpotPairIdentifier, SpotPairIndex, TokenIndex, TokenSpecification,
-      WeiDecimals,
+      EvmExtraWeiDecimals, SpotMarketIdentifier, SpotPairIdentifier, SpotPairIndex, TokenIndex,
+      TokenSpecification, WeiDecimals,
     },
   },
   utils::TakeArc,
@@ -112,10 +112,16 @@ pub struct TokenInfo {
 }
 
 impl TokenInfo {
-  /// Returns the name of the token.
+  /// Returns the symbol of the token.
   #[inline(always)]
-  pub const fn name(&self) -> &SmolStr {
+  pub const fn name(&self) -> &TokenSymbol {
     self.meta.name()
+  }
+
+  /// Returns the symbol of the token as a string slice.
+  #[inline(always)]
+  pub fn name_ref(&self) -> &str {
+    self.meta.name_ref()
   }
 
   /// Returns the size decimals of the token.
@@ -277,7 +283,7 @@ pub struct AssetContext {
   )]
   mid_px: Option<SmolStr>,
   circulating_supply: SmolStr,
-  coin: SmolStr,
+  coin: SpotMarketIdentifier,
   total_supply: SmolStr,
   day_base_vlm: SmolStr,
 }
@@ -313,9 +319,9 @@ impl AssetContext {
     &self.circulating_supply
   }
 
-  /// Returns the coin identifier.
+  /// Returns the spot or outcome market identifier.
   #[inline(always)]
-  pub const fn coin(&self) -> &SmolStr {
+  pub const fn coin(&self) -> &SpotMarketIdentifier {
     &self.coin
   }
 
