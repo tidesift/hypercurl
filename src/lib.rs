@@ -9,8 +9,10 @@
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 mod decimal;
+mod immutable_slice;
 
 pub use decimal::Decimal;
+pub use immutable_slice::ImmutableSlice;
 
 /// Error types for parsing and conversions in the Hyperliquid Core API.
 pub mod error;

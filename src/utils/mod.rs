@@ -1,17 +1,6 @@
 #[cfg(feature = "serde")]
 pub(crate) mod serde;
 
-pub(crate) trait TakeArc<T> {
-  fn take_arc(&mut self) -> triomphe::Arc<[T]>;
-}
-
-impl<T> TakeArc<T> for triomphe::Arc<[T]> {
-  #[inline(always)]
-  fn take_arc(&mut self) -> triomphe::Arc<[T]> {
-    core::mem::replace(self, triomphe::Arc::from_iter([]))
-  }
-}
-
 /// A key-value pair serialized on the wire as a 2-element JSON array `[key, value]`.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) struct ArrayKeyValue<K, V> {

@@ -5,15 +5,11 @@ use super::{TokenBalance, UserBalance, WeiDecimals};
 
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
-use triomphe::Arc;
 
 use crate::{
-  Decimal,
+  Decimal, ImmutableSlice,
   info::{SizeDecimals, TokenSymbol},
 };
-
-#[cfg(feature = "serde")]
-use crate::utils::serde::arc_array;
 
 /// The genesis details for a spot token in the Hyperliquid Core API.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -21,18 +17,15 @@ use crate::utils::serde::arc_array;
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct TokenGenesis {
-  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
-  user_balances: Arc<[UserBalance]>,
-  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
-  existing_token_balances: Arc<[TokenBalance]>,
-  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
-  blacklist_users: Arc<[Address]>,
+  user_balances: ImmutableSlice<UserBalance>,
+  existing_token_balances: ImmutableSlice<TokenBalance>,
+  blacklist_users: ImmutableSlice<Address>,
 }
 
 impl TokenGenesis {
   /// Returns the user balances.
   #[inline(always)]
-  pub const fn user_balances(&self) -> &Arc<[UserBalance]> {
+  pub const fn user_balances(&self) -> &ImmutableSlice<UserBalance> {
     &self.user_balances
   }
 
@@ -44,7 +37,7 @@ impl TokenGenesis {
 
   /// Returns the existing token balances.
   #[inline(always)]
-  pub const fn existing_token_balances(&self) -> &Arc<[TokenBalance]> {
+  pub const fn existing_token_balances(&self) -> &ImmutableSlice<TokenBalance> {
     &self.existing_token_balances
   }
 
@@ -56,7 +49,7 @@ impl TokenGenesis {
 
   /// Returns the blacklist users.
   #[inline(always)]
-  pub const fn blacklist_users(&self) -> &Arc<[Address]> {
+  pub const fn blacklist_users(&self) -> &ImmutableSlice<Address> {
     &self.blacklist_users
   }
   /// Returns a reference to the blacklist users as a slice.
@@ -110,8 +103,7 @@ pub struct TokenDetails {
   )]
   deploy_time: Option<Timestamp>,
   seeded_usdc: Decimal,
-  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
-  non_circulating_user_balances: Arc<[UserBalance]>,
+  non_circulating_user_balances: ImmutableSlice<UserBalance>,
   future_emissions: Decimal,
 }
 
@@ -208,7 +200,7 @@ impl TokenDetails {
 
   /// Returns the non-circulating user balances.
   #[inline(always)]
-  pub const fn non_circulating_user_balances(&self) -> &Arc<[UserBalance]> {
+  pub const fn non_circulating_user_balances(&self) -> &ImmutableSlice<UserBalance> {
     &self.non_circulating_user_balances
   }
 

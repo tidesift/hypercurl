@@ -2,22 +2,17 @@ use derive_more::{Display, From, Into, IsVariant};
 use jiff::Timestamp;
 use smol_str::SmolStr;
 
-use triomphe::Arc;
-
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
-#[cfg(feature = "serde")]
-use crate::utils::serde::arc_array;
 use crate::{
-  Decimal,
+  Decimal, ImmutableSlice,
   error::{ParseGrowthModeError, ParseMarginModeError},
   info::{
     DeployerFeeScale, SizeDecimals,
     perps::{MaxLeverage, PerpsMarketIdentifier},
     spot::TokenIndex,
   },
-  utils::TakeArc,
 };
 
 /// The margin tier for derivatives trading.
@@ -72,7 +67,7 @@ numeric_str_impls!(MarginTableId, u64);
 pub struct MarginTable {
   id: MarginTableId,
   description: SmolStr,
-  margin_tiers: Arc<[MarginTier]>,
+  margin_tiers: ImmutableSlice<MarginTier>,
 }
 
 impl MarginTable {
@@ -94,21 +89,21 @@ impl MarginTable {
     self.margin_tiers.as_ref()
   }
 
-  /// Returns the margin tiers of the margin table
+  /// Returns the margin tiers of the margin table.
   #[inline(always)]
-  pub const fn margin_tiers(&self) -> &Arc<[MarginTier]> {
+  pub const fn margin_tiers(&self) -> &ImmutableSlice<MarginTier> {
     &self.margin_tiers
   }
 
-  /// Takes the margin tiers of the margin table, leaving an empty vector in its place.
+  /// Takes the margin tiers of the margin table, leaving an empty slice in its place.
   #[inline(always)]
-  pub fn take_margin_tiers(&mut self) -> Arc<[MarginTier]> {
-    self.margin_tiers.take_arc()
+  pub fn take_margin_tiers(&mut self) -> ImmutableSlice<MarginTier> {
+    self.margin_tiers.take()
   }
 
   /// Consumes the margin table and returns its margin tiers.
   #[inline(always)]
-  pub fn into_margin_tiers(self) -> Arc<[MarginTier]> {
+  pub fn into_margin_tiers(self) -> ImmutableSlice<MarginTier> {
     self.margin_tiers
   }
 }
@@ -330,10 +325,8 @@ impl AssetMeta {
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct Meta {
-  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
-  universe: Arc<[AssetMeta]>,
-  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
-  margin_tables: Arc<[MarginTable]>,
+  universe: ImmutableSlice<AssetMeta>,
+  margin_tables: ImmutableSlice<MarginTable>,
   collateral_token: TokenIndex,
 }
 
@@ -356,33 +349,39 @@ impl Meta {
     self.margin_tables.as_ref()
   }
 
-  /// Returns the universe of assets, replacing it with an empty vector.
+  /// Returns the universe of assets, replacing it with an empty slice.
   #[inline(always)]
-  pub fn take_universe(&mut self) -> Arc<[AssetMeta]> {
-    self.universe.take_arc()
+  pub fn take_universe(&mut self) -> ImmutableSlice<AssetMeta> {
+    self.universe.take()
   }
 
-  /// Returns the margin tables, replacing them with an empty vector.
+  /// Returns the margin tables, replacing them with an empty slice.
   #[inline(always)]
-  pub fn take_margin_tables(&mut self) -> Arc<[MarginTable]> {
-    self.margin_tables.take_arc()
+  pub fn take_margin_tables(&mut self) -> ImmutableSlice<MarginTable> {
+    self.margin_tables.take()
   }
 
   /// Consumes the `Meta` instance and returns the universe of assets.
   #[inline(always)]
-  pub fn into_universe(self) -> Arc<[AssetMeta]> {
+  pub fn into_universe(self) -> ImmutableSlice<AssetMeta> {
     self.universe
   }
 
   /// Consumes the `Meta` instance and returns the margin tables.
   #[inline(always)]
-  pub fn into_margin_tables(self) -> Arc<[MarginTable]> {
+  pub fn into_margin_tables(self) -> ImmutableSlice<MarginTable> {
     self.margin_tables
   }
 
   /// Consumes the `Meta` instance and returns its parts as a tuple.
   #[inline(always)]
-  pub fn into_parts(self) -> (Arc<[AssetMeta]>, Arc<[MarginTable]>, TokenIndex) {
+  pub fn into_parts(
+    self,
+  ) -> (
+    ImmutableSlice<AssetMeta>,
+    ImmutableSlice<MarginTable>,
+    TokenIndex,
+  ) {
     (self.universe, self.margin_tables, self.collateral_token)
   }
 }
@@ -506,7 +505,7 @@ pub struct MetaAndAssetContexts {
   /// Represents derivatives metadata.
   meta: Meta,
   /// Represents asset contexts.
-  contexts: Arc<[AssetContext]>,
+  contexts: ImmutableSlice<AssetContext>,
 }
 
 impl From<MetaAndAssetContexts> for Meta {
@@ -516,14 +515,14 @@ impl From<MetaAndAssetContexts> for Meta {
   }
 }
 
-impl From<MetaAndAssetContexts> for Arc<[AssetContext]> {
+impl From<MetaAndAssetContexts> for ImmutableSlice<AssetContext> {
   #[inline(always)]
   fn from(value: MetaAndAssetContexts) -> Self {
     value.contexts
   }
 }
 
-impl From<MetaAndAssetContexts> for (Meta, Arc<[AssetContext]>) {
+impl From<MetaAndAssetContexts> for (Meta, ImmutableSlice<AssetContext>) {
   #[inline(always)]
   fn from(value: MetaAndAssetContexts) -> Self {
     (value.meta, value.contexts)
@@ -543,16 +542,16 @@ impl MetaAndAssetContexts {
     self.contexts.as_ref()
   }
 
-  /// Returns a refernece to the contexts field.
+  /// Returns a reference to the contexts field.
   #[inline(always)]
-  pub const fn contexts(&self) -> &Arc<[AssetContext]> {
+  pub const fn contexts(&self) -> &ImmutableSlice<AssetContext> {
     &self.contexts
   }
 
-  /// Takes the asset contexts out of the `MetaAndAssetContexts` instance, leaving an empty vector in its place.
+  /// Takes the asset contexts out of the `MetaAndAssetContexts` instance, leaving an empty slice in its place.
   #[inline(always)]
-  pub fn take_contexts(&mut self) -> Arc<[AssetContext]> {
-    self.contexts.take_arc()
+  pub fn take_contexts(&mut self) -> ImmutableSlice<AssetContext> {
+    self.contexts.take()
   }
 
   /// Consumes the `MetaAndAssetContexts` instance and returns the contained `Meta`.
@@ -563,20 +562,19 @@ impl MetaAndAssetContexts {
 
   /// Consumes the `MetaAndAssetContexts` instance and returns the contained asset contexts.
   #[inline(always)]
-  pub fn into_contexts(self) -> Arc<[AssetContext]> {
+  pub fn into_contexts(self) -> ImmutableSlice<AssetContext> {
     self.into()
   }
 
   /// Consumes the `MetaAndAssetContexts` instance and returns both the contained `Meta` and asset contexts.
   #[inline(always)]
-  pub fn into_parts(self) -> (Meta, Arc<[AssetContext]>) {
+  pub fn into_parts(self) -> (Meta, ImmutableSlice<AssetContext>) {
     self.into()
   }
 }
 
 #[cfg(feature = "serde")]
 const _: () = {
-  use crate::utils::serde::arc_array;
   use serde::{Deserializer, Serializer};
 
   impl Serialize for ImpactPrices {
@@ -603,8 +601,7 @@ const _: () = {
   #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
   struct MarginTableFields {
     description: SmolStr,
-    #[serde(with = "arc_array")]
-    margin_tiers: Arc<[MarginTier]>,
+    margin_tiers: ImmutableSlice<MarginTier>,
   }
 
   #[derive(Serialize)]
@@ -647,10 +644,8 @@ const _: () = {
     where
       D: Deserializer<'de>,
     {
-      <(Meta, Vec<AssetContext>)>::deserialize(deserializer).map(|(meta, contexts)| Self {
-        meta,
-        contexts: Arc::from(contexts),
-      })
+      <(Meta, ImmutableSlice<AssetContext>)>::deserialize(deserializer)
+        .map(|(meta, contexts)| Self { meta, contexts })
     }
   }
 

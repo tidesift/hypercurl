@@ -3,13 +3,10 @@ use derive_more::{AsRef, Deref, Display, From, Into, IsVariant, TryUnwrap, Unwra
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
-use triomphe::Arc;
 
 use super::{super::TokenSymbol, OutcomeId, OutcomeSideTokenId, QuestionId, TemplateId, VenueName};
 
-#[cfg(feature = "serde")]
-use crate::utils::serde::arc_array;
-use crate::{Decimal, error::ParseValueFormatError, info::DeployerFeeScale};
+use crate::{Decimal, ImmutableSlice, error::ParseValueFormatError, info::DeployerFeeScale};
 
 /// Description text for the Hyperliquid Core API.
 ///
@@ -118,8 +115,7 @@ pub struct Outcome {
   outcome: OutcomeId,
   name: TemplatedText,
   description: DescriptionText,
-  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
-  side_specs: Arc<[SideSpecification]>,
+  side_specs: ImmutableSlice<SideSpecification>,
   quote_token: TokenSymbol,
   #[cfg_attr(
     feature = "serde",
@@ -171,7 +167,7 @@ impl Outcome {
 
   /// Returns the side specifications for the outcome.
   #[inline(always)]
-  pub const fn side_specs(&self) -> &Arc<[SideSpecification]> {
+  pub const fn side_specs(&self) -> &ImmutableSlice<SideSpecification> {
     &self.side_specs
   }
 
@@ -568,8 +564,7 @@ pub struct OutcomeTemplate {
   role: TemplateRole,
   name: SmolStr,
   description: SmolStr,
-  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
-  keywords: Arc<[Keyword]>,
+  keywords: ImmutableSlice<Keyword>,
 }
 
 impl OutcomeTemplate {
@@ -623,7 +618,7 @@ impl OutcomeTemplate {
 
   /// Returns the keywords of the outcome template.
   #[inline(always)]
-  pub const fn keywords(&self) -> &Arc<[Keyword]> {
+  pub const fn keywords(&self) -> &ImmutableSlice<Keyword> {
     &self.keywords
   }
 }
@@ -638,10 +633,8 @@ pub struct OutcomeQuestion {
   name: TemplatedText,
   description: DescriptionText,
   fallback_outcome: OutcomeId,
-  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
-  named_outcomes: Arc<[OutcomeId]>,
-  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
-  settled_named_outcomes: Arc<[OutcomeId]>,
+  named_outcomes: ImmutableSlice<OutcomeId>,
+  settled_named_outcomes: ImmutableSlice<OutcomeId>,
 }
 
 impl OutcomeQuestion {
@@ -683,7 +676,7 @@ impl OutcomeQuestion {
 
   /// Returns the named outcomes of the prediction market question.
   #[inline(always)]
-  pub const fn named_outcomes(&self) -> &Arc<[OutcomeId]> {
+  pub const fn named_outcomes(&self) -> &ImmutableSlice<OutcomeId> {
     &self.named_outcomes
   }
 
@@ -695,7 +688,7 @@ impl OutcomeQuestion {
 
   /// Returns the settled named outcomes of the prediction market question.
   #[inline(always)]
-  pub const fn settled_named_outcomes(&self) -> &Arc<[OutcomeId]> {
+  pub const fn settled_named_outcomes(&self) -> &ImmutableSlice<OutcomeId> {
     &self.settled_named_outcomes
   }
 
@@ -767,7 +760,7 @@ open_str_enum_impls!(
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OutcomeSubDeployerGrant {
   operation: OutcomeSubDeployerOperation,
-  executors: Arc<[Address]>,
+  executors: ImmutableSlice<Address>,
 }
 
 impl OutcomeSubDeployerGrant {
@@ -785,7 +778,7 @@ impl OutcomeSubDeployerGrant {
 
   /// Returns the authorized executor addresses.
   #[inline(always)]
-  pub const fn executors(&self) -> &Arc<[Address]> {
+  pub const fn executors(&self) -> &ImmutableSlice<Address> {
     &self.executors
   }
 
@@ -804,8 +797,7 @@ impl OutcomeSubDeployerGrant {
 pub struct OutcomeDeployer {
   deployer: Address,
   venue: VenueName,
-  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
-  sub_deployers: Arc<[OutcomeSubDeployerGrant]>,
+  sub_deployers: ImmutableSlice<OutcomeSubDeployerGrant>,
 }
 
 impl OutcomeDeployer {
@@ -829,7 +821,7 @@ impl OutcomeDeployer {
 
   /// Returns the delegated operations.
   #[inline(always)]
-  pub const fn sub_deployers(&self) -> &Arc<[OutcomeSubDeployerGrant]> {
+  pub const fn sub_deployers(&self) -> &ImmutableSlice<OutcomeSubDeployerGrant> {
     &self.sub_deployers
   }
 
@@ -846,19 +838,16 @@ impl OutcomeDeployer {
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct OutcomeMeta {
-  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
-  outcomes: Arc<[Outcome]>,
-  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
-  questions: Arc<[OutcomeQuestion]>,
-  #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
-  deployers: Arc<[OutcomeDeployer]>,
+  outcomes: ImmutableSlice<Outcome>,
+  questions: ImmutableSlice<OutcomeQuestion>,
+  deployers: ImmutableSlice<OutcomeDeployer>,
   fee_scale: Decimal,
 }
 
 impl OutcomeMeta {
   /// Returns the outcomes of the prediction market.
   #[inline(always)]
-  pub const fn outcomes(&self) -> &Arc<[Outcome]> {
+  pub const fn outcomes(&self) -> &ImmutableSlice<Outcome> {
     &self.outcomes
   }
 
@@ -870,7 +859,7 @@ impl OutcomeMeta {
 
   /// Returns the questions of the prediction market.
   #[inline(always)]
-  pub const fn questions(&self) -> &Arc<[OutcomeQuestion]> {
+  pub const fn questions(&self) -> &ImmutableSlice<OutcomeQuestion> {
     &self.questions
   }
 
@@ -882,7 +871,7 @@ impl OutcomeMeta {
 
   /// Returns the outcome deployers.
   #[inline(always)]
-  pub const fn deployers(&self) -> &Arc<[OutcomeDeployer]> {
+  pub const fn deployers(&self) -> &ImmutableSlice<OutcomeDeployer> {
     &self.deployers
   }
 
@@ -1031,10 +1020,10 @@ const _: () = {
       D: Deserializer<'de>,
     {
       let (operation, executors) =
-        <(OutcomeSubDeployerOperation, Vec<Address>)>::deserialize(deserializer)?;
+        <(OutcomeSubDeployerOperation, ImmutableSlice<Address>)>::deserialize(deserializer)?;
       Ok(Self {
         operation,
-        executors: executors.into(),
+        executors,
       })
     }
   }
