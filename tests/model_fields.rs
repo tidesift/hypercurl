@@ -11,8 +11,9 @@ use hypercurl::{
   info::{
     AllMids, DeployerFeeScale, InfoRequest, MarketIdentifier, SizeDecimals, TokenSymbol,
     perps::{
-      self, Dex, DexName, GrowthMode, MarginMode, MarginTableId, MaxLeverage,
-      PerpsMarketIdentifier, PerpsMarketIndex, SubDeployerFunction, SubDeployerGrant,
+      self, CoinOiCap, Dex, DexLimits, DexName, FundingClamp, FundingInterestRate,
+      FundingMultiplier, GrowthMode, MarginMode, MarginTableId, MaxLeverage, PerpsMarketIdentifier,
+      PerpsMarketIndex, StreamingOiCap, SubDeployerFunction, SubDeployerGrant,
       SubDeployerGrantOperation, SubDeployerPermission, SubDeployerTarget,
     },
     prediction::{
@@ -183,12 +184,118 @@ fn evm_decimal_delta_accepts_signed_i8_range() {
 }
 
 #[test]
-fn asset_to_tuple_serde_is_available_without_http() {
-  let raw = json!(["BTC", "1.25"]);
-  let mapping: perps::AssetTo<String> = serde_json::from_value(raw.clone()).unwrap();
-  assert_eq!(mapping.asset(), "BTC");
-  assert_eq!(mapping.to(), "1.25");
-  assert_eq!(serde_json::to_value(mapping).unwrap(), raw);
+fn perp_array_kv_newtypes_round_trip_without_http() {
+  let market: PerpsMarketIdentifier = "xyz:AAPL".parse().unwrap();
+  let cap = Decimal::try_from("200000000.0").unwrap();
+
+  let streaming_raw = json!(["xyz:AAPL", "200000000.0"]);
+  let streaming: StreamingOiCap = serde_json::from_value(streaming_raw.clone()).unwrap();
+  assert_eq!(streaming.asset(), &market);
+  assert_eq!(streaming.oi_cap(), &cap);
+  assert_eq!(
+    StreamingOiCap::from((market.clone(), cap)),
+    StreamingOiCap::new(market.clone(), cap)
+  );
+  assert_eq!(
+    <(PerpsMarketIdentifier, Decimal)>::from(streaming.clone()),
+    (market.clone(), cap)
+  );
+  assert_eq!(streaming.clone().into_asset(), market);
+  assert_eq!(streaming.clone().into_oi_cap(), cap);
+  assert_eq!(serde_json::to_value(streaming).unwrap(), streaming_raw);
+
+  let mult_raw = json!(["xyz:AAPL", "0.5"]);
+  let mult: FundingMultiplier = serde_json::from_value(mult_raw.clone()).unwrap();
+  assert_eq!(mult.asset(), "xyz:AAPL");
+  assert_eq!(mult.multiplier(), &Decimal::try_from("0.5").unwrap());
+  assert_eq!(serde_json::to_value(mult).unwrap(), mult_raw);
+
+  let rate_raw = json!(["mkts:BVIV", "-0.00280339"]);
+  let rate: FundingInterestRate = serde_json::from_value(rate_raw.clone()).unwrap();
+  assert_eq!(rate.asset(), "mkts:BVIV");
+  assert_eq!(rate.rate(), &Decimal::try_from("-0.00280339").unwrap());
+  assert_eq!(serde_json::to_value(rate).unwrap(), rate_raw);
+
+  let clamp_raw = json!(["para:10Y", "0.005"]);
+  let clamp: FundingClamp = serde_json::from_value(clamp_raw.clone()).unwrap();
+  assert_eq!(clamp.asset(), "para:10Y");
+  assert_eq!(clamp.clamp(), &Decimal::try_from("0.005").unwrap());
+  assert_eq!(serde_json::to_value(clamp).unwrap(), clamp_raw);
+
+  let coin_oi_raw = json!(["xyz:AAPL", "200000000.0"]);
+  let coin_oi: CoinOiCap = serde_json::from_value(coin_oi_raw.clone()).unwrap();
+  assert_eq!(coin_oi.coin(), &market);
+  assert_eq!(coin_oi.oi_cap(), &cap);
+  assert_eq!(coin_oi.clone().into_coin(), market);
+  assert_eq!(coin_oi.clone().into_oi_cap(), cap);
+  assert_eq!(coin_oi.clone().into_parts(), (market, cap));
+  assert_eq!(serde_json::to_value(coin_oi).unwrap(), coin_oi_raw);
+
+  assert!(
+    serde_json::from_value::<CoinOiCap>(json!({"coin": "xyz:AAPL", "oiCap": "1.0"})).is_err()
+  );
+  assert!(serde_json::from_value::<CoinOiCap>(json!(["xyz:AAPL", 1.0])).is_err());
+  assert!(serde_json::from_value::<CoinOiCap>(json!(["@107", "1.0"])).is_err());
+}
+
+#[test]
+fn perp_dex_limits_round_trips_and_validates_wire_shape() {
+  let raw: Value =
+    serde_json::from_str(include_str!("fixtures/mainnet/raw/perpDexLimits.json")).unwrap();
+  let limits: DexLimits = serde_json::from_value(raw.clone()).unwrap();
+  assert_eq!(
+    limits.total_oi_cap(),
+    &Decimal::try_from("10000000000.0").unwrap()
+  );
+  assert_eq!(
+    limits.oi_sz_cap_per_perp(),
+    &Decimal::try_from("20000000000.0").unwrap()
+  );
+  assert_eq!(
+    limits.max_transfer_ntl(),
+    &Decimal::try_from("3000000000.0").unwrap()
+  );
+  assert_eq!(
+    limits.coin_to_oi_cap().len(),
+    limits.coin_to_oi_cap_ref().len()
+  );
+  assert_eq!(limits.coin_to_oi_cap_ref()[0].coin(), "xyz:AAOI");
+  assert_eq!(
+    limits.coin_to_oi_cap_ref()[0].oi_cap(),
+    &Decimal::try_from("25000000.0").unwrap()
+  );
+  assert_eq!(serde_json::to_value(&limits).unwrap(), raw);
+
+  let wrapped: ResponseData<Option<DexLimits>> = serde_json::from_value(raw.clone()).unwrap();
+  assert_eq!(wrapped.as_inner().as_ref(), Some(&limits));
+  assert_eq!(serde_json::to_value(&wrapped).unwrap(), raw);
+
+  let missing: ResponseData<Option<DexLimits>> = serde_json::from_value(json!(null)).unwrap();
+  assert!(missing.as_inner().is_none());
+  assert_eq!(serde_json::to_value(&missing).unwrap(), json!(null));
+
+  let empty_raw = json!({
+    "totalOiCap": "10000000.0",
+    "oiSzCapPerPerp": "5000000.0",
+    "maxTransferNtl": "1000000.0",
+    "coinToOiCap": []
+  });
+  let empty: DexLimits = serde_json::from_value(empty_raw.clone()).unwrap();
+  assert!(empty.coin_to_oi_cap_ref().is_empty());
+  assert_eq!(serde_json::to_value(&empty).unwrap(), empty_raw);
+
+  let mut numeric_cap = empty_raw.clone();
+  numeric_cap["totalOiCap"] = json!(10000000.0);
+  assert!(serde_json::from_value::<DexLimits>(numeric_cap).is_err());
+
+  let mut extra_field = empty_raw;
+  extra_field["unexpected"] = json!(true);
+  let extra_result = serde_json::from_value::<DexLimits>(extra_field);
+  if cfg!(feature = "strict-serde") {
+    assert!(extra_result.is_err());
+  } else {
+    assert_eq!(extra_result.unwrap(), empty);
+  }
 }
 
 #[test]
@@ -546,6 +653,31 @@ fn info_request_variants_serialize_cleanly_and_match_static_fast_paths() {
   assert_eq!(
     serde_json::to_value(InfoRequest::AllMids(Some(""))).unwrap(),
     json!({"type": "allMids", "dex": ""})
+  );
+  assert_eq!(
+    serde_json::to_value(InfoRequest::PerpDexStatus("xyz")).unwrap(),
+    json!({"type": "perpDexStatus", "dex": "xyz"})
+  );
+  assert_eq!(
+    InfoRequest::PerpDexStatus("xyz").request_type(),
+    "perpDexStatus"
+  );
+  assert!(InfoRequest::PerpDexStatus("xyz").as_static_json().is_none());
+  assert_eq!(
+    serde_json::to_value(InfoRequest::PerpDexLimits("xyz")).unwrap(),
+    json!({"type": "perpDexLimits", "dex": "xyz"})
+  );
+  assert_eq!(
+    InfoRequest::PerpDexLimits("xyz").request_type(),
+    "perpDexLimits"
+  );
+  assert!(InfoRequest::PerpDexLimits("xyz").as_static_json().is_none());
+  assert!(InfoRequest::PerpDexLimits("xyz").is_perp_dex_limits());
+  assert_eq!(
+    InfoRequest::PerpDexLimits("xyz")
+      .try_unwrap_perp_dex_limits()
+      .unwrap(),
+    "xyz"
   );
   assert_eq!(
     serde_json::to_value(InfoRequest::SpotDeployState(user)).unwrap(),

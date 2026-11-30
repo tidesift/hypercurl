@@ -1,7 +1,5 @@
 use alloy_primitives::Address;
 use smol_str::SmolStr;
-
-use derive_more::Into;
 use triomphe::Arc;
 
 use super::{DexName, PerpsMarketIdentifier, sub_deployer::SubDeployerPermission};
@@ -13,131 +11,36 @@ use crate::{Decimal, info::DeployerFeeScale};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
-macro_rules! asset_to {
-  ($((
-    $(#[$meta:meta])*
-    $name:ident($field_name:ident: $from:ident:$to:ident: $description:literal)
-  )), +$(,)?) => {
-    paste::paste! {
-      $(
-        $(#[$meta])*
-        #[derive(Debug, Clone, PartialEq, Eq, Hash, Into)]
-        #[repr(transparent)]
-        #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-        #[cfg_attr(feature = "serde", serde(transparent))]
-        pub struct [<AssetTo $name:camel >](AssetTo<$to, $from>);
-
-        impl [<AssetTo $name:camel >] {
-          /// Returns a reference to the asset in the mapping.
-          #[inline(always)]
-          pub const fn asset(&self) -> &$from {
-            self.0.asset()
-          }
-
-          #[doc = "Returns a reference to the " $description " in the mapping."]
-          #[inline(always)]
-          pub const fn $field_name(&self) -> &$to {
-            self.0.to()
-          }
-
-          #[doc = "Consumes the " [<AssetTo $name:camel>] " instance and returns the asset component."]
-          #[inline(always)]
-          pub fn into_asset(self) -> $from {
-            self.0.into_asset()
-          }
-
-          #[doc = "Consumes the " [<AssetTo $name:camel>] " instance and returns the " $description " component."]
-          #[inline(always)]
-          pub fn [< into_ $field_name >](self) -> $to {
-            self.0.into_to()
-          }
-
-          #[doc = "Consumes the " [<AssetTo $name:camel>] " instance and returns its components as a tuple `(asset, " $field_name ")"]
-          #[inline(always)]
-          pub fn into_parts(self) -> ($from, $to) {
-            self.0.into_parts()
-          }
-        }
-      )*
+crate::utils::array_key_value_newtype!(
+  (
+    /// Per-asset streaming open interest cap entry (`[asset, oiCap]`).
+    StreamingOiCap {
+      asset: PerpsMarketIdentifier => "perpetual market identifier",
+      oi_cap: Decimal => "streaming open interest cap",
     }
-  };
-}
-
-asset_to!(
-  (
-    /// Mapping of asset symbols to their streaming open interest caps.
-    streaming_oi_cap(oi_cap:PerpsMarketIdentifier:Decimal: "streaming open interest caps")
   ),
   (
-    /// Mapping of asset symbols to their funding multipliers.
-    funding_multiplier(multiplier:PerpsMarketIdentifier:Decimal: "funding multipliers")
+    /// Per-asset funding rate multiplier entry (`[asset, multiplier]`).
+    FundingMultiplier {
+      asset: PerpsMarketIdentifier => "perpetual market identifier",
+      multiplier: Decimal => "funding rate multiplier",
+    }
   ),
   (
-    /// Mapping of asset symbols to their funding interest rates.
-    funding_interest_rate(rate:PerpsMarketIdentifier:Decimal: "funding interest rates")
+    /// Per-asset funding interest rate entry (`[asset, rate]`).
+    FundingInterestRate {
+      asset: PerpsMarketIdentifier => "perpetual market identifier",
+      rate: Decimal => "funding interest rate",
+    }
   ),
   (
-    /// Mapping of asset symbols to their funding clamps.
-    funding_clamp(clamp:PerpsMarketIdentifier:Decimal: "funding clamps")
-  )
+    /// Per-asset funding rate clamp entry (`[asset, clamp]`).
+    FundingClamp {
+      asset: PerpsMarketIdentifier => "perpetual market identifier",
+      clamp: Decimal => "funding rate clamp",
+    }
+  ),
 );
-
-/// The mapping of an asset to another value, typically used to represent relationships between assets and their corresponding data.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct AssetTo<T, A = PerpsMarketIdentifier> {
-  asset: A,
-  to: T,
-}
-
-impl<T, A> AssetTo<T, A> {
-  /// Creates a new `AssetTo` mapping with the given asset and corresponding value.
-  #[inline(always)]
-  pub const fn new(asset: A, to: T) -> Self {
-    Self { asset, to }
-  }
-
-  /// Returns a reference to the asset in the mapping.
-  #[inline(always)]
-  pub const fn asset(&self) -> &A {
-    &self.asset
-  }
-
-  /// Returns a mutable reference to the asset in the mapping.
-  #[inline(always)]
-  pub const fn asset_mut(&mut self) -> &mut A {
-    &mut self.asset
-  }
-
-  /// Returns a reference to the value in the mapping.
-  #[inline(always)]
-  pub const fn to(&self) -> &T {
-    &self.to
-  }
-
-  /// Returns a mutable reference to the value in the mapping.
-  #[inline(always)]
-  pub const fn to_mut(&mut self) -> &mut T {
-    &mut self.to
-  }
-
-  /// Consumes the `AssetTo` instance and returns the asset component.
-  #[inline(always)]
-  pub fn into_asset(self) -> A {
-    self.asset
-  }
-
-  /// Consumes the `AssetTo` instance and returns the value component.
-  #[inline(always)]
-  pub fn into_to(self) -> T {
-    self.to
-  }
-
-  /// Consumes the `AssetTo` instance and returns its components as a tuple `(asset, to)`.
-  #[inline(always)]
-  pub fn into_parts(self) -> (A, T) {
-    (self.asset, self.to)
-  }
-}
 
 /// The data structure representing a perpetual DEX in the Hyperliquid Core API.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -159,7 +62,7 @@ pub struct Dex {
   )]
   fee_recipient: Option<Address>,
   #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
-  asset_to_streaming_oi_cap: Arc<[AssetToStreamingOiCap]>,
+  asset_to_streaming_oi_cap: Arc<[StreamingOiCap]>,
   #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
   sub_deployers: Arc<[SubDeployerPermission]>,
   #[cfg_attr(
@@ -168,11 +71,11 @@ pub struct Dex {
   )]
   deployer_fee_scale: Option<DeployerFeeScale>,
   #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
-  asset_to_funding_multiplier: Arc<[AssetToFundingMultiplier]>,
+  asset_to_funding_multiplier: Arc<[FundingMultiplier]>,
   #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
-  asset_to_funding_interest_rate: Arc<[AssetToFundingInterestRate]>,
+  asset_to_funding_interest_rate: Arc<[FundingInterestRate]>,
   #[cfg_attr(feature = "serde", serde(with = "arc_array"))]
-  asset_to_funding_clamp: Arc<[AssetToFundingClamp]>,
+  asset_to_funding_clamp: Arc<[FundingClamp]>,
 }
 
 impl Dex {
@@ -187,21 +90,25 @@ impl Dex {
   pub fn name_ref(&self) -> &str {
     self.name.as_str()
   }
+
   /// Returns a reference to the full name of the perpetual DEX.
   #[inline(always)]
   pub const fn full_name(&self) -> &SmolStr {
     &self.full_name
   }
+
   /// Returns a reference to the deployer of the perpetual DEX.
   #[inline(always)]
   pub const fn deployer(&self) -> &Address {
     &self.deployer
   }
+
   /// Returns a reference to the oracle updater of the perpetual DEX.
   #[inline(always)]
   pub const fn oracle_updater(&self) -> Option<&Address> {
     self.oracle_updater.as_ref()
   }
+
   /// Returns a reference to the fee recipient of the perpetual DEX.
   #[inline(always)]
   pub const fn fee_recipient(&self) -> Option<&Address> {
@@ -216,7 +123,7 @@ impl Dex {
 
   /// Returns a reference to the asset to streaming OI cap mapping of the perpetual DEX.
   #[inline(always)]
-  pub const fn asset_to_streaming_oi_cap(&self) -> &Arc<[AssetToStreamingOiCap]> {
+  pub const fn asset_to_streaming_oi_cap(&self) -> &Arc<[StreamingOiCap]> {
     &self.asset_to_streaming_oi_cap
   }
 
@@ -228,25 +135,25 @@ impl Dex {
 
   /// Returns a reference to the asset to funding multiplier mapping of the perpetual DEX.
   #[inline(always)]
-  pub const fn asset_to_funding_multiplier(&self) -> &Arc<[AssetToFundingMultiplier]> {
+  pub const fn asset_to_funding_multiplier(&self) -> &Arc<[FundingMultiplier]> {
     &self.asset_to_funding_multiplier
   }
 
   /// Returns a reference to the asset to funding interest rate mapping of the perpetual DEX.
   #[inline(always)]
-  pub const fn asset_to_funding_interest_rate(&self) -> &Arc<[AssetToFundingInterestRate]> {
+  pub const fn asset_to_funding_interest_rate(&self) -> &Arc<[FundingInterestRate]> {
     &self.asset_to_funding_interest_rate
   }
 
   /// Returns a reference to the asset to funding clamp mapping of the perpetual DEX.
   #[inline(always)]
-  pub const fn asset_to_funding_clamp(&self) -> &Arc<[AssetToFundingClamp]> {
+  pub const fn asset_to_funding_clamp(&self) -> &Arc<[FundingClamp]> {
     &self.asset_to_funding_clamp
   }
 
   /// Returns a reference to the asset to streaming OI cap mapping of the perpetual DEX.
   #[inline(always)]
-  pub fn asset_to_streaming_oi_cap_ref(&self) -> &[AssetToStreamingOiCap] {
+  pub fn asset_to_streaming_oi_cap_ref(&self) -> &[StreamingOiCap] {
     self.asset_to_streaming_oi_cap.as_ref()
   }
 
@@ -258,48 +165,19 @@ impl Dex {
 
   /// Returns a reference to the asset to funding multiplier mapping of the perpetual DEX.
   #[inline(always)]
-  pub fn asset_to_funding_multiplier_ref(&self) -> &[AssetToFundingMultiplier] {
+  pub fn asset_to_funding_multiplier_ref(&self) -> &[FundingMultiplier] {
     self.asset_to_funding_multiplier.as_ref()
   }
+
   /// Returns a reference to the asset to funding interest rate mapping of the perpetual DEX.
   #[inline(always)]
-  pub fn asset_to_funding_interest_rate_ref(&self) -> &[AssetToFundingInterestRate] {
+  pub fn asset_to_funding_interest_rate_ref(&self) -> &[FundingInterestRate] {
     self.asset_to_funding_interest_rate.as_ref()
   }
+
   /// Returns a reference to the asset to funding clamp mapping of the perpetual DEX.
   #[inline(always)]
-  pub fn asset_to_funding_clamp_ref(&self) -> &[AssetToFundingClamp] {
+  pub fn asset_to_funding_clamp_ref(&self) -> &[FundingClamp] {
     self.asset_to_funding_clamp.as_ref()
   }
 }
-
-#[cfg(feature = "serde")]
-const _: () = {
-  use serde::{Deserializer, Serializer};
-
-  impl<T, A> Serialize for AssetTo<T, A>
-  where
-    T: Serialize,
-    A: Serialize,
-  {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-      S: Serializer,
-    {
-      (&self.asset, &self.to).serialize(serializer)
-    }
-  }
-
-  impl<'de, T, A> Deserialize<'de> for AssetTo<T, A>
-  where
-    T: Deserialize<'de>,
-    A: Deserialize<'de>,
-  {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-      D: Deserializer<'de>,
-    {
-      <(A, T)>::deserialize(deserializer).map(|(asset, to)| Self::new(asset, to))
-    }
-  }
-};

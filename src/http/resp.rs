@@ -359,4 +359,5 @@ serde_response_data!(@forward
   perps::MetaAndAssetContexts,
   perps::Meta,
   perps::DexStatus,
+  perps::DexLimits,
 );

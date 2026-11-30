@@ -53,3 +53,21 @@ async fn perp_dex_status_testnet() {
     perp_dex_status(AsyncClient::testnet(), dex).await;
   }
 }
+
+async fn perp_dex_limits(client: AsyncClient, dex: &str) {
+  let _ = client.info().perp_dex_limits(dex).await.unwrap();
+}
+
+#[tokio::test]
+async fn perp_dex_limits_mainnet() {
+  for &dex in dexes() {
+    perp_dex_limits(AsyncClient::mainnet(), dex).await;
+  }
+}
+
+#[tokio::test]
+async fn perp_dex_limits_testnet() {
+  for &dex in dexes() {
+    perp_dex_limits(AsyncClient::testnet(), dex).await;
+  }
+}
