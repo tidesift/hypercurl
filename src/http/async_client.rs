@@ -188,6 +188,11 @@ where
     self.send(Request::post(InfoRequest::Meta(None))).await
   }
 
+  /// Sends a request to retrieve perpetuals metadata across the native DEX and all HIP-3 DEXs.
+  pub async fn all_perp_metas(&self) -> Result<Response<Vec<perps::Meta>>> {
+    self.send(Request::post(InfoRequest::AllPerpMetas)).await
+  }
+
   /// Sends a request to retrieve the meta and asset contexts.
   pub async fn meta_and_asset_ctxs(&self) -> Result<Response<perps::MetaAndAssetContexts>> {
     self
