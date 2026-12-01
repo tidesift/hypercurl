@@ -127,6 +127,42 @@ impl UserFundingRequest {
   }
 }
 
+/// Parameters for the `userNonFundingLedgerUpdates` info request.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+pub struct UserNonFundingLedgerUpdatesRequest {
+  user: Address,
+  range: TimeRange,
+}
+
+impl UserNonFundingLedgerUpdatesRequest {
+  /// Creates a new `userNonFundingLedgerUpdates` request for `user` over `range`.
+  #[inline(always)]
+  pub fn new(user: Address, range: impl Into<TimeRange>) -> Self {
+    Self {
+      user,
+      range: range.into(),
+    }
+  }
+
+  /// Creates a new `userNonFundingLedgerUpdates` request from a `const`-compatible [`TimeRange`].
+  #[inline(always)]
+  pub const fn from_range(user: Address, range: TimeRange) -> Self {
+    Self { user, range }
+  }
+
+  /// Returns the requested user address.
+  #[inline(always)]
+  pub const fn user(&self) -> &Address {
+    &self.user
+  }
+
+  /// Returns the requested time window.
+  #[inline(always)]
+  pub const fn range(&self) -> TimeRange {
+    self.range
+  }
+}
+
 /// Request payload for the Hyperliquid Core `/info` endpoint.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap)]
 #[unwrap(ref, ref_mut)]
@@ -157,6 +193,8 @@ pub enum InfoRequest<'a> {
   PredictedFundings,
   /// Retrieves a user's historical perpetual funding payments (`"userFunding"`).
   UserFunding(UserFundingRequest),
+  /// Retrieves a user's non-funding ledger updates (`"userNonFundingLedgerUpdates"`).
+  UserNonFundingLedgerUpdates(UserNonFundingLedgerUpdatesRequest),
   /// Retrieves perpetual coins currently at their open interest caps (`"perpsAtOpenInterestCap"`),
   /// optionally scoped to a HIP-3 DEX name.
   PerpsAtOpenInterestCap(Option<&'a str>),
@@ -202,6 +240,7 @@ impl InfoRequest<'_> {
       Self::FundingHistory(_) => "fundingHistory",
       Self::PredictedFundings => "predictedFundings",
       Self::UserFunding(_) => "userFunding",
+      Self::UserNonFundingLedgerUpdates(_) => "userNonFundingLedgerUpdates",
       Self::PerpsAtOpenInterestCap(_) => "perpsAtOpenInterestCap",
       Self::ClearinghouseState(_) => "clearinghouseState",
       Self::SpotMeta => "spotMeta",
@@ -348,6 +387,17 @@ const _: () = {
           let field_count = 3 + usize::from(req.range().end_time().is_some());
           let mut state = serializer.serialize_struct("InfoRequest", field_count)?;
           state.serialize_field("type", "userFunding")?;
+          state.serialize_field("user", req.user())?;
+          state.serialize_field("startTime", &req.range().start_time().as_millisecond())?;
+          if let Some(end_time) = req.range().end_time() {
+            state.serialize_field("endTime", &end_time.as_millisecond())?;
+          }
+          state.end()
+        }
+        Self::UserNonFundingLedgerUpdates(req) => {
+          let field_count = 3 + usize::from(req.range().end_time().is_some());
+          let mut state = serializer.serialize_struct("InfoRequest", field_count)?;
+          state.serialize_field("type", "userNonFundingLedgerUpdates")?;
           state.serialize_field("user", req.user())?;
           state.serialize_field("startTime", &req.range().start_time().as_millisecond())?;
           if let Some(end_time) = req.range().end_time() {

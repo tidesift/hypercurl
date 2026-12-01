@@ -45,6 +45,11 @@ pub struct ParseGrowthModeError(pub(crate) SmolStr);
 #[error("`{0}` is not a valid margin mode")]
 pub struct ParseMarginModeError(pub(crate) SmolStr);
 
+/// Error returned when parsing a [`LiquidationLeverageType`](crate::info::LiquidationLeverageType) fails.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Into)]
+#[error("`{0}` is not a valid liquidation leverage type")]
+pub struct ParseLiquidationLeverageTypeError(pub(crate) SmolStr);
+
 /// Error returned when parsing an outcome identifier fails.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Into)]
 #[error("`{0}` is not a valid outcome identifier")]
