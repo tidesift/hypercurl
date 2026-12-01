@@ -31,11 +31,4 @@ pub use nonce::NonceGenerator;
 pub use rate_limit::{DEFAULT_WEIGHT_LIMIT, DEFAULT_WINDOW_MS, RateLimitBudget, RateLimitConfig};
 
 #[cfg(test)]
-mod tests {
-  use super::*;
-
-  #[test]
-  fn version_is_the_manifest_version() {
-    assert_eq!(VERSION, env!("CARGO_PKG_VERSION"));
-  }
-}
+mod tests;
