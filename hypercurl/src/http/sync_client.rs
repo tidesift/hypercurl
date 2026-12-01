@@ -550,4 +550,131 @@ where
   ) -> Result<Response<perps::ActiveAssetData>> {
     self.execute_op(info_ops::ActiveAssetData::new(user, coin.as_ref()))
   }
+
+  /// Queries a user's API rate-limit budget and usage.
+  pub fn user_rate_limit(&self, user: Address) -> Result<Response<info::UserRateLimit>> {
+    self.execute_op(info_ops::UserRateLimit::new(user))
+  }
+
+  /// Queries the account role classification for an address.
+  pub fn user_role(&self, user: Address) -> Result<Response<info::UserRole>> {
+    self.execute_op(info_ops::UserRole::new(user))
+  }
+
+  /// Queries a user's fee rates, volume history, schedule, and discounts.
+  pub fn user_fees(&self, user: Address) -> Result<Response<info::UserFees>> {
+    self.execute_op(info_ops::UserFees::new(user))
+  }
+
+  /// Queries a user's account abstraction mode.
+  pub fn user_abstraction(&self, user: Address) -> Result<Response<info::UserAbstraction>> {
+    self.execute_op(info_ops::UserAbstraction::new(user))
+  }
+
+  /// Queries a user's legacy HIP-3 DEX abstraction state.
+  pub fn user_dex_abstraction(&self, user: Address) -> Result<Response<Option<bool>>> {
+    self.execute_op(info_ops::UserDexAbstraction::new(user))
+  }
+
+  /// Queries a user's approval states across HIP-3* venues.
+  pub fn user_star_state(&self, user: Address) -> Result<Response<info::UserStarState>> {
+    self.execute_op(info_ops::UserStarState::new(user))
+  }
+
+  /// Queries the maximum builder fee approved by `user` for `builder`.
+  pub fn max_builder_fee(
+    &self,
+    user: Address,
+    builder: Address,
+  ) -> Result<Response<info::BuilderFeeRate>> {
+    self.execute_op(info_ops::MaxBuilderFee::new(user, builder))
+  }
+
+  /// Queries the list of builder addresses approved by `user`.
+  pub fn approved_builders(&self, user: Address) -> Result<Response<Vec<Address>>> {
+    self.execute_op(info_ops::ApprovedBuilders::new(user))
+  }
+
+  /// Retrieves a user's trading sub-accounts.
+  pub fn sub_accounts(&self, user: Address) -> Result<Response<Option<Vec<info::SubAccount>>>> {
+    self.execute_op(info_ops::SubAccounts::new(user))
+  }
+
+  /// Queries a user's referral information and builder rewards.
+  pub fn referral(&self, user: Address) -> Result<Response<info::ReferralInfo>> {
+    self.execute_op(info_ops::Referral::new(user))
+  }
+
+  /// Queries a user's historical portfolio account values, PnL, and volume.
+  pub fn portfolio(&self, user: Address) -> Result<Response<Vec<info::PortfolioPeriodEntry>>> {
+    self.execute_op(info_ops::Portfolio::new(user))
+  }
+
+  /// Retrieves a user's active equity deposits across vaults.
+  pub fn user_vault_equities(&self, user: Address) -> Result<Response<Vec<info::VaultEquity>>> {
+    self.execute_op(info_ops::UserVaultEquities::new(user))
+  }
+
+  /// Retrieves detailed metadata, performance history, and followers for a vault.
+  pub fn vault_details(
+    &self,
+    vault_address: Address,
+  ) -> Result<Response<Option<info::VaultDetails>>> {
+    self.execute_op(info_ops::VaultDetails::new(vault_address))
+  }
+
+  /// Retrieves detailed metadata for a vault including `user`'s follower state.
+  pub fn vault_details_for_user(
+    &self,
+    vault_address: Address,
+    user: Address,
+  ) -> Result<Response<Option<info::VaultDetails>>> {
+    self.execute_op(info_ops::VaultDetails::with_user(vault_address, user))
+  }
+
+  /// Queries a user's active staking delegations.
+  pub fn delegations(&self, user: Address) -> Result<Response<Vec<info::Delegation>>> {
+    self.execute_op(info_ops::Delegations::new(user))
+  }
+
+  /// Queries a user's staking balance summary.
+  pub fn delegator_summary(&self, user: Address) -> Result<Response<info::DelegatorSummary>> {
+    self.execute_op(info_ops::DelegatorSummary::new(user))
+  }
+
+  /// Queries a user's staking delegation, deposit, and withdrawal history.
+  pub fn delegator_history(
+    &self,
+    user: Address,
+  ) -> Result<Response<Vec<info::DelegatorHistoryUpdate>>> {
+    self.execute_op(info_ops::DelegatorHistory::new(user))
+  }
+
+  /// Queries a user's historical staking rewards.
+  pub fn delegator_rewards(&self, user: Address) -> Result<Response<Vec<info::DelegatorReward>>> {
+    self.execute_op(info_ops::DelegatorRewards::new(user))
+  }
+
+  /// Queries a user's borrow/lend positions and margin health.
+  pub fn borrow_lend_user_state(
+    &self,
+    user: Address,
+  ) -> Result<Response<info::BorrowLendUserState>> {
+    self.execute_op(info_ops::BorrowLendUserState::new(user))
+  }
+
+  /// Queries the reserve state for a specific borrow/lend token.
+  pub fn borrow_lend_reserve_state(
+    &self,
+    token: spot::TokenIndex,
+  ) -> Result<Response<info::BorrowLendReserveState>> {
+    self.execute_op(info_ops::BorrowLendReserveState::new(token))
+  }
+
+  /// Queries reserve states for all borrow/lend tokens.
+  pub fn all_borrow_lend_reserve_states(
+    &self,
+  ) -> Result<Response<Vec<info::BorrowLendReserveStateEntry>>> {
+    self.execute_op(info_ops::AllBorrowLendReserveStates)
+  }
 }

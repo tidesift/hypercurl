@@ -1,7 +1,9 @@
 use alloy_primitives::{Address, B128};
 use derive_more::{IsVariant, TryUnwrap, Unwrap};
 
-use crate::info::{CandleInterval, OrderId, OrderLookupId, TimeRange, prediction::OutcomeId};
+use crate::info::{
+  CandleInterval, OrderId, OrderLookupId, TimeRange, prediction::OutcomeId, spot::TokenIndex,
+};
 
 /// The body of the spot metadata request.
 pub const SPOT_META_REQUEST_BODY: &str = r#"{"type":"spotMeta"}"#;
@@ -35,6 +37,9 @@ pub const OUTCOME_TEMPLATES_REQUEST_BODY: &str = r#"{"type":"outcomeTemplates"}"
 pub const OUTCOME_META_REQUEST_BODY: &str = r#"{"type":"outcomeMeta"}"#;
 /// The body of the all mids request (default DEX).
 pub const ALL_MIDS_REQUEST_BODY: &str = r#"{"type":"allMids"}"#;
+/// The body of the all borrow/lend reserve states request.
+pub const ALL_BORROW_LEND_RESERVE_STATES_REQUEST_BODY: &str =
+  r#"{"type":"allBorrowLendReserveStates"}"#;
 
 /// Parameters for the `clearinghouseState` info request.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
@@ -572,6 +577,81 @@ impl<'a> ActiveAssetDataRequest<'a> {
   }
 }
 
+/// Parameters for the `maxBuilderFee` info request.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+pub struct MaxBuilderFeeRequest {
+  user: Address,
+  builder: Address,
+}
+
+impl MaxBuilderFeeRequest {
+  /// Creates a new `maxBuilderFee` request for `user` and `builder`.
+  #[inline(always)]
+  pub const fn new(user: Address, builder: Address) -> Self {
+    Self { user, builder }
+  }
+
+  /// Returns the queried user address.
+  #[inline(always)]
+  pub const fn user(&self) -> &Address {
+    &self.user
+  }
+
+  /// Returns the queried builder address.
+  #[inline(always)]
+  pub const fn builder(&self) -> &Address {
+    &self.builder
+  }
+}
+
+/// Parameters for the `vaultDetails` info request.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+pub struct VaultDetailsRequest {
+  vault_address: Address,
+  user: Option<Address>,
+}
+
+impl VaultDetailsRequest {
+  /// Creates a new `vaultDetails` request for `vault_address` without a user filter.
+  #[inline(always)]
+  pub const fn new(vault_address: Address) -> Self {
+    Self {
+      vault_address,
+      user: None,
+    }
+  }
+
+  /// Creates a new `vaultDetails` request for `vault_address` including `user`'s follower state.
+  #[inline(always)]
+  pub const fn with_user(vault_address: Address, user: Address) -> Self {
+    Self {
+      vault_address,
+      user: Some(user),
+    }
+  }
+
+  /// Creates a new `vaultDetails` request with explicit parts.
+  #[inline(always)]
+  pub const fn from_parts(vault_address: Address, user: Option<Address>) -> Self {
+    Self {
+      vault_address,
+      user,
+    }
+  }
+
+  /// Returns the queried vault address.
+  #[inline(always)]
+  pub const fn vault_address(&self) -> &Address {
+    &self.vault_address
+  }
+
+  /// Returns the optional user address whose follower state should be included.
+  #[inline(always)]
+  pub const fn user(&self) -> Option<&Address> {
+    self.user.as_ref()
+  }
+}
+
 /// Request payload for the Hyperliquid Core `/info` endpoint.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap)]
 #[unwrap(ref, ref_mut)]
@@ -655,6 +735,46 @@ pub enum InfoRequest<'a> {
   UserFillsByTime(UserFillsByTimeRequest),
   /// Retrieves a user's individual TWAP slice fills (`"userTwapSliceFills"`).
   UserTwapSliceFills(Address),
+  /// Queries a user's API rate-limit budget and usage (`"userRateLimit"`).
+  UserRateLimit(Address),
+  /// Queries the account role classification for an address (`"userRole"`).
+  UserRole(Address),
+  /// Queries a user's fee rates, volume history, schedule, and discounts (`"userFees"`).
+  UserFees(Address),
+  /// Queries a user's account abstraction mode (`"userAbstraction"`).
+  UserAbstraction(Address),
+  /// Queries a user's legacy HIP-3 DEX abstraction state (`"userDexAbstraction"`).
+  UserDexAbstraction(Address),
+  /// Queries a user's approval states across HIP-3* venues (`"userStarState"`).
+  UserStarState(Address),
+  /// Queries the maximum builder fee approved by a user for a builder (`"maxBuilderFee"`).
+  MaxBuilderFee(MaxBuilderFeeRequest),
+  /// Queries the list of builder addresses approved by a user (`"approvedBuilders"`).
+  ApprovedBuilders(Address),
+  /// Retrieves a user's trading sub-accounts (`"subAccounts"`).
+  SubAccounts(Address),
+  /// Queries a user's referral information and builder rewards (`"referral"`).
+  Referral(Address),
+  /// Queries a user's historical portfolio account values, PnL, and volume (`"portfolio"`).
+  Portfolio(Address),
+  /// Retrieves a user's active equity deposits across vaults (`"userVaultEquities"`).
+  UserVaultEquities(Address),
+  /// Retrieves detailed metadata, performance history, and followers for a vault (`"vaultDetails"`).
+  VaultDetails(VaultDetailsRequest),
+  /// Queries a user's active staking delegations (`"delegations"`).
+  Delegations(Address),
+  /// Queries a user's staking balance summary (`"delegatorSummary"`).
+  DelegatorSummary(Address),
+  /// Queries a user's staking delegation/deposit/withdrawal history (`"delegatorHistory"`).
+  DelegatorHistory(Address),
+  /// Queries a user's historical staking rewards (`"delegatorRewards"`).
+  DelegatorRewards(Address),
+  /// Queries a user's borrow/lend positions and margin health (`"borrowLendUserState"`).
+  BorrowLendUserState(Address),
+  /// Queries the reserve state for a specific borrow/lend token (`"borrowLendReserveState"`).
+  BorrowLendReserveState(TokenIndex),
+  /// Queries reserve states for all borrow/lend tokens (`"allBorrowLendReserveStates"`).
+  AllBorrowLendReserveStates,
 }
 
 impl InfoRequest<'_> {
@@ -700,6 +820,26 @@ impl InfoRequest<'_> {
       Self::UserFills(_) => "userFills",
       Self::UserFillsByTime(_) => "userFillsByTime",
       Self::UserTwapSliceFills(_) => "userTwapSliceFills",
+      Self::UserRateLimit(_) => "userRateLimit",
+      Self::UserRole(_) => "userRole",
+      Self::UserFees(_) => "userFees",
+      Self::UserAbstraction(_) => "userAbstraction",
+      Self::UserDexAbstraction(_) => "userDexAbstraction",
+      Self::UserStarState(_) => "userStarState",
+      Self::MaxBuilderFee(_) => "maxBuilderFee",
+      Self::ApprovedBuilders(_) => "approvedBuilders",
+      Self::SubAccounts(_) => "subAccounts",
+      Self::Referral(_) => "referral",
+      Self::Portfolio(_) => "portfolio",
+      Self::UserVaultEquities(_) => "userVaultEquities",
+      Self::VaultDetails(_) => "vaultDetails",
+      Self::Delegations(_) => "delegations",
+      Self::DelegatorSummary(_) => "delegatorSummary",
+      Self::DelegatorHistory(_) => "delegatorHistory",
+      Self::DelegatorRewards(_) => "delegatorRewards",
+      Self::BorrowLendUserState(_) => "borrowLendUserState",
+      Self::BorrowLendReserveState(_) => "borrowLendReserveState",
+      Self::AllBorrowLendReserveStates => "allBorrowLendReserveStates",
     }
   }
 
@@ -722,6 +862,7 @@ impl InfoRequest<'_> {
       Self::OutcomeTemplates => Some(OUTCOME_TEMPLATES_REQUEST_BODY),
       Self::OutcomeMeta => Some(OUTCOME_META_REQUEST_BODY),
       Self::AllMids(None) => Some(ALL_MIDS_REQUEST_BODY),
+      Self::AllBorrowLendReserveStates => Some(ALL_BORROW_LEND_RESERVE_STATES_REQUEST_BODY),
       _ => None,
     }
   }
@@ -971,10 +1112,49 @@ const _: () = {
           }
           state.end()
         }
-        Self::UserTwapSliceFills(user) => {
+        Self::UserTwapSliceFills(user)
+        | Self::UserRateLimit(user)
+        | Self::UserRole(user)
+        | Self::UserFees(user)
+        | Self::UserAbstraction(user)
+        | Self::UserDexAbstraction(user)
+        | Self::UserStarState(user)
+        | Self::ApprovedBuilders(user)
+        | Self::SubAccounts(user)
+        | Self::Referral(user)
+        | Self::Portfolio(user)
+        | Self::UserVaultEquities(user)
+        | Self::Delegations(user)
+        | Self::DelegatorSummary(user)
+        | Self::DelegatorHistory(user)
+        | Self::DelegatorRewards(user)
+        | Self::BorrowLendUserState(user) => {
           let mut state = serializer.serialize_struct("InfoRequest", 2)?;
-          state.serialize_field("type", "userTwapSliceFills")?;
+          state.serialize_field("type", self.request_type())?;
           state.serialize_field("user", user)?;
+          state.end()
+        }
+        Self::MaxBuilderFee(req) => {
+          let mut state = serializer.serialize_struct("InfoRequest", 3)?;
+          state.serialize_field("type", "maxBuilderFee")?;
+          state.serialize_field("user", req.user())?;
+          state.serialize_field("builder", req.builder())?;
+          state.end()
+        }
+        Self::VaultDetails(req) => {
+          let field_count = 2 + usize::from(req.user().is_some());
+          let mut state = serializer.serialize_struct("InfoRequest", field_count)?;
+          state.serialize_field("type", "vaultDetails")?;
+          state.serialize_field("vaultAddress", req.vault_address())?;
+          if let Some(user) = req.user() {
+            state.serialize_field("user", user)?;
+          }
+          state.end()
+        }
+        Self::BorrowLendReserveState(token) => {
+          let mut state = serializer.serialize_struct("InfoRequest", 2)?;
+          state.serialize_field("type", "borrowLendReserveState")?;
+          state.serialize_field("token", token)?;
           state.end()
         }
         Self::Meta(None)
@@ -991,7 +1171,8 @@ const _: () = {
         | Self::PerpDeployAuctionStatus
         | Self::OutcomeTemplates
         | Self::OutcomeMeta
-        | Self::AllMids(None) => {
+        | Self::AllMids(None)
+        | Self::AllBorrowLendReserveStates => {
           let mut state = serializer.serialize_struct("InfoRequest", 1)?;
           state.serialize_field("type", self.request_type())?;
           state.end()
