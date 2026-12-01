@@ -532,6 +532,358 @@ where
       .send(Request::post(InfoRequest::AllMids(Some(dex.as_ref()))))
       .await
   }
+
+  /// Sends a request to retrieve an aggregated L2 order book snapshot for a coin at full precision.
+  pub async fn l2_book<C>(&self, coin: C) -> Result<Response<Option<info::L2Book>>>
+  where
+    C: AsRef<str>,
+  {
+    self
+      .l2_book_with_options(info::L2BookRequest::new(coin.as_ref()))
+      .await
+  }
+
+  /// Sends a request to retrieve an L2 order book snapshot with custom aggregation options.
+  pub async fn l2_book_with_options(
+    &self,
+    req: info::L2BookRequest<'_>,
+  ) -> Result<Response<Option<info::L2Book>>> {
+    self.send(Request::post(InfoRequest::L2Book(req))).await
+  }
+
+  /// Sends a request to retrieve OHLCV candlestick bars for a coin and interval over `range`.
+  pub async fn candle_snapshot<C>(
+    &self,
+    coin: C,
+    interval: info::CandleInterval,
+    range: impl Into<info::TimeRange>,
+  ) -> Result<Response<Vec<info::Candle>>>
+  where
+    C: AsRef<str>,
+  {
+    self
+      .send(Request::post(InfoRequest::CandleSnapshot(
+        info::CandleSnapshotRequest::new(coin.as_ref(), interval, range),
+      )))
+      .await
+  }
+
+  /// Sends a request to retrieve a user's resting open orders on the default DEX (including spot).
+  pub async fn open_orders(&self, user: Address) -> Result<Response<Vec<info::BasicOpenOrder>>> {
+    self
+      .send(Request::post(InfoRequest::OpenOrders(
+        info::OpenOrdersRequest::new(user),
+      )))
+      .await
+  }
+
+  /// Sends a request to retrieve a user's resting open orders for a specific HIP-3 DEX.
+  pub async fn open_orders_with_dex<D>(
+    &self,
+    user: Address,
+    dex: D,
+  ) -> Result<Response<Vec<info::BasicOpenOrder>>>
+  where
+    D: AsRef<str>,
+  {
+    self
+      .send(Request::post(InfoRequest::OpenOrders(
+        info::OpenOrdersRequest::with_dex(user, dex.as_ref()),
+      )))
+      .await
+  }
+
+  /// Sends a request to retrieve a user's open orders with frontend metadata on the default DEX.
+  pub async fn frontend_open_orders(
+    &self,
+    user: Address,
+  ) -> Result<Response<Vec<info::FrontendOpenOrder>>> {
+    self
+      .send(Request::post(InfoRequest::FrontendOpenOrders(
+        info::FrontendOpenOrdersRequest::new(user),
+      )))
+      .await
+  }
+
+  /// Sends a request to retrieve a user's open orders with frontend metadata for a specific HIP-3 DEX.
+  pub async fn frontend_open_orders_with_dex<D>(
+    &self,
+    user: Address,
+    dex: D,
+  ) -> Result<Response<Vec<info::FrontendOpenOrder>>>
+  where
+    D: AsRef<str>,
+  {
+    self
+      .send(Request::post(InfoRequest::FrontendOpenOrders(
+        info::FrontendOpenOrdersRequest::with_dex(user, dex.as_ref()),
+      )))
+      .await
+  }
+
+  /// Sends a request to retrieve a user's historical orders.
+  pub async fn historical_orders(
+    &self,
+    user: Address,
+  ) -> Result<Response<Vec<info::HistoricalOrder>>> {
+    self
+      .send(Request::post(InfoRequest::HistoricalOrders(user)))
+      .await
+  }
+
+  /// Sends a request to query the status of an individual order by `oid` or `cloid`.
+  pub async fn order_status(
+    &self,
+    user: Address,
+    oid: impl Into<info::OrderLookupId>,
+  ) -> Result<Response<info::OrderStatusResponse>> {
+    self
+      .send(Request::post(InfoRequest::OrderStatus(
+        info::OrderStatusRequest::new(user, oid),
+      )))
+      .await
+  }
+
+  /// Sends a request to retrieve a user's recent trade fills.
+  pub async fn user_fills(&self, user: Address) -> Result<Response<Vec<info::UserFill>>> {
+    self
+      .user_fills_with_options(info::UserFillsRequest::new(user))
+      .await
+  }
+
+  /// Sends a request to retrieve a user's recent trade fills with explicit options.
+  pub async fn user_fills_with_options(
+    &self,
+    req: info::UserFillsRequest,
+  ) -> Result<Response<Vec<info::UserFill>>> {
+    self.send(Request::post(InfoRequest::UserFills(req))).await
+  }
+
+  /// Sends a request to retrieve a user's trade fills within `range`.
+  pub async fn user_fills_by_time(
+    &self,
+    user: Address,
+    range: impl Into<info::TimeRange>,
+  ) -> Result<Response<Vec<info::UserFill>>> {
+    self
+      .user_fills_by_time_with_options(info::UserFillsByTimeRequest::new(user, range))
+      .await
+  }
+
+  /// Sends a request to retrieve a user's trade fills within a time window with explicit options.
+  pub async fn user_fills_by_time_with_options(
+    &self,
+    req: info::UserFillsByTimeRequest,
+  ) -> Result<Response<Vec<info::UserFill>>> {
+    self
+      .send(Request::post(InfoRequest::UserFillsByTime(req)))
+      .await
+  }
+
+  /// Sends a request to retrieve a user's individual TWAP slice fills.
+  pub async fn user_twap_slice_fills(
+    &self,
+    user: Address,
+  ) -> Result<Response<Vec<info::TwapSliceFill>>> {
+    self
+      .send(Request::post(InfoRequest::UserTwapSliceFills(user)))
+      .await
+  }
+
+  /// Sends a request to retrieve a user's active trading parameters for a perpetual market.
+  pub async fn active_asset_data<C>(
+    &self,
+    user: Address,
+    coin: C,
+  ) -> Result<Response<perps::ActiveAssetData>>
+  where
+    C: AsRef<str>,
+  {
+    self
+      .send(Request::post(InfoRequest::ActiveAssetData(
+        info::ActiveAssetDataRequest::new(user, coin.as_ref()),
+      )))
+      .await
+  }
+
+  /// Sends a request to query a user's API rate-limit budget and usage.
+  pub async fn user_rate_limit(&self, user: Address) -> Result<Response<info::UserRateLimit>> {
+    self
+      .send(Request::post(InfoRequest::UserRateLimit(user)))
+      .await
+  }
+
+  /// Sends a request to query the account role classification for an address.
+  pub async fn user_role(&self, user: Address) -> Result<Response<info::UserRole>> {
+    self.send(Request::post(InfoRequest::UserRole(user))).await
+  }
+
+  /// Sends a request to query a user's fee rates, volume history, schedule, and discounts.
+  pub async fn user_fees(&self, user: Address) -> Result<Response<info::UserFees>> {
+    self.send(Request::post(InfoRequest::UserFees(user))).await
+  }
+
+  /// Sends a request to query a user's account abstraction mode.
+  pub async fn user_abstraction(&self, user: Address) -> Result<Response<info::UserAbstraction>> {
+    self
+      .send(Request::post(InfoRequest::UserAbstraction(user)))
+      .await
+  }
+
+  /// Sends a request to query a user's legacy HIP-3 DEX abstraction state.
+  pub async fn user_dex_abstraction(&self, user: Address) -> Result<Response<Option<bool>>> {
+    self
+      .send(Request::post(InfoRequest::UserDexAbstraction(user)))
+      .await
+  }
+
+  /// Sends a request to query a user's approval states across HIP-3* venues.
+  pub async fn user_star_state(&self, user: Address) -> Result<Response<info::UserStarState>> {
+    self
+      .send(Request::post(InfoRequest::UserStarState(user)))
+      .await
+  }
+
+  /// Sends a request to query the maximum builder fee approved by `user` for `builder`.
+  pub async fn max_builder_fee(
+    &self,
+    user: Address,
+    builder: Address,
+  ) -> Result<Response<info::BuilderFeeRate>> {
+    self
+      .send(Request::post(InfoRequest::MaxBuilderFee(
+        info::MaxBuilderFeeRequest::new(user, builder),
+      )))
+      .await
+  }
+
+  /// Sends a request to query the list of builder addresses approved by `user`.
+  pub async fn approved_builders(&self, user: Address) -> Result<Response<Vec<Address>>> {
+    self
+      .send(Request::post(InfoRequest::ApprovedBuilders(user)))
+      .await
+  }
+
+  /// Sends a request to retrieve a user's trading sub-accounts.
+  pub async fn sub_accounts(
+    &self,
+    user: Address,
+  ) -> Result<Response<Option<Vec<info::SubAccount>>>> {
+    self
+      .send(Request::post(InfoRequest::SubAccounts(user)))
+      .await
+  }
+
+  /// Sends a request to query a user's referral information and builder rewards.
+  pub async fn referral(&self, user: Address) -> Result<Response<info::ReferralInfo>> {
+    self.send(Request::post(InfoRequest::Referral(user))).await
+  }
+
+  /// Sends a request to query a user's historical portfolio account values, PnL, and volume.
+  pub async fn portfolio(
+    &self,
+    user: Address,
+  ) -> Result<Response<Vec<info::PortfolioPeriodEntry>>> {
+    self.send(Request::post(InfoRequest::Portfolio(user))).await
+  }
+
+  /// Sends a request to retrieve a user's active equity deposits across vaults.
+  pub async fn user_vault_equities(
+    &self,
+    user: Address,
+  ) -> Result<Response<Vec<info::VaultEquity>>> {
+    self
+      .send(Request::post(InfoRequest::UserVaultEquities(user)))
+      .await
+  }
+
+  /// Sends a request to retrieve detailed metadata, performance history, and followers for a vault.
+  pub async fn vault_details(
+    &self,
+    vault_address: Address,
+  ) -> Result<Response<Option<info::VaultDetails>>> {
+    self
+      .send(Request::post(InfoRequest::VaultDetails(
+        info::VaultDetailsRequest::new(vault_address),
+      )))
+      .await
+  }
+
+  /// Sends a request to retrieve vault details including `user`'s follower state.
+  pub async fn vault_details_for_user(
+    &self,
+    vault_address: Address,
+    user: Address,
+  ) -> Result<Response<Option<info::VaultDetails>>> {
+    self
+      .send(Request::post(InfoRequest::VaultDetails(
+        info::VaultDetailsRequest::with_user(vault_address, user),
+      )))
+      .await
+  }
+
+  /// Sends a request to query a user's active staking delegations.
+  pub async fn delegations(&self, user: Address) -> Result<Response<Vec<info::Delegation>>> {
+    self
+      .send(Request::post(InfoRequest::Delegations(user)))
+      .await
+  }
+
+  /// Sends a request to query a user's staking balance summary.
+  pub async fn delegator_summary(&self, user: Address) -> Result<Response<info::DelegatorSummary>> {
+    self
+      .send(Request::post(InfoRequest::DelegatorSummary(user)))
+      .await
+  }
+
+  /// Sends a request to query a user's staking delegation, deposit, and withdrawal history.
+  pub async fn delegator_history(
+    &self,
+    user: Address,
+  ) -> Result<Response<Vec<info::DelegatorHistoryUpdate>>> {
+    self
+      .send(Request::post(InfoRequest::DelegatorHistory(user)))
+      .await
+  }
+
+  /// Sends a request to query a user's historical staking rewards.
+  pub async fn delegator_rewards(
+    &self,
+    user: Address,
+  ) -> Result<Response<Vec<info::DelegatorReward>>> {
+    self
+      .send(Request::post(InfoRequest::DelegatorRewards(user)))
+      .await
+  }
+
+  /// Sends a request to query a user's borrow/lend positions and margin health.
+  pub async fn borrow_lend_user_state(
+    &self,
+    user: Address,
+  ) -> Result<Response<info::BorrowLendUserState>> {
+    self
+      .send(Request::post(InfoRequest::BorrowLendUserState(user)))
+      .await
+  }
+
+  /// Sends a request to query the reserve state for a specific borrow/lend token.
+  pub async fn borrow_lend_reserve_state(
+    &self,
+    token: spot::TokenIndex,
+  ) -> Result<Response<info::BorrowLendReserveState>> {
+    self
+      .send(Request::post(InfoRequest::BorrowLendReserveState(token)))
+      .await
+  }
+
+  /// Sends a request to query reserve states for all borrow/lend tokens.
+  pub async fn all_borrow_lend_reserve_states(
+    &self,
+  ) -> Result<Response<Vec<info::BorrowLendReserveStateEntry>>> {
+    self
+      .send(Request::post(InfoRequest::AllBorrowLendReserveStates))
+      .await
+  }
 }
 
 impl<E, Url> AsyncClient<E, Url>

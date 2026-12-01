@@ -30,6 +30,7 @@ use crate::error::ParsePerpsMarketIdentifierError;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
+pub use active_asset_data::*;
 pub use annotation::*;
 pub use dex_limits::*;
 pub use dex_status::*;
@@ -39,6 +40,7 @@ pub use meta::*;
 pub use state::*;
 pub use sub_deployer::*;
 
+mod active_asset_data;
 mod annotation;
 mod dex_limits;
 mod dex_status;

@@ -1,6 +1,6 @@
 //! Error types returned by parsing and conversion APIs.
 
-use derive_more::Into;
+use derive_more::{Into, IsVariant, TryUnwrap, Unwrap};
 use smol_str::SmolStr;
 
 /// Error returned when parsing a [`Decimal`](crate::Decimal) fails.
@@ -14,7 +14,9 @@ pub struct ParseDecimalError(pub(crate) rust_decimal::Error);
 pub struct ParseSpotPairIdentifierError(pub(crate) SmolStr);
 
 /// Error returned when parsing a [`SpotMarketIdentifier`](crate::info::spot::SpotMarketIdentifier) fails.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, IsVariant, TryUnwrap, Unwrap)]
+#[unwrap(ref, ref_mut)]
+#[try_unwrap(ref, ref_mut)]
 pub enum ParseSpotMarketIdentifierError {
   /// Error returned when parsing a spot pair identifier fails.
   #[error(transparent)]
@@ -65,8 +67,25 @@ pub struct UnknownOutcomeSideValue(pub(crate) u8);
 #[error("`{0}` is not a valid value format")]
 pub struct ParseValueFormatError(pub(crate) SmolStr);
 
+/// Error returned when parsing a [`CandleInterval`](crate::info::CandleInterval) fails.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Into)]
+#[error("`{0}` is not a valid candle interval")]
+pub struct ParseCandleIntervalError(pub(crate) SmolStr);
+
+/// Error returned when parsing an [`OrderSide`](crate::info::OrderSide) fails.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Into)]
+#[error("`{0}` is not a valid order side")]
+pub struct ParseOrderSideError(pub(crate) SmolStr);
+
+/// Error returned when parsing a [`VaultFollowerUser`](crate::info::VaultFollowerUser) fails.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Into)]
+#[error("`{0}` is not a valid vault follower user (`\"Leader\"` or hex address)")]
+pub struct ParseVaultFollowerUserError(pub(crate) SmolStr);
+
 /// Error returned when parsing a [`MarketIdentifier`](crate::info::MarketIdentifier) fails.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, IsVariant, TryUnwrap, Unwrap)]
+#[unwrap(ref, ref_mut)]
+#[try_unwrap(ref, ref_mut)]
 pub enum ParseMarketIdentifierError {
   /// Error returned when parsing a spot market identifier fails.
   #[error(transparent)]
