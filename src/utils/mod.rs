@@ -100,11 +100,31 @@ macro_rules! array_key_value_newtype {
       self.0.key()
     }
   };
+  (@value_ty option $value_ty:ty) => {
+    Option<$value_ty>
+  };
+  (@value_ty $value_ty:ty) => {
+    $value_ty
+  };
+  (@value_getter option $value_field:ident: $value_ty:ty => $value_desc:literal) => {
+    #[doc = concat!("Returns a reference to the ", $value_desc, ", if available.")]
+    #[inline(always)]
+    pub const fn $value_field(&self) -> Option<&$value_ty> {
+      self.0.value().as_ref()
+    }
+  };
+  (@value_getter $value_field:ident: $value_ty:ty => $value_desc:literal) => {
+    #[doc = concat!("Returns a reference to the ", $value_desc, ".")]
+    #[inline(always)]
+    pub const fn $value_field(&self) -> &$value_ty {
+      self.0.value()
+    }
+  };
   ($((
     $(#[$meta:meta])*
     $name:ident {
       $(@$key_mode:ident)? $key_field:ident: $key_ty:ty => $key_desc:literal,
-      $value_field:ident: $value_ty:ty => $value_desc:literal $(,)?
+      $(@$value_mode:ident)? $value_field:ident: $value_ty:ty => $value_desc:literal $(,)?
     }
   )),+ $(,)?) => {
     paste::paste! {
@@ -114,22 +134,26 @@ macro_rules! array_key_value_newtype {
         #[repr(transparent)]
         #[cfg_attr(feature = "serde", derive(::serde::Serialize, ::serde::Deserialize))]
         #[cfg_attr(feature = "serde", serde(transparent))]
-        pub struct $name($crate::utils::ArrayKeyValue<$key_ty, $value_ty>);
+        pub struct $name(
+          $crate::utils::ArrayKeyValue<
+            $key_ty,
+            $crate::utils::array_key_value_newtype!(@value_ty $($value_mode)? $value_ty),
+          >,
+        );
 
         impl $name {
           #[doc = concat!("Creates a new `", stringify!($name), "` entry from its ", $key_desc, " and ", $value_desc, ".")]
           #[inline(always)]
-          pub const fn new($key_field: $key_ty, $value_field: $value_ty) -> Self {
+          pub const fn new(
+            $key_field: $key_ty,
+            $value_field: $crate::utils::array_key_value_newtype!(@value_ty $($value_mode)? $value_ty),
+          ) -> Self {
             Self($crate::utils::ArrayKeyValue::new($key_field, $value_field))
           }
 
           $crate::utils::array_key_value_newtype!(@key_getter $($key_mode)? $key_field: $key_ty => $key_desc);
 
-          #[doc = concat!("Returns a reference to the ", $value_desc, ".")]
-          #[inline(always)]
-          pub const fn $value_field(&self) -> &$value_ty {
-            self.0.value()
-          }
+          $crate::utils::array_key_value_newtype!(@value_getter $($value_mode)? $value_field: $value_ty => $value_desc);
 
           #[doc = concat!("Consumes the `", stringify!($name), "` entry and returns the ", $key_desc, ".")]
           #[inline(always)]
@@ -139,25 +163,43 @@ macro_rules! array_key_value_newtype {
 
           #[doc = concat!("Consumes the `", stringify!($name), "` entry and returns the ", $value_desc, ".")]
           #[inline(always)]
-          pub fn [<into_ $value_field>](self) -> $value_ty {
+          pub fn [<into_ $value_field>](
+            self,
+          ) -> $crate::utils::array_key_value_newtype!(@value_ty $($value_mode)? $value_ty) {
             self.0.into_value()
           }
 
           #[doc = concat!("Consumes the `", stringify!($name), "` entry and returns its `(", stringify!($key_field), ", ", stringify!($value_field), ")` parts.")]
           #[inline(always)]
-          pub fn into_parts(self) -> ($key_ty, $value_ty) {
+          pub fn into_parts(
+            self,
+          ) -> (
+            $key_ty,
+            $crate::utils::array_key_value_newtype!(@value_ty $($value_mode)? $value_ty),
+          ) {
             self.0.into_parts()
           }
         }
 
-        impl From<($key_ty, $value_ty)> for $name {
+        impl From<(
+          $key_ty,
+          $crate::utils::array_key_value_newtype!(@value_ty $($value_mode)? $value_ty),
+        )> for $name {
           #[inline(always)]
-          fn from(($key_field, $value_field): ($key_ty, $value_ty)) -> Self {
+          fn from(
+            ($key_field, $value_field): (
+              $key_ty,
+              $crate::utils::array_key_value_newtype!(@value_ty $($value_mode)? $value_ty),
+            ),
+          ) -> Self {
             Self::new($key_field, $value_field)
           }
         }
 
-        impl From<$name> for ($key_ty, $value_ty) {
+        impl From<$name> for (
+          $key_ty,
+          $crate::utils::array_key_value_newtype!(@value_ty $($value_mode)? $value_ty),
+        ) {
           #[inline(always)]
           fn from(entry: $name) -> Self {
             entry.into_parts()

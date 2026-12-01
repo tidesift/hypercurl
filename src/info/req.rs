@@ -6,11 +6,84 @@ use crate::{
     ALL_MIDS_REQUEST_BODY, ALL_PERP_METAS_REQUEST_BODY, META_AND_ASSET_CTXS_REQUEST_BODY,
     META_REQUEST_BODY, OUTCOME_META_REQUEST_BODY, OUTCOME_TEMPLATES_REQUEST_BODY,
     PERP_CATEGORIES_REQUEST_BODY, PERP_CONCISE_ANNOTATIONS_REQUEST_BODY, PERP_DEXS_REQUEST_BODY,
-    PERPS_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY, SPOT_META_AND_ASSET_CTXS_REQUEST_BODY,
-    SPOT_META_REQUEST_BODY, SPOT_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY,
+    PERPS_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY, PREDICTED_FUNDINGS_REQUEST_BODY,
+    SPOT_META_AND_ASSET_CTXS_REQUEST_BODY, SPOT_META_REQUEST_BODY,
+    SPOT_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY,
   },
-  info::prediction::OutcomeId,
+  info::{TimeRange, prediction::OutcomeId},
 };
+
+/// Parameters for the `fundingHistory` info request.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+pub struct FundingHistoryRequest<'a> {
+  coin: &'a str,
+  range: TimeRange,
+}
+
+impl<'a> FundingHistoryRequest<'a> {
+  /// Creates a new `fundingHistory` request for `coin` over `range`.
+  #[inline(always)]
+  pub fn new(coin: &'a str, range: impl Into<TimeRange>) -> Self {
+    Self {
+      coin,
+      range: range.into(),
+    }
+  }
+
+  /// Creates a new `fundingHistory` request from a `const`-compatible [`TimeRange`].
+  #[inline(always)]
+  pub const fn from_range(coin: &'a str, range: TimeRange) -> Self {
+    Self { coin, range }
+  }
+
+  /// Returns the requested perpetual market identifier.
+  #[inline(always)]
+  pub const fn coin(&self) -> &'a str {
+    self.coin
+  }
+
+  /// Returns the requested time window.
+  #[inline(always)]
+  pub const fn range(&self) -> TimeRange {
+    self.range
+  }
+}
+
+/// Parameters for the `userFunding` info request.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+pub struct UserFundingRequest {
+  user: Address,
+  range: TimeRange,
+}
+
+impl UserFundingRequest {
+  /// Creates a new `userFunding` request for `user` over `range`.
+  #[inline(always)]
+  pub fn new(user: Address, range: impl Into<TimeRange>) -> Self {
+    Self {
+      user,
+      range: range.into(),
+    }
+  }
+
+  /// Creates a new `userFunding` request from a `const`-compatible [`TimeRange`].
+  #[inline(always)]
+  pub const fn from_range(user: Address, range: TimeRange) -> Self {
+    Self { user, range }
+  }
+
+  /// Returns the requested user address.
+  #[inline(always)]
+  pub const fn user(&self) -> &Address {
+    &self.user
+  }
+
+  /// Returns the requested time window.
+  #[inline(always)]
+  pub const fn range(&self) -> TimeRange {
+    self.range
+  }
+}
 
 /// Request payload for the Hyperliquid Core `/info` endpoint.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap)]
@@ -36,6 +109,12 @@ pub enum InfoRequest<'a> {
   PerpCategories,
   /// Retrieves concise annotation metadata for all annotated perpetual coins (`"perpConciseAnnotations"`).
   PerpConciseAnnotations,
+  /// Retrieves historical funding rates for a perpetual coin (`"fundingHistory"`).
+  FundingHistory(FundingHistoryRequest<'a>),
+  /// Retrieves predicted funding rates across venues (`"predictedFundings"`).
+  PredictedFundings,
+  /// Retrieves a user's historical perpetual funding payments (`"userFunding"`).
+  UserFunding(UserFundingRequest),
   /// Retrieves spot metadata (`"spotMeta"`).
   SpotMeta,
   /// Retrieves spot metadata and asset contexts (`"spotMetaAndAssetCtxs"`).
@@ -73,6 +152,9 @@ impl InfoRequest<'_> {
       Self::AllPerpMetas => "allPerpMetas",
       Self::MetaAndAssetCtxs(_) => "metaAndAssetCtxs",
       Self::PerpDexs => "perpDexs",
+      Self::FundingHistory(_) => "fundingHistory",
+      Self::PredictedFundings => "predictedFundings",
+      Self::UserFunding(_) => "userFunding",
       Self::SpotMeta => "spotMeta",
       Self::SpotMetaAndAssetCtxs => "spotMetaAndAssetCtxs",
       Self::SpotPairDeployAuctionStatus => "spotPairDeployAuctionStatus",
@@ -104,6 +186,7 @@ impl InfoRequest<'_> {
       Self::PerpDexs => Some(PERP_DEXS_REQUEST_BODY),
       Self::PerpCategories => Some(PERP_CATEGORIES_REQUEST_BODY),
       Self::PerpConciseAnnotations => Some(PERP_CONCISE_ANNOTATIONS_REQUEST_BODY),
+      Self::PredictedFundings => Some(PREDICTED_FUNDINGS_REQUEST_BODY),
       Self::SpotMeta => Some(SPOT_META_REQUEST_BODY),
       Self::SpotMetaAndAssetCtxs => Some(SPOT_META_AND_ASSET_CTXS_REQUEST_BODY),
       Self::SpotPairDeployAuctionStatus => Some(SPOT_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY),
@@ -200,12 +283,35 @@ const _: () = {
           state.serialize_field("coin", coin)?;
           state.end()
         }
+        Self::FundingHistory(req) => {
+          let field_count = 3 + usize::from(req.range().end_time().is_some());
+          let mut state = serializer.serialize_struct("InfoRequest", field_count)?;
+          state.serialize_field("type", "fundingHistory")?;
+          state.serialize_field("coin", req.coin())?;
+          state.serialize_field("startTime", &req.range().start_time().as_millisecond())?;
+          if let Some(end_time) = req.range().end_time() {
+            state.serialize_field("endTime", &end_time.as_millisecond())?;
+          }
+          state.end()
+        }
+        Self::UserFunding(req) => {
+          let field_count = 3 + usize::from(req.range().end_time().is_some());
+          let mut state = serializer.serialize_struct("InfoRequest", field_count)?;
+          state.serialize_field("type", "userFunding")?;
+          state.serialize_field("user", req.user())?;
+          state.serialize_field("startTime", &req.range().start_time().as_millisecond())?;
+          if let Some(end_time) = req.range().end_time() {
+            state.serialize_field("endTime", &end_time.as_millisecond())?;
+          }
+          state.end()
+        }
         Self::Meta(None)
         | Self::AllPerpMetas
         | Self::MetaAndAssetCtxs(None)
         | Self::PerpDexs
         | Self::PerpCategories
         | Self::PerpConciseAnnotations
+        | Self::PredictedFundings
         | Self::SpotMeta
         | Self::SpotMetaAndAssetCtxs
         | Self::SpotPairDeployAuctionStatus

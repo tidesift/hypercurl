@@ -1,6 +1,6 @@
 #![cfg(feature = "serde")]
 
-use alloy_primitives::{Address, B128};
+use alloy_primitives::{Address, B128, B256};
 use hypercurl::{
   Decimal, ImmutableSlice,
   error::{
@@ -9,14 +9,16 @@ use hypercurl::{
   },
   http::{Json, RawJson, Request, RequestData, ResponseData},
   info::{
-    AllMids, DeployerFeeScale, InfoRequest, MarketIdentifier, SizeDecimals, TokenSymbol,
+    AllMids, DeployerFeeScale, FundingHistoryRequest, InfoRequest, LedgerUpdate, MarketIdentifier,
+    SizeDecimals, TimeRange, TokenSymbol, UserFundingRequest,
     perps::{
       self, Annotation, Category, CoinCategory, CoinConciseAnnotation, CoinOiCap,
-      ConciseAnnotation, Dex, DexLimits, DexName, FundingClamp, FundingInterestRate,
-      FundingMultiplier, GrowthMode, MarginMode, MarginTable, MarginTableEntry, MarginTableId,
-      MaxLeverage, PerpDexIndex, PerpsMarketIdentifier, PerpsMarketIndex, StreamingOiCap,
-      SubDeployerFunction, SubDeployerGrant, SubDeployerGrantOperation, SubDeployerPermission,
-      SubDeployerTarget,
+      CoinPredictedFundings, ConciseAnnotation, Dex, DexLimits, DexName, FundingClamp,
+      FundingDelta, FundingHistory, FundingInterestRate, FundingIntervalHours, FundingMultiplier,
+      FundingVenue, GrowthMode, MarginMode, MarginTable, MarginTableEntry, MarginTableId,
+      MaxLeverage, PerpDexIndex, PerpsMarketIdentifier, PerpsMarketIndex, PredictedFunding,
+      StreamingOiCap, SubDeployerFunction, SubDeployerGrant, SubDeployerGrantOperation,
+      SubDeployerPermission, SubDeployerTarget, UserFundingUpdate, VenuePredictedFunding,
     },
     prediction::{
       self, DescriptionText, OutcomeBalanceIdentifier, OutcomeId, OutcomeMarketIdentifier,
@@ -540,6 +542,225 @@ fn perp_dex_index_and_margin_table_entry_round_trip() {
 }
 
 #[test]
+fn funding_models_time_range_and_ledger_update_round_trip() {
+  use core::time::Duration;
+  use jiff::Timestamp;
+
+  let start = Timestamp::from_millisecond(1_795_929_226_591).unwrap();
+  let end = Timestamp::from_millisecond(1_795_932_826_591).unwrap();
+
+  let since = TimeRange::since(start);
+  assert_eq!(since.start_time(), start);
+  assert_eq!(since.end_time(), None);
+  assert_eq!(TimeRange::from(start), since);
+  assert_eq!(TimeRange::from(start..), since);
+  assert_round_trip(json!({"startTime": 1_795_929_226_591_i64}), since);
+
+  let bounded = TimeRange::between(start, end);
+  assert_eq!(bounded.start_time(), start);
+  assert_eq!(bounded.end_time(), Some(end));
+  assert_eq!(TimeRange::new(start, Some(end)), bounded);
+  assert_eq!(TimeRange::from(start..=end), bounded);
+  assert_round_trip(
+    json!({"startTime": 1_795_929_226_591_i64, "endTime": 1_795_932_826_591_i64}),
+    bounded,
+  );
+
+  // FundingIntervalHours newtype
+  assert_eq!(FundingIntervalHours::ONE_HOUR.hours(), 1);
+  assert_eq!(
+    FundingIntervalHours::FOUR_HOURS.as_duration(),
+    Duration::from_secs(4 * 3_600)
+  );
+  assert_eq!(FundingIntervalHours::EIGHT_HOURS.to_string(), "8");
+  assert_eq!(
+    "4".parse::<FundingIntervalHours>().unwrap(),
+    FundingIntervalHours::FOUR_HOURS
+  );
+  assert_round_trip(json!(u8::MAX), FundingIntervalHours::new(u8::MAX));
+
+  // FundingVenue open enum
+  for (wire, expected) in [
+    ("BinPerp", FundingVenue::BinancePerp),
+    ("HlPerp", FundingVenue::HyperliquidPerp),
+    ("BybitPerp", FundingVenue::BybitPerp),
+    ("OkxPerp", FundingVenue::from("OkxPerp")),
+  ] {
+    assert_round_trip(json!(wire), expected.clone());
+    assert_eq!(expected.as_str(), wire);
+    assert_eq!(expected.to_string(), wire);
+    assert_eq!(expected, wire);
+  }
+  assert!(FundingVenue::from("OkxPerp").is_other());
+
+  // FundingHistory (both native and HIP-3 coins)
+  let raw_history = json!({
+    "coin": "xyz:TSLA",
+    "fundingRate": "-0.000000128",
+    "premium": "-0.0005010243",
+    "time": 1_795_932_000_102_i64
+  });
+  let history: FundingHistory = serde_json::from_value(raw_history.clone()).unwrap();
+  assert_eq!(history.coin_ref(), "xyz:TSLA");
+  assert_eq!(history.coin().split_dex(), (Some("xyz"), "TSLA"));
+  assert_eq!(
+    history.funding_rate(),
+    &"-0.000000128".parse::<Decimal>().unwrap()
+  );
+  assert_eq!(
+    history.premium(),
+    &"-0.0005010243".parse::<Decimal>().unwrap()
+  );
+  assert_eq!(
+    history.time(),
+    Timestamp::from_millisecond(1_795_932_000_102).unwrap()
+  );
+  assert_eq!(serde_json::to_value(&history).unwrap(), raw_history);
+
+  let mut history_extra = raw_history.clone();
+  history_extra["unexpected"] = json!(true);
+  let history_extra_res = serde_json::from_value::<FundingHistory>(history_extra);
+  if cfg!(feature = "strict-serde") {
+    assert!(history_extra_res.is_err());
+  } else {
+    assert_eq!(history_extra_res.unwrap(), history);
+  }
+
+  // PredictedFundings nested array-kv structure (including null venue and omitted interval)
+  let raw_predicted = json!([
+    "AI",
+    [
+      [
+        "BinPerp",
+        {
+          "fundingRate": "0.0",
+          "nextFundingTime": 1_795_939_200_000_i64
+        }
+      ],
+      [
+        "HlPerp",
+        {
+          "fundingRate": "0.0000125",
+          "nextFundingTime": 1_795_932_000_000_i64,
+          "fundingIntervalHours": 1
+        }
+      ],
+      ["BybitPerp", null]
+    ]
+  ]);
+  let predicted: CoinPredictedFundings = serde_json::from_value(raw_predicted.clone()).unwrap();
+  assert_eq!(predicted.coin().as_str(), "AI");
+  assert_eq!(predicted.venues_ref().len(), 3);
+  let bin = predicted.funding_for(&FundingVenue::BinancePerp).unwrap();
+  assert_eq!(bin.funding_interval_hours(), None);
+  assert_eq!(
+    bin.next_funding_time(),
+    Timestamp::from_millisecond(1_795_939_200_000).unwrap()
+  );
+  let hl = predicted
+    .funding_for(&FundingVenue::HyperliquidPerp)
+    .unwrap();
+  assert_eq!(
+    hl.funding_interval_hours(),
+    Some(FundingIntervalHours::ONE_HOUR)
+  );
+  assert!(predicted.funding_for(&FundingVenue::BybitPerp).is_none());
+  assert_eq!(serde_json::to_value(&predicted).unwrap(), raw_predicted);
+
+  // Tuple conversions on VenuePredictedFunding with @option value mode
+  let venue_entry = VenuePredictedFunding::new(FundingVenue::HyperliquidPerp, Some(*hl));
+  assert_eq!(venue_entry.funding(), Some(hl));
+  assert_eq!(
+    <(FundingVenue, Option<PredictedFunding>)>::from(venue_entry.clone()),
+    (FundingVenue::HyperliquidPerp, Some(*hl))
+  );
+  assert_eq!(
+    VenuePredictedFunding::from((FundingVenue::HyperliquidPerp, Some(*hl))),
+    venue_entry
+  );
+
+  // LedgerUpdate<FundingDelta> (UserFundingUpdate): recent (nSamples: null) and folded (nSamples: 24)
+  let raw_recent = json!({
+    "time": 1_795_975_200_033_i64,
+    "hash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "delta": {
+      "type": "funding",
+      "coin": "BTC",
+      "usdc": "-0.007718",
+      "szi": "0.01028",
+      "fundingRate": "0.0000125",
+      "nSamples": null
+    }
+  });
+  let recent: UserFundingUpdate = serde_json::from_value(raw_recent).unwrap();
+  assert_eq!(
+    recent.time(),
+    Timestamp::from_millisecond(1_795_975_200_033).unwrap()
+  );
+  assert_eq!(recent.hash(), &B256::ZERO);
+  assert_eq!(recent.delta().coin_ref(), "BTC");
+  assert_eq!(
+    recent.delta().usdc(),
+    &"-0.007718".parse::<Decimal>().unwrap()
+  );
+  assert_eq!(recent.delta().szi(), &"0.01028".parse::<Decimal>().unwrap());
+  assert_eq!(
+    recent.delta().funding_rate(),
+    &"0.0000125".parse::<Decimal>().unwrap()
+  );
+  assert_eq!(recent.delta().n_samples(), None);
+  let recent_reencoded = serde_json::to_value(&recent).unwrap();
+  assert_eq!(recent_reencoded["delta"]["type"], json!("funding"));
+  assert!(recent_reencoded["delta"].get("nSamples").is_none());
+  assert_eq!(
+    serde_json::from_value::<UserFundingUpdate>(recent_reencoded).unwrap(),
+    recent
+  );
+
+  let raw_folded = json!({
+    "time": 1_790_899_200_000_i64,
+    "hash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "delta": {
+      "type": "funding",
+      "coin": "0G",
+      "usdc": "13.826386",
+      "szi": "-109191.6666666667",
+      "fundingRate": "0.0000175476",
+      "nSamples": 24
+    }
+  });
+  let folded: LedgerUpdate<FundingDelta> = serde_json::from_value(raw_folded.clone()).unwrap();
+  assert_eq!(folded.delta().coin_ref(), "0G");
+  assert_eq!(folded.delta().n_samples(), Some(24));
+  assert_eq!(serde_json::to_value(&folded).unwrap(), raw_folded);
+  let (t, h, delta) = folded.clone().into_parts();
+  assert_eq!(t, folded.time());
+  assert_eq!(h, B256::ZERO);
+  assert_eq!(delta, folded.into_delta());
+
+  // FundingDelta strictly validates `"type": "funding"` and rejects other ledger delta types.
+  let mut wrong_type = raw_folded.clone();
+  wrong_type["delta"]["type"] = json!("deposit");
+  assert!(serde_json::from_value::<UserFundingUpdate>(wrong_type).is_err());
+
+  let mut missing_type = raw_folded.clone();
+  missing_type["delta"]
+    .as_object_mut()
+    .unwrap()
+    .remove("type");
+  assert!(serde_json::from_value::<UserFundingUpdate>(missing_type).is_err());
+
+  let mut extra_delta = raw_folded.clone();
+  extra_delta["delta"]["unexpected"] = json!(1);
+  let extra_delta_res = serde_json::from_value::<UserFundingUpdate>(extra_delta);
+  if cfg!(feature = "strict-serde") {
+    assert!(extra_delta_res.is_err());
+  } else {
+    assert!(extra_delta_res.is_ok());
+  }
+}
+
+#[test]
 fn numeric_domains_are_transparent_at_integer_boundaries() {
   const SIZE: SizeDecimals = SizeDecimals::new(0);
   const VALUE: u8 = SIZE.value();
@@ -869,6 +1090,7 @@ fn info_request_variants_serialize_cleanly_and_match_static_fast_paths() {
     InfoRequest::PerpDexs,
     InfoRequest::PerpCategories,
     InfoRequest::PerpConciseAnnotations,
+    InfoRequest::PredictedFundings,
     InfoRequest::SpotMeta,
     InfoRequest::SpotMetaAndAssetCtxs,
     InfoRequest::SpotPairDeployAuctionStatus,
@@ -926,6 +1148,59 @@ fn info_request_variants_serialize_cleanly_and_match_static_fast_paths() {
   assert_eq!(
     serde_json::to_value(InfoRequest::PerpAnnotation("xyz:TSLA")).unwrap(),
     json!({"type": "perpAnnotation", "coin": "xyz:TSLA"})
+  );
+  let funding_start = jiff::Timestamp::from_millisecond(1_795_929_226_591).unwrap();
+  let funding_end = jiff::Timestamp::from_millisecond(1_795_932_826_591).unwrap();
+  let fh_open = InfoRequest::FundingHistory(FundingHistoryRequest::new("BTC", funding_start..));
+  assert_eq!(fh_open.request_type(), "fundingHistory");
+  assert!(fh_open.as_static_json().is_none());
+  assert!(fh_open.is_funding_history());
+  assert_eq!(fh_open.try_unwrap_funding_history().unwrap().coin(), "BTC");
+  assert_eq!(
+    serde_json::to_value(fh_open).unwrap(),
+    json!({
+      "type": "fundingHistory",
+      "coin": "BTC",
+      "startTime": 1_795_929_226_591_i64
+    })
+  );
+  let fh_bounded = InfoRequest::FundingHistory(FundingHistoryRequest::new(
+    "xyz:TSLA",
+    funding_start..=funding_end,
+  ));
+  assert_eq!(
+    serde_json::to_value(fh_bounded).unwrap(),
+    json!({
+      "type": "fundingHistory",
+      "coin": "xyz:TSLA",
+      "startTime": 1_795_929_226_591_i64,
+      "endTime": 1_795_932_826_591_i64
+    })
+  );
+
+  let uf_open = InfoRequest::UserFunding(UserFundingRequest::new(user, funding_start));
+  assert_eq!(uf_open.request_type(), "userFunding");
+  assert!(uf_open.as_static_json().is_none());
+  assert!(uf_open.is_user_funding());
+  assert_eq!(uf_open.try_unwrap_user_funding().unwrap().user(), &user);
+  assert_eq!(
+    serde_json::to_value(uf_open).unwrap(),
+    json!({
+      "type": "userFunding",
+      "user": user,
+      "startTime": 1_795_929_226_591_i64
+    })
+  );
+  let uf_bounded =
+    InfoRequest::UserFunding(UserFundingRequest::new(user, funding_start..=funding_end));
+  assert_eq!(
+    serde_json::to_value(uf_bounded).unwrap(),
+    json!({
+      "type": "userFunding",
+      "user": user,
+      "startTime": 1_795_929_226_591_i64,
+      "endTime": 1_795_932_826_591_i64
+    })
   );
   assert_eq!(
     InfoRequest::PerpAnnotation("xyz:TSLA").request_type(),

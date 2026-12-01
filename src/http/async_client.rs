@@ -264,6 +264,42 @@ where
       .await
   }
 
+  /// Sends a request to retrieve historical funding rates for a perpetual market.
+  pub async fn funding_history<C>(
+    &self,
+    coin: C,
+    range: impl Into<info::TimeRange>,
+  ) -> Result<Response<Vec<perps::FundingHistory>>>
+  where
+    C: AsRef<str>,
+  {
+    self
+      .send(Request::post(InfoRequest::FundingHistory(
+        info::FundingHistoryRequest::new(coin.as_ref(), range),
+      )))
+      .await
+  }
+
+  /// Sends a request to retrieve predicted funding rates across venues.
+  pub async fn predicted_fundings(&self) -> Result<Response<Vec<perps::CoinPredictedFundings>>> {
+    self
+      .send(Request::post(InfoRequest::PredictedFundings))
+      .await
+  }
+
+  /// Sends a request to retrieve a user's historical perpetual funding payments.
+  pub async fn user_funding(
+    &self,
+    user: Address,
+    range: impl Into<info::TimeRange>,
+  ) -> Result<Response<Vec<perps::UserFundingUpdate>>> {
+    self
+      .send(Request::post(InfoRequest::UserFunding(
+        info::UserFundingRequest::new(user, range),
+      )))
+      .await
+  }
+
   /// Sends a request to retrieve the spot metadata.
   pub async fn spot_meta(&self) -> Result<Response<spot::Meta>> {
     self.send(Request::post(InfoRequest::SpotMeta)).await
