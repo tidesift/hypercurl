@@ -381,7 +381,9 @@ impl StandaloneOutcomeRole {
 }
 
 /// Identifies the kind of market deployed from an outcome template.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, From, IsVariant, TryUnwrap, Unwrap)]
+#[unwrap(ref, ref_mut)]
+#[try_unwrap(ref, ref_mut)]
 #[non_exhaustive]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]

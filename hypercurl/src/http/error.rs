@@ -1,8 +1,11 @@
+use derive_more::{IsVariant, TryUnwrap, Unwrap};
 use hypercurl_proto::{DecodeError, EncodeError};
 
 /// Error returned by an HTTP transport adapter executing an
 /// [`HttpOperation`](super::HttpOperation).
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, thiserror::Error, IsVariant, TryUnwrap, Unwrap)]
+#[unwrap(ref, ref_mut)]
+#[try_unwrap(ref, ref_mut)]
 #[non_exhaustive]
 pub enum ClientError<T> {
   /// Encoding the protocol request body failed before any I/O occurred.
@@ -19,24 +22,6 @@ pub enum ClientError<T> {
 }
 
 impl<T> ClientError<T> {
-  /// Returns `true` if this error occurred while encoding the request.
-  #[inline(always)]
-  pub const fn is_encode(&self) -> bool {
-    matches!(self, Self::Encode(_))
-  }
-
-  /// Returns `true` if this error came from the underlying HTTP transport.
-  #[inline(always)]
-  pub const fn is_transport(&self) -> bool {
-    matches!(self, Self::Transport(_))
-  }
-
-  /// Returns `true` if this error occurred while decoding the response.
-  #[inline(always)]
-  pub const fn is_decode(&self) -> bool {
-    matches!(self, Self::Decode(_))
-  }
-
   /// Returns the request encoding error if this is [`ClientError::Encode`].
   #[inline(always)]
   pub const fn as_encode(&self) -> Option<&EncodeError> {

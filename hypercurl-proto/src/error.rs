@@ -1,7 +1,11 @@
 use core::fmt;
 
+use derive_more::{IsVariant, TryUnwrap, Unwrap};
+
 /// Error returned while encoding a Hyperliquid protocol request payload.
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, thiserror::Error, IsVariant, TryUnwrap, Unwrap)]
+#[unwrap(ref, ref_mut)]
+#[try_unwrap(ref, ref_mut)]
 #[non_exhaustive]
 pub enum EncodeError {
   /// JSON serialization failed.
@@ -15,18 +19,58 @@ pub enum EncodeError {
   InvalidInput(&'static str),
 }
 
+/// Non-success HTTP status code and raw response body payload for [`DecodeError::HttpStatus`].
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("unexpected HTTP status {status}{}", HttpBodyPreview(body))]
+pub struct HttpStatusError {
+  status: u16,
+  body: Vec<u8>,
+}
+
+impl HttpStatusError {
+  /// Creates a new [`HttpStatusError`] from a status code and raw response body.
+  #[inline]
+  pub fn new(status: u16, body: impl Into<Vec<u8>>) -> Self {
+    Self {
+      status,
+      body: body.into(),
+    }
+  }
+
+  /// Returns the HTTP status code returned by the server.
+  #[inline]
+  pub const fn status(&self) -> u16 {
+    self.status
+  }
+
+  /// Returns the raw response body bytes returned alongside the error status.
+  #[inline]
+  pub fn body(&self) -> &[u8] {
+    self.body.as_slice()
+  }
+
+  /// Returns the response body as UTF-8 text if it is valid UTF-8.
+  #[inline]
+  pub fn body_text(&self) -> Option<&str> {
+    core::str::from_utf8(self.body.as_slice()).ok()
+  }
+
+  /// Consumes the error and returns the owned response body bytes.
+  #[inline]
+  pub fn into_body(self) -> Vec<u8> {
+    self.body
+  }
+}
+
 /// Error returned while decoding a Hyperliquid HTTP response.
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, thiserror::Error, IsVariant, TryUnwrap, Unwrap)]
+#[unwrap(ref, ref_mut)]
+#[try_unwrap(ref, ref_mut)]
 #[non_exhaustive]
 pub enum DecodeError {
   /// The server returned a non-success HTTP status code not accepted by the operation.
-  #[error("unexpected HTTP status {status}{}", HttpBodyPreview(body))]
-  HttpStatus {
-    /// HTTP status code returned by the server.
-    status: u16,
-    /// Raw response body bytes returned alongside the error status.
-    body: Vec<u8>,
-  },
+  #[error(transparent)]
+  HttpStatus(#[from] HttpStatusError),
 
   /// JSON deserialization of the response body failed.
   #[cfg(feature = "serde")]
@@ -40,20 +84,17 @@ pub enum DecodeError {
 }
 
 impl DecodeError {
-  /// Creates an [`DecodeError::HttpStatus`] from a status code and raw response body.
+  /// Creates a [`DecodeError::HttpStatus`] from a status code and raw response body.
   #[inline]
   pub fn http_status(status: u16, body: impl Into<Vec<u8>>) -> Self {
-    Self::HttpStatus {
-      status,
-      body: body.into(),
-    }
+    Self::HttpStatus(HttpStatusError::new(status, body))
   }
 
   /// Returns the HTTP status code if this is [`DecodeError::HttpStatus`].
   #[inline]
   pub const fn status(&self) -> Option<u16> {
     match self {
-      Self::HttpStatus { status, .. } => Some(*status),
+      Self::HttpStatus(err) => Some(err.status()),
       _ => None,
     }
   }
@@ -62,7 +103,7 @@ impl DecodeError {
   #[inline]
   pub fn body(&self) -> Option<&[u8]> {
     match self {
-      Self::HttpStatus { body, .. } => Some(body.as_slice()),
+      Self::HttpStatus(err) => Some(err.body()),
       _ => None,
     }
   }
@@ -70,7 +111,10 @@ impl DecodeError {
   /// Returns the response body as UTF-8 text if this is [`DecodeError::HttpStatus`] and valid UTF-8.
   #[inline]
   pub fn body_text(&self) -> Option<&str> {
-    self.body().and_then(|b| core::str::from_utf8(b).ok())
+    match self {
+      Self::HttpStatus(err) => err.body_text(),
+      _ => None,
+    }
   }
 }
 
@@ -103,28 +147,4 @@ impl fmt::Display for HttpBodyPreview<'_> {
 }
 
 #[cfg(test)]
-mod tests {
-  use super::*;
-
-  #[test]
-  fn http_status_error_helpers_and_display() {
-    let err = DecodeError::http_status(429, b"rate limit exceeded".to_vec());
-    assert_eq!(err.status(), Some(429));
-    assert_eq!(err.body(), Some(&b"rate limit exceeded"[..]));
-    assert_eq!(err.body_text(), Some("rate limit exceeded"));
-    assert_eq!(
-      err.to_string(),
-      "unexpected HTTP status 429: rate limit exceeded"
-    );
-
-    let empty = DecodeError::http_status(502, Vec::new());
-    assert_eq!(empty.to_string(), "unexpected HTTP status 502");
-
-    let binary = DecodeError::http_status(500, vec![0xff, 0xfe]);
-    assert_eq!(binary.body_text(), None);
-    assert_eq!(
-      binary.to_string(),
-      "unexpected HTTP status 500 (2 non-UTF-8 bytes)"
-    );
-  }
-}
+mod tests;

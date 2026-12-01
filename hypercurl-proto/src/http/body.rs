@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use derive_more::{AsMut, AsRef, Deref, DerefMut, From};
+use derive_more::{AsMut, AsRef, Deref, DerefMut, From, IsVariant, TryUnwrap, Unwrap};
 
 #[cfg(feature = "serde")]
 use hypercurl_types::info::{self, perps, prediction, spot};
@@ -9,7 +9,9 @@ use hypercurl_types::info::{self, perps, prediction, spot};
 ///
 /// Zero-parameter Hyperliquid `/info` requests use [`EncodedBody::Static`] to avoid
 /// heap allocation and JSON re-serialization on the hot path.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap)]
+#[unwrap(ref, ref_mut)]
+#[try_unwrap(ref, ref_mut)]
 pub enum EncodedBody {
   /// Static pre-encoded payload bytes (zero heap allocation).
   Static(&'static [u8]),
@@ -40,12 +42,6 @@ impl EncodedBody {
   #[inline(always)]
   pub fn from_string(s: String) -> Self {
     Self::Owned(s.into_bytes())
-  }
-
-  /// Returns `true` if this body is backed by a static byte slice.
-  #[inline(always)]
-  pub const fn is_static(&self) -> bool {
-    matches!(self, Self::Static(_))
   }
 
   /// Returns the encoded payload bytes.
@@ -603,7 +599,33 @@ macro_rules! serde_response_data {
 #[cfg(feature = "serde")]
 serde_response_data!(@forward
   bool,
+  alloy_primitives::Address,
   info::AllMids,
+  info::L2Book,
+  info::Candle,
+  info::BasicOpenOrder,
+  info::FrontendOpenOrder,
+  info::HistoricalOrder,
+  info::OrderStatusResponse,
+  info::UserFill,
+  info::TwapSliceFill,
+  info::BuilderFeeRate,
+  info::UserRateLimit,
+  info::UserRole,
+  info::UserFees,
+  info::UserAbstraction,
+  info::UserStarState,
+  info::SubAccount,
+  info::ReferralInfo,
+  info::PortfolioPeriodEntry,
+  info::VaultEquity,
+  info::VaultDetails,
+  info::Delegation,
+  info::DelegatorSummary,
+  info::DelegatorReward,
+  info::BorrowLendUserState,
+  info::BorrowLendReserveState,
+  info::BorrowLendReserveStateEntry,
   spot::PairDeployAuctionStatus,
   spot::DeployState,
   spot::ClearinghouseState,
@@ -625,36 +647,8 @@ serde_response_data!(@forward
   perps::CoinPredictedFundings,
   perps::PerpsMarketIdentifier,
   perps::ClearinghouseState,
+  perps::ActiveAssetData,
 );
 
 #[cfg(test)]
-mod tests {
-  use super::*;
-
-  #[test]
-  fn encoded_body_static_and_owned_helpers() {
-    let static_body = EncodedBody::from_static_str(r#"{"type":"meta"}"#);
-    assert!(static_body.is_static());
-    assert_eq!(static_body.len(), 15);
-    assert!(!static_body.is_empty());
-    assert_eq!(static_body.as_str().unwrap(), r#"{"type":"meta"}"#);
-    assert!(matches!(static_body.clone().into_cow(), Cow::Borrowed(_)));
-    assert_eq!(static_body.into_vec(), br#"{"type":"meta"}"#);
-
-    let owned = EncodedBody::from_string(r#"{"type":"isVip"}"#.to_owned());
-    assert!(!owned.is_static());
-    assert_eq!(owned.as_str().unwrap(), r#"{"type":"isVip"}"#);
-    assert!(matches!(owned.clone().into_cow(), Cow::Owned(_)));
-  }
-
-  #[test]
-  fn request_and_response_data_ref_cast() {
-    let value = 42u32;
-    assert_eq!(RequestData::ref_cast(&value).as_inner(), &42);
-    assert_eq!(ResponseData::ref_cast(&value).as_inner(), &42);
-
-    let mut wrapped = ResponseData::new(10u32);
-    *wrapped.as_inner_mut() = 20;
-    assert_eq!(wrapped.into_inner(), 20);
-  }
-}
+mod tests;

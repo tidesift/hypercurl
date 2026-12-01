@@ -142,9 +142,13 @@ mod sync_client_tests {
     assert!(err.is_decode());
     assert_eq!(err.status(), Some(429));
     assert!(matches!(
-      err,
-      ClientError::Decode(DecodeError::HttpStatus { status: 429, .. })
+      &err,
+      ClientError::Decode(DecodeError::HttpStatus(status_err)) if status_err.status() == 429
     ));
+    assert_eq!(
+      err.unwrap_decode_ref().unwrap_http_status_ref().status(),
+      429
+    );
     assert_eq!(err.as_decode().unwrap().body_text(), Some("rate limited"));
     let _ = server.join().unwrap();
 
@@ -164,6 +168,84 @@ mod sync_client_tests {
     assert!(captured.request_line.starts_with("POST /exchange "));
     assert_header(&captured, "x-api-key", "secret-token");
     assert_eq!(captured.body, br#"{"action":{"type":"noop"}}"#);
+
+    // 6. Batch 1B-1 typed endpoints: l2Book, orderStatus, activeAssetData.
+    let (url, server) = spawn_single_response_server(
+      "200 OK",
+      br#"{"coin":"BTC","time":1700000000000,"levels":[[{"px":"95000.0","sz":"1.5","n":3}],[{"px":"95001.0","sz":"2.0","n":4}]],"spread":"1.0"}"#,
+    );
+    let client = SyncClient::with_url(url).info();
+    let book = client
+      .l2_book_with_options(
+        hypercurl::info::L2BookRequest::new("BTC")
+          .with_n_sig_figs(5)
+          .with_mantissa(2),
+      )
+      .unwrap()
+      .into_data()
+      .into_inner()
+      .unwrap();
+    assert_eq!(book.best_bid().unwrap().px().to_string(), "95000.0");
+    assert_eq!(book.best_ask().unwrap().px().to_string(), "95001.0");
+    assert_eq!(
+      server.join().unwrap().body,
+      br#"{"type":"l2Book","coin":"BTC","nSigFigs":5,"mantissa":2}"#
+    );
+
+    let (url, server) = spawn_single_response_server("200 OK", br#"{"status":"unknownOid"}"#);
+    let client = SyncClient::with_url(url).info();
+    let status = client
+      .order_status(alloy_primitives::Address::ZERO, 42u64)
+      .unwrap()
+      .into_data()
+      .into_inner();
+    assert!(status.is_unknown_oid());
+    assert_eq!(
+      server.join().unwrap().body,
+      br#"{"type":"orderStatus","user":"0x0000000000000000000000000000000000000000","oid":42}"#
+    );
+
+    // 7. Batch 1B-2 typed endpoints: userRole, allBorrowLendReserveStates, userDexAbstraction 422.
+    let (url, server) = spawn_single_response_server("200 OK", br#"{"role":"user"}"#);
+    let client = SyncClient::with_url(url).info();
+    let role = client
+      .user_role(alloy_primitives::Address::ZERO)
+      .unwrap()
+      .into_data()
+      .into_inner();
+    assert_eq!(role, hypercurl::info::UserRole::User);
+    assert_eq!(
+      server.join().unwrap().body,
+      br#"{"type":"userRole","user":"0x0000000000000000000000000000000000000000"}"#
+    );
+
+    let (url, server) = spawn_single_response_server("200 OK", b"[]");
+    let client = SyncClient::with_url(url).info();
+    let reserves = client
+      .all_borrow_lend_reserve_states()
+      .unwrap()
+      .into_data()
+      .into_inner();
+    assert!(reserves.is_empty());
+    assert_eq!(
+      server.join().unwrap().body,
+      br#"{"type":"allBorrowLendReserveStates"}"#
+    );
+
+    let (url, server) = spawn_single_response_server(
+      "422 Unprocessable Entity",
+      b"Failed to deserialize the JSON body into the target type",
+    );
+    let client = SyncClient::with_url(url).info();
+    let err = client
+      .user_dex_abstraction(alloy_primitives::Address::ZERO)
+      .unwrap_err();
+    assert_eq!(err.status(), Some(422));
+    assert_eq!(
+      err.as_decode().unwrap().body_text(),
+      Some("Failed to deserialize the JSON body into the target type")
+    );
+    let _ = server.join().unwrap();
   }
 }
 
@@ -209,9 +291,13 @@ mod async_client_tests {
     assert!(err.is_decode());
     assert_eq!(err.status(), Some(429));
     assert!(matches!(
-      err,
-      ClientError::Decode(DecodeError::HttpStatus { status: 429, .. })
+      &err,
+      ClientError::Decode(DecodeError::HttpStatus(status_err)) if status_err.status() == 429
     ));
+    assert_eq!(
+      err.unwrap_decode_ref().unwrap_http_status_ref().status(),
+      429
+    );
     let _ = server.join().unwrap();
 
     // 4. Custom header + URI override via send_op + RawInfoOp.
