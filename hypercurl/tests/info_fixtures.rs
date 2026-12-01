@@ -375,3 +375,259 @@ fn test_settled_outcome_constructed_deployer() {
     Some(&expected)
   );
 }
+
+#[test]
+fn l2_book_and_candle_snapshot_mainnet_fixtures_round_trip() {
+  use hypercurl::{
+    Decimal,
+    info::{Candle, CandleInterval, L2Book},
+  };
+  use serde_json::{Value, json};
+
+  // l2Book
+  let raw_book: Value =
+    serde_json::from_str(include_str!("../../tests/fixtures/mainnet/raw/l2Book.json")).unwrap();
+  let book_resp: ResponseData<Option<L2Book>> = serde_json::from_value(raw_book.clone()).unwrap();
+  let book = book_resp.as_inner().as_ref().unwrap();
+  assert_eq!(book.coin().to_string(), "BTC");
+  assert_eq!(book.time().as_millisecond(), 1_795_932_889_955);
+  assert_eq!(book.bids().len(), 20);
+  assert_eq!(book.asks().len(), 20);
+  assert_eq!(
+    book.best_bid().unwrap().px(),
+    &"59468.0".parse::<Decimal>().unwrap()
+  );
+  assert_eq!(
+    book.best_ask().unwrap().px(),
+    &"59470.0".parse::<Decimal>().unwrap()
+  );
+  assert_eq!(book.best_bid().unwrap().n(), 10);
+  assert_eq!(book.best_ask().unwrap().n(), 50);
+  assert_eq!(book.spread(), Some(&"1.0".parse::<Decimal>().unwrap()));
+  assert_eq!(serde_json::to_value(&book_resp).unwrap(), raw_book);
+
+  let null_book: ResponseData<Option<L2Book>> = serde_json::from_value(json!(null)).unwrap();
+  assert!(null_book.into_inner().is_none());
+
+  // candleSnapshot (all 61 real 1m BTC candles)
+  let raw_candles: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/candleSnapshot.json"
+  ))
+  .unwrap();
+  let candles: ResponseData<Vec<Candle>> = serde_json::from_value(raw_candles.clone()).unwrap();
+  assert_eq!(candles.len(), 61);
+  assert_eq!(candles[0].coin().to_string(), "BTC");
+  assert_eq!(candles[0].interval(), CandleInterval::OneMinute);
+  assert_eq!(candles[0].open_time().as_millisecond(), 1_795_929_180_000);
+  assert_eq!(candles[0].close_time().as_millisecond(), 1_795_929_239_999);
+  assert_eq!(candles[0].open(), &"59389.0".parse::<Decimal>().unwrap());
+  assert_eq!(candles[0].close(), &"59388.0".parse::<Decimal>().unwrap());
+  assert_eq!(candles[0].high(), &"59395.0".parse::<Decimal>().unwrap());
+  assert_eq!(candles[0].low(), &"59387.0".parse::<Decimal>().unwrap());
+  assert_eq!(candles[0].volume(), &"3.3042".parse::<Decimal>().unwrap());
+  assert_eq!(candles[0].num_trades(), 52);
+  assert_eq!(serde_json::to_value(&candles).unwrap(), raw_candles);
+}
+
+#[test]
+fn orders_and_order_status_mainnet_fixtures_round_trip() {
+  use hypercurl::info::{
+    BasicOpenOrder, FrontendOpenOrder, HistoricalOrder, OrderId, OrderSide, OrderStatusKind,
+    OrderStatusResponse, OrderType, TimeInForce,
+  };
+  use serde_json::{Value, json};
+
+  // Empty mainnet raw fixtures
+  let raw_open: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/openOrders.json"
+  ))
+  .unwrap();
+  let open: ResponseData<Vec<BasicOpenOrder>> = serde_json::from_value(raw_open.clone()).unwrap();
+  assert!(open.is_empty());
+  assert_eq!(serde_json::to_value(&open).unwrap(), raw_open);
+
+  let raw_fe_open: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/frontendOpenOrders.json"
+  ))
+  .unwrap();
+  let fe_open: ResponseData<Vec<FrontendOpenOrder>> =
+    serde_json::from_value(raw_fe_open.clone()).unwrap();
+  assert!(fe_open.is_empty());
+  assert_eq!(serde_json::to_value(&fe_open).unwrap(), raw_fe_open);
+
+  let raw_hist_empty: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/historicalOrders.json"
+  ))
+  .unwrap();
+  let hist_empty: ResponseData<Vec<HistoricalOrder>> =
+    serde_json::from_value(raw_hist_empty.clone()).unwrap();
+  assert!(hist_empty.is_empty());
+  assert_eq!(serde_json::to_value(&hist_empty).unwrap(), raw_hist_empty);
+
+  // Full 1,094 real mainnet historical orders (including 74 nested child orders,
+  // triggers, TP/SL brackets, IOC/GTC/LiquidationMarket TIFs, and 7 distinct statuses).
+  let raw_hist: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/historicalOrders_active.json"
+  ))
+  .unwrap();
+  let hist: ResponseData<Vec<HistoricalOrder>> = serde_json::from_value(raw_hist.clone()).unwrap();
+  assert_eq!(hist.len(), 1_094);
+  let with_children = hist
+    .iter()
+    .filter(|item| !item.order().children_ref().is_empty())
+    .count();
+  assert_eq!(with_children, 67);
+  assert!(hist.iter().all(|item| !item.status().is_other()));
+  assert!(
+    hist
+      .iter()
+      .all(|item| !item.order().order_type().is_other())
+  );
+  assert!(
+    hist
+      .iter()
+      .all(|item| item.order().tif().is_none_or(|tif| !tif.is_other()))
+  );
+  assert!(hist.iter().any(|item| item.status().is_filled()));
+  assert!(
+    hist
+      .iter()
+      .any(|item| item.status().is_reduce_only_canceled())
+  );
+  assert!(
+    hist
+      .iter()
+      .any(|item| item.status().is_sibling_filled_canceled())
+  );
+  assert!(
+    hist
+      .iter()
+      .any(|item| item.order().order_type().is_take_profit_market())
+  );
+  assert!(
+    hist
+      .iter()
+      .any(|item| item.order().tif() == Some(&TimeInForce::LiquidationMarket))
+  );
+  assert_eq!(serde_json::to_value(&hist).unwrap(), raw_hist);
+
+  // orderStatus unknownOid mainnet fixture
+  let raw_unknown: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/orderStatus.json"
+  ))
+  .unwrap();
+  let unknown: ResponseData<OrderStatusResponse> =
+    serde_json::from_value(raw_unknown.clone()).unwrap();
+  assert!(unknown.is_unknown_oid());
+  assert!(unknown.order().is_none());
+  assert_eq!(serde_json::to_value(&unknown).unwrap(), raw_unknown);
+
+  // orderStatus found order wrapped around the first real mainnet historical order
+  let found_raw = json!({
+    "status": "order",
+    "order": raw_hist[0].clone()
+  });
+  let found: ResponseData<OrderStatusResponse> = serde_json::from_value(found_raw.clone()).unwrap();
+  assert!(found.is_order());
+  let matched = found.order().unwrap();
+  assert_eq!(matched, &hist[0]);
+  assert_eq!(
+    matched.order().oid(),
+    OrderId::new(hist[0].order().oid().value())
+  );
+  assert!(matches!(
+    matched.order().side(),
+    OrderSide::Bid | OrderSide::Ask
+  ));
+  assert_ne!(matched.order().order_type(), &OrderType::Other("".into()));
+  assert_ne!(matched.status(), &OrderStatusKind::Other("".into()));
+  assert_eq!(serde_json::to_value(&found).unwrap(), found_raw);
+}
+
+#[test]
+fn fills_twap_and_active_asset_data_mainnet_fixtures_round_trip() {
+  use alloy_primitives::address;
+  use hypercurl::{
+    Decimal,
+    info::{
+      FillDirection, OrderSide, TokenSymbol, TwapSliceFill, UserFill,
+      perps::{ActiveAssetData, Leverage},
+    },
+  };
+  use serde_json::Value;
+
+  // userFills (all 2,000 real mainnet settlement fills on xyz:SNDK)
+  let raw_fills: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/userFills.json"
+  ))
+  .unwrap();
+  let fills: ResponseData<Vec<UserFill>> = serde_json::from_value(raw_fills.clone()).unwrap();
+  assert_eq!(fills.len(), 2_000);
+  assert!(fills.iter().all(|f| !f.dir().is_other()));
+  assert!(fills.iter().all(|f| f.dir() == &FillDirection::Settlement));
+  assert_eq!(fills[0].coin().to_string(), "xyz:SNDK");
+  assert_eq!(fills[0].fee_token(), &TokenSymbol::USDC);
+  assert_eq!(serde_json::to_value(&fills).unwrap(), raw_fills);
+
+  // userFillsByTime empty & active (8 real fills with builderFee & cloid)
+  let raw_fills_empty: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/userFillsByTime.json"
+  ))
+  .unwrap();
+  let fills_empty: ResponseData<Vec<UserFill>> =
+    serde_json::from_value(raw_fills_empty.clone()).unwrap();
+  assert!(fills_empty.is_empty());
+  assert_eq!(serde_json::to_value(&fills_empty).unwrap(), raw_fills_empty);
+
+  let raw_fills_active: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/userFillsByTime_active.json"
+  ))
+  .unwrap();
+  let fills_active: ResponseData<Vec<UserFill>> =
+    serde_json::from_value(raw_fills_active.clone()).unwrap();
+  assert_eq!(fills_active.len(), 8);
+  assert!(fills_active.iter().all(|f| f.builder_fee().is_some()));
+  assert!(fills_active.iter().all(|f| f.cloid().is_some()));
+  assert!(fills_active.iter().all(|f| !f.dir().is_other()));
+  assert!(fills_active.iter().any(|f| f.side() == OrderSide::Bid));
+  assert!(fills_active.iter().any(|f| f.side() == OrderSide::Ask));
+  assert_eq!(
+    serde_json::to_value(&fills_active).unwrap(),
+    raw_fills_active
+  );
+
+  // userTwapSliceFills empty mainnet fixture
+  let raw_twap: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/userTwapSliceFills.json"
+  ))
+  .unwrap();
+  let twap: ResponseData<Vec<TwapSliceFill>> = serde_json::from_value(raw_twap.clone()).unwrap();
+  assert!(twap.is_empty());
+  assert_eq!(serde_json::to_value(&twap).unwrap(), raw_twap);
+
+  // activeAssetData mainnet fixture
+  let raw_active: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/activeAssetData.json"
+  ))
+  .unwrap();
+  let active: ResponseData<ActiveAssetData> = serde_json::from_value(raw_active.clone()).unwrap();
+  assert_eq!(
+    active.user(),
+    &address!("0x0000000000000000000000000000000000000000")
+  );
+  assert_eq!(active.coin_ref(), "BTC");
+  assert!(active.leverage().is_cross());
+  assert_eq!(active.leverage().value(), Leverage::new(20));
+  assert_eq!(active.max_long_sz(), &"0.0".parse::<Decimal>().unwrap());
+  assert_eq!(active.max_short_sz(), &"0.0".parse::<Decimal>().unwrap());
+  assert_eq!(
+    active.available_to_trade_long(),
+    &"0.0".parse::<Decimal>().unwrap()
+  );
+  assert_eq!(
+    active.available_to_trade_short(),
+    &"0.0".parse::<Decimal>().unwrap()
+  );
+  assert_eq!(active.mark_px(), &"59487.6".parse::<Decimal>().unwrap());
+  assert_eq!(serde_json::to_value(&active).unwrap(), raw_active);
+}

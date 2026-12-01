@@ -3110,3 +3110,270 @@ fn auction_status_and_market_contexts_are_copy_and_handle_non_borrowed_inputs() 
   );
   assert!(token_info.deployer_trading_fee_share().is_valid());
 }
+
+#[test]
+fn market_order_fill_and_active_asset_models_validate_strict_serde() {
+  use core::time::Duration;
+  use hypercurl::{
+    error::{ParseCandleIntervalError, ParseOrderSideError},
+    info::{
+      BasicOpenOrder, CandleInterval, FillDirection, FillLiquidationMethod, L2Book, OrderId,
+      OrderLookupId, OrderSide, OrderStatusKind, OrderStatusResponse, OrderType, TimeInForce,
+      TradeId, TwapId, TwapSliceFill, perps::ActiveAssetData,
+    },
+  };
+
+  // CandleInterval closed enum (all 14 intervals)
+  let intervals = [
+    (
+      "1m",
+      CandleInterval::OneMinute,
+      Some(Duration::from_secs(60)),
+    ),
+    (
+      "3m",
+      CandleInterval::ThreeMinutes,
+      Some(Duration::from_secs(180)),
+    ),
+    (
+      "5m",
+      CandleInterval::FiveMinutes,
+      Some(Duration::from_secs(300)),
+    ),
+    (
+      "15m",
+      CandleInterval::FifteenMinutes,
+      Some(Duration::from_secs(900)),
+    ),
+    (
+      "30m",
+      CandleInterval::ThirtyMinutes,
+      Some(Duration::from_secs(1800)),
+    ),
+    (
+      "1h",
+      CandleInterval::OneHour,
+      Some(Duration::from_secs(3600)),
+    ),
+    (
+      "2h",
+      CandleInterval::TwoHours,
+      Some(Duration::from_secs(7200)),
+    ),
+    (
+      "4h",
+      CandleInterval::FourHours,
+      Some(Duration::from_secs(14_400)),
+    ),
+    (
+      "8h",
+      CandleInterval::EightHours,
+      Some(Duration::from_secs(28_800)),
+    ),
+    (
+      "12h",
+      CandleInterval::TwelveHours,
+      Some(Duration::from_secs(43_200)),
+    ),
+    (
+      "1d",
+      CandleInterval::OneDay,
+      Some(Duration::from_secs(86_400)),
+    ),
+    (
+      "3d",
+      CandleInterval::ThreeDays,
+      Some(Duration::from_secs(259_200)),
+    ),
+    (
+      "1w",
+      CandleInterval::OneWeek,
+      Some(Duration::from_secs(604_800)),
+    ),
+    ("1M", CandleInterval::OneMonth, None),
+  ];
+  for (wire, expected, dur) in intervals {
+    assert_round_trip(json!(wire), expected);
+    assert_eq!(expected.as_str(), wire);
+    assert_eq!(expected.as_duration(), dur);
+    assert_eq!(wire.parse::<CandleInterval>().unwrap(), expected);
+  }
+  let bad_interval: ParseCandleIntervalError = "2m".parse::<CandleInterval>().unwrap_err();
+  assert!(bad_interval.to_string().contains("2m"));
+  assert!(serde_json::from_value::<CandleInterval>(json!("2m")).is_err());
+
+  // OrderSide closed enum
+  assert_round_trip(json!("B"), OrderSide::Bid);
+  assert_round_trip(json!("A"), OrderSide::Ask);
+  assert!(OrderSide::Bid.is_buy() && !OrderSide::Bid.is_sell());
+  assert!(OrderSide::Ask.is_sell() && !OrderSide::Ask.is_buy());
+  let bad_side: ParseOrderSideError = "X".parse::<OrderSide>().unwrap_err();
+  assert!(bad_side.to_string().contains('X'));
+  assert!(serde_json::from_value::<OrderSide>(json!("X")).is_err());
+
+  // OrderLookupId (oid integer vs cloid B128 string)
+  let oid_lookup = OrderLookupId::from(987_654_321_u64);
+  assert_round_trip(json!(987_654_321_u64), oid_lookup);
+  let cloid: B128 = "0x021300280100000000000000000000c7".parse().unwrap();
+  let cloid_lookup = OrderLookupId::from(cloid);
+  assert_round_trip(json!("0x021300280100000000000000000000c7"), cloid_lookup);
+
+  // Open enum strict-serde checks
+  for (res, expected_other) in [
+    (
+      serde_json::from_value::<OrderType>(json!("FutureOrderType")).map(|v| v.is_other()),
+      true,
+    ),
+    (
+      serde_json::from_value::<TimeInForce>(json!("FutureTif")).map(|v| v.is_other()),
+      true,
+    ),
+    (
+      serde_json::from_value::<OrderStatusKind>(json!("futureStatus")).map(|v| v.is_other()),
+      true,
+    ),
+    (
+      serde_json::from_value::<FillDirection>(json!("FutureDir")).map(|v| v.is_other()),
+      true,
+    ),
+    (
+      serde_json::from_value::<FillLiquidationMethod>(json!("auction")).map(|v| v.is_other()),
+      true,
+    ),
+  ] {
+    if cfg!(feature = "strict-serde") {
+      assert!(res.is_err());
+    } else {
+      assert_eq!(res.unwrap(), expected_other);
+    }
+  }
+
+  // BasicOpenOrder minimal and extended shapes
+  let minimal_open = json!({
+    "coin": "@107",
+    "side": "B",
+    "limitPx": "12.5",
+    "sz": "10.0",
+    "oid": 42,
+    "timestamp": 1_700_000_000_000_i64
+  });
+  let parsed_min: BasicOpenOrder = serde_json::from_value(minimal_open.clone()).unwrap();
+  assert!(parsed_min.coin().is_spot());
+  assert_eq!(parsed_min.oid(), OrderId::new(42));
+  assert!(parsed_min.orig_sz().is_none());
+  assert!(parsed_min.cloid().is_none());
+  assert!(parsed_min.reduce_only().is_none());
+  assert_eq!(serde_json::to_value(&parsed_min).unwrap(), minimal_open);
+
+  let full_open = json!({
+    "coin": "BTC",
+    "side": "A",
+    "limitPx": "95000.0",
+    "sz": "0.5",
+    "oid": 99,
+    "timestamp": 1_700_000_000_000_i64,
+    "origSz": "1.0",
+    "cloid": "0x021300280100000000000000000000c7",
+    "reduceOnly": true
+  });
+  let parsed_full: BasicOpenOrder = serde_json::from_value(full_open.clone()).unwrap();
+  assert_eq!(
+    parsed_full.orig_sz(),
+    Some(&"1.0".parse::<Decimal>().unwrap())
+  );
+  assert_eq!(parsed_full.cloid(), Some(&cloid));
+  assert_eq!(parsed_full.reduce_only(), Some(true));
+  assert_eq!(serde_json::to_value(&parsed_full).unwrap(), full_open);
+
+  // L2Book without optional spread field + strict-serde unknown field check
+  let minimal_book = json!({
+    "coin": "BTC",
+    "time": 1_700_000_000_000_i64,
+    "levels": [[], []]
+  });
+  let parsed_book: L2Book = serde_json::from_value(minimal_book.clone()).unwrap();
+  assert!(parsed_book.best_bid().is_none());
+  assert!(parsed_book.best_ask().is_none());
+  assert!(parsed_book.spread().is_none());
+  assert_eq!(serde_json::to_value(&parsed_book).unwrap(), minimal_book);
+
+  let mut extra_book = minimal_book;
+  extra_book["unexpected"] = json!(1);
+  let extra_book_res = serde_json::from_value::<L2Book>(extra_book);
+  if cfg!(feature = "strict-serde") {
+    assert!(extra_book_res.is_err());
+  } else {
+    assert!(extra_book_res.is_ok());
+  }
+
+  // TwapSliceFill with liquidation metadata
+  let twap_raw = json!({
+    "fill": {
+      "coin": "BTC",
+      "px": "92500.0",
+      "sz": "0.1",
+      "side": "B",
+      "time": 1_717_171_717_171_i64,
+      "startPosition": "1.5",
+      "dir": "Open Long",
+      "closedPnl": "0.0",
+      "hash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "oid": 987_654_321_u64,
+      "crossed": false,
+      "fee": "0.15",
+      "builderFee": "0.01",
+      "tid": 456_789_u64,
+      "cloid": "0x021300280100000000000000000000c7",
+      "feeToken": "USDC",
+      "twapId": 123_456_789_u64,
+      "liquidation": {
+        "liquidatedUser": "0x0000000000000000000000000000000000000001",
+        "markPx": "92450.0",
+        "method": "backstop"
+      }
+    },
+    "twapId": 123_456_789_u64
+  });
+  let twap: TwapSliceFill = serde_json::from_value(twap_raw.clone()).unwrap();
+  assert_eq!(twap.twap_id(), TwapId::new(123_456_789));
+  assert_eq!(twap.fill().tid(), TradeId::new(456_789));
+  assert_eq!(twap.fill().twap_id(), Some(TwapId::new(123_456_789)));
+  let liq = twap.fill().liquidation().unwrap();
+  assert_eq!(liq.method(), &FillLiquidationMethod::Backstop);
+  assert_eq!(liq.mark_px(), &"92450.0".parse::<Decimal>().unwrap());
+  assert_eq!(serde_json::to_value(&twap).unwrap(), twap_raw);
+
+  // OrderStatusResponse strict-serde check on unknownOid with extra field
+  let unknown_extra = json!({"status": "unknownOid", "extra": 1});
+  let unknown_extra_res = serde_json::from_value::<OrderStatusResponse>(unknown_extra);
+  if cfg!(feature = "strict-serde") {
+    assert!(unknown_extra_res.is_err());
+  } else {
+    assert!(unknown_extra_res.unwrap().is_unknown_oid());
+  }
+
+  // ActiveAssetData with isolated leverage
+  let active_isolated_raw = json!({
+    "user": "0x0000000000000000000000000000000000000001",
+    "coin": "xyz:TSLA",
+    "leverage": {
+      "type": "isolated",
+      "value": 5,
+      "rawUsd": "-125.5"
+    },
+    "maxTradeSzs": ["10.0", "12.0"],
+    "availableToTrade": ["500.0", "600.0"],
+    "markPx": "250.25"
+  });
+  let active_iso: ActiveAssetData = serde_json::from_value(active_isolated_raw.clone()).unwrap();
+  assert!(active_iso.leverage().is_isolated());
+  assert_eq!(active_iso.leverage().value(), Leverage::new(5));
+  assert_eq!(
+    active_iso.leverage().raw_usd(),
+    Some(&"-125.5".parse::<Decimal>().unwrap())
+  );
+  assert_eq!(
+    serde_json::to_value(&active_iso).unwrap(),
+    active_isolated_raw
+  );
+}

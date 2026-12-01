@@ -1,7 +1,7 @@
 use alloy_primitives::{Address, B128};
 use derive_more::{IsVariant, TryUnwrap, Unwrap};
 
-use crate::info::{TimeRange, prediction::OutcomeId};
+use crate::info::{CandleInterval, OrderId, OrderLookupId, TimeRange, prediction::OutcomeId};
 
 /// The body of the spot metadata request.
 pub const SPOT_META_REQUEST_BODY: &str = r#"{"type":"spotMeta"}"#;
@@ -186,6 +186,392 @@ impl UserNonFundingLedgerUpdatesRequest {
   }
 }
 
+/// Parameters for the `l2Book` info request.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+pub struct L2BookRequest<'a> {
+  coin: &'a str,
+  n_sig_figs: Option<u8>,
+  mantissa: Option<u8>,
+}
+
+impl<'a> L2BookRequest<'a> {
+  /// Creates a new `l2Book` request for `coin` at full precision.
+  #[inline(always)]
+  pub const fn new(coin: &'a str) -> Self {
+    Self {
+      coin,
+      n_sig_figs: None,
+      mantissa: None,
+    }
+  }
+
+  /// Creates a new `l2Book` request with explicit aggregation parts.
+  #[inline(always)]
+  pub const fn from_parts(coin: &'a str, n_sig_figs: Option<u8>, mantissa: Option<u8>) -> Self {
+    Self {
+      coin,
+      n_sig_figs,
+      mantissa,
+    }
+  }
+
+  /// Sets the significant-figures aggregation level (`2`, `3`, `4`, or `5`).
+  #[inline(always)]
+  pub const fn with_n_sig_figs(mut self, n_sig_figs: u8) -> Self {
+    self.n_sig_figs = Some(n_sig_figs);
+    self
+  }
+
+  /// Sets the mantissa aggregation factor (`1`, `2`, or `5`; valid when `n_sig_figs == 5`).
+  #[inline(always)]
+  pub const fn with_mantissa(mut self, mantissa: u8) -> Self {
+    self.mantissa = Some(mantissa);
+    self
+  }
+
+  /// Returns the requested market identifier.
+  #[inline(always)]
+  pub const fn coin(&self) -> &'a str {
+    self.coin
+  }
+
+  /// Returns the optional significant-figures aggregation level.
+  #[inline(always)]
+  pub const fn n_sig_figs(&self) -> Option<u8> {
+    self.n_sig_figs
+  }
+
+  /// Returns the optional mantissa aggregation factor.
+  #[inline(always)]
+  pub const fn mantissa(&self) -> Option<u8> {
+    self.mantissa
+  }
+}
+
+/// Parameters for the `candleSnapshot` info request.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+pub struct CandleSnapshotRequest<'a> {
+  coin: &'a str,
+  interval: CandleInterval,
+  range: TimeRange,
+}
+
+impl<'a> CandleSnapshotRequest<'a> {
+  /// Creates a new `candleSnapshot` request for `coin` and `interval` over `range`.
+  #[inline(always)]
+  pub fn new(coin: &'a str, interval: CandleInterval, range: impl Into<TimeRange>) -> Self {
+    Self {
+      coin,
+      interval,
+      range: range.into(),
+    }
+  }
+
+  /// Creates a new `candleSnapshot` request from a `const`-compatible [`TimeRange`].
+  #[inline(always)]
+  pub const fn from_range(coin: &'a str, interval: CandleInterval, range: TimeRange) -> Self {
+    Self {
+      coin,
+      interval,
+      range,
+    }
+  }
+
+  /// Returns the requested market identifier.
+  #[inline(always)]
+  pub const fn coin(&self) -> &'a str {
+    self.coin
+  }
+
+  /// Returns the requested candlestick interval.
+  #[inline(always)]
+  pub const fn interval(&self) -> CandleInterval {
+    self.interval
+  }
+
+  /// Returns the requested time window.
+  #[inline(always)]
+  pub const fn range(&self) -> TimeRange {
+    self.range
+  }
+}
+
+/// Parameters for the `openOrders` info request.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+pub struct OpenOrdersRequest<'a> {
+  user: Address,
+  dex: Option<&'a str>,
+}
+
+impl<'a> OpenOrdersRequest<'a> {
+  /// Creates a new `openOrders` request for `user` on the default DEX (including spot).
+  #[inline(always)]
+  pub const fn new(user: Address) -> Self {
+    Self { user, dex: None }
+  }
+
+  /// Creates a new `openOrders` request for `user` scoped to a HIP-3 DEX name.
+  #[inline(always)]
+  pub const fn with_dex(user: Address, dex: &'a str) -> Self {
+    Self {
+      user,
+      dex: Some(dex),
+    }
+  }
+
+  /// Creates a new `openOrders` request with an optional HIP-3 DEX name.
+  #[inline(always)]
+  pub const fn from_parts(user: Address, dex: Option<&'a str>) -> Self {
+    Self { user, dex }
+  }
+
+  /// Returns the requested user address.
+  #[inline(always)]
+  pub const fn user(&self) -> &Address {
+    &self.user
+  }
+
+  /// Returns the optional HIP-3 DEX name.
+  #[inline(always)]
+  pub const fn dex(&self) -> Option<&'a str> {
+    self.dex
+  }
+}
+
+/// Parameters for the `frontendOpenOrders` info request.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+pub struct FrontendOpenOrdersRequest<'a> {
+  user: Address,
+  dex: Option<&'a str>,
+}
+
+impl<'a> FrontendOpenOrdersRequest<'a> {
+  /// Creates a new `frontendOpenOrders` request for `user` on the default DEX (including spot).
+  #[inline(always)]
+  pub const fn new(user: Address) -> Self {
+    Self { user, dex: None }
+  }
+
+  /// Creates a new `frontendOpenOrders` request for `user` scoped to a HIP-3 DEX name.
+  #[inline(always)]
+  pub const fn with_dex(user: Address, dex: &'a str) -> Self {
+    Self {
+      user,
+      dex: Some(dex),
+    }
+  }
+
+  /// Creates a new `frontendOpenOrders` request with an optional HIP-3 DEX name.
+  #[inline(always)]
+  pub const fn from_parts(user: Address, dex: Option<&'a str>) -> Self {
+    Self { user, dex }
+  }
+
+  /// Returns the requested user address.
+  #[inline(always)]
+  pub const fn user(&self) -> &Address {
+    &self.user
+  }
+
+  /// Returns the optional HIP-3 DEX name.
+  #[inline(always)]
+  pub const fn dex(&self) -> Option<&'a str> {
+    self.dex
+  }
+}
+
+/// Parameters for the `orderStatus` info request.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+pub struct OrderStatusRequest {
+  user: Address,
+  oid: OrderLookupId,
+}
+
+impl OrderStatusRequest {
+  /// Creates a new `orderStatus` request for `user` and an [`OrderLookupId`] (`oid` or `cloid`).
+  #[inline(always)]
+  pub fn new(user: Address, oid: impl Into<OrderLookupId>) -> Self {
+    Self {
+      user,
+      oid: oid.into(),
+    }
+  }
+
+  /// Creates a new `orderStatus` request querying by exchange-assigned numeric [`OrderId`].
+  #[inline(always)]
+  pub const fn by_oid(user: Address, oid: OrderId) -> Self {
+    Self {
+      user,
+      oid: OrderLookupId::Oid(oid),
+    }
+  }
+
+  /// Creates a new `orderStatus` request querying by 16-byte client order ID (`cloid`).
+  #[inline(always)]
+  pub const fn by_cloid(user: Address, cloid: B128) -> Self {
+    Self {
+      user,
+      oid: OrderLookupId::Cloid(cloid),
+    }
+  }
+
+  /// Returns the requested user address.
+  #[inline(always)]
+  pub const fn user(&self) -> &Address {
+    &self.user
+  }
+
+  /// Returns the target order identifier (`oid` or `cloid`).
+  #[inline(always)]
+  pub const fn oid(&self) -> OrderLookupId {
+    self.oid
+  }
+}
+
+/// Parameters for the `userFills` info request.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+pub struct UserFillsRequest {
+  user: Address,
+  aggregate_by_time: Option<bool>,
+}
+
+impl UserFillsRequest {
+  /// Creates a new `userFills` request for `user` without time aggregation override.
+  #[inline(always)]
+  pub const fn new(user: Address) -> Self {
+    Self {
+      user,
+      aggregate_by_time: None,
+    }
+  }
+
+  /// Creates a new `userFills` request with explicit parts.
+  #[inline(always)]
+  pub const fn from_parts(user: Address, aggregate_by_time: Option<bool>) -> Self {
+    Self {
+      user,
+      aggregate_by_time,
+    }
+  }
+
+  /// Controls whether partial fills occurring at the same timestamp are aggregated.
+  #[inline(always)]
+  pub const fn with_aggregate_by_time(mut self, aggregate_by_time: bool) -> Self {
+    self.aggregate_by_time = Some(aggregate_by_time);
+    self
+  }
+
+  /// Returns the requested user address.
+  #[inline(always)]
+  pub const fn user(&self) -> &Address {
+    &self.user
+  }
+
+  /// Returns the optional `aggregateByTime` flag.
+  #[inline(always)]
+  pub const fn aggregate_by_time(&self) -> Option<bool> {
+    self.aggregate_by_time
+  }
+}
+
+/// Parameters for the `userFillsByTime` info request.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+pub struct UserFillsByTimeRequest {
+  user: Address,
+  range: TimeRange,
+  aggregate_by_time: Option<bool>,
+  reversed: Option<bool>,
+}
+
+impl UserFillsByTimeRequest {
+  /// Creates a new `userFillsByTime` request for `user` over `range`.
+  #[inline(always)]
+  pub fn new(user: Address, range: impl Into<TimeRange>) -> Self {
+    Self {
+      user,
+      range: range.into(),
+      aggregate_by_time: None,
+      reversed: None,
+    }
+  }
+
+  /// Creates a new `userFillsByTime` request from a `const`-compatible [`TimeRange`].
+  #[inline(always)]
+  pub const fn from_range(user: Address, range: TimeRange) -> Self {
+    Self {
+      user,
+      range,
+      aggregate_by_time: None,
+      reversed: None,
+    }
+  }
+
+  /// Controls whether partial fills occurring at the same timestamp are aggregated.
+  #[inline(always)]
+  pub const fn with_aggregate_by_time(mut self, aggregate_by_time: bool) -> Self {
+    self.aggregate_by_time = Some(aggregate_by_time);
+    self
+  }
+
+  /// Controls whether fills are returned in reverse chronological order.
+  #[inline(always)]
+  pub const fn with_reversed(mut self, reversed: bool) -> Self {
+    self.reversed = Some(reversed);
+    self
+  }
+
+  /// Returns the requested user address.
+  #[inline(always)]
+  pub const fn user(&self) -> &Address {
+    &self.user
+  }
+
+  /// Returns the requested time window.
+  #[inline(always)]
+  pub const fn range(&self) -> TimeRange {
+    self.range
+  }
+
+  /// Returns the optional `aggregateByTime` flag.
+  #[inline(always)]
+  pub const fn aggregate_by_time(&self) -> Option<bool> {
+    self.aggregate_by_time
+  }
+
+  /// Returns the optional `reversed` flag.
+  #[inline(always)]
+  pub const fn reversed(&self) -> Option<bool> {
+    self.reversed
+  }
+}
+
+/// Parameters for the `activeAssetData` info request.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+pub struct ActiveAssetDataRequest<'a> {
+  user: Address,
+  coin: &'a str,
+}
+
+impl<'a> ActiveAssetDataRequest<'a> {
+  /// Creates a new `activeAssetData` request for `user` and perpetual market `coin`.
+  #[inline(always)]
+  pub const fn new(user: Address, coin: &'a str) -> Self {
+    Self { user, coin }
+  }
+
+  /// Returns the requested user address.
+  #[inline(always)]
+  pub const fn user(&self) -> &Address {
+    &self.user
+  }
+
+  /// Returns the requested perpetual market identifier.
+  #[inline(always)]
+  pub const fn coin(&self) -> &'a str {
+    self.coin
+  }
+}
+
 /// Request payload for the Hyperliquid Core `/info` endpoint.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap)]
 #[unwrap(ref, ref_mut)]
@@ -223,6 +609,8 @@ pub enum InfoRequest<'a> {
   PerpsAtOpenInterestCap(Option<&'a str>),
   /// Retrieves a user's perpetual clearinghouse account state (`"clearinghouseState"`).
   ClearinghouseState(ClearinghouseStateRequest<'a>),
+  /// Retrieves a user's active trading parameters for a perpetual market (`"activeAssetData"`).
+  ActiveAssetData(ActiveAssetDataRequest<'a>),
   /// Retrieves spot metadata (`"spotMeta"`).
   SpotMeta,
   /// Retrieves spot metadata and asset contexts (`"spotMetaAndAssetCtxs"`).
@@ -249,6 +637,24 @@ pub enum InfoRequest<'a> {
   IsVip(Address),
   /// Retrieves mid prices for all coins (`"allMids"`), optionally scoped to a DEX name.
   AllMids(Option<&'a str>),
+  /// Retrieves an aggregated L2 order book snapshot for a coin (`"l2Book"`).
+  L2Book(L2BookRequest<'a>),
+  /// Retrieves OHLCV candlestick bars for a coin and interval (`"candleSnapshot"`).
+  CandleSnapshot(CandleSnapshotRequest<'a>),
+  /// Retrieves a user's open orders (`"openOrders"`).
+  OpenOrders(OpenOrdersRequest<'a>),
+  /// Retrieves a user's open orders with frontend metadata (`"frontendOpenOrders"`).
+  FrontendOpenOrders(FrontendOpenOrdersRequest<'a>),
+  /// Retrieves a user's historical orders (`"historicalOrders"`).
+  HistoricalOrders(Address),
+  /// Queries the status of an individual order by `oid` or `cloid` (`"orderStatus"`).
+  OrderStatus(OrderStatusRequest),
+  /// Retrieves a user's recent trade fills (`"userFills"`).
+  UserFills(UserFillsRequest),
+  /// Retrieves a user's trade fills within a time range (`"userFillsByTime"`).
+  UserFillsByTime(UserFillsByTimeRequest),
+  /// Retrieves a user's individual TWAP slice fills (`"userTwapSliceFills"`).
+  UserTwapSliceFills(Address),
 }
 
 impl InfoRequest<'_> {
@@ -266,6 +672,7 @@ impl InfoRequest<'_> {
       Self::UserNonFundingLedgerUpdates(_) => "userNonFundingLedgerUpdates",
       Self::PerpsAtOpenInterestCap(_) => "perpsAtOpenInterestCap",
       Self::ClearinghouseState(_) => "clearinghouseState",
+      Self::ActiveAssetData(_) => "activeAssetData",
       Self::SpotMeta => "spotMeta",
       Self::SpotMetaAndAssetCtxs => "spotMetaAndAssetCtxs",
       Self::SpotPairDeployAuctionStatus => "spotPairDeployAuctionStatus",
@@ -284,6 +691,15 @@ impl InfoRequest<'_> {
       Self::PerpCategories => "perpCategories",
       Self::PerpConciseAnnotations => "perpConciseAnnotations",
       Self::AllMids(_) => "allMids",
+      Self::L2Book(_) => "l2Book",
+      Self::CandleSnapshot(_) => "candleSnapshot",
+      Self::OpenOrders(_) => "openOrders",
+      Self::FrontendOpenOrders(_) => "frontendOpenOrders",
+      Self::HistoricalOrders(_) => "historicalOrders",
+      Self::OrderStatus(_) => "orderStatus",
+      Self::UserFills(_) => "userFills",
+      Self::UserFillsByTime(_) => "userFillsByTime",
+      Self::UserTwapSliceFills(_) => "userTwapSliceFills",
     }
   }
 
@@ -315,7 +731,28 @@ impl InfoRequest<'_> {
 const _: () = {
   use serde::{Serialize, Serializer, ser::SerializeStruct};
 
-  use super::InfoRequest;
+  use super::{CandleSnapshotRequest, InfoRequest};
+
+  struct CandleSnapshotPayload<'a> {
+    req: CandleSnapshotRequest<'a>,
+  }
+
+  impl Serialize for CandleSnapshotPayload<'_> {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+      S: Serializer,
+    {
+      let field_count = 3 + usize::from(self.req.range().end_time().is_some());
+      let mut state = serializer.serialize_struct("CandleSnapshotReq", field_count)?;
+      state.serialize_field("coin", self.req.coin())?;
+      state.serialize_field("interval", &self.req.interval())?;
+      state.serialize_field("startTime", &self.req.range().start_time().as_millisecond())?;
+      if let Some(end_time) = self.req.range().end_time() {
+        state.serialize_field("endTime", &end_time.as_millisecond())?;
+      }
+      state.end()
+    }
+  }
 
   impl Serialize for InfoRequest<'_> {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
@@ -442,6 +879,102 @@ const _: () = {
           if let Some(dex) = req.dex() {
             state.serialize_field("dex", dex)?;
           }
+          state.end()
+        }
+        Self::ActiveAssetData(req) => {
+          let mut state = serializer.serialize_struct("InfoRequest", 3)?;
+          state.serialize_field("type", "activeAssetData")?;
+          state.serialize_field("user", req.user())?;
+          state.serialize_field("coin", req.coin())?;
+          state.end()
+        }
+        Self::L2Book(req) => {
+          let field_count =
+            2 + usize::from(req.n_sig_figs().is_some()) + usize::from(req.mantissa().is_some());
+          let mut state = serializer.serialize_struct("InfoRequest", field_count)?;
+          state.serialize_field("type", "l2Book")?;
+          state.serialize_field("coin", req.coin())?;
+          if let Some(n_sig_figs) = req.n_sig_figs() {
+            state.serialize_field("nSigFigs", &n_sig_figs)?;
+          }
+          if let Some(mantissa) = req.mantissa() {
+            state.serialize_field("mantissa", &mantissa)?;
+          }
+          state.end()
+        }
+        Self::CandleSnapshot(req) => {
+          let mut state = serializer.serialize_struct("InfoRequest", 2)?;
+          state.serialize_field("type", "candleSnapshot")?;
+          state.serialize_field("req", &CandleSnapshotPayload { req: *req })?;
+          state.end()
+        }
+        Self::OpenOrders(req) => {
+          let field_count = 2 + usize::from(req.dex().is_some());
+          let mut state = serializer.serialize_struct("InfoRequest", field_count)?;
+          state.serialize_field("type", "openOrders")?;
+          state.serialize_field("user", req.user())?;
+          if let Some(dex) = req.dex() {
+            state.serialize_field("dex", dex)?;
+          }
+          state.end()
+        }
+        Self::FrontendOpenOrders(req) => {
+          let field_count = 2 + usize::from(req.dex().is_some());
+          let mut state = serializer.serialize_struct("InfoRequest", field_count)?;
+          state.serialize_field("type", "frontendOpenOrders")?;
+          state.serialize_field("user", req.user())?;
+          if let Some(dex) = req.dex() {
+            state.serialize_field("dex", dex)?;
+          }
+          state.end()
+        }
+        Self::HistoricalOrders(user) => {
+          let mut state = serializer.serialize_struct("InfoRequest", 2)?;
+          state.serialize_field("type", "historicalOrders")?;
+          state.serialize_field("user", user)?;
+          state.end()
+        }
+        Self::OrderStatus(req) => {
+          let mut state = serializer.serialize_struct("InfoRequest", 3)?;
+          state.serialize_field("type", "orderStatus")?;
+          state.serialize_field("user", req.user())?;
+          state.serialize_field("oid", &req.oid())?;
+          state.end()
+        }
+        Self::UserFills(req) => {
+          let field_count = 2 + usize::from(req.aggregate_by_time().is_some());
+          let mut state = serializer.serialize_struct("InfoRequest", field_count)?;
+          state.serialize_field("type", "userFills")?;
+          state.serialize_field("user", req.user())?;
+          if let Some(aggregate_by_time) = req.aggregate_by_time() {
+            state.serialize_field("aggregateByTime", &aggregate_by_time)?;
+          }
+          state.end()
+        }
+        Self::UserFillsByTime(req) => {
+          let field_count = 3
+            + usize::from(req.range().end_time().is_some())
+            + usize::from(req.aggregate_by_time().is_some())
+            + usize::from(req.reversed().is_some());
+          let mut state = serializer.serialize_struct("InfoRequest", field_count)?;
+          state.serialize_field("type", "userFillsByTime")?;
+          state.serialize_field("user", req.user())?;
+          state.serialize_field("startTime", &req.range().start_time().as_millisecond())?;
+          if let Some(end_time) = req.range().end_time() {
+            state.serialize_field("endTime", &end_time.as_millisecond())?;
+          }
+          if let Some(aggregate_by_time) = req.aggregate_by_time() {
+            state.serialize_field("aggregateByTime", &aggregate_by_time)?;
+          }
+          if let Some(reversed) = req.reversed() {
+            state.serialize_field("reversed", &reversed)?;
+          }
+          state.end()
+        }
+        Self::UserTwapSliceFills(user) => {
+          let mut state = serializer.serialize_struct("InfoRequest", 2)?;
+          state.serialize_field("type", "userTwapSliceFills")?;
+          state.serialize_field("user", user)?;
           state.end()
         }
         Self::Meta(None)

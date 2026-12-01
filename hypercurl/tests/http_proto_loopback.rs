@@ -164,6 +164,42 @@ mod sync_client_tests {
     assert!(captured.request_line.starts_with("POST /exchange "));
     assert_header(&captured, "x-api-key", "secret-token");
     assert_eq!(captured.body, br#"{"action":{"type":"noop"}}"#);
+
+    // 6. Batch 1B-1 typed endpoints: l2Book, orderStatus, activeAssetData.
+    let (url, server) = spawn_single_response_server(
+      "200 OK",
+      br#"{"coin":"BTC","time":1700000000000,"levels":[[{"px":"95000.0","sz":"1.5","n":3}],[{"px":"95001.0","sz":"2.0","n":4}]],"spread":"1.0"}"#,
+    );
+    let client = SyncClient::with_url(url).info();
+    let book = client
+      .l2_book_with_options(
+        hypercurl::info::L2BookRequest::new("BTC")
+          .with_n_sig_figs(5)
+          .with_mantissa(2),
+      )
+      .unwrap()
+      .into_data()
+      .into_inner()
+      .unwrap();
+    assert_eq!(book.best_bid().unwrap().px().to_string(), "95000.0");
+    assert_eq!(book.best_ask().unwrap().px().to_string(), "95001.0");
+    assert_eq!(
+      server.join().unwrap().body,
+      br#"{"type":"l2Book","coin":"BTC","nSigFigs":5,"mantissa":2}"#
+    );
+
+    let (url, server) = spawn_single_response_server("200 OK", br#"{"status":"unknownOid"}"#);
+    let client = SyncClient::with_url(url).info();
+    let status = client
+      .order_status(alloy_primitives::Address::ZERO, 42u64)
+      .unwrap()
+      .into_data()
+      .into_inner();
+    assert!(status.is_unknown_oid());
+    assert_eq!(
+      server.join().unwrap().body,
+      br#"{"type":"orderStatus","user":"0x0000000000000000000000000000000000000000","oid":42}"#
+    );
   }
 }
 

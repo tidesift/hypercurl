@@ -404,8 +404,20 @@ pub mod perps;
 /// The data structures for the hyperliquid core API prediction market info.
 pub mod prediction;
 
+/// L2 order book snapshot models.
+mod book;
+
+/// Candlestick snapshot models.
+mod candle;
+
+/// Trade execution fill and TWAP slice fill models.
+mod fill;
+
 /// Generic timestamped user ledger updates.
 mod ledger;
+
+/// Open order, historical order, and order status models.
+mod order;
 
 /// The status of pair deploy auctions within the Hyperliquid Core API.
 mod pair_deploy_auction_status;
@@ -416,16 +428,22 @@ mod req;
 /// Inclusive millisecond time windows for time-ranged `/info` queries.
 mod time_range;
 
+pub use book::*;
+pub use candle::*;
+pub use fill::*;
 pub use ledger::*;
+pub use order::*;
 pub use req::{
-  ALL_MIDS_REQUEST_BODY, ALL_PERP_METAS_REQUEST_BODY, ClearinghouseStateRequest,
-  FundingHistoryRequest, InfoRequest, META_AND_ASSET_CTXS_REQUEST_BODY, META_REQUEST_BODY,
-  OUTCOME_META_REQUEST_BODY, OUTCOME_TEMPLATES_REQUEST_BODY, PERP_CATEGORIES_REQUEST_BODY,
-  PERP_CONCISE_ANNOTATIONS_REQUEST_BODY, PERP_DEXS_REQUEST_BODY,
-  PERPS_AT_OPEN_INTEREST_CAP_REQUEST_BODY, PERPS_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY,
-  PREDICTED_FUNDINGS_REQUEST_BODY, SPOT_META_AND_ASSET_CTXS_REQUEST_BODY, SPOT_META_REQUEST_BODY,
-  SPOT_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY, UserFundingRequest,
-  UserNonFundingLedgerUpdatesRequest,
+  ALL_MIDS_REQUEST_BODY, ALL_PERP_METAS_REQUEST_BODY, ActiveAssetDataRequest,
+  CandleSnapshotRequest, ClearinghouseStateRequest, FrontendOpenOrdersRequest,
+  FundingHistoryRequest, InfoRequest, L2BookRequest, META_AND_ASSET_CTXS_REQUEST_BODY,
+  META_REQUEST_BODY, OUTCOME_META_REQUEST_BODY, OUTCOME_TEMPLATES_REQUEST_BODY, OpenOrdersRequest,
+  OrderStatusRequest, PERP_CATEGORIES_REQUEST_BODY, PERP_CONCISE_ANNOTATIONS_REQUEST_BODY,
+  PERP_DEXS_REQUEST_BODY, PERPS_AT_OPEN_INTEREST_CAP_REQUEST_BODY,
+  PERPS_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY, PREDICTED_FUNDINGS_REQUEST_BODY,
+  SPOT_META_AND_ASSET_CTXS_REQUEST_BODY, SPOT_META_REQUEST_BODY,
+  SPOT_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY, UserFillsByTimeRequest, UserFillsRequest,
+  UserFundingRequest, UserNonFundingLedgerUpdatesRequest,
 };
 pub use time_range::TimeRange;
 

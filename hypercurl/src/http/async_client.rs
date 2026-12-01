@@ -532,6 +532,179 @@ where
       .send(Request::post(InfoRequest::AllMids(Some(dex.as_ref()))))
       .await
   }
+
+  /// Sends a request to retrieve an aggregated L2 order book snapshot for a coin at full precision.
+  pub async fn l2_book<C>(&self, coin: C) -> Result<Response<Option<info::L2Book>>>
+  where
+    C: AsRef<str>,
+  {
+    self
+      .l2_book_with_options(info::L2BookRequest::new(coin.as_ref()))
+      .await
+  }
+
+  /// Sends a request to retrieve an L2 order book snapshot with custom aggregation options.
+  pub async fn l2_book_with_options(
+    &self,
+    req: info::L2BookRequest<'_>,
+  ) -> Result<Response<Option<info::L2Book>>> {
+    self.send(Request::post(InfoRequest::L2Book(req))).await
+  }
+
+  /// Sends a request to retrieve OHLCV candlestick bars for a coin and interval over `range`.
+  pub async fn candle_snapshot<C>(
+    &self,
+    coin: C,
+    interval: info::CandleInterval,
+    range: impl Into<info::TimeRange>,
+  ) -> Result<Response<Vec<info::Candle>>>
+  where
+    C: AsRef<str>,
+  {
+    self
+      .send(Request::post(InfoRequest::CandleSnapshot(
+        info::CandleSnapshotRequest::new(coin.as_ref(), interval, range),
+      )))
+      .await
+  }
+
+  /// Sends a request to retrieve a user's resting open orders on the default DEX (including spot).
+  pub async fn open_orders(&self, user: Address) -> Result<Response<Vec<info::BasicOpenOrder>>> {
+    self
+      .send(Request::post(InfoRequest::OpenOrders(
+        info::OpenOrdersRequest::new(user),
+      )))
+      .await
+  }
+
+  /// Sends a request to retrieve a user's resting open orders for a specific HIP-3 DEX.
+  pub async fn open_orders_with_dex<D>(
+    &self,
+    user: Address,
+    dex: D,
+  ) -> Result<Response<Vec<info::BasicOpenOrder>>>
+  where
+    D: AsRef<str>,
+  {
+    self
+      .send(Request::post(InfoRequest::OpenOrders(
+        info::OpenOrdersRequest::with_dex(user, dex.as_ref()),
+      )))
+      .await
+  }
+
+  /// Sends a request to retrieve a user's open orders with frontend metadata on the default DEX.
+  pub async fn frontend_open_orders(
+    &self,
+    user: Address,
+  ) -> Result<Response<Vec<info::FrontendOpenOrder>>> {
+    self
+      .send(Request::post(InfoRequest::FrontendOpenOrders(
+        info::FrontendOpenOrdersRequest::new(user),
+      )))
+      .await
+  }
+
+  /// Sends a request to retrieve a user's open orders with frontend metadata for a specific HIP-3 DEX.
+  pub async fn frontend_open_orders_with_dex<D>(
+    &self,
+    user: Address,
+    dex: D,
+  ) -> Result<Response<Vec<info::FrontendOpenOrder>>>
+  where
+    D: AsRef<str>,
+  {
+    self
+      .send(Request::post(InfoRequest::FrontendOpenOrders(
+        info::FrontendOpenOrdersRequest::with_dex(user, dex.as_ref()),
+      )))
+      .await
+  }
+
+  /// Sends a request to retrieve a user's historical orders.
+  pub async fn historical_orders(
+    &self,
+    user: Address,
+  ) -> Result<Response<Vec<info::HistoricalOrder>>> {
+    self
+      .send(Request::post(InfoRequest::HistoricalOrders(user)))
+      .await
+  }
+
+  /// Sends a request to query the status of an individual order by `oid` or `cloid`.
+  pub async fn order_status(
+    &self,
+    user: Address,
+    oid: impl Into<info::OrderLookupId>,
+  ) -> Result<Response<info::OrderStatusResponse>> {
+    self
+      .send(Request::post(InfoRequest::OrderStatus(
+        info::OrderStatusRequest::new(user, oid),
+      )))
+      .await
+  }
+
+  /// Sends a request to retrieve a user's recent trade fills.
+  pub async fn user_fills(&self, user: Address) -> Result<Response<Vec<info::UserFill>>> {
+    self
+      .user_fills_with_options(info::UserFillsRequest::new(user))
+      .await
+  }
+
+  /// Sends a request to retrieve a user's recent trade fills with explicit options.
+  pub async fn user_fills_with_options(
+    &self,
+    req: info::UserFillsRequest,
+  ) -> Result<Response<Vec<info::UserFill>>> {
+    self.send(Request::post(InfoRequest::UserFills(req))).await
+  }
+
+  /// Sends a request to retrieve a user's trade fills within `range`.
+  pub async fn user_fills_by_time(
+    &self,
+    user: Address,
+    range: impl Into<info::TimeRange>,
+  ) -> Result<Response<Vec<info::UserFill>>> {
+    self
+      .user_fills_by_time_with_options(info::UserFillsByTimeRequest::new(user, range))
+      .await
+  }
+
+  /// Sends a request to retrieve a user's trade fills within a time window with explicit options.
+  pub async fn user_fills_by_time_with_options(
+    &self,
+    req: info::UserFillsByTimeRequest,
+  ) -> Result<Response<Vec<info::UserFill>>> {
+    self
+      .send(Request::post(InfoRequest::UserFillsByTime(req)))
+      .await
+  }
+
+  /// Sends a request to retrieve a user's individual TWAP slice fills.
+  pub async fn user_twap_slice_fills(
+    &self,
+    user: Address,
+  ) -> Result<Response<Vec<info::TwapSliceFill>>> {
+    self
+      .send(Request::post(InfoRequest::UserTwapSliceFills(user)))
+      .await
+  }
+
+  /// Sends a request to retrieve a user's active trading parameters for a perpetual market.
+  pub async fn active_asset_data<C>(
+    &self,
+    user: Address,
+    coin: C,
+  ) -> Result<Response<perps::ActiveAssetData>>
+  where
+    C: AsRef<str>,
+  {
+    self
+      .send(Request::post(InfoRequest::ActiveAssetData(
+        info::ActiveAssetDataRequest::new(user, coin.as_ref()),
+      )))
+      .await
+  }
 }
 
 impl<E, Url> AsyncClient<E, Url>
