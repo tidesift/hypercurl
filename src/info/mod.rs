@@ -354,14 +354,31 @@ macro_rules! open_str_enum_impls {
             where
               E: Error,
             {
-              Ok($name::from_str_inner(value))
+              let parsed = $name::from_str_inner(value);
+              #[cfg(feature = "strict-serde")]
+              if parsed.is_other() {
+                return Err(Error::custom(format_args!(
+                  "unknown variant `{value}` for {}",
+                  $expecting
+                )));
+              }
+              Ok(parsed)
             }
 
             fn visit_string<E>(self, value: String) -> Result<Self::Value, E>
             where
               E: Error,
             {
-              Ok($name::from_str_inner(value))
+              let parsed = $name::from_str_inner(value);
+              #[cfg(feature = "strict-serde")]
+              if parsed.is_other() {
+                return Err(Error::custom(format_args!(
+                  "unknown variant `{}` for {}",
+                  parsed.as_str(),
+                  $expecting
+                )));
+              }
+              Ok(parsed)
             }
           }
 
@@ -399,8 +416,11 @@ mod req;
 /// Inclusive millisecond time windows for time-ranged `/info` queries.
 mod time_range;
 
-pub use ledger::LedgerUpdate;
-pub use req::{ClearinghouseStateRequest, FundingHistoryRequest, InfoRequest, UserFundingRequest};
+pub use ledger::*;
+pub use req::{
+  ClearinghouseStateRequest, FundingHistoryRequest, InfoRequest, UserFundingRequest,
+  UserNonFundingLedgerUpdatesRequest,
+};
 pub use time_range::TimeRange;
 
 /// Represents a single spot token symbol on Hyperliquid (e.g., `"USDC"`, `"USDH"`, `"HYPE"`).

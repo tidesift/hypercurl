@@ -300,6 +300,20 @@ where
       .await
   }
 
+  /// Sends a request to retrieve a user's non-funding ledger updates (deposits, withdrawals,
+  /// transfers, liquidations, vault operations, staking, borrow/lend, etc.).
+  pub async fn user_non_funding_ledger_updates(
+    &self,
+    user: Address,
+    range: impl Into<info::TimeRange>,
+  ) -> Result<Response<Vec<info::UserNonFundingLedgerUpdate>>> {
+    self
+      .send(Request::post(InfoRequest::UserNonFundingLedgerUpdates(
+        info::UserNonFundingLedgerUpdatesRequest::new(user, range),
+      )))
+      .await
+  }
+
   /// Sends a request to retrieve perpetual coins currently at their open interest caps on the native DEX.
   pub async fn perps_at_open_interest_cap(
     &self,
