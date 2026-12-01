@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["hypercurl-types", "hypercurl"]
+members = ["hypercurl-types", "hypercurl-proto", "hypercurl"]
 
 [workspace.package]
 edition = "2024"
@@ -38,6 +38,7 @@ triomphe = "0.1"
 ureq = { version = "3", features = ["json"] }
 
 hypercurl-types = { version = "0.0.0", path = "hypercurl-types", default-features = false }
+hypercurl-proto = { version = "0.0.0", path = "hypercurl-proto", default-features = false }
 
 [workspace.lints.rust]
 rust_2018_idioms = "warn"

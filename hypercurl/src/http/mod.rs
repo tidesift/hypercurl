@@ -1,21 +1,37 @@
+pub use error::ClientError;
+pub use hypercurl_proto::http::{EncodedBody, EncodedRequest, HttpOperation};
 pub use req::{Json, RawJson, Request, RequestData};
 pub use resp::{Response, ResponseData};
 
+mod error;
 mod req;
 mod resp;
 
 #[cfg(feature = "reqwest")]
 #[cfg_attr(docsrs, doc(cfg(feature = "reqwest")))]
-pub use async_client::{AsyncClient, IntoReqwestBody};
+pub use async_client::{AsyncClient, AsyncClientError, IntoReqwestBody};
 
 #[cfg(feature = "reqwest")]
 mod async_client;
 
-/// The official information endpoint URL.
-pub const OFFICIAL_INFORMATION_ENDPOINT: &str = "https://api.hyperliquid.xyz/info";
+#[cfg(feature = "ureq")]
+#[cfg_attr(docsrs, doc(cfg(feature = "ureq")))]
+pub use sync_client::{SyncClient, SyncClientError};
 
-/// The official information endpoint URL.
-pub const OFFICIAL_INFORMATION_TESTNET_ENDPOINT: &str = "https://api.hyperliquid-testnet.xyz/info";
+#[cfg(feature = "ureq")]
+mod sync_client;
+
+/// The official mainnet information endpoint URL.
+pub const OFFICIAL_INFORMATION_ENDPOINT: &str = hypercurl_proto::OFFICIAL_MAINNET_INFO_URL;
+
+/// The official testnet information endpoint URL.
+pub const OFFICIAL_INFORMATION_TESTNET_ENDPOINT: &str = hypercurl_proto::OFFICIAL_TESTNET_INFO_URL;
+
+/// The official mainnet exchange endpoint URL.
+pub const OFFICIAL_EXCHANGE_ENDPOINT: &str = hypercurl_proto::OFFICIAL_MAINNET_EXCHANGE_URL;
+
+/// The official testnet exchange endpoint URL.
+pub const OFFICIAL_EXCHANGE_TESTNET_ENDPOINT: &str = hypercurl_proto::OFFICIAL_TESTNET_EXCHANGE_URL;
 
 pub use crate::info::{
   ALL_MIDS_REQUEST_BODY, ALL_PERP_METAS_REQUEST_BODY, META_AND_ASSET_CTXS_REQUEST_BODY,
@@ -31,10 +47,10 @@ mod sealed {
   pub trait Endpoint {}
 }
 
-/// The information endpoint
+/// The information endpoint.
 pub struct Info(());
 
-/// The exchange endpoint
+/// The exchange endpoint.
 pub struct Exchange(());
 
 #[cfg(any(feature = "reqwest", feature = "ureq"))]

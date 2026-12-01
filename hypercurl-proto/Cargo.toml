@@ -1,0 +1,41 @@
+[package]
+name = "hypercurl-proto"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/hypercurl-proto"
+description = "Sans-I/O protocol layer for Hyperliquid's Core API"
+keywords = ["hyperliquid", "dex", "trading", "sans-io", "protocol"]
+categories = ["api-bindings", "network-programming"]
+
+[features]
+default = []
+
+serde = [
+  "hypercurl-types/serde",
+  "dep:serde",
+  "dep:serde_json",
+]
+strict-serde = ["serde", "hypercurl-types/strict-serde"]
+
+[dependencies]
+hypercurl-types.workspace = true
+alloy-primitives.workspace = true
+derive_more.workspace = true
+thiserror.workspace = true
+
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+
+[dev-dependencies]
+jiff.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]

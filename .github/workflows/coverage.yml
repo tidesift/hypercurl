@@ -81,6 +81,7 @@ jobs:
           offline_test_args
           cargo llvm-cov clean --workspace
           cargo llvm-cov -p hypercurl-types --all-features --no-report
+          cargo llvm-cov -p hypercurl-proto --all-features --no-clean --no-report
           cargo llvm-cov -p hypercurl --all-features "${OFFLINE_TEST_ARGS[@]}" --no-clean --no-report
           cargo llvm-cov --workspace --all-features --doc --no-clean --lcov --output-path lcov.info
       - name: A report was actually written

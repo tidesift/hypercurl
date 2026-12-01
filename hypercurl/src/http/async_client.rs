@@ -10,6 +10,9 @@ use super::*;
 
 type Result<T> = core::result::Result<T, reqwest::Error>;
 
+/// Error returned by [`AsyncClient::execute_op`] and [`AsyncClient::send_op`].
+pub type AsyncClientError = ClientError<reqwest::Error>;
+
 mod body_sealed {
   use super::*;
 
@@ -42,6 +45,15 @@ mod body_sealed {
     }
   }
 
+  impl ReqwestBody for EncodedBody {
+    fn apply(self, builder: RequestBuilder) -> RequestBuilder {
+      match self {
+        EncodedBody::Static(bytes) => builder.body(bytes),
+        EncodedBody::Owned(bytes) => builder.body(bytes),
+      }
+    }
+  }
+
   impl ReqwestBody for () {
     const HAS_JSON_CONTENT_TYPE: bool = false;
 
@@ -54,12 +66,13 @@ mod body_sealed {
 /// Marker trait for payloads accepted by [`AsyncClient::send`] and [`AsyncClient::send_json`].
 ///
 /// Implemented for [`InfoRequest`], [`Json<T>`] (any `T: Serialize`), [`RawJson<B>`]
-/// (pre-encoded raw JSON such as `&'static str`, `String`, or `Vec<u8>`), and `()`.
+/// (pre-encoded raw JSON such as `&'static str`, `String`, or `Vec<u8>`),
+/// [`EncodedBody`], and `()`.
 pub trait IntoReqwestBody: body_sealed::ReqwestBody {}
 
 impl<T: body_sealed::ReqwestBody> IntoReqwestBody for T {}
 
-/// A generic HTTP client for interacting with different endpoints.
+/// A generic asynchronous HTTP client for interacting with Hyperliquid Core endpoints.
 #[derive(Debug, Clone)]
 pub struct AsyncClient<E = (), Url = &'static str> {
   client: HttpClient,
@@ -75,7 +88,7 @@ impl Default for AsyncClient {
 }
 
 impl AsyncClient {
-  /// Returns a new instance of the HTTP client.
+  /// Returns a new instance targeting the official mainnet `/info` endpoint.
   #[inline(always)]
   pub fn mainnet() -> Self {
     Self {
@@ -85,12 +98,44 @@ impl AsyncClient {
     }
   }
 
-  /// Returns a new instance of the HTTP client.
+  /// Returns a new instance targeting the official testnet `/info` endpoint.
   #[inline(always)]
   pub fn testnet() -> Self {
     Self {
       client: HttpClient::new(),
       url: OFFICIAL_INFORMATION_TESTNET_ENDPOINT,
+      _m: PhantomData,
+    }
+  }
+
+  /// Returns a new instance pre-configured for the official mainnet `/info` endpoint.
+  #[inline(always)]
+  pub fn mainnet_info() -> AsyncClient<Info, &'static str> {
+    Self::mainnet().info()
+  }
+
+  /// Returns a new instance pre-configured for the official testnet `/info` endpoint.
+  #[inline(always)]
+  pub fn testnet_info() -> AsyncClient<Info, &'static str> {
+    Self::testnet().info()
+  }
+
+  /// Returns a new instance pre-configured for the official mainnet `/exchange` endpoint.
+  #[inline(always)]
+  pub fn mainnet_exchange() -> AsyncClient<Exchange, &'static str> {
+    AsyncClient {
+      client: HttpClient::new(),
+      url: OFFICIAL_EXCHANGE_ENDPOINT,
+      _m: PhantomData,
+    }
+  }
+
+  /// Returns a new instance pre-configured for the official testnet `/exchange` endpoint.
+  #[inline(always)]
+  pub fn testnet_exchange() -> AsyncClient<Exchange, &'static str> {
+    AsyncClient {
+      client: HttpClient::new(),
+      url: OFFICIAL_EXCHANGE_TESTNET_ENDPOINT,
       _m: PhantomData,
     }
   }
@@ -143,7 +188,13 @@ impl<E, Url> AsyncClient<E, Url> {
     self
   }
 
-  /// Returns the Url of the client instance.
+  /// Returns the underlying `reqwest::Client`.
+  #[inline(always)]
+  pub const fn client(&self) -> &HttpClient {
+    &self.client
+  }
+
+  /// Returns the URL of the client instance.
   #[inline(always)]
   pub const fn url(&self) -> &Url {
     &self.url
@@ -186,6 +237,16 @@ where
   /// Sends a meta request to retrieve perpetuals metadata.
   pub async fn meta(&self) -> Result<Response<perps::Meta>> {
     self.send(Request::post(InfoRequest::Meta(None))).await
+  }
+
+  /// Sends a request to retrieve perpetuals metadata scoped to a specific HIP-3 DEX.
+  pub async fn meta_with_dex<D>(&self, dex: D) -> Result<Response<perps::Meta>>
+  where
+    D: AsRef<str>,
+  {
+    self
+      .send(Request::post(InfoRequest::Meta(Some(dex.as_ref()))))
+      .await
   }
 
   /// Sends a request to retrieve perpetuals metadata across the native DEX and all HIP-3 DEXs.
@@ -477,6 +538,74 @@ impl<E, Url> AsyncClient<E, Url>
 where
   Url: IntoUrl + Clone,
 {
+  /// Executes any transport-blind [`HttpOperation`] against this client's configured URL.
+  ///
+  /// Uses `op`'s [`HttpOperation::encode_request`] and [`HttpOperation::decode_response`]
+  /// directly (including zero-allocation static JSON bodies and protocol status quirks).
+  pub async fn execute_op<Op>(
+    &self,
+    op: Op,
+  ) -> core::result::Result<Response<Op::Output>, AsyncClientError>
+  where
+    Op: HttpOperation,
+  {
+    self.send_op(Request::post(op)).await
+  }
+
+  /// Sends a customizable [`Request`] carrying any [`HttpOperation`], preserving custom
+  /// URI, headers, and HTTP extensions set by the caller.
+  pub async fn send_op<Op>(
+    &self,
+    req: Request<Op>,
+  ) -> core::result::Result<Response<Op::Output>, AsyncClientError>
+  where
+    Op: HttpOperation,
+  {
+    use core::mem::take;
+
+    let (parts, op) = ::http::Request::from(req).into_parts();
+    let op = op.into_inner();
+    let encoded = op.encode_request()?;
+
+    let mut builder = if parts.uri.scheme().is_some() {
+      self.client.request(parts.method, parts.uri.to_string())
+    } else {
+      self.client.request(parts.method, self.url.clone())
+    };
+
+    if !parts.headers.contains_key(::http::header::CONTENT_TYPE) {
+      builder = builder.header(::http::header::CONTENT_TYPE, encoded.content_type());
+    }
+
+    if !parts.headers.is_empty() {
+      builder = builder.headers(parts.headers);
+    }
+
+    builder = match encoded.into_body() {
+      EncodedBody::Static(bytes) => builder.body(bytes),
+      EncodedBody::Owned(bytes) => builder.body(bytes),
+    };
+
+    let mut resp = builder.send().await.map_err(ClientError::Transport)?;
+
+    let headers = take(resp.headers_mut());
+    let extensions = take(resp.extensions_mut());
+    let version = resp.version();
+    let status = resp.status();
+    let remote_addr = resp.remote_addr();
+
+    let body = resp.bytes().await.map_err(ClientError::Transport)?;
+    let output = op.decode_response(status.as_u16(), &body)?;
+
+    let mut ret = ::http::Response::new(ResponseData::new(output));
+    *ret.headers_mut() = headers;
+    *ret.version_mut() = version;
+    *ret.status_mut() = status;
+    *ret.extensions_mut() = extensions;
+
+    Ok(Response::new(ret).with_remote_addr(remote_addr))
+  }
+
   /// Sends a customizable [`Request`] and deserializes the response via [`ResponseData<O>`].
   ///
   /// Use this for all built-in Hyperliquid response types (including `Vec<perps::Dex>` and
@@ -503,7 +632,7 @@ where
   {
     self
       .execute(req, |resp| async move {
-        resp.json::<O>().await.map(ResponseData)
+        resp.json::<O>().await.map(ResponseData::new)
       })
       .await
   }
@@ -516,7 +645,8 @@ where
   {
     use core::mem::take;
 
-    let (parts, RequestData(body)) = ::http::Request::from(req).into_parts();
+    let (parts, body) = ::http::Request::from(req).into_parts();
+    let body = body.into_inner();
 
     let mut builder = if parts.uri.scheme().is_some() {
       self.client.request(parts.method, parts.uri.to_string())
