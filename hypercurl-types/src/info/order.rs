@@ -620,16 +620,22 @@ impl HistoricalOrder {
 }
 
 /// Response returned by the `orderStatus` info endpoint.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, From, IsVariant, TryUnwrap, Unwrap)]
+#[unwrap(ref, ref_mut)]
+#[try_unwrap(ref, ref_mut)]
 #[non_exhaustive]
 pub enum OrderStatusResponse {
   /// The queried order was found (`{"status": "order", "order": {...}}`).
-  Order {
-    /// The matched order record, status, and status timestamp.
-    order: Box<HistoricalOrder>,
-  },
+  Order(Box<HistoricalOrder>),
   /// No order matching the supplied `oid` or `cloid` was found (`{"status": "unknownOid"}`).
   UnknownOid,
+}
+
+impl From<HistoricalOrder> for OrderStatusResponse {
+  #[inline(always)]
+  fn from(order: HistoricalOrder) -> Self {
+    Self::Order(Box::new(order))
+  }
 }
 
 impl OrderStatusResponse {
@@ -637,7 +643,7 @@ impl OrderStatusResponse {
   #[inline(always)]
   pub fn order(&self) -> Option<&HistoricalOrder> {
     match self {
-      Self::Order { order } => Some(order),
+      Self::Order(order) => Some(order),
       Self::UnknownOid => None,
     }
   }
@@ -646,7 +652,7 @@ impl OrderStatusResponse {
   #[inline(always)]
   pub fn into_order(self) -> Option<HistoricalOrder> {
     match self {
-      Self::Order { order } => Some(*order),
+      Self::Order(order) => Some(*order),
       Self::UnknownOid => None,
     }
   }
@@ -668,7 +674,7 @@ const _: () = {
       S: Serializer,
     {
       match self {
-        Self::Order { order } => {
+        Self::Order(order) => {
           let mut state = serializer.serialize_struct("OrderStatusResponse", 2)?;
           state.serialize_field("status", "order")?;
           state.serialize_field("order", order)?;
@@ -732,7 +738,7 @@ const _: () = {
           match status.as_deref() {
             Some("order") => {
               let order = order.ok_or_else(|| Error::missing_field("order"))?;
-              Ok(OrderStatusResponse::Order { order })
+              Ok(OrderStatusResponse::Order(order))
             }
             Some("unknownOid") => {
               if order.is_some() {

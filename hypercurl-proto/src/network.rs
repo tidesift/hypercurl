@@ -1,3 +1,5 @@
+use derive_more::IsVariant;
+
 /// Official Hyperliquid mainnet HTTP/WebSocket host authority.
 pub const MAINNET_HOST: &str = "api.hyperliquid.xyz";
 
@@ -110,7 +112,7 @@ impl Network {
 }
 
 /// Which Hyperliquid Core HTTP endpoint an operation targets.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, IsVariant)]
 pub enum EndpointKind {
   /// Read-only `/info` endpoint.
   Info,

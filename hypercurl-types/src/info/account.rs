@@ -1,5 +1,5 @@
 use alloy_primitives::Address;
-use derive_more::{Display, IsVariant};
+use derive_more::{Display, From, IsVariant, TryUnwrap, Unwrap};
 use jiff::{Timestamp, civil::Date};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
@@ -62,28 +62,70 @@ impl UserRateLimit {
   }
 }
 
+/// Payload for [`UserRole::Agent`] identifying the principal user account.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
+#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+pub struct AgentRole {
+  user: Address,
+}
+
+impl AgentRole {
+  /// Creates a new [`AgentRole`] for the given principal user address.
+  #[inline(always)]
+  pub const fn new(user: Address) -> Self {
+    Self { user }
+  }
+
+  /// Returns the principal user account address represented by this agent wallet.
+  #[inline(always)]
+  pub const fn user(&self) -> &Address {
+    &self.user
+  }
+}
+
+/// Payload for [`UserRole::SubAccount`] identifying the controlling master account.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
+#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+pub struct SubAccountRole {
+  master: Address,
+}
+
+impl SubAccountRole {
+  /// Creates a new [`SubAccountRole`] for the given controlling master account address.
+  #[inline(always)]
+  pub const fn new(master: Address) -> Self {
+    Self { master }
+  }
+
+  /// Returns the controlling master account address.
+  #[inline(always)]
+  pub const fn master(&self) -> &Address {
+    &self.master
+  }
+}
+
 /// Account classification returned by the `userRole` info endpoint.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, IsVariant)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, From, IsVariant, TryUnwrap, Unwrap)]
+#[unwrap(ref, ref_mut)]
+#[try_unwrap(ref, ref_mut)]
 #[non_exhaustive]
 pub enum UserRole {
   /// Unrecognized address with no active ledger state (`{"role": "missing"}`).
   Missing,
   /// Standard user trading account (`{"role": "user"}`).
   User,
-  /// API agent wallet authorized to sign actions on behalf of `user`
+  /// API agent wallet authorized to sign actions on behalf of a principal user
   /// (`{"role": "agent", "data": {"user": "0x..."}}`).
-  Agent {
-    /// The principal user account address represented by this agent wallet.
-    user: Address,
-  },
+  Agent(AgentRole),
   /// Protocol or user vault account (`{"role": "vault"}`).
   Vault,
-  /// Trading sub-account belonging to `master`
+  /// Trading sub-account belonging to a master account
   /// (`{"role": "subAccount", "data": {"master": "0x..."}}`).
-  SubAccount {
-    /// The controlling master account address.
-    master: Address,
-  },
+  SubAccount(SubAccountRole),
 }
 
 impl UserRole {
@@ -93,9 +135,9 @@ impl UserRole {
     match self {
       Self::Missing => "missing",
       Self::User => "user",
-      Self::Agent { .. } => "agent",
+      Self::Agent(_) => "agent",
       Self::Vault => "vault",
-      Self::SubAccount { .. } => "subAccount",
+      Self::SubAccount(_) => "subAccount",
     }
   }
 
@@ -103,7 +145,7 @@ impl UserRole {
   #[inline(always)]
   pub const fn agent_user(&self) -> Option<&Address> {
     match self {
-      Self::Agent { user } => Some(user),
+      Self::Agent(agent) => Some(agent.user()),
       _ => None,
     }
   }
@@ -112,7 +154,7 @@ impl UserRole {
   #[inline(always)]
   pub const fn sub_account_master(&self) -> Option<&Address> {
     match self {
-      Self::SubAccount { master } => Some(master),
+      Self::SubAccount(sub_account) => Some(sub_account.master()),
       _ => None,
     }
   }
@@ -400,22 +442,70 @@ impl FeeSchedule {
   }
 }
 
+/// Payload for [`StakingLink::TradingUser`] identifying the linked staking account.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
+#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+pub struct TradingUserLink {
+  staking_user: Address,
+}
+
+impl TradingUserLink {
+  /// Creates a new [`TradingUserLink`] referencing the linked staking account.
+  #[inline(always)]
+  pub const fn new(staking_user: Address) -> Self {
+    Self { staking_user }
+  }
+
+  /// Returns the linked staking account address.
+  #[inline(always)]
+  pub const fn staking_user(&self) -> &Address {
+    &self.staking_user
+  }
+}
+
+/// Payload for [`StakingLink::StakingUser`] listing the linked trading accounts.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
+#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+pub struct StakingUserLink {
+  trading_users: ImmutableSlice<Address>,
+}
+
+impl StakingUserLink {
+  /// Creates a new [`StakingUserLink`] referencing the linked trading accounts.
+  #[inline(always)]
+  pub const fn new(trading_users: ImmutableSlice<Address>) -> Self {
+    Self { trading_users }
+  }
+
+  /// Returns the linked trading account addresses as an [`ImmutableSlice`].
+  #[inline(always)]
+  pub const fn trading_users(&self) -> &ImmutableSlice<Address> {
+    &self.trading_users
+  }
+
+  /// Returns the linked trading account addresses as a slice.
+  #[inline(always)]
+  pub fn trading_users_ref(&self) -> &[Address] {
+    self.trading_users.as_ref()
+  }
+}
+
 /// Staking-to-trading account link reported inside [`UserFees`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, From, IsVariant, TryUnwrap, Unwrap)]
+#[unwrap(ref, ref_mut)]
+#[try_unwrap(ref, ref_mut)]
 #[non_exhaustive]
 pub enum StakingLink {
-  /// This address is a trading account linked to `staking_user`
+  /// This address is a trading account linked to a staking account
   /// (`{"type": "tradingUser", "stakingUser": "0x..."}`).
-  TradingUser {
-    /// The linked staking account address.
-    staking_user: Address,
-  },
-  /// This address is a staking account linked to one or more `trading_users`
+  TradingUser(TradingUserLink),
+  /// This address is a staking account linked to one or more trading accounts
   /// (`{"type": "stakingUser", "tradingUsers": ["0x..."]}`).
-  StakingUser {
-    /// The linked trading account addresses.
-    trading_users: ImmutableSlice<Address>,
-  },
+  StakingUser(StakingUserLink),
 }
 
 /// Complete user fee rates, volume history, schedule, and discounts returned by `userFees`.
@@ -722,25 +812,78 @@ impl ReferredUserState {
   }
 }
 
+/// Payload for [`ReferrerState::Ready`] carrying the user's referral code and referee states.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
+#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+pub struct ReadyReferrerState {
+  code: SmolStr,
+  referral_states: ImmutableSlice<ReferredUserState>,
+}
+
+impl ReadyReferrerState {
+  /// Returns the user's referral code.
+  #[inline(always)]
+  pub const fn code(&self) -> &SmolStr {
+    &self.code
+  }
+
+  /// Returns the user's referral code as a string slice.
+  #[inline(always)]
+  pub fn code_ref(&self) -> &str {
+    self.code.as_str()
+  }
+
+  /// Returns per-referee statistics as an [`ImmutableSlice`].
+  #[inline(always)]
+  pub const fn referral_states(&self) -> &ImmutableSlice<ReferredUserState> {
+    &self.referral_states
+  }
+
+  /// Returns per-referee statistics as a slice.
+  #[inline(always)]
+  pub fn referral_states_ref(&self) -> &[ReferredUserState] {
+    self.referral_states.as_ref()
+  }
+}
+
+/// Payload for [`ReferrerState::NeedToTrade`] carrying the remaining volume requirement.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
+#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+pub struct NeedToTradeReferrerState {
+  required: Decimal,
+}
+
+impl NeedToTradeReferrerState {
+  /// Creates a new [`NeedToTradeReferrerState`] with the required remaining volume.
+  #[inline(always)]
+  pub const fn new(required: Decimal) -> Self {
+    Self { required }
+  }
+
+  /// Returns the required cumulative trading volume remaining.
+  #[inline(always)]
+  pub const fn required(&self) -> &Decimal {
+    &self.required
+  }
+}
+
 /// Referrer eligibility and code state inside [`ReferralInfo`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, From, IsVariant, TryUnwrap, Unwrap)]
+#[unwrap(ref, ref_mut)]
+#[try_unwrap(ref, ref_mut)]
 #[non_exhaustive]
 pub enum ReferrerState {
   /// The user has an active referral code (`{"stage": "ready", "data": {...}}`).
-  Ready {
-    /// The user's referral code.
-    code: SmolStr,
-    /// Per-referee statistics.
-    referral_states: ImmutableSlice<ReferredUserState>,
-  },
+  Ready(ReadyReferrerState),
   /// The user meets volume requirements and can create a referral code (`{"stage": "needToCreateCode"}`).
   NeedToCreateCode,
   /// The user needs additional trading volume before creating a referral code
   /// (`{"stage": "needToTrade", "data": {"required": "..."}}`).
-  NeedToTrade {
-    /// Required cumulative trading volume remaining.
-    required: Decimal,
-  },
+  NeedToTrade(NeedToTradeReferrerState),
   /// Referral code creation/program is disabled for this user (`{"stage": "disabled"}`).
   Disabled,
 }
@@ -925,18 +1068,6 @@ const _: () = {
     ser::SerializeStruct,
   };
 
-  #[derive(Serialize, Deserialize)]
-  #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
-  struct AgentRoleData {
-    user: Address,
-  }
-
-  #[derive(Serialize, Deserialize)]
-  #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
-  struct SubAccountRoleData {
-    master: Address,
-  }
-
   #[derive(Deserialize)]
   #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
   struct AnyRoleData {
@@ -957,16 +1088,16 @@ const _: () = {
           state.serialize_field("role", self.role_str())?;
           state.end()
         }
-        Self::Agent { user } => {
+        Self::Agent(agent) => {
           let mut state = serializer.serialize_struct("UserRole", 2)?;
           state.serialize_field("role", "agent")?;
-          state.serialize_field("data", &AgentRoleData { user: *user })?;
+          state.serialize_field("data", agent)?;
           state.end()
         }
-        Self::SubAccount { master } => {
+        Self::SubAccount(sub_account) => {
           let mut state = serializer.serialize_struct("UserRole", 2)?;
           state.serialize_field("role", "subAccount")?;
-          state.serialize_field("data", &SubAccountRoleData { master: *master })?;
+          state.serialize_field("data", sub_account)?;
           state.end()
         }
       }
@@ -1042,7 +1173,7 @@ const _: () = {
                 return Err(Error::custom("unexpected `master` field for role `agent`"));
               }
               let user = data.user.ok_or_else(|| Error::missing_field("user"))?;
-              Ok(UserRole::Agent { user })
+              Ok(UserRole::Agent(AgentRole { user }))
             }
             Some("subAccount") => {
               let data = data.ok_or_else(|| Error::missing_field("data"))?;
@@ -1052,7 +1183,7 @@ const _: () = {
                 ));
               }
               let master = data.master.ok_or_else(|| Error::missing_field("master"))?;
-              Ok(UserRole::SubAccount { master })
+              Ok(UserRole::SubAccount(SubAccountRole { master }))
             }
             Some(other) => Err(Error::unknown_variant(
               other,
@@ -1073,16 +1204,16 @@ const _: () = {
       S: Serializer,
     {
       match self {
-        Self::TradingUser { staking_user } => {
+        Self::TradingUser(link) => {
           let mut state = serializer.serialize_struct("StakingLink", 2)?;
           state.serialize_field("type", "tradingUser")?;
-          state.serialize_field("stakingUser", staking_user)?;
+          state.serialize_field("stakingUser", link.staking_user())?;
           state.end()
         }
-        Self::StakingUser { trading_users } => {
+        Self::StakingUser(link) => {
           let mut state = serializer.serialize_struct("StakingLink", 2)?;
           state.serialize_field("type", "stakingUser")?;
-          state.serialize_field("tradingUsers", trading_users)?;
+          state.serialize_field("tradingUsers", link.trading_users())?;
           state.end()
         }
       }
@@ -1153,7 +1284,7 @@ const _: () = {
                 ));
               }
               let staking_user = staking_user.ok_or_else(|| Error::missing_field("stakingUser"))?;
-              Ok(StakingLink::TradingUser { staking_user })
+              Ok(StakingLink::TradingUser(TradingUserLink { staking_user }))
             }
             Some("stakingUser") => {
               if staking_user.is_some() {
@@ -1163,7 +1294,7 @@ const _: () = {
               }
               let trading_users =
                 trading_users.ok_or_else(|| Error::missing_field("tradingUsers"))?;
-              Ok(StakingLink::StakingUser { trading_users })
+              Ok(StakingLink::StakingUser(StakingUserLink { trading_users }))
             }
             Some(other) => Err(Error::unknown_variant(
               other,
@@ -1176,18 +1307,6 @@ const _: () = {
 
       deserializer.deserialize_map(StakingLinkVisitor)
     }
-  }
-
-  #[derive(Serialize)]
-  #[serde(rename_all = "camelCase")]
-  struct ReadyReferrerDataRef<'a> {
-    code: &'a SmolStr,
-    referral_states: &'a ImmutableSlice<ReferredUserState>,
-  }
-
-  #[derive(Serialize)]
-  struct NeedToTradeDataRef<'a> {
-    required: &'a Decimal,
   }
 
   #[derive(Deserialize)]
@@ -1208,19 +1327,10 @@ const _: () = {
       S: Serializer,
     {
       match self {
-        Self::Ready {
-          code,
-          referral_states,
-        } => {
+        Self::Ready(ready) => {
           let mut state = serializer.serialize_struct("ReferrerState", 2)?;
           state.serialize_field("stage", "ready")?;
-          state.serialize_field(
-            "data",
-            &ReadyReferrerDataRef {
-              code,
-              referral_states,
-            },
-          )?;
+          state.serialize_field("data", ready)?;
           state.end()
         }
         Self::NeedToCreateCode => {
@@ -1228,10 +1338,10 @@ const _: () = {
           state.serialize_field("stage", "needToCreateCode")?;
           state.end()
         }
-        Self::NeedToTrade { required } => {
+        Self::NeedToTrade(need_to_trade) => {
           let mut state = serializer.serialize_struct("ReferrerState", 2)?;
           state.serialize_field("stage", "needToTrade")?;
-          state.serialize_field("data", &NeedToTradeDataRef { required })?;
+          state.serialize_field("data", need_to_trade)?;
           state.end()
         }
         Self::Disabled => {
@@ -1299,10 +1409,10 @@ const _: () = {
               let referral_states = data
                 .referral_states
                 .ok_or_else(|| Error::missing_field("referralStates"))?;
-              Ok(ReferrerState::Ready {
+              Ok(ReferrerState::Ready(ReadyReferrerState {
                 code,
                 referral_states,
-              })
+              }))
             }
             Some("needToCreateCode") => {
               if data.is_some() {
@@ -1322,7 +1432,9 @@ const _: () = {
               let required = data
                 .required
                 .ok_or_else(|| Error::missing_field("required"))?;
-              Ok(ReferrerState::NeedToTrade { required })
+              Ok(ReferrerState::NeedToTrade(NeedToTradeReferrerState {
+                required,
+              }))
             }
             Some("disabled") => {
               if data.is_some() {

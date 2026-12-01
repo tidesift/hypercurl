@@ -19,6 +19,8 @@ fn network_urls_and_paths() {
   );
   assert_eq!(Network::Mainnet.ws_url(), OFFICIAL_MAINNET_WS_URL);
   assert_eq!(Network::Testnet.ws_url(), OFFICIAL_TESTNET_WS_URL);
+  assert!(EndpointKind::Info.is_info());
+  assert!(EndpointKind::Exchange.is_exchange());
   assert_eq!(EndpointKind::Info.path(), "/info");
   assert_eq!(EndpointKind::Exchange.path(), "/exchange");
   assert_eq!(EndpointKind::Info.method(), "POST");

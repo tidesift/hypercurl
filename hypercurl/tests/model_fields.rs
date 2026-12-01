@@ -3382,36 +3382,39 @@ fn market_order_fill_and_active_asset_models_validate_strict_serde() {
 fn account_vault_staking_and_borrow_lend_models_validate_strict_serde() {
   use alloy_primitives::address;
   use hypercurl::info::{
-    BorrowLendHealth, BorrowLendUserState, Delegation, DelegatorDelta, DelegatorHistoryUpdate,
-    DelegatorReward, DelegatorRewardSource, PortfolioPeriod, ReferralInfo, ReferrerState,
-    StakingLink, StakingWithdrawalPhase, SubAccount, UserAbstraction, UserRole, UserStarState,
+    AgentRole, BorrowLendHealth, BorrowLendUserState, ChildVaultRelationship, Delegation,
+    DelegatorDelta, DelegatorHistoryUpdate, DelegatorReward, DelegatorRewardSource,
+    NeedToTradeReferrerState, PortfolioPeriod, ReferralInfo, ReferrerState, StakingLink,
+    StakingWithdrawalPhase, SubAccount, SubAccountRole, UserAbstraction, UserRole, UserStarState,
     VaultEquity, VaultRelationship,
   };
 
   let addr_a = address!("0x1111111111111111111111111111111111111111");
   let addr_b = address!("0x2222222222222222222222222222222222222222");
 
-  // UserRole all 5 variants + strict-serde unknown field checks
+  // UserRole all 5 variants + From / TryUnwrap / Unwrap + strict-serde unknown field checks
   for (raw, expected) in [
     (json!({"role": "missing"}), UserRole::Missing),
     (json!({"role": "user"}), UserRole::User),
     (json!({"role": "vault"}), UserRole::Vault),
     (
       json!({"role": "agent", "data": {"user": "0x1111111111111111111111111111111111111111"}}),
-      UserRole::Agent { user: addr_a },
+      UserRole::from(AgentRole::new(addr_a)),
     ),
     (
       json!({"role": "subAccount", "data": {"master": "0x2222222222222222222222222222222222222222"}}),
-      UserRole::SubAccount { master: addr_b },
+      UserRole::from(SubAccountRole::new(addr_b)),
     ),
   ] {
     assert_round_trip(raw, expected);
   }
-  assert_eq!(UserRole::Agent { user: addr_a }.agent_user(), Some(&addr_a));
-  assert_eq!(
-    UserRole::SubAccount { master: addr_b }.sub_account_master(),
-    Some(&addr_b)
-  );
+  let agent_role = UserRole::Agent(AgentRole::new(addr_a));
+  assert_eq!(agent_role.agent_user(), Some(&addr_a));
+  assert_eq!(agent_role.unwrap_agent_ref().user(), &addr_a);
+  assert!(agent_role.try_unwrap_sub_account_ref().is_err());
+  let sub_role = UserRole::SubAccount(SubAccountRole::new(addr_b));
+  assert_eq!(sub_role.sub_account_master(), Some(&addr_b));
+  assert_eq!(sub_role.unwrap_sub_account_ref().master(), &addr_b);
   let role_extra = serde_json::from_value::<UserRole>(json!({"role": "user", "extra": 1}));
   if cfg!(feature = "strict-serde") {
     assert!(role_extra.is_err());
@@ -3424,6 +3427,7 @@ fn account_vault_staking_and_borrow_lend_models_validate_strict_serde() {
     json!({"type": "tradingUser", "stakingUser": "0x1111111111111111111111111111111111111111"});
   let parsed_tl: StakingLink = serde_json::from_value(trading_link.clone()).unwrap();
   assert!(parsed_tl.is_trading_user());
+  assert_eq!(parsed_tl.unwrap_trading_user_ref().staking_user(), &addr_a);
   assert_eq!(serde_json::to_value(&parsed_tl).unwrap(), trading_link);
 
   let staking_link = json!({
@@ -3435,6 +3439,10 @@ fn account_vault_staking_and_borrow_lend_models_validate_strict_serde() {
   });
   let parsed_sl: StakingLink = serde_json::from_value(staking_link.clone()).unwrap();
   assert!(parsed_sl.is_staking_user());
+  assert_eq!(
+    parsed_sl.unwrap_staking_user_ref().trading_users_ref(),
+    &[addr_a, addr_b]
+  );
   assert_eq!(serde_json::to_value(&parsed_sl).unwrap(), staking_link);
 
   // UserStarState with Some and None permissions
@@ -3536,6 +3544,9 @@ fn account_vault_staking_and_borrow_lend_models_validate_strict_serde() {
   let ref_info: ReferralInfo = serde_json::from_value(ready_ref.clone()).unwrap();
   assert_eq!(ref_info.referred_by().unwrap().code_ref(), "AXIOM");
   assert!(ref_info.referrer_state().is_ready());
+  let ready_state = ref_info.referrer_state().unwrap_ready_ref();
+  assert_eq!(ready_state.code_ref(), "MYCODE");
+  assert_eq!(ready_state.referral_states_ref().len(), 1);
   assert_eq!(ref_info.reward_history_ref().len(), 1);
   assert_eq!(serde_json::to_value(&ref_info).unwrap(), ready_ref);
 
@@ -3543,15 +3554,21 @@ fn account_vault_staking_and_borrow_lend_models_validate_strict_serde() {
     json!({"stage": "needToCreateCode"}),
     ReferrerState::NeedToCreateCode,
   );
+  assert_round_trip(
+    json!({"stage": "needToTrade", "data": {"required": "10000.0"}}),
+    ReferrerState::from(NeedToTradeReferrerState::new(
+      "10000.0".parse::<Decimal>().unwrap(),
+    )),
+  );
   assert_round_trip(json!({"stage": "disabled"}), ReferrerState::Disabled);
 
   // VaultRelationship all 3 variants + strict-serde + VaultEquity
   assert_round_trip(json!({"type": "normal"}), VaultRelationship::Normal);
+  let child_rel = VaultRelationship::from(ChildVaultRelationship::new(addr_a));
+  assert_eq!(child_rel.unwrap_child_ref().parent_address(), &addr_a);
   assert_round_trip(
     json!({"type": "child", "data": {"parentAddress": "0x1111111111111111111111111111111111111111"}}),
-    VaultRelationship::Child {
-      parent_address: addr_a,
-    },
+    child_rel,
   );
   let rel_extra =
     serde_json::from_value::<VaultRelationship>(json!({"type": "normal", "extra": 1}));

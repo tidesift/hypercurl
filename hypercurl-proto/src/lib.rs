@@ -20,7 +20,7 @@ pub mod nonce;
 /// Deterministic weight-based REST rate-limit budget tracker.
 pub mod rate_limit;
 
-pub use error::{DecodeError, EncodeError};
+pub use error::{DecodeError, EncodeError, HttpStatusError};
 pub use http::{EncodedBody, EncodedRequest, HttpOperation};
 pub use network::{
   EXCHANGE_PATH, EndpointKind, INFO_PATH, MAINNET_HOST, Network, OFFICIAL_MAINNET_EXCHANGE_URL,

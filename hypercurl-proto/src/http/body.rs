@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use derive_more::{AsMut, AsRef, Deref, DerefMut, From};
+use derive_more::{AsMut, AsRef, Deref, DerefMut, From, IsVariant, TryUnwrap, Unwrap};
 
 #[cfg(feature = "serde")]
 use hypercurl_types::info::{self, perps, prediction, spot};
@@ -9,7 +9,9 @@ use hypercurl_types::info::{self, perps, prediction, spot};
 ///
 /// Zero-parameter Hyperliquid `/info` requests use [`EncodedBody::Static`] to avoid
 /// heap allocation and JSON re-serialization on the hot path.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap)]
+#[unwrap(ref, ref_mut)]
+#[try_unwrap(ref, ref_mut)]
 pub enum EncodedBody {
   /// Static pre-encoded payload bytes (zero heap allocation).
   Static(&'static [u8]),
@@ -40,12 +42,6 @@ impl EncodedBody {
   #[inline(always)]
   pub fn from_string(s: String) -> Self {
     Self::Owned(s.into_bytes())
-  }
-
-  /// Returns `true` if this body is backed by a static byte slice.
-  #[inline(always)]
-  pub const fn is_static(&self) -> bool {
-    matches!(self, Self::Static(_))
   }
 
   /// Returns the encoded payload bytes.

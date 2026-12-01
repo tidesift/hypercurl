@@ -322,24 +322,72 @@ impl VaultFollower {
   }
 }
 
+/// Payload for [`VaultRelationship::Parent`] listing subordinate child vault addresses.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
+#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+pub struct ParentVaultRelationship {
+  child_addresses: ImmutableSlice<Address>,
+}
+
+impl ParentVaultRelationship {
+  /// Creates a new [`ParentVaultRelationship`] with the given child vault addresses.
+  #[inline(always)]
+  pub const fn new(child_addresses: ImmutableSlice<Address>) -> Self {
+    Self { child_addresses }
+  }
+
+  /// Returns the subordinate child vault addresses as an [`ImmutableSlice`].
+  #[inline(always)]
+  pub const fn child_addresses(&self) -> &ImmutableSlice<Address> {
+    &self.child_addresses
+  }
+
+  /// Returns the subordinate child vault addresses as a slice.
+  #[inline(always)]
+  pub fn child_addresses_ref(&self) -> &[Address] {
+    self.child_addresses.as_ref()
+  }
+}
+
+/// Payload for [`VaultRelationship::Child`] identifying the controlling parent vault.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
+#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+pub struct ChildVaultRelationship {
+  parent_address: Address,
+}
+
+impl ChildVaultRelationship {
+  /// Creates a new [`ChildVaultRelationship`] referencing `parent_address`.
+  #[inline(always)]
+  pub const fn new(parent_address: Address) -> Self {
+    Self { parent_address }
+  }
+
+  /// Returns the controlling parent vault address.
+  #[inline(always)]
+  pub const fn parent_address(&self) -> &Address {
+    &self.parent_address
+  }
+}
+
 /// Parent/child structural hierarchy of a Hyperliquid vault inside [`VaultDetails`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, From, IsVariant, TryUnwrap, Unwrap)]
+#[unwrap(ref, ref_mut)]
+#[try_unwrap(ref, ref_mut)]
 #[non_exhaustive]
 pub enum VaultRelationship {
   /// Standard standalone vault (`{"type": "normal"}`).
   Normal,
   /// Master vault coordinating one or more child strategy vaults
   /// (`{"type": "parent", "data": {"childAddresses": [...]}}`).
-  Parent {
-    /// Addresses of the subordinate child vaults.
-    child_addresses: ImmutableSlice<Address>,
-  },
+  Parent(ParentVaultRelationship),
   /// Child strategy vault managed under a parent vault
   /// (`{"type": "child", "data": {"parentAddress": "0x..."}}`).
-  Child {
-    /// Address of the controlling parent vault.
-    parent_address: Address,
-  },
+  Child(ChildVaultRelationship),
 }
 
 /// Detailed metadata, performance history, and followers returned by `vaultDetails`.
@@ -564,18 +612,6 @@ const _: () = {
     }
   }
 
-  #[derive(Serialize)]
-  #[serde(rename_all = "camelCase")]
-  struct ParentDataRef<'a> {
-    child_addresses: &'a ImmutableSlice<Address>,
-  }
-
-  #[derive(Serialize)]
-  #[serde(rename_all = "camelCase")]
-  struct ChildDataRef {
-    parent_address: Address,
-  }
-
   #[derive(Deserialize)]
   #[serde(rename_all = "camelCase")]
   #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
@@ -597,21 +633,16 @@ const _: () = {
           state.serialize_field("type", "normal")?;
           state.end()
         }
-        Self::Parent { child_addresses } => {
+        Self::Parent(parent) => {
           let mut state = serializer.serialize_struct("VaultRelationship", 2)?;
           state.serialize_field("type", "parent")?;
-          state.serialize_field("data", &ParentDataRef { child_addresses })?;
+          state.serialize_field("data", parent)?;
           state.end()
         }
-        Self::Child { parent_address } => {
+        Self::Child(child) => {
           let mut state = serializer.serialize_struct("VaultRelationship", 2)?;
           state.serialize_field("type", "child")?;
-          state.serialize_field(
-            "data",
-            &ChildDataRef {
-              parent_address: *parent_address,
-            },
-          )?;
+          state.serialize_field("data", child)?;
           state.end()
         }
       }
@@ -681,7 +712,9 @@ const _: () = {
               let child_addresses = data
                 .child_addresses
                 .ok_or_else(|| Error::missing_field("childAddresses"))?;
-              Ok(VaultRelationship::Parent { child_addresses })
+              Ok(VaultRelationship::Parent(ParentVaultRelationship {
+                child_addresses,
+              }))
             }
             Some("child") => {
               let data = data.ok_or_else(|| Error::missing_field("data"))?;
@@ -693,7 +726,9 @@ const _: () = {
               let parent_address = data
                 .parent_address
                 .ok_or_else(|| Error::missing_field("parentAddress"))?;
-              Ok(VaultRelationship::Child { parent_address })
+              Ok(VaultRelationship::Child(ChildVaultRelationship {
+                parent_address,
+              }))
             }
             Some(other) => Err(Error::unknown_variant(
               other,
