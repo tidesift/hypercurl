@@ -25,6 +25,7 @@ reqwest = ["dep:reqwest", "dep:alloy-primitives", "serde"]
 ureq = ["dep:ureq", "dep:alloy-primitives", "serde"]
 
 [dependencies]
+derive_more.workspace = true
 hypercurl-proto.workspace = true
 hypercurl-types.workspace = true
 http.workspace = true

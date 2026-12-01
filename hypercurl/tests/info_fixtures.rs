@@ -530,6 +530,7 @@ fn orders_and_order_status_mainnet_fixtures_round_trip() {
   let found: ResponseData<OrderStatusResponse> = serde_json::from_value(found_raw.clone()).unwrap();
   assert!(found.is_order());
   let matched = found.order().unwrap();
+  assert_eq!(found.unwrap_order_ref().as_ref(), matched);
   assert_eq!(matched, &hist[0]);
   assert_eq!(
     matched.order().oid(),
@@ -746,7 +747,7 @@ fn account_fees_referral_and_builders_mainnet_fixtures_round_trip() {
   );
   assert!(matches!(
     referral.referrer_state(),
-    ReferrerState::NeedToTrade { required } if required == &"10000.0".parse::<Decimal>().unwrap()
+    ReferrerState::NeedToTrade(state) if state.required() == &"10000.0".parse::<Decimal>().unwrap()
   ));
   assert_eq!(referral.token_to_state_ref().len(), 1);
   assert_eq!(referral.token_to_state_ref()[0].token(), TokenIndex::new(0));
@@ -803,7 +804,7 @@ fn portfolio_vaults_staking_and_borrow_lend_mainnet_fixtures_round_trip() {
   assert!(!vd.is_closed());
   assert!(matches!(
     vd.relationship(),
-    VaultRelationship::Parent { child_addresses } if child_addresses.len() == 7
+    VaultRelationship::Parent(parent) if parent.child_addresses_ref().len() == 7
   ));
   assert_eq!(serde_json::to_value(&vd_resp).unwrap(), raw_vd);
 

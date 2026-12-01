@@ -36,7 +36,7 @@ numeric_str_impls!(QuestionId, u64);
 /// Binary side of an outcome (`0` for Yes/Primary, `1` for No/Secondary).
 ///
 /// This is used to distinguish between the two possible sides of a prediction outcome.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, IsVariant)]
 #[repr(u8)]
 #[non_exhaustive]
 pub enum OutcomeSide {

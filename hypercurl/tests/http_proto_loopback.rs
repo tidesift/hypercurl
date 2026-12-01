@@ -142,9 +142,13 @@ mod sync_client_tests {
     assert!(err.is_decode());
     assert_eq!(err.status(), Some(429));
     assert!(matches!(
-      err,
-      ClientError::Decode(DecodeError::HttpStatus { status: 429, .. })
+      &err,
+      ClientError::Decode(DecodeError::HttpStatus(status_err)) if status_err.status() == 429
     ));
+    assert_eq!(
+      err.unwrap_decode_ref().unwrap_http_status_ref().status(),
+      429
+    );
     assert_eq!(err.as_decode().unwrap().body_text(), Some("rate limited"));
     let _ = server.join().unwrap();
 
@@ -287,9 +291,13 @@ mod async_client_tests {
     assert!(err.is_decode());
     assert_eq!(err.status(), Some(429));
     assert!(matches!(
-      err,
-      ClientError::Decode(DecodeError::HttpStatus { status: 429, .. })
+      &err,
+      ClientError::Decode(DecodeError::HttpStatus(status_err)) if status_err.status() == 429
     ));
+    assert_eq!(
+      err.unwrap_decode_ref().unwrap_http_status_ref().status(),
+      429
+    );
     let _ = server.join().unwrap();
 
     // 4. Custom header + URI override via send_op + RawInfoOp.

@@ -12,6 +12,8 @@ fn encoded_body_static_and_owned_helpers() {
 
   let owned = EncodedBody::from_string(r#"{"type":"isVip"}"#.to_owned());
   assert!(!owned.is_static());
+  assert!(owned.is_owned());
+  assert_eq!(owned.unwrap_owned_ref(), br#"{"type":"isVip"}"#);
   assert_eq!(owned.as_str().unwrap(), r#"{"type":"isVip"}"#);
   assert!(matches!(owned.clone().into_cow(), Cow::Owned(_)));
 }
