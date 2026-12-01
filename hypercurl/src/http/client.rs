@@ -1,4 +1,5 @@
 use core::marker::PhantomData;
+use std::sync::Arc;
 
 use alloy_primitives::{Address, B128, B256};
 use hypercurl_proto::http::{explorer as explorer_ops, info as info_ops};
@@ -23,7 +24,7 @@ type Result<T> = core::result::Result<T, ClientError>;
 pub struct Client<E = (), Url = &'static str> {
   agent: Agent,
   url: Url,
-  endpoints: Option<Endpoints>,
+  endpoints: Option<Arc<Endpoints>>,
   default_headers: Option<::http::HeaderMap>,
   _m: PhantomData<E>,
 }
@@ -42,7 +43,7 @@ impl Client {
     Self {
       agent: Agent::new_with_defaults(),
       url: OFFICIAL_INFORMATION_ENDPOINT,
-      endpoints: Some(Endpoints::mainnet()),
+      endpoints: Some(mainnet_endpoints()),
       default_headers: None,
       _m: PhantomData,
     }
@@ -54,7 +55,7 @@ impl Client {
     Self {
       agent: Agent::new_with_defaults(),
       url: OFFICIAL_INFORMATION_TESTNET_ENDPOINT,
-      endpoints: Some(Endpoints::testnet()),
+      endpoints: Some(testnet_endpoints()),
       default_headers: None,
       _m: PhantomData,
     }
@@ -78,7 +79,7 @@ impl Client {
     Client {
       agent: Agent::new_with_defaults(),
       url: OFFICIAL_EXCHANGE_ENDPOINT,
-      endpoints: Some(Endpoints::mainnet()),
+      endpoints: Some(mainnet_endpoints()),
       default_headers: None,
       _m: PhantomData,
     }
@@ -90,7 +91,7 @@ impl Client {
     Client {
       agent: Agent::new_with_defaults(),
       url: OFFICIAL_EXCHANGE_TESTNET_ENDPOINT,
-      endpoints: Some(Endpoints::testnet()),
+      endpoints: Some(testnet_endpoints()),
       default_headers: None,
       _m: PhantomData,
     }
@@ -102,7 +103,7 @@ impl Client {
     Client {
       agent: Agent::new_with_defaults(),
       url: OFFICIAL_EXPLORER_ENDPOINT,
-      endpoints: Some(Endpoints::mainnet()),
+      endpoints: Some(mainnet_endpoints()),
       default_headers: None,
       _m: PhantomData,
     }
@@ -114,7 +115,7 @@ impl Client {
     Client {
       agent: Agent::new_with_defaults(),
       url: OFFICIAL_EXPLORER_TESTNET_ENDPOINT,
-      endpoints: Some(Endpoints::testnet()),
+      endpoints: Some(testnet_endpoints()),
       default_headers: None,
       _m: PhantomData,
     }
@@ -124,13 +125,13 @@ impl Client {
   /// HyperCore nodes, split per-endpoint URLs, default auth headers, and timeouts).
   pub fn from_options(
     options: ClientOptions,
-  ) -> core::result::Result<Client<(), String>, ClientOptionsError> {
+  ) -> core::result::Result<Client<(), url::Url>, ClientOptionsError> {
     let resolved = options.resolve()?;
     Ok(Self::from_resolved_options(resolved))
   }
 
   /// Builds a [`Client`] from already validated [`ResolvedClientOptions`].
-  pub fn from_resolved_options(resolved: ResolvedClientOptions) -> Client<(), String> {
+  pub fn from_resolved_options(resolved: ResolvedClientOptions) -> Client<(), url::Url> {
     let mut cfg = Agent::config_builder()
       .timeout_global(resolved.timeout())
       .timeout_connect(resolved.connect_timeout());
@@ -146,19 +147,22 @@ impl Client {
   pub fn from_options_with_agent(
     agent: Agent,
     options: ClientOptions,
-  ) -> core::result::Result<Client<(), String>, ClientOptionsError> {
+  ) -> core::result::Result<Client<(), url::Url>, ClientOptionsError> {
     let resolved = options.resolve()?;
     Ok(Self::from_resolved_with_agent(agent, resolved))
   }
 
-  fn from_resolved_with_agent(agent: Agent, resolved: ResolvedClientOptions) -> Client<(), String> {
-    let url = resolved.endpoints().info_url().to_owned();
+  fn from_resolved_with_agent(
+    agent: Agent,
+    resolved: ResolvedClientOptions,
+  ) -> Client<(), url::Url> {
+    let url = resolved.endpoints().info_url().clone();
     let default_headers =
       (!resolved.default_headers().is_empty()).then(|| resolved.default_headers().clone());
     Client {
       agent,
       url,
-      endpoints: Some(resolved.endpoints().clone()),
+      endpoints: Some(Arc::new(resolved.endpoints().clone())),
       default_headers,
       _m: PhantomData,
     }
@@ -222,14 +226,14 @@ impl<E, Url> Client<E, Url> {
 
   /// Returns the resolved multi-endpoint configuration, if configured.
   #[inline(always)]
-  pub const fn endpoints(&self) -> Option<&Endpoints> {
-    self.endpoints.as_ref()
+  pub fn endpoints(&self) -> Option<&Endpoints> {
+    self.endpoints.as_deref()
   }
 
   /// Sets the resolved multi-endpoint configuration in place.
   #[inline]
   pub fn set_endpoints(&mut self, endpoints: Endpoints) -> &mut Self {
-    self.endpoints = Some(endpoints);
+    self.endpoints = Some(Arc::new(endpoints));
     self
   }
 
@@ -386,7 +390,7 @@ where
 
     if parts.uri.scheme().is_none() {
       let target_url = match &self.endpoints {
-        Some(endpoints) => encoded.url_for(endpoints),
+        Some(endpoints) => encoded.url_for(endpoints).as_str(),
         None => self.url.as_ref(),
       };
       parts.uri = target_url

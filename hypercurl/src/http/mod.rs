@@ -11,7 +11,7 @@ pub use hypercurl_proto::http::{
 pub use hypercurl_proto::http::{EncodedBody, EncodedRequest, HttpOperation};
 pub use hypercurl_proto::{
   EndpointConfigError, EndpointKind, EndpointOptions, EndpointUrlField, Endpoints,
-  InvalidEndpointScheme, Network,
+  InvalidEndpointScheme, InvalidEndpointUrl, Network, Url, UrlParseError,
 };
 pub use options::{ClientOptions, ClientOptionsError, ResolvedClientOptions, TimeoutField};
 pub use req::{Json, RawJson, Request, RequestData};
@@ -62,6 +62,20 @@ pub use crate::info::{
   PREDICTED_FUNDINGS_REQUEST_BODY, SPOT_META_AND_ASSET_CTXS_REQUEST_BODY, SPOT_META_REQUEST_BODY,
   SPOT_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY,
 };
+
+#[cfg(any(feature = "reqwest", feature = "ureq"))]
+pub(crate) fn mainnet_endpoints() -> std::sync::Arc<Endpoints> {
+  static MAINNET: std::sync::LazyLock<std::sync::Arc<Endpoints>> =
+    std::sync::LazyLock::new(|| std::sync::Arc::new(Endpoints::mainnet()));
+  std::sync::Arc::clone(&MAINNET)
+}
+
+#[cfg(any(feature = "reqwest", feature = "ureq"))]
+pub(crate) fn testnet_endpoints() -> std::sync::Arc<Endpoints> {
+  static TESTNET: std::sync::LazyLock<std::sync::Arc<Endpoints>> =
+    std::sync::LazyLock::new(|| std::sync::Arc::new(Endpoints::testnet()));
+  std::sync::Arc::clone(&TESTNET)
+}
 
 #[cfg(any(feature = "reqwest", feature = "ureq"))]
 mod sealed {

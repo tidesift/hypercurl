@@ -4,6 +4,8 @@
 use derive_more::{Display, IsVariant, TryUnwrap, Unwrap};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
+use smol_str::{SmolStr, format_smolstr};
+pub use url::{ParseError as UrlParseError, Url};
 
 use crate::network::{EXCHANGE_PATH, EXPLORER_PATH, EndpointKind, INFO_PATH, Network, WS_PATH};
 
@@ -38,6 +40,32 @@ impl EndpointUrlField {
   }
 }
 
+/// Payload for [`EndpointConfigError::InvalidUrl`].
+///
+/// Intentionally omits the raw URL string so embedded gateway API keys or query tokens
+/// are never leaked into diagnostics or logs.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("invalid endpoint URL `{field}`: {source}")]
+pub struct InvalidEndpointUrl {
+  field: EndpointUrlField,
+  #[source]
+  source: url::ParseError,
+}
+
+impl InvalidEndpointUrl {
+  /// Returns the configuration field whose URL failed to parse.
+  #[inline(always)]
+  pub const fn field(&self) -> EndpointUrlField {
+    self.field
+  }
+
+  /// Returns the underlying [`url::ParseError`].
+  #[inline(always)]
+  pub const fn source_error(&self) -> url::ParseError {
+    self.source
+  }
+}
+
 /// Payload for [`EndpointConfigError::InvalidScheme`].
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub struct InvalidEndpointScheme {
@@ -60,9 +88,7 @@ impl InvalidEndpointScheme {
 }
 
 /// Error returned when resolving [`EndpointOptions`] into validated [`Endpoints`] fails.
-#[derive(
-  Debug, Copy, Clone, PartialEq, Eq, Hash, thiserror::Error, IsVariant, TryUnwrap, Unwrap,
-)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, thiserror::Error, IsVariant, TryUnwrap, Unwrap)]
 #[unwrap(ref, ref_mut)]
 #[try_unwrap(ref, ref_mut)]
 #[non_exhaustive]
@@ -71,11 +97,15 @@ pub enum EndpointConfigError {
   #[error("endpoint URL `{0}` must not be empty")]
   EmptyUrl(EndpointUrlField),
 
-  /// The configured URL did not begin with an accepted scheme (`http://`/`https://` or `ws://`/`wss://`).
-  #[error("endpoint URL `{}` must start with {}", .0.field(), .0.expected())]
+  /// The configured URL could not be parsed as a valid URL.
+  #[error(transparent)]
+  InvalidUrl(#[from] InvalidEndpointUrl),
+
+  /// The configured URL did not use an accepted scheme (`http`/`https` or `ws`/`wss`).
+  #[error("endpoint URL `{}` must use {}", .0.field(), .0.expected())]
   InvalidScheme(InvalidEndpointScheme),
 
-  /// The configured URL had no host authority after its scheme prefix.
+  /// The configured URL had no host authority.
   #[error("endpoint URL `{0}` must include a host authority")]
   MissingHost(EndpointUrlField),
 }
@@ -86,7 +116,8 @@ pub enum EndpointConfigError {
 /// Precedence during [`resolve`](Self::resolve) (highest to lowest):
 /// 1. Explicit per-endpoint override (`info_url`, `exchange_url`, `explorer_url`, `ws_url`)
 /// 2. Shared private-node `base_url` (`{base_url}/info`, `{base_url}/exchange`,
-///    `{base_url}/explorer`, and `ws://`/`wss://` `{base_url}/ws`)
+///    `{base_url}/explorer`, and `ws://`/`wss://` `{base_url}/ws`, preserving any base path
+///    prefix or query string)
 /// 3. Official [`Network`] default URLs (`Mainnet` or `Testnet`)
 ///
 /// This allows common private-node topologies such as routing `/info` and `/explorer` to a
@@ -103,27 +134,27 @@ pub struct EndpointOptions {
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
-  base_url: Option<String>,
+  base_url: Option<SmolStr>,
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
-  info_url: Option<String>,
+  info_url: Option<SmolStr>,
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
-  exchange_url: Option<String>,
+  exchange_url: Option<SmolStr>,
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
-  explorer_url: Option<String>,
+  explorer_url: Option<SmolStr>,
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
-  ws_url: Option<String>,
+  ws_url: Option<SmolStr>,
 }
 
 impl Default for EndpointOptions {
@@ -167,7 +198,7 @@ impl EndpointOptions {
 
   /// Creates options targeting a privately deployed HyperCore node or RPC gateway under `base_url`.
   #[inline]
-  pub fn private_node(network: Network, base_url: impl Into<String>) -> Self {
+  pub fn private_node(network: Network, base_url: impl AsRef<str>) -> Self {
     Self::for_network(network).with_base_url(base_url)
   }
 
@@ -219,40 +250,40 @@ impl EndpointOptions {
   /// (e.g., `"http://127.0.0.1:3001"` or `"https://rpc.example.com/key"`).
   #[must_use]
   #[inline]
-  pub fn with_base_url(mut self, url: impl Into<String>) -> Self {
-    self.base_url = Some(url.into());
+  pub fn with_base_url(mut self, url: impl AsRef<str>) -> Self {
+    self.base_url = Some(SmolStr::new(url.as_ref()));
     self
   }
 
   /// Overrides the `/info` endpoint URL.
   #[must_use]
   #[inline]
-  pub fn with_info_url(mut self, url: impl Into<String>) -> Self {
-    self.info_url = Some(url.into());
+  pub fn with_info_url(mut self, url: impl AsRef<str>) -> Self {
+    self.info_url = Some(SmolStr::new(url.as_ref()));
     self
   }
 
   /// Overrides the `/exchange` endpoint URL.
   #[must_use]
   #[inline]
-  pub fn with_exchange_url(mut self, url: impl Into<String>) -> Self {
-    self.exchange_url = Some(url.into());
+  pub fn with_exchange_url(mut self, url: impl AsRef<str>) -> Self {
+    self.exchange_url = Some(SmolStr::new(url.as_ref()));
     self
   }
 
   /// Overrides the `/explorer` endpoint URL.
   #[must_use]
   #[inline]
-  pub fn with_explorer_url(mut self, url: impl Into<String>) -> Self {
-    self.explorer_url = Some(url.into());
+  pub fn with_explorer_url(mut self, url: impl AsRef<str>) -> Self {
+    self.explorer_url = Some(SmolStr::new(url.as_ref()));
     self
   }
 
   /// Overrides the WebSocket `/ws` endpoint URL.
   #[must_use]
   #[inline]
-  pub fn with_ws_url(mut self, url: impl Into<String>) -> Self {
-    self.ws_url = Some(url.into());
+  pub fn with_ws_url(mut self, url: impl AsRef<str>) -> Self {
+    self.ws_url = Some(SmolStr::new(url.as_ref()));
     self
   }
 
@@ -265,8 +296,8 @@ impl EndpointOptions {
 
   /// Updates the shared base URL override in place.
   #[inline]
-  pub fn set_base_url(&mut self, url: impl Into<String>) -> &mut Self {
-    self.base_url = Some(url.into());
+  pub fn set_base_url(&mut self, url: impl AsRef<str>) -> &mut Self {
+    self.base_url = Some(SmolStr::new(url.as_ref()));
     self
   }
 
@@ -279,8 +310,8 @@ impl EndpointOptions {
 
   /// Updates the `/info` URL override in place.
   #[inline]
-  pub fn set_info_url(&mut self, url: impl Into<String>) -> &mut Self {
-    self.info_url = Some(url.into());
+  pub fn set_info_url(&mut self, url: impl AsRef<str>) -> &mut Self {
+    self.info_url = Some(SmolStr::new(url.as_ref()));
     self
   }
 
@@ -293,8 +324,8 @@ impl EndpointOptions {
 
   /// Updates the `/exchange` URL override in place.
   #[inline]
-  pub fn set_exchange_url(&mut self, url: impl Into<String>) -> &mut Self {
-    self.exchange_url = Some(url.into());
+  pub fn set_exchange_url(&mut self, url: impl AsRef<str>) -> &mut Self {
+    self.exchange_url = Some(SmolStr::new(url.as_ref()));
     self
   }
 
@@ -307,8 +338,8 @@ impl EndpointOptions {
 
   /// Updates the `/explorer` URL override in place.
   #[inline]
-  pub fn set_explorer_url(&mut self, url: impl Into<String>) -> &mut Self {
-    self.explorer_url = Some(url.into());
+  pub fn set_explorer_url(&mut self, url: impl AsRef<str>) -> &mut Self {
+    self.explorer_url = Some(SmolStr::new(url.as_ref()));
     self
   }
 
@@ -321,8 +352,8 @@ impl EndpointOptions {
 
   /// Updates the WebSocket `/ws` URL override in place.
   #[inline]
-  pub fn set_ws_url(&mut self, url: impl Into<String>) -> &mut Self {
-    self.ws_url = Some(url.into());
+  pub fn set_ws_url(&mut self, url: impl AsRef<str>) -> &mut Self {
+    self.ws_url = Some(SmolStr::new(url.as_ref()));
     self
   }
 
@@ -337,39 +368,39 @@ impl EndpointOptions {
   /// `per-endpoint override > base_url + path > network default`.
   pub fn resolve(&self) -> Result<Endpoints, EndpointConfigError> {
     let base = match self.base_url.as_deref() {
-      Some(raw) => Some(validate_http_url(raw, EndpointUrlField::Base)?.trim_end_matches('/')),
+      Some(raw) => Some(parse_http_url(raw, EndpointUrlField::Base)?),
       None => None,
     };
 
     let info_url = match self.info_url.as_deref() {
-      Some(raw) => validate_http_url(raw, EndpointUrlField::Info)?.to_owned(),
-      None => match base {
-        Some(prefix) => format!("{prefix}{INFO_PATH}"),
-        None => self.network.info_url().to_owned(),
+      Some(raw) => parse_http_url(raw, EndpointUrlField::Info)?,
+      None => match &base {
+        Some(base_url) => with_endpoint_path(base_url, INFO_PATH),
+        None => parse_official_url(self.network.info_url()),
       },
     };
 
     let exchange_url = match self.exchange_url.as_deref() {
-      Some(raw) => validate_http_url(raw, EndpointUrlField::Exchange)?.to_owned(),
-      None => match base {
-        Some(prefix) => format!("{prefix}{EXCHANGE_PATH}"),
-        None => self.network.exchange_url().to_owned(),
+      Some(raw) => parse_http_url(raw, EndpointUrlField::Exchange)?,
+      None => match &base {
+        Some(base_url) => with_endpoint_path(base_url, EXCHANGE_PATH),
+        None => parse_official_url(self.network.exchange_url()),
       },
     };
 
     let explorer_url = match self.explorer_url.as_deref() {
-      Some(raw) => validate_http_url(raw, EndpointUrlField::Explorer)?.to_owned(),
-      None => match base {
-        Some(prefix) => format!("{prefix}{EXPLORER_PATH}"),
-        None => self.network.explorer_url().to_owned(),
+      Some(raw) => parse_http_url(raw, EndpointUrlField::Explorer)?,
+      None => match &base {
+        Some(base_url) => with_endpoint_path(base_url, EXPLORER_PATH),
+        None => parse_official_url(self.network.explorer_url()),
       },
     };
 
     let ws_url = match self.ws_url.as_deref() {
-      Some(raw) => validate_ws_url(raw, EndpointUrlField::Ws)?.to_owned(),
-      None => match base {
-        Some(prefix) => derive_ws_url(prefix),
-        None => self.network.ws_url().to_owned(),
+      Some(raw) => parse_ws_url(raw, EndpointUrlField::Ws)?,
+      None => match &base {
+        Some(base_url) => derive_ws_url(base_url),
+        None => parse_official_url(self.network.ws_url()),
       },
     };
 
@@ -387,10 +418,10 @@ impl EndpointOptions {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Endpoints {
   network: Network,
-  info_url: String,
-  exchange_url: String,
-  explorer_url: String,
-  ws_url: String,
+  info_url: Url,
+  exchange_url: Url,
+  explorer_url: Url,
+  ws_url: Url,
 }
 
 impl Default for Endpoints {
@@ -418,10 +449,10 @@ impl Endpoints {
   pub fn for_network(network: Network) -> Self {
     Self {
       network,
-      info_url: network.info_url().to_owned(),
-      exchange_url: network.exchange_url().to_owned(),
-      explorer_url: network.explorer_url().to_owned(),
-      ws_url: network.ws_url().to_owned(),
+      info_url: parse_official_url(network.info_url()),
+      exchange_url: parse_official_url(network.exchange_url()),
+      explorer_url: parse_official_url(network.explorer_url()),
+      ws_url: parse_official_url(network.ws_url()),
     }
   }
 
@@ -431,33 +462,33 @@ impl Endpoints {
     self.network
   }
 
-  /// Returns the resolved `/info` HTTP URL.
+  /// Returns the resolved `/info` HTTP [`Url`].
   #[inline(always)]
-  pub fn info_url(&self) -> &str {
-    self.info_url.as_str()
+  pub const fn info_url(&self) -> &Url {
+    &self.info_url
   }
 
-  /// Returns the resolved `/exchange` HTTP URL.
+  /// Returns the resolved `/exchange` HTTP [`Url`].
   #[inline(always)]
-  pub fn exchange_url(&self) -> &str {
-    self.exchange_url.as_str()
+  pub const fn exchange_url(&self) -> &Url {
+    &self.exchange_url
   }
 
-  /// Returns the resolved `/explorer` HTTP RPC URL.
+  /// Returns the resolved `/explorer` HTTP RPC [`Url`].
   #[inline(always)]
-  pub fn explorer_url(&self) -> &str {
-    self.explorer_url.as_str()
+  pub const fn explorer_url(&self) -> &Url {
+    &self.explorer_url
   }
 
-  /// Returns the resolved WebSocket `/ws` URL.
+  /// Returns the resolved WebSocket `/ws` [`Url`].
   #[inline(always)]
-  pub fn ws_url(&self) -> &str {
-    self.ws_url.as_str()
+  pub const fn ws_url(&self) -> &Url {
+    &self.ws_url
   }
 
-  /// Returns the resolved HTTP URL for the given [`EndpointKind`].
+  /// Returns the resolved HTTP [`Url`] for the given [`EndpointKind`].
   #[inline(always)]
-  pub fn http_url(&self, kind: EndpointKind) -> &str {
+  pub const fn http_url(&self, kind: EndpointKind) -> &Url {
     match kind {
       EndpointKind::Info => self.info_url(),
       EndpointKind::Exchange => self.exchange_url(),
@@ -466,54 +497,76 @@ impl Endpoints {
   }
 }
 
-fn validate_http_url(raw: &str, field: EndpointUrlField) -> Result<&str, EndpointConfigError> {
+#[inline]
+fn parse_official_url(raw: &'static str) -> Url {
+  Url::parse(raw).expect("official Hyperliquid endpoint URL must be valid")
+}
+
+fn parse_raw_url(raw: &str, field: EndpointUrlField) -> Result<Url, EndpointConfigError> {
   let trimmed = raw.trim();
   if trimmed.is_empty() {
     return Err(EndpointConfigError::EmptyUrl(field));
   }
-  let rest = trimmed
-    .strip_prefix("https://")
-    .or_else(|| trimmed.strip_prefix("http://"))
-    .ok_or(EndpointConfigError::InvalidScheme(InvalidEndpointScheme {
+  Url::parse(trimmed).map_err(|source| match source {
+    url::ParseError::EmptyHost => EndpointConfigError::MissingHost(field),
+    other => EndpointConfigError::InvalidUrl(InvalidEndpointUrl {
+      field,
+      source: other,
+    }),
+  })
+}
+
+fn parse_http_url(raw: &str, field: EndpointUrlField) -> Result<Url, EndpointConfigError> {
+  let url = parse_raw_url(raw, field)?;
+  if !matches!(url.scheme(), "http" | "https") {
+    return Err(EndpointConfigError::InvalidScheme(InvalidEndpointScheme {
       field,
       expected: "http:// or https://",
-    }))?;
-  validate_authority(rest, field)?;
-  Ok(trimmed)
-}
-
-fn validate_ws_url(raw: &str, field: EndpointUrlField) -> Result<&str, EndpointConfigError> {
-  let trimmed = raw.trim();
-  if trimmed.is_empty() {
-    return Err(EndpointConfigError::EmptyUrl(field));
+    }));
   }
-  let rest = trimmed
-    .strip_prefix("wss://")
-    .or_else(|| trimmed.strip_prefix("ws://"))
-    .ok_or(EndpointConfigError::InvalidScheme(InvalidEndpointScheme {
-      field,
-      expected: "ws:// or wss://",
-    }))?;
-  validate_authority(rest, field)?;
-  Ok(trimmed)
-}
-
-fn validate_authority(rest: &str, field: EndpointUrlField) -> Result<(), EndpointConfigError> {
-  let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
-  if authority.is_empty() {
+  if !url.has_host() {
     return Err(EndpointConfigError::MissingHost(field));
   }
-  Ok(())
+  Ok(url)
 }
 
-fn derive_ws_url(http_base_without_trailing_slash: &str) -> String {
-  if let Some(rest) = http_base_without_trailing_slash.strip_prefix("https://") {
-    format!("wss://{rest}{WS_PATH}")
-  } else if let Some(rest) = http_base_without_trailing_slash.strip_prefix("http://") {
-    format!("ws://{rest}{WS_PATH}")
-  } else {
-    format!("{http_base_without_trailing_slash}{WS_PATH}")
+fn parse_ws_url(raw: &str, field: EndpointUrlField) -> Result<Url, EndpointConfigError> {
+  let url = parse_raw_url(raw, field)?;
+  if !matches!(url.scheme(), "ws" | "wss") {
+    return Err(EndpointConfigError::InvalidScheme(InvalidEndpointScheme {
+      field,
+      expected: "ws:// or wss://",
+    }));
   }
+  if !url.has_host() {
+    return Err(EndpointConfigError::MissingHost(field));
+  }
+  Ok(url)
+}
+
+fn with_endpoint_path(base: &Url, endpoint_path: &str) -> Url {
+  let mut url = base.clone();
+  let prefix = url.path().trim_end_matches('/');
+  if prefix.is_empty() {
+    url.set_path(endpoint_path);
+  } else {
+    let joined = format_smolstr!("{prefix}{endpoint_path}");
+    url.set_path(joined.as_str());
+  }
+  url
+}
+
+fn derive_ws_url(http_base: &Url) -> Url {
+  let mut url = with_endpoint_path(http_base, WS_PATH);
+  let ws_scheme = match url.scheme() {
+    "https" => Some("wss"),
+    "http" => Some("ws"),
+    _ => None,
+  };
+  if let Some(scheme) = ws_scheme {
+    let _ = url.set_scheme(scheme);
+  }
+  url
 }
 
 #[cfg(test)]

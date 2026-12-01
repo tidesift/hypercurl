@@ -19,18 +19,21 @@ fn client_options_resolves_private_hypercore_node_and_auth_headers() {
   let resolved = opts.resolve().unwrap();
   assert_eq!(resolved.network(), Network::Mainnet);
   assert_eq!(
-    resolved.endpoints().info_url(),
+    resolved.endpoints().info_url().as_str(),
     "http://127.0.0.1:3001/info"
   );
   assert_eq!(
-    resolved.endpoints().explorer_url(),
+    resolved.endpoints().explorer_url().as_str(),
     "http://127.0.0.1:3001/explorer"
   );
   assert_eq!(
-    resolved.endpoints().exchange_url(),
+    resolved.endpoints().exchange_url().as_str(),
     "https://api.hyperliquid.xyz/exchange"
   );
-  assert_eq!(resolved.endpoints().ws_url(), "ws://127.0.0.1:3001/ws");
+  assert_eq!(
+    resolved.endpoints().ws_url().as_str(),
+    "ws://127.0.0.1:3001/ws"
+  );
   assert_eq!(
     resolved.default_headers().get("x-api-key").unwrap(),
     "node-secret"
