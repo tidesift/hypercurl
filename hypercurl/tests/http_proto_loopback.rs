@@ -200,6 +200,48 @@ mod sync_client_tests {
       server.join().unwrap().body,
       br#"{"type":"orderStatus","user":"0x0000000000000000000000000000000000000000","oid":42}"#
     );
+
+    // 7. Batch 1B-2 typed endpoints: userRole, allBorrowLendReserveStates, userDexAbstraction 422.
+    let (url, server) = spawn_single_response_server("200 OK", br#"{"role":"user"}"#);
+    let client = SyncClient::with_url(url).info();
+    let role = client
+      .user_role(alloy_primitives::Address::ZERO)
+      .unwrap()
+      .into_data()
+      .into_inner();
+    assert_eq!(role, hypercurl::info::UserRole::User);
+    assert_eq!(
+      server.join().unwrap().body,
+      br#"{"type":"userRole","user":"0x0000000000000000000000000000000000000000"}"#
+    );
+
+    let (url, server) = spawn_single_response_server("200 OK", b"[]");
+    let client = SyncClient::with_url(url).info();
+    let reserves = client
+      .all_borrow_lend_reserve_states()
+      .unwrap()
+      .into_data()
+      .into_inner();
+    assert!(reserves.is_empty());
+    assert_eq!(
+      server.join().unwrap().body,
+      br#"{"type":"allBorrowLendReserveStates"}"#
+    );
+
+    let (url, server) = spawn_single_response_server(
+      "422 Unprocessable Entity",
+      b"Failed to deserialize the JSON body into the target type",
+    );
+    let client = SyncClient::with_url(url).info();
+    let err = client
+      .user_dex_abstraction(alloy_primitives::Address::ZERO)
+      .unwrap_err();
+    assert_eq!(err.status(), Some(422));
+    assert_eq!(
+      err.as_decode().unwrap().body_text(),
+      Some("Failed to deserialize the JSON body into the target type")
+    );
+    let _ = server.join().unwrap();
   }
 }
 

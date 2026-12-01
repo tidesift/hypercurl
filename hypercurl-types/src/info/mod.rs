@@ -404,8 +404,14 @@ pub mod perps;
 /// The data structures for the hyperliquid core API prediction market info.
 pub mod prediction;
 
+/// Account, fee, permission, sub-account, and referral models.
+mod account;
+
 /// L2 order book snapshot models.
 mod book;
+
+/// Borrow/lend reserve and user state models.
+mod borrow_lend;
 
 /// Candlestick snapshot models.
 mod candle;
@@ -425,27 +431,37 @@ mod pair_deploy_auction_status;
 /// Request payloads for the Hyperliquid Core `/info` endpoint.
 mod req;
 
+/// Staking delegation, history, summary, and reward models.
+mod staking;
+
 /// Inclusive millisecond time windows for time-ranged `/info` queries.
 mod time_range;
 
+/// Portfolio performance history and vault models.
+mod vault;
+
+pub use account::*;
 pub use book::*;
+pub use borrow_lend::*;
 pub use candle::*;
 pub use fill::*;
 pub use ledger::*;
 pub use order::*;
 pub use req::{
-  ALL_MIDS_REQUEST_BODY, ALL_PERP_METAS_REQUEST_BODY, ActiveAssetDataRequest,
-  CandleSnapshotRequest, ClearinghouseStateRequest, FrontendOpenOrdersRequest,
-  FundingHistoryRequest, InfoRequest, L2BookRequest, META_AND_ASSET_CTXS_REQUEST_BODY,
-  META_REQUEST_BODY, OUTCOME_META_REQUEST_BODY, OUTCOME_TEMPLATES_REQUEST_BODY, OpenOrdersRequest,
-  OrderStatusRequest, PERP_CATEGORIES_REQUEST_BODY, PERP_CONCISE_ANNOTATIONS_REQUEST_BODY,
-  PERP_DEXS_REQUEST_BODY, PERPS_AT_OPEN_INTEREST_CAP_REQUEST_BODY,
-  PERPS_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY, PREDICTED_FUNDINGS_REQUEST_BODY,
-  SPOT_META_AND_ASSET_CTXS_REQUEST_BODY, SPOT_META_REQUEST_BODY,
+  ALL_BORROW_LEND_RESERVE_STATES_REQUEST_BODY, ALL_MIDS_REQUEST_BODY, ALL_PERP_METAS_REQUEST_BODY,
+  ActiveAssetDataRequest, CandleSnapshotRequest, ClearinghouseStateRequest,
+  FrontendOpenOrdersRequest, FundingHistoryRequest, InfoRequest, L2BookRequest,
+  META_AND_ASSET_CTXS_REQUEST_BODY, META_REQUEST_BODY, MaxBuilderFeeRequest,
+  OUTCOME_META_REQUEST_BODY, OUTCOME_TEMPLATES_REQUEST_BODY, OpenOrdersRequest, OrderStatusRequest,
+  PERP_CATEGORIES_REQUEST_BODY, PERP_CONCISE_ANNOTATIONS_REQUEST_BODY, PERP_DEXS_REQUEST_BODY,
+  PERPS_AT_OPEN_INTEREST_CAP_REQUEST_BODY, PERPS_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY,
+  PREDICTED_FUNDINGS_REQUEST_BODY, SPOT_META_AND_ASSET_CTXS_REQUEST_BODY, SPOT_META_REQUEST_BODY,
   SPOT_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY, UserFillsByTimeRequest, UserFillsRequest,
-  UserFundingRequest, UserNonFundingLedgerUpdatesRequest,
+  UserFundingRequest, UserNonFundingLedgerUpdatesRequest, VaultDetailsRequest,
 };
+pub use staking::*;
 pub use time_range::TimeRange;
+pub use vault::*;
 
 /// Represents a single spot token symbol on Hyperliquid (e.g., `"USDC"`, `"USDH"`, `"HYPE"`).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, From, Into, Deref, AsRef)]

@@ -3,6 +3,7 @@
 use alloy_primitives::{Address, B128};
 use hypercurl_types::info::{
   self, CandleInterval, InfoRequest, OrderId, OrderLookupId, TimeRange, prediction::OutcomeId,
+  spot::TokenIndex,
 };
 
 #[cfg(feature = "serde")]
@@ -121,6 +122,68 @@ macro_rules! str_info_op {
     #[cfg(feature = "serde")]
     #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
     impl HttpOperation for $name<'_> {
+      const ENDPOINT: EndpointKind = EndpointKind::Info;
+      const WEIGHT: u32 = $weight;
+      type Output = $output;
+
+      #[inline]
+      fn encode_body(&self) -> Result<EncodedBody, EncodeError> {
+        encode_info_request(&self.as_request())
+      }
+
+      #[inline]
+      fn decode_response(&self, status: u16, body: &[u8]) -> Result<Self::Output, DecodeError> {
+        decode_response_data::<Self::Output>(status, body)
+      }
+    }
+  };
+}
+
+macro_rules! user_info_op {
+  (
+    $(#[$meta:meta])*
+    pub struct $name:ident {
+      variant: $variant:path,
+      weight: $weight:expr,
+      output: $output:ty,
+    }
+  ) => {
+    $(#[$meta])*
+    #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+    pub struct $name {
+      user: Address,
+    }
+
+    impl $name {
+      /// Creates a new operation targeting `user`.
+      #[inline(always)]
+      pub const fn new(user: Address) -> Self {
+        Self { user }
+      }
+
+      /// Returns the target user address.
+      #[inline(always)]
+      pub const fn user(&self) -> Address {
+        self.user
+      }
+
+      /// Returns the corresponding [`InfoRequest`] enum value.
+      #[inline(always)]
+      pub const fn as_request(&self) -> InfoRequest<'static> {
+        $variant(self.user)
+      }
+    }
+
+    impl From<$name> for InfoRequest<'static> {
+      #[inline(always)]
+      fn from(op: $name) -> Self {
+        op.as_request()
+      }
+    }
+
+    #[cfg(feature = "serde")]
+    #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+    impl HttpOperation for $name {
       const ENDPOINT: EndpointKind = EndpointKind::Info;
       const WEIGHT: u32 = $weight;
       type Output = $output;
@@ -287,6 +350,16 @@ static_info_op! {
     body: info::ALL_MIDS_REQUEST_BODY,
     weight: 2,
     output: info::AllMids,
+  }
+}
+
+static_info_op! {
+  /// Retrieves reserve states for all borrow/lend tokens (`{"type":"allBorrowLendReserveStates"}`).
+  pub struct AllBorrowLendReserveStates {
+    variant: InfoRequest::AllBorrowLendReserveStates,
+    body: info::ALL_BORROW_LEND_RESERVE_STATES_REQUEST_BODY,
+    weight: 20,
+    output: Vec<info::BorrowLendReserveStateEntry>,
   }
 }
 
@@ -1772,6 +1845,356 @@ impl HttpOperation for ActiveAssetData<'_> {
   }
 }
 
+// ── Account, fees, permissions, sub-accounts, and referrals ──────────────────
+
+user_info_op! {
+  /// Queries a user's API rate-limit budget and usage (`"userRateLimit"`).
+  pub struct UserRateLimit {
+    variant: InfoRequest::UserRateLimit,
+    weight: 20,
+    output: info::UserRateLimit,
+  }
+}
+
+user_info_op! {
+  /// Queries the account role classification for an address (`"userRole"`).
+  pub struct UserRole {
+    variant: InfoRequest::UserRole,
+    weight: 60,
+    output: info::UserRole,
+  }
+}
+
+user_info_op! {
+  /// Queries a user's fee rates, volume history, schedule, and discounts (`"userFees"`).
+  pub struct UserFees {
+    variant: InfoRequest::UserFees,
+    weight: 20,
+    output: info::UserFees,
+  }
+}
+
+user_info_op! {
+  /// Queries a user's account abstraction mode (`"userAbstraction"`).
+  pub struct UserAbstraction {
+    variant: InfoRequest::UserAbstraction,
+    weight: 20,
+    output: info::UserAbstraction,
+  }
+}
+
+user_info_op! {
+  /// Queries a user's legacy HIP-3 DEX abstraction state (`"userDexAbstraction"`).
+  pub struct UserDexAbstraction {
+    variant: InfoRequest::UserDexAbstraction,
+    weight: 20,
+    output: Option<bool>,
+  }
+}
+
+user_info_op! {
+  /// Queries a user's approval states across HIP-3* venues (`"userStarState"`).
+  pub struct UserStarState {
+    variant: InfoRequest::UserStarState,
+    weight: 20,
+    output: info::UserStarState,
+  }
+}
+
+/// Queries the maximum builder fee approved by a user for a builder (`"maxBuilderFee"`).
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+pub struct MaxBuilderFee {
+  inner: info::MaxBuilderFeeRequest,
+}
+
+impl MaxBuilderFee {
+  /// Creates a new `maxBuilderFee` operation for `user` and `builder`.
+  #[inline(always)]
+  pub const fn new(user: Address, builder: Address) -> Self {
+    Self {
+      inner: info::MaxBuilderFeeRequest::new(user, builder),
+    }
+  }
+
+  /// Creates a new `maxBuilderFee` operation from an [`info::MaxBuilderFeeRequest`].
+  #[inline(always)]
+  pub const fn from_request(inner: info::MaxBuilderFeeRequest) -> Self {
+    Self { inner }
+  }
+
+  /// Returns the underlying request parameters.
+  #[inline(always)]
+  pub const fn params(&self) -> &info::MaxBuilderFeeRequest {
+    &self.inner
+  }
+
+  /// Returns the corresponding [`InfoRequest`] enum value.
+  #[inline(always)]
+  pub const fn as_request(&self) -> InfoRequest<'static> {
+    InfoRequest::MaxBuilderFee(self.inner)
+  }
+}
+
+impl From<info::MaxBuilderFeeRequest> for MaxBuilderFee {
+  #[inline(always)]
+  fn from(inner: info::MaxBuilderFeeRequest) -> Self {
+    Self { inner }
+  }
+}
+
+impl From<MaxBuilderFee> for InfoRequest<'static> {
+  #[inline(always)]
+  fn from(op: MaxBuilderFee) -> Self {
+    op.as_request()
+  }
+}
+
+#[cfg(feature = "serde")]
+#[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+impl HttpOperation for MaxBuilderFee {
+  const ENDPOINT: EndpointKind = EndpointKind::Info;
+  const WEIGHT: u32 = 20;
+  type Output = info::BuilderFeeRate;
+
+  #[inline]
+  fn encode_body(&self) -> Result<EncodedBody, EncodeError> {
+    encode_info_request(&self.as_request())
+  }
+
+  #[inline]
+  fn decode_response(&self, status: u16, body: &[u8]) -> Result<Self::Output, DecodeError> {
+    decode_response_data::<Self::Output>(status, body)
+  }
+}
+
+user_info_op! {
+  /// Queries the list of builder addresses approved by a user (`"approvedBuilders"`).
+  pub struct ApprovedBuilders {
+    variant: InfoRequest::ApprovedBuilders,
+    weight: 20,
+    output: Vec<Address>,
+  }
+}
+
+user_info_op! {
+  /// Retrieves a user's trading sub-accounts (`"subAccounts"`).
+  pub struct SubAccounts {
+    variant: InfoRequest::SubAccounts,
+    weight: 20,
+    output: Option<Vec<info::SubAccount>>,
+  }
+}
+
+user_info_op! {
+  /// Queries a user's referral information and builder rewards (`"referral"`).
+  pub struct Referral {
+    variant: InfoRequest::Referral,
+    weight: 20,
+    output: info::ReferralInfo,
+  }
+}
+
+// ── Portfolio and vaults ─────────────────────────────────────────────────────
+
+user_info_op! {
+  /// Queries a user's historical portfolio account values, PnL, and volume (`"portfolio"`).
+  pub struct Portfolio {
+    variant: InfoRequest::Portfolio,
+    weight: 20,
+    output: Vec<info::PortfolioPeriodEntry>,
+  }
+}
+
+user_info_op! {
+  /// Retrieves a user's active equity deposits across vaults (`"userVaultEquities"`).
+  pub struct UserVaultEquities {
+    variant: InfoRequest::UserVaultEquities,
+    weight: 20,
+    output: Vec<info::VaultEquity>,
+  }
+}
+
+/// Retrieves detailed metadata, performance history, and followers for a vault (`"vaultDetails"`).
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+pub struct VaultDetails {
+  inner: info::VaultDetailsRequest,
+}
+
+impl VaultDetails {
+  /// Creates a new `vaultDetails` operation for `vault_address`.
+  #[inline(always)]
+  pub const fn new(vault_address: Address) -> Self {
+    Self {
+      inner: info::VaultDetailsRequest::new(vault_address),
+    }
+  }
+
+  /// Creates a new `vaultDetails` operation for `vault_address` including `user`'s follower state.
+  #[inline(always)]
+  pub const fn with_user(vault_address: Address, user: Address) -> Self {
+    Self {
+      inner: info::VaultDetailsRequest::with_user(vault_address, user),
+    }
+  }
+
+  /// Creates a new `vaultDetails` operation from an [`info::VaultDetailsRequest`].
+  #[inline(always)]
+  pub const fn from_request(inner: info::VaultDetailsRequest) -> Self {
+    Self { inner }
+  }
+
+  /// Returns the underlying request parameters.
+  #[inline(always)]
+  pub const fn params(&self) -> &info::VaultDetailsRequest {
+    &self.inner
+  }
+
+  /// Returns the corresponding [`InfoRequest`] enum value.
+  #[inline(always)]
+  pub const fn as_request(&self) -> InfoRequest<'static> {
+    InfoRequest::VaultDetails(self.inner)
+  }
+}
+
+impl From<info::VaultDetailsRequest> for VaultDetails {
+  #[inline(always)]
+  fn from(inner: info::VaultDetailsRequest) -> Self {
+    Self { inner }
+  }
+}
+
+impl From<VaultDetails> for InfoRequest<'static> {
+  #[inline(always)]
+  fn from(op: VaultDetails) -> Self {
+    op.as_request()
+  }
+}
+
+#[cfg(feature = "serde")]
+#[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+impl HttpOperation for VaultDetails {
+  const ENDPOINT: EndpointKind = EndpointKind::Info;
+  const WEIGHT: u32 = 20;
+  type Output = Option<info::VaultDetails>;
+
+  #[inline]
+  fn encode_body(&self) -> Result<EncodedBody, EncodeError> {
+    encode_info_request(&self.as_request())
+  }
+
+  #[inline]
+  fn decode_response(&self, status: u16, body: &[u8]) -> Result<Self::Output, DecodeError> {
+    decode_response_data::<Self::Output>(status, body)
+  }
+}
+
+// ── Staking and delegations ──────────────────────────────────────────────────
+
+user_info_op! {
+  /// Queries a user's active staking delegations (`"delegations"`).
+  pub struct Delegations {
+    variant: InfoRequest::Delegations,
+    weight: 20,
+    output: Vec<info::Delegation>,
+  }
+}
+
+user_info_op! {
+  /// Queries a user's staking balance summary (`"delegatorSummary"`).
+  pub struct DelegatorSummary {
+    variant: InfoRequest::DelegatorSummary,
+    weight: 20,
+    output: info::DelegatorSummary,
+  }
+}
+
+user_info_op! {
+  /// Queries a user's staking delegation, deposit, and withdrawal history (`"delegatorHistory"`).
+  pub struct DelegatorHistory {
+    variant: InfoRequest::DelegatorHistory,
+    weight: 20,
+    output: Vec<info::DelegatorHistoryUpdate>,
+  }
+}
+
+user_info_op! {
+  /// Queries a user's historical staking rewards (`"delegatorRewards"`).
+  pub struct DelegatorRewards {
+    variant: InfoRequest::DelegatorRewards,
+    weight: 20,
+    output: Vec<info::DelegatorReward>,
+  }
+}
+
+// ── Borrow / lend ────────────────────────────────────────────────────────────
+
+user_info_op! {
+  /// Queries a user's borrow/lend positions and margin health (`"borrowLendUserState"`).
+  pub struct BorrowLendUserState {
+    variant: InfoRequest::BorrowLendUserState,
+    weight: 20,
+    output: info::BorrowLendUserState,
+  }
+}
+
+/// Queries the reserve state for a specific borrow/lend token (`"borrowLendReserveState"`).
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+pub struct BorrowLendReserveState {
+  token: TokenIndex,
+}
+
+impl BorrowLendReserveState {
+  /// Creates a new `borrowLendReserveState` operation for `token`.
+  #[inline(always)]
+  pub const fn new(token: TokenIndex) -> Self {
+    Self { token }
+  }
+
+  /// Returns the target spot token index.
+  #[inline(always)]
+  pub const fn token(&self) -> TokenIndex {
+    self.token
+  }
+
+  /// Returns the corresponding [`InfoRequest`] enum value.
+  #[inline(always)]
+  pub const fn as_request(&self) -> InfoRequest<'static> {
+    InfoRequest::BorrowLendReserveState(self.token)
+  }
+}
+
+impl From<TokenIndex> for BorrowLendReserveState {
+  #[inline(always)]
+  fn from(token: TokenIndex) -> Self {
+    Self { token }
+  }
+}
+
+impl From<BorrowLendReserveState> for InfoRequest<'static> {
+  #[inline(always)]
+  fn from(op: BorrowLendReserveState) -> Self {
+    op.as_request()
+  }
+}
+
+#[cfg(feature = "serde")]
+#[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+impl HttpOperation for BorrowLendReserveState {
+  const ENDPOINT: EndpointKind = EndpointKind::Info;
+  const WEIGHT: u32 = 20;
+  type Output = info::BorrowLendReserveState;
+
+  #[inline]
+  fn encode_body(&self) -> Result<EncodedBody, EncodeError> {
+    encode_info_request(&self.as_request())
+  }
+
+  #[inline]
+  fn decode_response(&self, status: u16, body: &[u8]) -> Result<Self::Output, DecodeError> {
+    decode_response_data::<Self::Output>(status, body)
+  }
+}
+
 #[cfg(all(test, feature = "serde"))]
 mod tests {
   use alloy_primitives::{address, b128};
@@ -1853,6 +2276,11 @@ mod tests {
         info::ALL_MIDS_REQUEST_BODY,
         AllMids.encode_request().unwrap(),
         2,
+      ),
+      (
+        info::ALL_BORROW_LEND_RESERVE_STATES_REQUEST_BODY,
+        AllBorrowLendReserveStates.encode_request().unwrap(),
+        20,
       ),
     ];
 
@@ -2049,5 +2477,189 @@ mod tests {
     let active_json: serde_json::Value = serde_json::from_slice(active.body_bytes()).unwrap();
     assert_eq!(active_json["type"], "activeAssetData");
     assert_eq!(active_json["coin"], "BTC");
+  }
+
+  #[test]
+  fn account_portfolio_vault_staking_and_borrow_lend_ops_encode_and_weight() {
+    let user = address!("0x563C175E6f11582f65D6d9E360A618699DEe14a9");
+    let builder = address!("0x476fa87b4d3818f437f38f1263bee508d7672d82");
+    let vault = address!("0xdfc24b077bc1425ad1dea75bcb6f8158e10df303");
+
+    // userRole has weight 60 per Hyperliquid rate limits.
+    let role_req = UserRole::new(user).encode_request().unwrap();
+    assert_eq!(role_req.weight(), 60);
+    let role_json: serde_json::Value = serde_json::from_slice(role_req.body_bytes()).unwrap();
+    assert_eq!(role_json["type"], "userRole");
+    assert_eq!(
+      UserRole::new(user)
+        .decode_response(200, br#"{"role":"user"}"#)
+        .unwrap(),
+      info::UserRole::User
+    );
+
+    let rate_limit = UserRateLimit::new(user).encode_request().unwrap();
+    assert_eq!(rate_limit.weight(), 20);
+    assert_eq!(
+      serde_json::from_slice::<serde_json::Value>(rate_limit.body_bytes()).unwrap()["type"],
+      "userRateLimit"
+    );
+
+    let fees = UserFees::new(user).encode_request().unwrap();
+    assert_eq!(fees.weight(), 20);
+    assert_eq!(
+      serde_json::from_slice::<serde_json::Value>(fees.body_bytes()).unwrap()["type"],
+      "userFees"
+    );
+
+    let abstraction = UserAbstraction::new(user).encode_request().unwrap();
+    assert_eq!(abstraction.weight(), 20);
+    assert_eq!(
+      UserAbstraction::new(user)
+        .decode_response(200, br#""unifiedAccount""#)
+        .unwrap(),
+      info::UserAbstraction::UnifiedAccount
+    );
+
+    let dex_abs = UserDexAbstraction::new(user).encode_request().unwrap();
+    assert_eq!(dex_abs.weight(), 20);
+    assert_eq!(
+      UserDexAbstraction::new(user)
+        .decode_response(200, b"true")
+        .unwrap(),
+      Some(true)
+    );
+    assert_eq!(
+      UserDexAbstraction::new(user)
+        .decode_response(200, b"null")
+        .unwrap(),
+      None
+    );
+
+    let star = UserStarState::new(user).encode_request().unwrap();
+    assert_eq!(star.weight(), 20);
+    assert!(
+      UserStarState::new(user)
+        .decode_response(200, br#"{"dexToState":[]}"#)
+        .unwrap()
+        .dex_to_state_ref()
+        .is_empty()
+    );
+
+    let max_fee = MaxBuilderFee::new(user, builder).encode_request().unwrap();
+    assert_eq!(max_fee.weight(), 20);
+    let max_fee_json: serde_json::Value = serde_json::from_slice(max_fee.body_bytes()).unwrap();
+    assert_eq!(max_fee_json["type"], "maxBuilderFee");
+    assert_eq!(
+      max_fee_json["builder"],
+      "0x476fa87b4d3818f437f38f1263bee508d7672d82"
+    );
+    assert_eq!(
+      MaxBuilderFee::new(user, builder)
+        .decode_response(200, b"10")
+        .unwrap(),
+      info::BuilderFeeRate::new(10)
+    );
+
+    let approved = ApprovedBuilders::new(user).encode_request().unwrap();
+    assert_eq!(approved.weight(), 20);
+    assert_eq!(
+      ApprovedBuilders::new(user)
+        .decode_response(200, br#"["0x476fa87b4d3818f437f38f1263bee508d7672d82"]"#)
+        .unwrap(),
+      vec![builder]
+    );
+
+    let subs = SubAccounts::new(user).encode_request().unwrap();
+    assert_eq!(subs.weight(), 20);
+    assert!(
+      SubAccounts::new(user)
+        .decode_response(200, b"null")
+        .unwrap()
+        .is_none()
+    );
+
+    let referral = Referral::new(user).encode_request().unwrap();
+    assert_eq!(referral.weight(), 20);
+    assert_eq!(
+      serde_json::from_slice::<serde_json::Value>(referral.body_bytes()).unwrap()["type"],
+      "referral"
+    );
+
+    let portfolio = Portfolio::new(user).encode_request().unwrap();
+    assert_eq!(portfolio.weight(), 20);
+    assert!(
+      Portfolio::new(user)
+        .decode_response(200, b"[]")
+        .unwrap()
+        .is_empty()
+    );
+
+    let equities = UserVaultEquities::new(user).encode_request().unwrap();
+    assert_eq!(equities.weight(), 20);
+    assert!(
+      UserVaultEquities::new(user)
+        .decode_response(200, b"[]")
+        .unwrap()
+        .is_empty()
+    );
+
+    let vd_no_user = VaultDetails::new(vault).encode_request().unwrap();
+    assert_eq!(vd_no_user.weight(), 20);
+    let vd_no_user_json: serde_json::Value =
+      serde_json::from_slice(vd_no_user.body_bytes()).unwrap();
+    assert_eq!(vd_no_user_json["type"], "vaultDetails");
+    assert!(vd_no_user_json.get("user").is_none());
+
+    let vd_with_user = VaultDetails::with_user(vault, user)
+      .encode_request()
+      .unwrap();
+    let vd_with_user_json: serde_json::Value =
+      serde_json::from_slice(vd_with_user.body_bytes()).unwrap();
+    assert_eq!(vd_with_user_json["type"], "vaultDetails");
+    assert!(vd_with_user_json.get("user").is_some());
+    assert!(
+      VaultDetails::new(vault)
+        .decode_response(200, b"null")
+        .unwrap()
+        .is_none()
+    );
+
+    for (req, expected_type) in [
+      (
+        Delegations::new(user).encode_request().unwrap(),
+        "delegations",
+      ),
+      (
+        DelegatorSummary::new(user).encode_request().unwrap(),
+        "delegatorSummary",
+      ),
+      (
+        DelegatorHistory::new(user).encode_request().unwrap(),
+        "delegatorHistory",
+      ),
+      (
+        DelegatorRewards::new(user).encode_request().unwrap(),
+        "delegatorRewards",
+      ),
+      (
+        BorrowLendUserState::new(user).encode_request().unwrap(),
+        "borrowLendUserState",
+      ),
+    ] {
+      assert_eq!(req.weight(), 20);
+      assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(req.body_bytes()).unwrap()["type"],
+        expected_type
+      );
+    }
+
+    let reserve = BorrowLendReserveState::new(TokenIndex::new(0))
+      .encode_request()
+      .unwrap();
+    assert_eq!(reserve.weight(), 20);
+    assert_eq!(
+      reserve.body().as_str().unwrap(),
+      r#"{"type":"borrowLendReserveState","token":0}"#
+    );
   }
 }

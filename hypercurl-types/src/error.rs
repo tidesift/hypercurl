@@ -75,6 +75,11 @@ pub struct ParseCandleIntervalError(pub(crate) SmolStr);
 #[error("`{0}` is not a valid order side")]
 pub struct ParseOrderSideError(pub(crate) SmolStr);
 
+/// Error returned when parsing a [`VaultFollowerUser`](crate::info::VaultFollowerUser) fails.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Into)]
+#[error("`{0}` is not a valid vault follower user (`\"Leader\"` or hex address)")]
+pub struct ParseVaultFollowerUserError(pub(crate) SmolStr);
+
 /// Error returned when parsing a [`MarketIdentifier`](crate::info::MarketIdentifier) fails.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ParseMarketIdentifierError {

@@ -631,3 +631,252 @@ fn fills_twap_and_active_asset_data_mainnet_fixtures_round_trip() {
   assert_eq!(active.mark_px(), &"59487.6".parse::<Decimal>().unwrap());
   assert_eq!(serde_json::to_value(&active).unwrap(), raw_active);
 }
+
+#[test]
+fn account_fees_referral_and_builders_mainnet_fixtures_round_trip() {
+  use hypercurl::{
+    Decimal,
+    info::{
+      BuilderFeeRate, ReferralInfo, ReferrerState, SubAccount, UserAbstraction, UserFees,
+      UserRateLimit, UserRole, UserStarState, spot::TokenIndex,
+    },
+  };
+  use serde_json::Value;
+
+  // userRateLimit
+  let raw_rl: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/userRateLimit.json"
+  ))
+  .unwrap();
+  let rl: ResponseData<UserRateLimit> = serde_json::from_value(raw_rl.clone()).unwrap();
+  assert_eq!(rl.n_requests_used(), 0);
+  assert_eq!(rl.n_requests_cap(), 151_402_758);
+  assert_eq!(rl.n_requests_surplus(), 0);
+  assert_eq!(serde_json::to_value(&rl).unwrap(), raw_rl);
+
+  // userRole
+  let raw_role: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/userRole.json"
+  ))
+  .unwrap();
+  let role: ResponseData<UserRole> = serde_json::from_value(raw_role.clone()).unwrap();
+  assert_eq!(role.as_inner(), &UserRole::User);
+  assert_eq!(serde_json::to_value(&role).unwrap(), raw_role);
+
+  // userFees (15 daily volumes, 6 VIP tiers, 3 MM tiers, 7 staking discount tiers)
+  let raw_fees: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/userFees.json"
+  ))
+  .unwrap();
+  let fees: ResponseData<UserFees> = serde_json::from_value(raw_fees.clone()).unwrap();
+  assert_eq!(fees.daily_user_vlm_ref().len(), 15);
+  assert_eq!(
+    fees.daily_user_vlm_ref()[0].date().to_string(),
+    "2026-11-15"
+  );
+  assert_eq!(fees.fee_schedule().tiers().vip_ref().len(), 6);
+  assert_eq!(fees.fee_schedule().tiers().mm_ref().len(), 3);
+  assert_eq!(fees.fee_schedule().staking_discount_tiers_ref().len(), 7);
+  assert_eq!(
+    fees.user_cross_rate(),
+    &"0.0004".parse::<Decimal>().unwrap()
+  );
+  assert_eq!(fees.user_add_rate(), &"0.00012".parse::<Decimal>().unwrap());
+  assert!(fees.trial().is_none());
+  assert!(fees.staking_link().is_none());
+  assert!(fees.next_trial_available_timestamp().is_none());
+  assert_eq!(serde_json::to_value(&fees).unwrap(), raw_fees);
+
+  // userAbstraction
+  let raw_abs: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/userAbstraction.json"
+  ))
+  .unwrap();
+  let abs: ResponseData<UserAbstraction> = serde_json::from_value(raw_abs.clone()).unwrap();
+  assert_eq!(abs.as_inner(), &UserAbstraction::Default);
+  assert_eq!(serde_json::to_value(&abs).unwrap(), raw_abs);
+
+  // userStarState
+  let raw_star: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/userStarState.json"
+  ))
+  .unwrap();
+  let star: ResponseData<UserStarState> = serde_json::from_value(raw_star.clone()).unwrap();
+  assert!(star.dex_to_state_ref().is_empty());
+  assert_eq!(serde_json::to_value(&star).unwrap(), raw_star);
+
+  // maxBuilderFee
+  let raw_max_fee: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/maxBuilderFee.json"
+  ))
+  .unwrap();
+  let max_fee: ResponseData<BuilderFeeRate> = serde_json::from_value(raw_max_fee.clone()).unwrap();
+  assert_eq!(max_fee.as_inner(), &BuilderFeeRate::new(0));
+  assert_eq!(serde_json::to_value(&max_fee).unwrap(), raw_max_fee);
+
+  // approvedBuilders
+  let raw_builders: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/approvedBuilders.json"
+  ))
+  .unwrap();
+  let builders: ResponseData<Vec<Address>> = serde_json::from_value(raw_builders.clone()).unwrap();
+  assert!(builders.is_empty());
+  assert_eq!(serde_json::to_value(&builders).unwrap(), raw_builders);
+
+  // subAccounts (null)
+  let raw_subs: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/subAccounts.json"
+  ))
+  .unwrap();
+  let subs: ResponseData<Option<Vec<SubAccount>>> =
+    serde_json::from_value(raw_subs.clone()).unwrap();
+  assert!(subs.as_inner().is_none());
+  assert_eq!(serde_json::to_value(&subs).unwrap(), raw_subs);
+
+  // referral
+  let raw_ref: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/referral.json"
+  ))
+  .unwrap();
+  let referral: ResponseData<ReferralInfo> = serde_json::from_value(raw_ref.clone()).unwrap();
+  assert!(referral.referred_by().is_none());
+  assert_eq!(
+    referral.unclaimed_rewards(),
+    &"11.56017502".parse::<Decimal>().unwrap()
+  );
+  assert!(matches!(
+    referral.referrer_state(),
+    ReferrerState::NeedToTrade { required } if required == &"10000.0".parse::<Decimal>().unwrap()
+  ));
+  assert_eq!(referral.token_to_state_ref().len(), 1);
+  assert_eq!(referral.token_to_state_ref()[0].token(), TokenIndex::new(0));
+  assert_eq!(serde_json::to_value(&referral).unwrap(), raw_ref);
+}
+
+#[test]
+fn portfolio_vaults_staking_and_borrow_lend_mainnet_fixtures_round_trip() {
+  use hypercurl::{
+    Decimal,
+    info::{
+      BorrowLendHealth, BorrowLendReserveState, BorrowLendReserveStateEntry, BorrowLendUserState,
+      Delegation, DelegatorHistoryUpdate, DelegatorReward, DelegatorSummary, PortfolioPeriod,
+      PortfolioPeriodEntry, VaultDetails, VaultEquity, VaultRelationship, spot::TokenIndex,
+    },
+  };
+  use serde_json::Value;
+
+  // portfolio (all 8 periods, 30.8 KB real mainnet time series)
+  let raw_pf: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/portfolio.json"
+  ))
+  .unwrap();
+  let pf: ResponseData<Vec<PortfolioPeriodEntry>> = serde_json::from_value(raw_pf.clone()).unwrap();
+  assert_eq!(pf.len(), 8);
+  assert!(pf.iter().all(|entry| !entry.period().is_other()));
+  assert_eq!(pf[0].period(), &PortfolioPeriod::Day);
+  assert_eq!(pf[7].period(), &PortfolioPeriod::PerpAllTime);
+  assert_eq!(serde_json::to_value(&pf).unwrap(), raw_pf);
+
+  // userVaultEquities
+  let raw_ve: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/userVaultEquities.json"
+  ))
+  .unwrap();
+  let ve: ResponseData<Vec<VaultEquity>> = serde_json::from_value(raw_ve.clone()).unwrap();
+  assert!(ve.is_empty());
+  assert_eq!(serde_json::to_value(&ve).unwrap(), raw_ve);
+
+  // vaultDetails (62.3 KB mainnet HLP vault with 100 followers & parent relationship)
+  let raw_vd: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/vaultDetails.json"
+  ))
+  .unwrap();
+  let vd_resp: ResponseData<Option<VaultDetails>> = serde_json::from_value(raw_vd.clone()).unwrap();
+  let vd = vd_resp.as_inner().as_ref().unwrap();
+  assert_eq!(vd.name_ref(), "Hyperliquidity Provider (HLP)");
+  assert_eq!(vd.portfolio_ref().len(), 8);
+  assert_eq!(vd.followers_ref().len(), 100);
+  assert!(vd.followers_ref().iter().any(|f| f.user().is_leader()));
+  assert!(vd.followers_ref().iter().any(|f| f.user().is_address()));
+  assert!(vd.follower_state().is_none());
+  assert!(vd.allow_deposits());
+  assert!(!vd.is_closed());
+  assert!(matches!(
+    vd.relationship(),
+    VaultRelationship::Parent { child_addresses } if child_addresses.len() == 7
+  ));
+  assert_eq!(serde_json::to_value(&vd_resp).unwrap(), raw_vd);
+
+  // delegations, delegatorSummary, delegatorHistory, delegatorRewards
+  let raw_del: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/delegations.json"
+  ))
+  .unwrap();
+  let del: ResponseData<Vec<Delegation>> = serde_json::from_value(raw_del.clone()).unwrap();
+  assert!(del.is_empty());
+  assert_eq!(serde_json::to_value(&del).unwrap(), raw_del);
+
+  let raw_sum: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/delegatorSummary.json"
+  ))
+  .unwrap();
+  let sum: ResponseData<DelegatorSummary> = serde_json::from_value(raw_sum.clone()).unwrap();
+  assert_eq!(sum.delegated(), &"0.0".parse::<Decimal>().unwrap());
+  assert_eq!(sum.n_pending_withdrawals(), 0);
+  assert_eq!(serde_json::to_value(&sum).unwrap(), raw_sum);
+
+  let raw_dh: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/delegatorHistory.json"
+  ))
+  .unwrap();
+  let dh: ResponseData<Vec<DelegatorHistoryUpdate>> =
+    serde_json::from_value(raw_dh.clone()).unwrap();
+  assert!(dh.is_empty());
+  assert_eq!(serde_json::to_value(&dh).unwrap(), raw_dh);
+
+  let raw_dr: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/delegatorRewards.json"
+  ))
+  .unwrap();
+  let dr: ResponseData<Vec<DelegatorReward>> = serde_json::from_value(raw_dr.clone()).unwrap();
+  assert!(dr.is_empty());
+  assert_eq!(serde_json::to_value(&dr).unwrap(), raw_dr);
+
+  // borrowLendUserState, borrowLendReserveState, allBorrowLendReserveStates
+  let raw_blu: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/borrowLendUserState.json"
+  ))
+  .unwrap();
+  let blu: ResponseData<BorrowLendUserState> = serde_json::from_value(raw_blu.clone()).unwrap();
+  assert!(blu.token_to_state_ref().is_empty());
+  assert_eq!(blu.health(), &BorrowLendHealth::Healthy);
+  assert!(blu.health_factor().is_none());
+  assert_eq!(serde_json::to_value(&blu).unwrap(), raw_blu);
+
+  let raw_blr: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/borrowLendReserveState.json"
+  ))
+  .unwrap();
+  let blr: ResponseData<BorrowLendReserveState> = serde_json::from_value(raw_blr.clone()).unwrap();
+  assert_eq!(
+    blr.borrow_yearly_rate(),
+    &"0.05".parse::<Decimal>().unwrap()
+  );
+  assert_eq!(blr.oracle_px(), &"1.0".parse::<Decimal>().unwrap());
+  assert_eq!(serde_json::to_value(&blr).unwrap(), raw_blr);
+
+  let raw_all_blr: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/allBorrowLendReserveStates.json"
+  ))
+  .unwrap();
+  let all_blr: ResponseData<Vec<BorrowLendReserveStateEntry>> =
+    serde_json::from_value(raw_all_blr.clone()).unwrap();
+  assert_eq!(all_blr.len(), 5);
+  assert_eq!(all_blr[0].token(), TokenIndex::new(0));
+  assert_eq!(all_blr[1].token(), TokenIndex::new(150));
+  assert_eq!(
+    all_blr[1].state().ltv(),
+    &"0.65".parse::<Decimal>().unwrap()
+  );
+  assert_eq!(serde_json::to_value(&all_blr).unwrap(), raw_all_blr);
+}

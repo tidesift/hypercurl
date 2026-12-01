@@ -3377,3 +3377,295 @@ fn market_order_fill_and_active_asset_models_validate_strict_serde() {
     active_isolated_raw
   );
 }
+
+#[test]
+fn account_vault_staking_and_borrow_lend_models_validate_strict_serde() {
+  use alloy_primitives::address;
+  use hypercurl::info::{
+    BorrowLendHealth, BorrowLendUserState, Delegation, DelegatorDelta, DelegatorHistoryUpdate,
+    DelegatorReward, DelegatorRewardSource, PortfolioPeriod, ReferralInfo, ReferrerState,
+    StakingLink, StakingWithdrawalPhase, SubAccount, UserAbstraction, UserRole, UserStarState,
+    VaultEquity, VaultRelationship,
+  };
+
+  let addr_a = address!("0x1111111111111111111111111111111111111111");
+  let addr_b = address!("0x2222222222222222222222222222222222222222");
+
+  // UserRole all 5 variants + strict-serde unknown field checks
+  for (raw, expected) in [
+    (json!({"role": "missing"}), UserRole::Missing),
+    (json!({"role": "user"}), UserRole::User),
+    (json!({"role": "vault"}), UserRole::Vault),
+    (
+      json!({"role": "agent", "data": {"user": "0x1111111111111111111111111111111111111111"}}),
+      UserRole::Agent { user: addr_a },
+    ),
+    (
+      json!({"role": "subAccount", "data": {"master": "0x2222222222222222222222222222222222222222"}}),
+      UserRole::SubAccount { master: addr_b },
+    ),
+  ] {
+    assert_round_trip(raw, expected);
+  }
+  assert_eq!(UserRole::Agent { user: addr_a }.agent_user(), Some(&addr_a));
+  assert_eq!(
+    UserRole::SubAccount { master: addr_b }.sub_account_master(),
+    Some(&addr_b)
+  );
+  let role_extra = serde_json::from_value::<UserRole>(json!({"role": "user", "extra": 1}));
+  if cfg!(feature = "strict-serde") {
+    assert!(role_extra.is_err());
+  } else {
+    assert_eq!(role_extra.unwrap(), UserRole::User);
+  }
+
+  // StakingLink variants
+  let trading_link =
+    json!({"type": "tradingUser", "stakingUser": "0x1111111111111111111111111111111111111111"});
+  let parsed_tl: StakingLink = serde_json::from_value(trading_link.clone()).unwrap();
+  assert!(parsed_tl.is_trading_user());
+  assert_eq!(serde_json::to_value(&parsed_tl).unwrap(), trading_link);
+
+  let staking_link = json!({
+    "type": "stakingUser",
+    "tradingUsers": [
+      "0x1111111111111111111111111111111111111111",
+      "0x2222222222222222222222222222222222222222"
+    ]
+  });
+  let parsed_sl: StakingLink = serde_json::from_value(staking_link.clone()).unwrap();
+  assert!(parsed_sl.is_staking_user());
+  assert_eq!(serde_json::to_value(&parsed_sl).unwrap(), staking_link);
+
+  // UserStarState with Some and None permissions
+  let star_raw = json!({
+    "dexToState": [
+      ["xyz", {"isReduceOnly": false, "isBackstopLiquidatorDepositAllowed": true}],
+      ["demo", null]
+    ]
+  });
+  let star: UserStarState = serde_json::from_value(star_raw.clone()).unwrap();
+  assert_eq!(star.dex_to_state_ref().len(), 2);
+  assert!(!star.dex_to_state_ref()[0].state().unwrap().is_reduce_only());
+  assert!(
+    star.dex_to_state_ref()[0]
+      .state()
+      .unwrap()
+      .is_backstop_liquidator_deposit_allowed()
+  );
+  assert!(star.dex_to_state_ref()[1].state().is_none());
+  assert_eq!(serde_json::to_value(&star).unwrap(), star_raw);
+
+  // SubAccount round-trip
+  let sub_raw = json!({
+    "name": "Strategy Alpha",
+    "subAccountUser": "0x1111111111111111111111111111111111111111",
+    "master": "0x2222222222222222222222222222222222222222",
+    "clearinghouseState": {
+      "marginSummary": {
+        "accountValue": "29.78",
+        "totalNtlPos": "0.0",
+        "totalRawUsd": "29.78",
+        "totalMarginUsed": "0.0"
+      },
+      "crossMarginSummary": {
+        "accountValue": "29.78",
+        "totalNtlPos": "0.0",
+        "totalRawUsd": "29.78",
+        "totalMarginUsed": "0.0"
+      },
+      "crossMaintenanceMarginUsed": "0.0",
+      "withdrawable": "29.78",
+      "assetPositions": [],
+      "time": 1_733_968_369_395_i64
+    },
+    "spotState": {
+      "balances": [
+        {
+          "coin": "USDC",
+          "token": 0,
+          "total": "0.22",
+          "hold": "0.0",
+          "entryNtl": "0.0"
+        }
+      ]
+    }
+  });
+  let sub: SubAccount = serde_json::from_value(sub_raw.clone()).unwrap();
+  assert_eq!(sub.name_ref(), "Strategy Alpha");
+  assert_eq!(sub.sub_account_user(), &addr_a);
+  assert_eq!(sub.master(), &addr_b);
+  assert_eq!(sub.spot_state().balances_ref().len(), 1);
+  assert_eq!(serde_json::to_value(&sub).unwrap(), sub_raw);
+
+  // ReferrerState all 4 stages + ReferralInfo with referredBy & rewardHistory
+  let ready_ref = json!({
+    "referredBy": {
+      "referrer": "0x1111111111111111111111111111111111111111",
+      "code": "AXIOM"
+    },
+    "cumVlm": "15420.50",
+    "unclaimedRewards": "12.50",
+    "claimedRewards": "45.00",
+    "builderRewards": "0.0",
+    "referrerState": {
+      "stage": "ready",
+      "data": {
+        "code": "MYCODE",
+        "referralStates": [
+          {
+            "cumVlm": "2500.00",
+            "cumRewardedFeesSinceReferred": "10.0",
+            "cumFeesRewardedToReferrer": "1.0",
+            "timeJoined": 1_730_000_000_000_i64,
+            "user": "0x2222222222222222222222222222222222222222"
+          }
+        ]
+      }
+    },
+    "rewardHistory": [
+      {
+        "earned": "5.0",
+        "vlm": "1000.0",
+        "referralVlm": "500.0",
+        "time": 1_730_100_000_000_i64
+      }
+    ],
+    "tokenToState": []
+  });
+  let ref_info: ReferralInfo = serde_json::from_value(ready_ref.clone()).unwrap();
+  assert_eq!(ref_info.referred_by().unwrap().code_ref(), "AXIOM");
+  assert!(ref_info.referrer_state().is_ready());
+  assert_eq!(ref_info.reward_history_ref().len(), 1);
+  assert_eq!(serde_json::to_value(&ref_info).unwrap(), ready_ref);
+
+  assert_round_trip(
+    json!({"stage": "needToCreateCode"}),
+    ReferrerState::NeedToCreateCode,
+  );
+  assert_round_trip(json!({"stage": "disabled"}), ReferrerState::Disabled);
+
+  // VaultRelationship all 3 variants + strict-serde + VaultEquity
+  assert_round_trip(json!({"type": "normal"}), VaultRelationship::Normal);
+  assert_round_trip(
+    json!({"type": "child", "data": {"parentAddress": "0x1111111111111111111111111111111111111111"}}),
+    VaultRelationship::Child {
+      parent_address: addr_a,
+    },
+  );
+  let rel_extra =
+    serde_json::from_value::<VaultRelationship>(json!({"type": "normal", "extra": 1}));
+  if cfg!(feature = "strict-serde") {
+    assert!(rel_extra.is_err());
+  } else {
+    assert_eq!(rel_extra.unwrap(), VaultRelationship::Normal);
+  }
+
+  let ve_raw = json!({
+    "vaultAddress": "0x1111111111111111111111111111111111111111",
+    "equity": "1000.5",
+    "lockedUntilTimestamp": 1_750_000_000_000_i64
+  });
+  let ve: VaultEquity = serde_json::from_value(ve_raw.clone()).unwrap();
+  assert_eq!(ve.vault_address(), &addr_a);
+  assert!(ve.locked_until_timestamp().is_some());
+  assert_eq!(serde_json::to_value(ve).unwrap(), ve_raw);
+
+  // Staking: Delegation, DelegatorHistoryUpdate (all 3 delta variants), DelegatorReward
+  let del_raw = json!({
+    "validator": "0x1111111111111111111111111111111111111111",
+    "amount": "12060.16529862",
+    "lockedUntilTimestamp": 1_735_466_781_353_i64
+  });
+  let del: Delegation = serde_json::from_value(del_raw.clone()).unwrap();
+  assert_eq!(del.validator(), &addr_a);
+  assert_eq!(serde_json::to_value(del).unwrap(), del_raw);
+
+  let hist_raw = json!([
+    {
+      "time": 1_735_380_381_353_i64,
+      "hash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "delta": {
+        "delegate": {
+          "validator": "0x1111111111111111111111111111111111111111",
+          "amount": "10000.0",
+          "isUndelegate": false
+        }
+      }
+    },
+    {
+      "time": 1_735_400_000_000_i64,
+      "hash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "delta": {
+        "cDeposit": {
+          "amount": "500.0"
+        }
+      }
+    },
+    {
+      "time": 1_735_500_000_000_i64,
+      "hash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "delta": {
+        "withdrawal": {
+          "amount": "250.0",
+          "phase": "initiated"
+        }
+      }
+    }
+  ]);
+  let hist: Vec<DelegatorHistoryUpdate> = serde_json::from_value(hist_raw.clone()).unwrap();
+  assert!(matches!(hist[0].delta(), DelegatorDelta::Delegate(d) if !d.is_undelegate()));
+  assert!(matches!(hist[1].delta(), DelegatorDelta::CDeposit(_)));
+  assert!(matches!(
+    hist[2].delta(),
+    DelegatorDelta::Withdrawal(w) if w.phase() == &StakingWithdrawalPhase::Initiated
+  ));
+  assert_eq!(serde_json::to_value(&hist).unwrap(), hist_raw);
+
+  let reward_raw = json!({
+    "time": 1_735_560_015_000_i64,
+    "source": "commission",
+    "totalAmount": "0.59429787"
+  });
+  let reward: DelegatorReward = serde_json::from_value(reward_raw.clone()).unwrap();
+  assert_eq!(reward.source(), &DelegatorRewardSource::Commission);
+  assert_eq!(serde_json::to_value(&reward).unwrap(), reward_raw);
+
+  // BorrowLendUserState with populated tokenToState & non-null healthFactor
+  let blu_raw = json!({
+    "tokenToState": [
+      [
+        0,
+        {
+          "borrow": {"basis": "0.0", "value": "0.0"},
+          "supply": {"basis": "44.69295862", "value": "44.69295862"}
+        }
+      ]
+    ],
+    "health": "atRisk",
+    "healthFactor": "1.25"
+  });
+  let blu: BorrowLendUserState = serde_json::from_value(blu_raw.clone()).unwrap();
+  assert_eq!(blu.token_to_state_ref().len(), 1);
+  assert_eq!(blu.health(), &BorrowLendHealth::AtRisk);
+  assert_eq!(
+    blu.health_factor(),
+    Some(&"1.25".parse::<Decimal>().unwrap())
+  );
+  assert_eq!(serde_json::to_value(&blu).unwrap(), blu_raw);
+
+  // Open enum strict-serde checks across Batch 1B-2
+  for res in [
+    serde_json::from_value::<UserAbstraction>(json!("futureMode")).map(|v| v.is_other()),
+    serde_json::from_value::<PortfolioPeriod>(json!("year")).map(|v| v.is_other()),
+    serde_json::from_value::<StakingWithdrawalPhase>(json!("pending")).map(|v| v.is_other()),
+    serde_json::from_value::<DelegatorRewardSource>(json!("bonus")).map(|v| v.is_other()),
+    serde_json::from_value::<BorrowLendHealth>(json!("warning")).map(|v| v.is_other()),
+  ] {
+    if cfg!(feature = "strict-serde") {
+      assert!(res.is_err());
+    } else {
+      assert!(res.unwrap());
+    }
+  }
+}
