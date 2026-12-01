@@ -385,4 +385,6 @@ serde_response_data!(@forward
   perps::CoinConciseAnnotation,
   perps::FundingHistory,
   perps::CoinPredictedFundings,
+  perps::PerpsMarketIdentifier,
+  perps::ClearinghouseState,
 );

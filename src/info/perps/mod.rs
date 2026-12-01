@@ -4,6 +4,19 @@ numeric_value!(
   "The maximum leverage reported for a perpetual asset or margin tier."
 );
 
+numeric_value!(
+  Leverage,
+  u32,
+  "The leverage multiplier configured for a perpetual position."
+);
+
+impl From<MaxLeverage> for Leverage {
+  #[inline(always)]
+  fn from(max_leverage: MaxLeverage) -> Self {
+    Self::new(u32::from(max_leverage.value()))
+  }
+}
+
 string_value!(
   DexName,
   "The short identifier of a builder-deployed HIP-3 perpetual DEX (e.g., `\"xyz\"`, `\"flx\"`)."
@@ -23,6 +36,7 @@ pub use dex_status::*;
 pub use dexs::*;
 pub use funding::*;
 pub use meta::*;
+pub use state::*;
 pub use sub_deployer::*;
 
 mod annotation;
@@ -31,6 +45,7 @@ mod dex_status;
 mod dexs;
 mod funding;
 mod meta;
+mod state;
 mod sub_deployer;
 
 pub use super::pair_deploy_auction_status::PairDeployAuctionStatus;

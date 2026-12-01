@@ -35,6 +35,8 @@ pub const PERP_CATEGORIES_REQUEST_BODY: &str = r#"{"type":"perpCategories"}"#;
 pub const PERP_CONCISE_ANNOTATIONS_REQUEST_BODY: &str = r#"{"type":"perpConciseAnnotations"}"#;
 /// The body of the predicted fundings request.
 pub const PREDICTED_FUNDINGS_REQUEST_BODY: &str = r#"{"type":"predictedFundings"}"#;
+/// The body of the perpetuals at open interest cap request (default DEX).
+pub const PERPS_AT_OPEN_INTEREST_CAP_REQUEST_BODY: &str = r#"{"type":"perpsAtOpenInterestCap"}"#;
 /// The body of the spot pair deploy auction status request.
 pub const SPOT_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY: &str =
   r#"{"type":"spotPairDeployAuctionStatus"}"#;

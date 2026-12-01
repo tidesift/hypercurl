@@ -6,12 +6,54 @@ use crate::{
     ALL_MIDS_REQUEST_BODY, ALL_PERP_METAS_REQUEST_BODY, META_AND_ASSET_CTXS_REQUEST_BODY,
     META_REQUEST_BODY, OUTCOME_META_REQUEST_BODY, OUTCOME_TEMPLATES_REQUEST_BODY,
     PERP_CATEGORIES_REQUEST_BODY, PERP_CONCISE_ANNOTATIONS_REQUEST_BODY, PERP_DEXS_REQUEST_BODY,
-    PERPS_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY, PREDICTED_FUNDINGS_REQUEST_BODY,
-    SPOT_META_AND_ASSET_CTXS_REQUEST_BODY, SPOT_META_REQUEST_BODY,
+    PERPS_AT_OPEN_INTEREST_CAP_REQUEST_BODY, PERPS_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY,
+    PREDICTED_FUNDINGS_REQUEST_BODY, SPOT_META_AND_ASSET_CTXS_REQUEST_BODY, SPOT_META_REQUEST_BODY,
     SPOT_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY,
   },
   info::{TimeRange, prediction::OutcomeId},
 };
+
+/// Parameters for the `clearinghouseState` info request.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+pub struct ClearinghouseStateRequest<'a> {
+  user: Address,
+  dex: Option<&'a str>,
+}
+
+impl<'a> ClearinghouseStateRequest<'a> {
+  /// Creates a new `clearinghouseState` request for `user` on the native perpetual DEX.
+  #[inline(always)]
+  pub const fn new(user: Address) -> Self {
+    Self { user, dex: None }
+  }
+
+  /// Creates a new `clearinghouseState` request for `user` scoped to a HIP-3 DEX name.
+  #[inline(always)]
+  pub const fn with_dex(user: Address, dex: &'a str) -> Self {
+    Self {
+      user,
+      dex: Some(dex),
+    }
+  }
+
+  /// Creates a new `clearinghouseState` request with an optional HIP-3 DEX name.
+  #[inline(always)]
+  pub const fn from_parts(user: Address, dex: Option<&'a str>) -> Self {
+    Self { user, dex }
+  }
+
+  /// Returns the requested user address.
+  #[inline(always)]
+  pub const fn user(&self) -> &Address {
+    &self.user
+  }
+
+  /// Returns the optional HIP-3 DEX name.
+  #[inline(always)]
+  pub const fn dex(&self) -> Option<&'a str> {
+    self.dex
+  }
+}
 
 /// Parameters for the `fundingHistory` info request.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
@@ -115,6 +157,11 @@ pub enum InfoRequest<'a> {
   PredictedFundings,
   /// Retrieves a user's historical perpetual funding payments (`"userFunding"`).
   UserFunding(UserFundingRequest),
+  /// Retrieves perpetual coins currently at their open interest caps (`"perpsAtOpenInterestCap"`),
+  /// optionally scoped to a HIP-3 DEX name.
+  PerpsAtOpenInterestCap(Option<&'a str>),
+  /// Retrieves a user's perpetual clearinghouse account state (`"clearinghouseState"`).
+  ClearinghouseState(ClearinghouseStateRequest<'a>),
   /// Retrieves spot metadata (`"spotMeta"`).
   SpotMeta,
   /// Retrieves spot metadata and asset contexts (`"spotMetaAndAssetCtxs"`).
@@ -155,6 +202,8 @@ impl InfoRequest<'_> {
       Self::FundingHistory(_) => "fundingHistory",
       Self::PredictedFundings => "predictedFundings",
       Self::UserFunding(_) => "userFunding",
+      Self::PerpsAtOpenInterestCap(_) => "perpsAtOpenInterestCap",
+      Self::ClearinghouseState(_) => "clearinghouseState",
       Self::SpotMeta => "spotMeta",
       Self::SpotMetaAndAssetCtxs => "spotMetaAndAssetCtxs",
       Self::SpotPairDeployAuctionStatus => "spotPairDeployAuctionStatus",
@@ -187,6 +236,7 @@ impl InfoRequest<'_> {
       Self::PerpCategories => Some(PERP_CATEGORIES_REQUEST_BODY),
       Self::PerpConciseAnnotations => Some(PERP_CONCISE_ANNOTATIONS_REQUEST_BODY),
       Self::PredictedFundings => Some(PREDICTED_FUNDINGS_REQUEST_BODY),
+      Self::PerpsAtOpenInterestCap(None) => Some(PERPS_AT_OPEN_INTEREST_CAP_REQUEST_BODY),
       Self::SpotMeta => Some(SPOT_META_REQUEST_BODY),
       Self::SpotMetaAndAssetCtxs => Some(SPOT_META_AND_ASSET_CTXS_REQUEST_BODY),
       Self::SpotPairDeployAuctionStatus => Some(SPOT_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY),
@@ -305,6 +355,22 @@ const _: () = {
           }
           state.end()
         }
+        Self::PerpsAtOpenInterestCap(Some(dex)) => {
+          let mut state = serializer.serialize_struct("InfoRequest", 2)?;
+          state.serialize_field("type", "perpsAtOpenInterestCap")?;
+          state.serialize_field("dex", dex)?;
+          state.end()
+        }
+        Self::ClearinghouseState(req) => {
+          let field_count = 2 + usize::from(req.dex().is_some());
+          let mut state = serializer.serialize_struct("InfoRequest", field_count)?;
+          state.serialize_field("type", "clearinghouseState")?;
+          state.serialize_field("user", req.user())?;
+          if let Some(dex) = req.dex() {
+            state.serialize_field("dex", dex)?;
+          }
+          state.end()
+        }
         Self::Meta(None)
         | Self::AllPerpMetas
         | Self::MetaAndAssetCtxs(None)
@@ -312,6 +378,7 @@ const _: () = {
         | Self::PerpCategories
         | Self::PerpConciseAnnotations
         | Self::PredictedFundings
+        | Self::PerpsAtOpenInterestCap(None)
         | Self::SpotMeta
         | Self::SpotMetaAndAssetCtxs
         | Self::SpotPairDeployAuctionStatus
