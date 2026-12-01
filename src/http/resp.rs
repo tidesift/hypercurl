@@ -249,6 +249,26 @@ const _: () = {
     }
   }
 
+  impl<T: Serialize> Serialize for ResponseData<info::LedgerUpdate<T>> {
+    #[inline]
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+      S: Serializer,
+    {
+      self.0.serialize(serializer)
+    }
+  }
+
+  impl<'de, T: Deserialize<'de>> Deserialize<'de> for ResponseData<info::LedgerUpdate<T>> {
+    #[inline]
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+      D: Deserializer<'de>,
+    {
+      info::LedgerUpdate::<T>::deserialize(deserializer).map(ResponseData)
+    }
+  }
+
   impl Serialize for ResponseData<Vec<perps::Dex>> {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
@@ -363,4 +383,6 @@ serde_response_data!(@forward
   perps::Annotation,
   perps::CoinCategory,
   perps::CoinConciseAnnotation,
+  perps::FundingHistory,
+  perps::CoinPredictedFundings,
 );

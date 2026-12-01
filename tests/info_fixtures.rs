@@ -178,6 +178,90 @@ fn all_perp_metas_mainnet_fixture_round_trips() {
 }
 
 #[test]
+fn funding_mainnet_fixtures_round_trip() {
+  use hypercurl::{
+    Decimal,
+    info::perps::{
+      CoinPredictedFundings, FundingHistory, FundingIntervalHours, FundingVenue, UserFundingUpdate,
+    },
+  };
+  use serde_json::Value;
+
+  // fundingHistory
+  let raw_history: Value =
+    serde_json::from_str(include_str!("fixtures/mainnet/raw/fundingHistory.json")).unwrap();
+  let history: ResponseData<Vec<FundingHistory>> =
+    serde_json::from_value(raw_history.clone()).unwrap();
+  assert_eq!(history.len(), 1);
+  assert_eq!(history[0].coin_ref(), "BTC");
+  assert_eq!(
+    history[0].funding_rate(),
+    &"-0.000000128".parse::<Decimal>().unwrap()
+  );
+  assert_eq!(
+    history[0].premium(),
+    &"-0.0005010243".parse::<Decimal>().unwrap()
+  );
+  assert_eq!(history[0].time().as_millisecond(), 1_795_932_000_102);
+  assert_eq!(serde_json::to_value(&history).unwrap(), raw_history);
+
+  // predictedFundings (all 235 mainnet coins, including null venues and omitted fundingIntervalHours)
+  let raw_predicted: Value =
+    serde_json::from_str(include_str!("fixtures/mainnet/raw/predictedFundings.json")).unwrap();
+  let predicted: ResponseData<Vec<CoinPredictedFundings>> =
+    serde_json::from_value(raw_predicted.clone()).unwrap();
+  assert_eq!(predicted.len(), 235);
+  let mut null_venues = 0usize;
+  let mut missing_intervals = 0usize;
+  let mut saw_other = false;
+  for coin in predicted.iter() {
+    for venue in coin.venues_ref() {
+      if venue.venue().is_other() {
+        saw_other = true;
+      }
+      match venue.funding() {
+        None => null_venues += 1,
+        Some(f) if f.funding_interval_hours().is_none() => missing_intervals += 1,
+        Some(_) => {}
+      }
+    }
+  }
+  assert!(!saw_other);
+  assert_eq!(null_venues, 74);
+  assert_eq!(missing_intervals, 21);
+  let zero_g = predicted
+    .iter()
+    .find(|c| c.coin().as_str() == "0G")
+    .unwrap();
+  assert_eq!(
+    zero_g
+      .funding_for(&FundingVenue::HyperliquidPerp)
+      .unwrap()
+      .funding_interval_hours(),
+    Some(FundingIntervalHours::ONE_HOUR)
+  );
+  assert_eq!(
+    zero_g
+      .funding_for(&FundingVenue::BinancePerp)
+      .unwrap()
+      .funding_interval_hours(),
+    Some(FundingIntervalHours::FOUR_HOURS)
+  );
+  assert_eq!(serde_json::to_value(&predicted).unwrap(), raw_predicted);
+
+  // userFunding empty fixture
+  let raw_user_funding: Value =
+    serde_json::from_str(include_str!("fixtures/mainnet/raw/userFunding.json")).unwrap();
+  let user_funding: ResponseData<Vec<UserFundingUpdate>> =
+    serde_json::from_value(raw_user_funding.clone()).unwrap();
+  assert!(user_funding.is_empty());
+  assert_eq!(
+    serde_json::to_value(&user_funding).unwrap(),
+    raw_user_funding
+  );
+}
+
+#[test]
 fn test_settled_outcome_active_question_fixture() {
   let resp: ResponseData<Option<SettledOutcome>> = serde_json::from_str(include_str!(
     "fixtures/testnet/settled_outcome_active_10235.json"

@@ -21,6 +21,7 @@ pub use annotation::*;
 pub use dex_limits::*;
 pub use dex_status::*;
 pub use dexs::*;
+pub use funding::*;
 pub use meta::*;
 pub use sub_deployer::*;
 
@@ -28,6 +29,7 @@ mod annotation;
 mod dex_limits;
 mod dex_status;
 mod dexs;
+mod funding;
 mod meta;
 mod sub_deployer;
 

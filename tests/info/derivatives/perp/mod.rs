@@ -129,3 +129,74 @@ async fn perp_concise_annotations_testnet() {
     .await
     .unwrap();
 }
+
+async fn funding_history(client: AsyncClient) {
+  use jiff::{SignedDuration, Timestamp};
+
+  let info = client.info();
+  let now = Timestamp::now();
+  let start = now - SignedDuration::from_hours(6);
+  for coin in ["BTC", "xyz:TSLA"] {
+    let open = info.funding_history(coin, start..).await.unwrap();
+    assert!(!open.body().is_empty());
+    let bounded = info.funding_history(coin, start..=now).await.unwrap();
+    assert!(!bounded.body().is_empty());
+  }
+}
+
+#[tokio::test]
+async fn funding_history_mainnet() {
+  funding_history(AsyncClient::mainnet()).await;
+}
+
+#[tokio::test]
+async fn funding_history_testnet() {
+  funding_history(AsyncClient::testnet()).await;
+}
+
+async fn predicted_fundings(client: AsyncClient) {
+  let resp = client.info().predicted_fundings().await.unwrap();
+  assert!(!resp.body().is_empty());
+}
+
+#[tokio::test]
+async fn predicted_fundings_mainnet() {
+  predicted_fundings(AsyncClient::mainnet()).await;
+}
+
+#[tokio::test]
+async fn predicted_fundings_testnet() {
+  predicted_fundings(AsyncClient::testnet()).await;
+}
+
+async fn user_funding(client: AsyncClient, user: alloy_primitives::Address) {
+  use jiff::{SignedDuration, Timestamp};
+
+  let info = client.info();
+  let now = Timestamp::now();
+  let recent = info
+    .user_funding(user, (now - SignedDuration::from_hours(24))..)
+    .await
+    .unwrap();
+  assert!(!recent.body().is_empty());
+  let old_start = now - SignedDuration::from_hours(24 * 60);
+  let old_end = now - SignedDuration::from_hours(24 * 30);
+  let historical = info.user_funding(user, old_start..=old_end).await.unwrap();
+  assert!(!historical.body().is_empty());
+}
+
+#[tokio::test]
+async fn user_funding_mainnet() {
+  let user = "0x010461c14e146ac35fe42271bdc1134ee31c703a"
+    .parse()
+    .unwrap();
+  user_funding(AsyncClient::mainnet(), user).await;
+}
+
+#[tokio::test]
+async fn user_funding_testnet() {
+  let user = "0x563C175E6f11582f65D6d9E360A618699DEe14a9"
+    .parse()
+    .unwrap();
+  user_funding(AsyncClient::testnet(), user).await;
+}
