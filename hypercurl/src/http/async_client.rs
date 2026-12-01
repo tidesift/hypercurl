@@ -1,4 +1,5 @@
 use core::marker::PhantomData;
+use std::sync::Arc;
 
 use alloy_primitives::{Address, B128, B256};
 use hypercurl_proto::http::explorer as explorer_ops;
@@ -87,7 +88,7 @@ impl<T: body_sealed::ReqwestBody> IntoReqwestBody for T {}
 pub struct AsyncClient<E = (), Url = &'static str> {
   client: HttpClient,
   url: Url,
-  endpoints: Option<Endpoints>,
+  endpoints: Option<Arc<Endpoints>>,
   active_endpoint: Option<EndpointKind>,
   default_headers: Option<::http::HeaderMap>,
   _m: PhantomData<E>,
@@ -107,7 +108,7 @@ impl AsyncClient {
     Self {
       client: HttpClient::new(),
       url: OFFICIAL_INFORMATION_ENDPOINT,
-      endpoints: Some(Endpoints::mainnet()),
+      endpoints: Some(mainnet_endpoints()),
       active_endpoint: None,
       default_headers: None,
       _m: PhantomData,
@@ -120,7 +121,7 @@ impl AsyncClient {
     Self {
       client: HttpClient::new(),
       url: OFFICIAL_INFORMATION_TESTNET_ENDPOINT,
-      endpoints: Some(Endpoints::testnet()),
+      endpoints: Some(testnet_endpoints()),
       active_endpoint: None,
       default_headers: None,
       _m: PhantomData,
@@ -145,7 +146,7 @@ impl AsyncClient {
     AsyncClient {
       client: HttpClient::new(),
       url: OFFICIAL_EXCHANGE_ENDPOINT,
-      endpoints: Some(Endpoints::mainnet()),
+      endpoints: Some(mainnet_endpoints()),
       active_endpoint: Some(EndpointKind::Exchange),
       default_headers: None,
       _m: PhantomData,
@@ -158,7 +159,7 @@ impl AsyncClient {
     AsyncClient {
       client: HttpClient::new(),
       url: OFFICIAL_EXCHANGE_TESTNET_ENDPOINT,
-      endpoints: Some(Endpoints::testnet()),
+      endpoints: Some(testnet_endpoints()),
       active_endpoint: Some(EndpointKind::Exchange),
       default_headers: None,
       _m: PhantomData,
@@ -171,7 +172,7 @@ impl AsyncClient {
     AsyncClient {
       client: HttpClient::new(),
       url: OFFICIAL_EXPLORER_ENDPOINT,
-      endpoints: Some(Endpoints::mainnet()),
+      endpoints: Some(mainnet_endpoints()),
       active_endpoint: Some(EndpointKind::Explorer),
       default_headers: None,
       _m: PhantomData,
@@ -184,7 +185,7 @@ impl AsyncClient {
     AsyncClient {
       client: HttpClient::new(),
       url: OFFICIAL_EXPLORER_TESTNET_ENDPOINT,
-      endpoints: Some(Endpoints::testnet()),
+      endpoints: Some(testnet_endpoints()),
       active_endpoint: Some(EndpointKind::Explorer),
       default_headers: None,
       _m: PhantomData,
@@ -195,7 +196,7 @@ impl AsyncClient {
   /// HyperCore nodes, split per-endpoint URLs, default auth headers, and timeouts).
   pub fn from_options(
     options: ClientOptions,
-  ) -> core::result::Result<AsyncClient<(), String>, ClientOptionsError> {
+  ) -> core::result::Result<AsyncClient<(), url::Url>, ClientOptionsError> {
     let resolved = options.resolve()?;
     Self::from_resolved_options(resolved)
   }
@@ -203,7 +204,7 @@ impl AsyncClient {
   /// Builds an [`AsyncClient`] from already validated [`ResolvedClientOptions`].
   pub fn from_resolved_options(
     resolved: ResolvedClientOptions,
-  ) -> core::result::Result<AsyncClient<(), String>, ClientOptionsError> {
+  ) -> core::result::Result<AsyncClient<(), url::Url>, ClientOptionsError> {
     let mut builder = HttpClient::builder();
     if let Some(timeout) = resolved.timeout() {
       builder = builder.timeout(timeout);
@@ -223,7 +224,7 @@ impl AsyncClient {
   pub fn from_options_with_client(
     client: HttpClient,
     options: ClientOptions,
-  ) -> core::result::Result<AsyncClient<(), String>, ClientOptionsError> {
+  ) -> core::result::Result<AsyncClient<(), url::Url>, ClientOptionsError> {
     let resolved = options.resolve()?;
     Ok(Self::from_resolved_with_client(client, resolved))
   }
@@ -231,14 +232,14 @@ impl AsyncClient {
   fn from_resolved_with_client(
     client: HttpClient,
     resolved: ResolvedClientOptions,
-  ) -> AsyncClient<(), String> {
-    let url = resolved.endpoints().info_url().to_owned();
+  ) -> AsyncClient<(), url::Url> {
+    let url = resolved.endpoints().info_url().clone();
     let default_headers =
       (!resolved.default_headers().is_empty()).then(|| resolved.default_headers().clone());
     AsyncClient {
       client,
       url,
-      endpoints: Some(resolved.endpoints().clone()),
+      endpoints: Some(Arc::new(resolved.endpoints().clone())),
       active_endpoint: None,
       default_headers,
       _m: PhantomData,
@@ -306,14 +307,14 @@ impl<E, Url> AsyncClient<E, Url> {
 
   /// Returns the resolved multi-endpoint configuration, if configured.
   #[inline(always)]
-  pub const fn endpoints(&self) -> Option<&Endpoints> {
-    self.endpoints.as_ref()
+  pub fn endpoints(&self) -> Option<&Endpoints> {
+    self.endpoints.as_deref()
   }
 
   /// Sets the resolved multi-endpoint configuration in place.
   #[inline]
   pub fn set_endpoints(&mut self, endpoints: Endpoints) -> &mut Self {
-    self.endpoints = Some(endpoints);
+    self.endpoints = Some(Arc::new(endpoints));
     self
   }
 
@@ -1161,7 +1162,7 @@ where
     } else if let Some(endpoints) = &self.endpoints {
       self
         .client
-        .request(parts.method, encoded.url_for(endpoints))
+        .request(parts.method, encoded.url_for(endpoints).clone())
     } else {
       self.client.request(parts.method, self.url.clone())
     };
@@ -1246,7 +1247,9 @@ where
     let mut builder = if parts.uri.scheme().is_some() {
       self.client.request(parts.method, parts.uri.to_string())
     } else if let (Some(endpoints), Some(kind)) = (&self.endpoints, self.active_endpoint) {
-      self.client.request(parts.method, endpoints.http_url(kind))
+      self
+        .client
+        .request(parts.method, endpoints.http_url(kind).clone())
     } else {
       self.client.request(parts.method, self.url.clone())
     };

@@ -6,6 +6,7 @@ use ::http::{
 };
 use derive_more::{Display, IsVariant, TryUnwrap, Unwrap};
 use hypercurl_proto::{EndpointConfigError, EndpointOptions, Endpoints, Network};
+use smol_str::{SmolStr, format_smolstr};
 
 /// Identifies which timeout option in [`ClientOptions`] was invalid.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, IsVariant, Display)]
@@ -80,7 +81,7 @@ pub struct ClientOptions {
   default_headers: HeaderMap,
   timeout: Option<Duration>,
   connect_timeout: Option<Duration>,
-  user_agent: Option<String>,
+  user_agent: Option<SmolStr>,
 }
 
 impl Default for ClientOptions {
@@ -117,7 +118,7 @@ impl ClientOptions {
 
   /// Creates options targeting a privately deployed HyperCore node or RPC gateway under `base_url`.
   #[inline]
-  pub fn private_node(network: Network, base_url: impl Into<String>) -> Self {
+  pub fn private_node(network: Network, base_url: impl AsRef<str>) -> Self {
     Self::from_endpoints(EndpointOptions::private_node(network, base_url))
   }
 
@@ -201,7 +202,7 @@ impl ClientOptions {
   /// Sets a shared HTTP/HTTPS base URL for a private HyperCore node or RPC gateway.
   #[must_use]
   #[inline]
-  pub fn with_base_url(mut self, url: impl Into<String>) -> Self {
+  pub fn with_base_url(mut self, url: impl AsRef<str>) -> Self {
     self.endpoints.set_base_url(url);
     self
   }
@@ -209,7 +210,7 @@ impl ClientOptions {
   /// Overrides the `/info` endpoint URL.
   #[must_use]
   #[inline]
-  pub fn with_info_url(mut self, url: impl Into<String>) -> Self {
+  pub fn with_info_url(mut self, url: impl AsRef<str>) -> Self {
     self.endpoints.set_info_url(url);
     self
   }
@@ -217,7 +218,7 @@ impl ClientOptions {
   /// Overrides the `/exchange` endpoint URL.
   #[must_use]
   #[inline]
-  pub fn with_exchange_url(mut self, url: impl Into<String>) -> Self {
+  pub fn with_exchange_url(mut self, url: impl AsRef<str>) -> Self {
     self.endpoints.set_exchange_url(url);
     self
   }
@@ -225,7 +226,7 @@ impl ClientOptions {
   /// Overrides the `/explorer` endpoint URL.
   #[must_use]
   #[inline]
-  pub fn with_explorer_url(mut self, url: impl Into<String>) -> Self {
+  pub fn with_explorer_url(mut self, url: impl AsRef<str>) -> Self {
     self.endpoints.set_explorer_url(url);
     self
   }
@@ -233,7 +234,7 @@ impl ClientOptions {
   /// Overrides the WebSocket `/ws` endpoint URL.
   #[must_use]
   #[inline]
-  pub fn with_ws_url(mut self, url: impl Into<String>) -> Self {
+  pub fn with_ws_url(mut self, url: impl AsRef<str>) -> Self {
     self.endpoints.set_ws_url(url);
     self
   }
@@ -269,7 +270,8 @@ impl ClientOptions {
   /// Inserts a sensitive `Authorization: Bearer <token>` default header for authenticated
   /// private HyperCore nodes or RPC gateways.
   pub fn try_with_bearer_token(mut self, token: &str) -> Result<Self, ClientOptionsError> {
-    let mut value = HeaderValue::from_str(&format!("Bearer {token}"))?;
+    let header_value = format_smolstr!("Bearer {token}");
+    let mut value = HeaderValue::from_str(header_value.as_str())?;
     value.set_sensitive(true);
     self.default_headers.insert(AUTHORIZATION, value);
     Ok(self)
@@ -308,7 +310,7 @@ impl ClientOptions {
   /// Sets a custom `User-Agent` header value for client requests.
   #[must_use]
   #[inline]
-  pub fn with_user_agent(mut self, user_agent: impl Into<String>) -> Self {
+  pub fn with_user_agent(mut self, user_agent: impl Into<SmolStr>) -> Self {
     self.user_agent = Some(user_agent.into());
     self
   }
@@ -336,7 +338,7 @@ impl ClientOptions {
         if trimmed.is_empty() {
           return Err(ClientOptionsError::EmptyUserAgent);
         }
-        Some(trimmed.to_owned())
+        Some(SmolStr::new(trimmed))
       }
       None => None,
     };
@@ -358,7 +360,7 @@ pub struct ResolvedClientOptions {
   default_headers: HeaderMap,
   timeout: Option<Duration>,
   connect_timeout: Option<Duration>,
-  user_agent: Option<String>,
+  user_agent: Option<SmolStr>,
 }
 
 impl ResolvedClientOptions {

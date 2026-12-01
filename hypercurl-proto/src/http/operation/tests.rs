@@ -54,15 +54,15 @@ fn raw_operations_encode_and_decode() {
       .resolve()
       .unwrap();
   assert_eq!(
-    req.url_for(&custom_endpoints),
+    req.url_for(&custom_endpoints).as_str(),
     "https://node.private.internal/hl/info"
   );
   assert_eq!(
-    exp_req.url_for(&custom_endpoints),
+    exp_req.url_for(&custom_endpoints).as_str(),
     "https://node.private.internal/hl/explorer"
   );
   assert_eq!(
-    ex_req.url_for(&custom_endpoints),
+    ex_req.url_for(&custom_endpoints).as_str(),
     "https://api.hyperliquid.xyz/exchange"
   );
 }

@@ -1,5 +1,5 @@
 use crate::{
-  endpoints::Endpoints,
+  endpoints::{Endpoints, Url},
   error::{DecodeError, EncodeError},
   http::EncodedBody,
   network::{EndpointKind, Network},
@@ -68,10 +68,10 @@ impl EncodedRequest {
     network.http_url(self.endpoint)
   }
 
-  /// Returns the resolved HTTP URL for this request using `endpoints`
+  /// Returns the resolved HTTP [`Url`] for this request using `endpoints`
   /// (supporting privately deployed HyperCore nodes and per-endpoint overrides).
   #[inline(always)]
-  pub fn url_for<'a>(&self, endpoints: &'a Endpoints) -> &'a str {
+  pub const fn url_for<'a>(&self, endpoints: &'a Endpoints) -> &'a Url {
     endpoints.http_url(self.endpoint)
   }
 

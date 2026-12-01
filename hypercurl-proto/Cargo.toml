@@ -17,6 +17,8 @@ serde = [
   "hypercurl-types/serde",
   "dep:serde",
   "dep:serde_json",
+  "smol_str/serde",
+  "url/serde",
 ]
 strict-serde = ["serde", "hypercurl-types/strict-serde"]
 sonic-rs = ["serde", "dep:sonic-rs"]
@@ -25,7 +27,9 @@ sonic-rs = ["serde", "dep:sonic-rs"]
 hypercurl-types.workspace = true
 alloy-primitives.workspace = true
 derive_more.workspace = true
+smol_str.workspace = true
 thiserror.workspace = true
+url.workspace = true
 
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }

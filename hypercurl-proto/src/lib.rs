@@ -24,6 +24,7 @@ pub mod rate_limit;
 
 pub use endpoints::{
   EndpointConfigError, EndpointOptions, EndpointUrlField, Endpoints, InvalidEndpointScheme,
+  InvalidEndpointUrl, Url, UrlParseError,
 };
 
 #[cfg(feature = "serde")]

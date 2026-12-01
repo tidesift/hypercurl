@@ -16,6 +16,9 @@ fn encoded_body_static_and_owned_helpers() {
   assert_eq!(owned.unwrap_owned_ref(), br#"{"type":"isVip"}"#);
   assert_eq!(owned.as_str().unwrap(), r#"{"type":"isVip"}"#);
   assert!(matches!(owned.clone().into_cow(), Cow::Owned(_)));
+
+  let from_smol = EncodedBody::from(smol_str::format_smolstr!(r#"{{"type":"{}"}}"#, "meta"));
+  assert_eq!(from_smol.as_str().unwrap(), r#"{"type":"meta"}"#);
 }
 
 #[test]

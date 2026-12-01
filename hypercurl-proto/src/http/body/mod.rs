@@ -1,6 +1,7 @@
 use std::borrow::Cow;
 
 use derive_more::{AsMut, AsRef, Deref, DerefMut, From, IsVariant, TryUnwrap, Unwrap};
+use smol_str::SmolStr;
 
 #[cfg(feature = "serde")]
 use hypercurl_types::{
@@ -134,6 +135,13 @@ impl From<String> for EncodedBody {
   #[inline(always)]
   fn from(s: String) -> Self {
     Self::from_string(s)
+  }
+}
+
+impl From<SmolStr> for EncodedBody {
+  #[inline(always)]
+  fn from(s: SmolStr) -> Self {
+    Self::Owned(s.as_bytes().to_vec())
   }
 }
 

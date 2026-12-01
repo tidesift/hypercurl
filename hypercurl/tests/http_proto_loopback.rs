@@ -399,14 +399,17 @@ mod client_tests {
 
     let client = Client::from_options(opts).unwrap();
     assert_eq!(
-      client.endpoints().unwrap().info_url(),
+      client.endpoints().unwrap().info_url().as_str(),
       format!("{node_base}/info")
     );
     assert_eq!(
-      client.endpoints().unwrap().explorer_url(),
+      client.endpoints().unwrap().explorer_url().as_str(),
       format!("{node_base}/explorer")
     );
-    assert_eq!(client.endpoints().unwrap().exchange_url(), exchange_url);
+    assert_eq!(
+      client.endpoints().unwrap().exchange_url().as_str(),
+      exchange_url
+    );
 
     // 1. /info routes to private HyperCore node with default auth headers & user-agent.
     let mids = client
