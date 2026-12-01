@@ -65,6 +65,16 @@ pub struct UnknownOutcomeSideValue(pub(crate) u8);
 #[error("`{0}` is not a valid value format")]
 pub struct ParseValueFormatError(pub(crate) SmolStr);
 
+/// Error returned when parsing a [`CandleInterval`](crate::info::CandleInterval) fails.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Into)]
+#[error("`{0}` is not a valid candle interval")]
+pub struct ParseCandleIntervalError(pub(crate) SmolStr);
+
+/// Error returned when parsing an [`OrderSide`](crate::info::OrderSide) fails.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Into)]
+#[error("`{0}` is not a valid order side")]
+pub struct ParseOrderSideError(pub(crate) SmolStr);
+
 /// Error returned when parsing a [`MarketIdentifier`](crate::info::MarketIdentifier) fails.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ParseMarketIdentifierError {

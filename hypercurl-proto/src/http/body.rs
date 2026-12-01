@@ -604,6 +604,14 @@ macro_rules! serde_response_data {
 serde_response_data!(@forward
   bool,
   info::AllMids,
+  info::L2Book,
+  info::Candle,
+  info::BasicOpenOrder,
+  info::FrontendOpenOrder,
+  info::HistoricalOrder,
+  info::OrderStatusResponse,
+  info::UserFill,
+  info::TwapSliceFill,
   spot::PairDeployAuctionStatus,
   spot::DeployState,
   spot::ClearinghouseState,
@@ -625,6 +633,7 @@ serde_response_data!(@forward
   perps::CoinPredictedFundings,
   perps::PerpsMarketIdentifier,
   perps::ClearinghouseState,
+  perps::ActiveAssetData,
 );
 
 #[cfg(test)]

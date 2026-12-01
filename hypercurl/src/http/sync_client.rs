@@ -434,4 +434,120 @@ where
   pub fn all_mids(&self, dex: impl AsRef<str>) -> Result<Response<Option<info::AllMids>>> {
     self.execute_op(info_ops::AllMidsWithDex::new(dex.as_ref()))
   }
+
+  /// Retrieves an aggregated L2 order book snapshot for a coin at full precision.
+  pub fn l2_book<C: AsRef<str>>(&self, coin: C) -> Result<Response<Option<info::L2Book>>> {
+    self.execute_op(info_ops::L2Book::new(coin.as_ref()))
+  }
+
+  /// Retrieves an aggregated L2 order book snapshot with custom aggregation options.
+  pub fn l2_book_with_options(
+    &self,
+    req: info::L2BookRequest<'_>,
+  ) -> Result<Response<Option<info::L2Book>>> {
+    self.execute_op(info_ops::L2Book::from_request(req))
+  }
+
+  /// Retrieves OHLCV candlestick bars for a coin and interval over `range`.
+  pub fn candle_snapshot<C: AsRef<str>>(
+    &self,
+    coin: C,
+    interval: info::CandleInterval,
+    range: impl Into<info::TimeRange>,
+  ) -> Result<Response<Vec<info::Candle>>> {
+    self.execute_op(info_ops::CandleSnapshot::new(
+      coin.as_ref(),
+      interval,
+      range,
+    ))
+  }
+
+  /// Retrieves a user's resting open orders on the default DEX (including spot).
+  pub fn open_orders(&self, user: Address) -> Result<Response<Vec<info::BasicOpenOrder>>> {
+    self.execute_op(info_ops::OpenOrders::new(user))
+  }
+
+  /// Retrieves a user's resting open orders for a specific HIP-3 DEX.
+  pub fn open_orders_with_dex<D: AsRef<str>>(
+    &self,
+    user: Address,
+    dex: D,
+  ) -> Result<Response<Vec<info::BasicOpenOrder>>> {
+    self.execute_op(info_ops::OpenOrders::with_dex(user, dex.as_ref()))
+  }
+
+  /// Retrieves a user's resting open orders with extended frontend metadata on the default DEX.
+  pub fn frontend_open_orders(
+    &self,
+    user: Address,
+  ) -> Result<Response<Vec<info::FrontendOpenOrder>>> {
+    self.execute_op(info_ops::FrontendOpenOrders::new(user))
+  }
+
+  /// Retrieves a user's resting open orders with extended frontend metadata for a specific HIP-3 DEX.
+  pub fn frontend_open_orders_with_dex<D: AsRef<str>>(
+    &self,
+    user: Address,
+    dex: D,
+  ) -> Result<Response<Vec<info::FrontendOpenOrder>>> {
+    self.execute_op(info_ops::FrontendOpenOrders::with_dex(user, dex.as_ref()))
+  }
+
+  /// Retrieves a user's historical orders.
+  pub fn historical_orders(&self, user: Address) -> Result<Response<Vec<info::HistoricalOrder>>> {
+    self.execute_op(info_ops::HistoricalOrders::new(user))
+  }
+
+  /// Queries the status of an individual order by `oid` or `cloid`.
+  pub fn order_status(
+    &self,
+    user: Address,
+    oid: impl Into<info::OrderLookupId>,
+  ) -> Result<Response<info::OrderStatusResponse>> {
+    self.execute_op(info_ops::OrderStatus::new(user, oid))
+  }
+
+  /// Retrieves a user's recent trade fills.
+  pub fn user_fills(&self, user: Address) -> Result<Response<Vec<info::UserFill>>> {
+    self.execute_op(info_ops::UserFills::new(user))
+  }
+
+  /// Retrieves a user's recent trade fills with explicit options.
+  pub fn user_fills_with_options(
+    &self,
+    req: info::UserFillsRequest,
+  ) -> Result<Response<Vec<info::UserFill>>> {
+    self.execute_op(info_ops::UserFills::from_request(req))
+  }
+
+  /// Retrieves a user's trade fills within `range`.
+  pub fn user_fills_by_time(
+    &self,
+    user: Address,
+    range: impl Into<info::TimeRange>,
+  ) -> Result<Response<Vec<info::UserFill>>> {
+    self.execute_op(info_ops::UserFillsByTime::new(user, range))
+  }
+
+  /// Retrieves a user's trade fills within a time window with explicit options.
+  pub fn user_fills_by_time_with_options(
+    &self,
+    req: info::UserFillsByTimeRequest,
+  ) -> Result<Response<Vec<info::UserFill>>> {
+    self.execute_op(info_ops::UserFillsByTime::from_request(req))
+  }
+
+  /// Retrieves a user's individual TWAP slice fills.
+  pub fn user_twap_slice_fills(&self, user: Address) -> Result<Response<Vec<info::TwapSliceFill>>> {
+    self.execute_op(info_ops::UserTwapSliceFills::new(user))
+  }
+
+  /// Retrieves a user's active trading parameters for a perpetual market.
+  pub fn active_asset_data<C: AsRef<str>>(
+    &self,
+    user: Address,
+    coin: C,
+  ) -> Result<Response<perps::ActiveAssetData>> {
+    self.execute_op(info_ops::ActiveAssetData::new(user, coin.as_ref()))
+  }
 }

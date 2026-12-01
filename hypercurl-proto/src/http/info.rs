@@ -1,7 +1,9 @@
 //! Typed Sans-I/O HTTP operations for Hyperliquid Core's `/info` endpoint.
 
 use alloy_primitives::{Address, B128};
-use hypercurl_types::info::{self, InfoRequest, TimeRange, prediction::OutcomeId};
+use hypercurl_types::info::{
+  self, CandleInterval, InfoRequest, OrderId, OrderLookupId, TimeRange, prediction::OutcomeId,
+};
 
 #[cfg(feature = "serde")]
 use crate::{
@@ -1073,6 +1075,703 @@ impl HttpOperation for IsVip {
   }
 }
 
+/// Retrieves an aggregated L2 order book snapshot (`"l2Book"`).
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+pub struct L2Book<'a> {
+  inner: info::L2BookRequest<'a>,
+}
+
+impl<'a> L2Book<'a> {
+  /// Creates a new `l2Book` operation for `coin` at full precision.
+  #[inline(always)]
+  pub const fn new(coin: &'a str) -> Self {
+    Self {
+      inner: info::L2BookRequest::new(coin),
+    }
+  }
+
+  /// Creates a new `l2Book` operation from an [`info::L2BookRequest`].
+  #[inline(always)]
+  pub const fn from_request(inner: info::L2BookRequest<'a>) -> Self {
+    Self { inner }
+  }
+
+  /// Sets the significant-figures aggregation level (`2`, `3`, `4`, or `5`).
+  #[inline(always)]
+  pub const fn with_n_sig_figs(mut self, n_sig_figs: u8) -> Self {
+    self.inner = self.inner.with_n_sig_figs(n_sig_figs);
+    self
+  }
+
+  /// Sets the mantissa aggregation factor (`1`, `2`, or `5`; valid when `n_sig_figs == 5`).
+  #[inline(always)]
+  pub const fn with_mantissa(mut self, mantissa: u8) -> Self {
+    self.inner = self.inner.with_mantissa(mantissa);
+    self
+  }
+
+  /// Returns the underlying request parameters.
+  #[inline(always)]
+  pub const fn params(&self) -> &info::L2BookRequest<'a> {
+    &self.inner
+  }
+
+  /// Returns the corresponding [`InfoRequest`] enum value.
+  #[inline(always)]
+  pub const fn as_request(&self) -> InfoRequest<'a> {
+    InfoRequest::L2Book(self.inner)
+  }
+}
+
+impl<'a> From<info::L2BookRequest<'a>> for L2Book<'a> {
+  #[inline(always)]
+  fn from(inner: info::L2BookRequest<'a>) -> Self {
+    Self { inner }
+  }
+}
+
+impl<'a> From<L2Book<'a>> for InfoRequest<'a> {
+  #[inline(always)]
+  fn from(op: L2Book<'a>) -> Self {
+    op.as_request()
+  }
+}
+
+#[cfg(feature = "serde")]
+#[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+impl HttpOperation for L2Book<'_> {
+  const ENDPOINT: EndpointKind = EndpointKind::Info;
+  const WEIGHT: u32 = 2;
+  type Output = Option<info::L2Book>;
+
+  #[inline]
+  fn encode_body(&self) -> Result<EncodedBody, EncodeError> {
+    encode_info_request(&self.as_request())
+  }
+
+  #[inline]
+  fn decode_response(&self, status: u16, body: &[u8]) -> Result<Self::Output, DecodeError> {
+    decode_response_data::<Self::Output>(status, body)
+  }
+}
+
+/// Retrieves OHLCV candlestick bars for a coin and interval (`"candleSnapshot"`).
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+pub struct CandleSnapshot<'a> {
+  inner: info::CandleSnapshotRequest<'a>,
+}
+
+impl<'a> CandleSnapshot<'a> {
+  /// Creates a new `candleSnapshot` operation for `coin` and `interval` over `range`.
+  #[inline(always)]
+  pub fn new(coin: &'a str, interval: CandleInterval, range: impl Into<TimeRange>) -> Self {
+    Self {
+      inner: info::CandleSnapshotRequest::new(coin, interval, range),
+    }
+  }
+
+  /// Creates a new `candleSnapshot` operation from an [`info::CandleSnapshotRequest`].
+  #[inline(always)]
+  pub const fn from_request(inner: info::CandleSnapshotRequest<'a>) -> Self {
+    Self { inner }
+  }
+
+  /// Returns the underlying request parameters.
+  #[inline(always)]
+  pub const fn params(&self) -> &info::CandleSnapshotRequest<'a> {
+    &self.inner
+  }
+
+  /// Returns the corresponding [`InfoRequest`] enum value.
+  #[inline(always)]
+  pub const fn as_request(&self) -> InfoRequest<'a> {
+    InfoRequest::CandleSnapshot(self.inner)
+  }
+}
+
+impl<'a> From<info::CandleSnapshotRequest<'a>> for CandleSnapshot<'a> {
+  #[inline(always)]
+  fn from(inner: info::CandleSnapshotRequest<'a>) -> Self {
+    Self { inner }
+  }
+}
+
+impl<'a> From<CandleSnapshot<'a>> for InfoRequest<'a> {
+  #[inline(always)]
+  fn from(op: CandleSnapshot<'a>) -> Self {
+    op.as_request()
+  }
+}
+
+#[cfg(feature = "serde")]
+#[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+impl HttpOperation for CandleSnapshot<'_> {
+  const ENDPOINT: EndpointKind = EndpointKind::Info;
+  const WEIGHT: u32 = 20;
+  type Output = Vec<info::Candle>;
+
+  #[inline]
+  fn encode_body(&self) -> Result<EncodedBody, EncodeError> {
+    encode_info_request(&self.as_request())
+  }
+
+  #[inline]
+  fn decode_response(&self, status: u16, body: &[u8]) -> Result<Self::Output, DecodeError> {
+    decode_response_data::<Self::Output>(status, body)
+  }
+}
+
+/// Retrieves a user's resting open orders (`"openOrders"`).
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+pub struct OpenOrders<'a> {
+  inner: info::OpenOrdersRequest<'a>,
+}
+
+impl<'a> OpenOrders<'a> {
+  /// Creates an `openOrders` operation for `user` on the default DEX (including spot).
+  #[inline(always)]
+  pub const fn new(user: Address) -> Self {
+    Self {
+      inner: info::OpenOrdersRequest::new(user),
+    }
+  }
+
+  /// Creates an `openOrders` operation for `user` scoped to a HIP-3 DEX name.
+  #[inline(always)]
+  pub const fn with_dex(user: Address, dex: &'a str) -> Self {
+    Self {
+      inner: info::OpenOrdersRequest::with_dex(user, dex),
+    }
+  }
+
+  /// Creates an `openOrders` operation from an [`info::OpenOrdersRequest`].
+  #[inline(always)]
+  pub const fn from_request(inner: info::OpenOrdersRequest<'a>) -> Self {
+    Self { inner }
+  }
+
+  /// Returns the underlying request parameters.
+  #[inline(always)]
+  pub const fn params(&self) -> &info::OpenOrdersRequest<'a> {
+    &self.inner
+  }
+
+  /// Returns the corresponding [`InfoRequest`] enum value.
+  #[inline(always)]
+  pub const fn as_request(&self) -> InfoRequest<'a> {
+    InfoRequest::OpenOrders(self.inner)
+  }
+}
+
+impl<'a> From<info::OpenOrdersRequest<'a>> for OpenOrders<'a> {
+  #[inline(always)]
+  fn from(inner: info::OpenOrdersRequest<'a>) -> Self {
+    Self { inner }
+  }
+}
+
+impl<'a> From<OpenOrders<'a>> for InfoRequest<'a> {
+  #[inline(always)]
+  fn from(op: OpenOrders<'a>) -> Self {
+    op.as_request()
+  }
+}
+
+#[cfg(feature = "serde")]
+#[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+impl HttpOperation for OpenOrders<'_> {
+  const ENDPOINT: EndpointKind = EndpointKind::Info;
+  const WEIGHT: u32 = 20;
+  type Output = Vec<info::BasicOpenOrder>;
+
+  #[inline]
+  fn encode_body(&self) -> Result<EncodedBody, EncodeError> {
+    encode_info_request(&self.as_request())
+  }
+
+  #[inline]
+  fn decode_response(&self, status: u16, body: &[u8]) -> Result<Self::Output, DecodeError> {
+    decode_response_data::<Self::Output>(status, body)
+  }
+}
+
+/// Retrieves a user's resting open orders with extended frontend metadata (`"frontendOpenOrders"`).
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+pub struct FrontendOpenOrders<'a> {
+  inner: info::FrontendOpenOrdersRequest<'a>,
+}
+
+impl<'a> FrontendOpenOrders<'a> {
+  /// Creates a `frontendOpenOrders` operation for `user` on the default DEX (including spot).
+  #[inline(always)]
+  pub const fn new(user: Address) -> Self {
+    Self {
+      inner: info::FrontendOpenOrdersRequest::new(user),
+    }
+  }
+
+  /// Creates a `frontendOpenOrders` operation for `user` scoped to a HIP-3 DEX name.
+  #[inline(always)]
+  pub const fn with_dex(user: Address, dex: &'a str) -> Self {
+    Self {
+      inner: info::FrontendOpenOrdersRequest::with_dex(user, dex),
+    }
+  }
+
+  /// Creates a `frontendOpenOrders` operation from an [`info::FrontendOpenOrdersRequest`].
+  #[inline(always)]
+  pub const fn from_request(inner: info::FrontendOpenOrdersRequest<'a>) -> Self {
+    Self { inner }
+  }
+
+  /// Returns the underlying request parameters.
+  #[inline(always)]
+  pub const fn params(&self) -> &info::FrontendOpenOrdersRequest<'a> {
+    &self.inner
+  }
+
+  /// Returns the corresponding [`InfoRequest`] enum value.
+  #[inline(always)]
+  pub const fn as_request(&self) -> InfoRequest<'a> {
+    InfoRequest::FrontendOpenOrders(self.inner)
+  }
+}
+
+impl<'a> From<info::FrontendOpenOrdersRequest<'a>> for FrontendOpenOrders<'a> {
+  #[inline(always)]
+  fn from(inner: info::FrontendOpenOrdersRequest<'a>) -> Self {
+    Self { inner }
+  }
+}
+
+impl<'a> From<FrontendOpenOrders<'a>> for InfoRequest<'a> {
+  #[inline(always)]
+  fn from(op: FrontendOpenOrders<'a>) -> Self {
+    op.as_request()
+  }
+}
+
+#[cfg(feature = "serde")]
+#[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+impl HttpOperation for FrontendOpenOrders<'_> {
+  const ENDPOINT: EndpointKind = EndpointKind::Info;
+  const WEIGHT: u32 = 20;
+  type Output = Vec<info::FrontendOpenOrder>;
+
+  #[inline]
+  fn encode_body(&self) -> Result<EncodedBody, EncodeError> {
+    encode_info_request(&self.as_request())
+  }
+
+  #[inline]
+  fn decode_response(&self, status: u16, body: &[u8]) -> Result<Self::Output, DecodeError> {
+    decode_response_data::<Self::Output>(status, body)
+  }
+}
+
+/// Retrieves a user's historical orders (`"historicalOrders"`).
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+pub struct HistoricalOrders {
+  user: Address,
+}
+
+impl HistoricalOrders {
+  /// Creates a new `historicalOrders` operation for `user`.
+  #[inline(always)]
+  pub const fn new(user: Address) -> Self {
+    Self { user }
+  }
+
+  /// Returns the target user address.
+  #[inline(always)]
+  pub const fn user(&self) -> Address {
+    self.user
+  }
+
+  /// Returns the corresponding [`InfoRequest`] enum value.
+  #[inline(always)]
+  pub const fn as_request(&self) -> InfoRequest<'static> {
+    InfoRequest::HistoricalOrders(self.user)
+  }
+}
+
+impl From<HistoricalOrders> for InfoRequest<'static> {
+  #[inline(always)]
+  fn from(op: HistoricalOrders) -> Self {
+    op.as_request()
+  }
+}
+
+#[cfg(feature = "serde")]
+#[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+impl HttpOperation for HistoricalOrders {
+  const ENDPOINT: EndpointKind = EndpointKind::Info;
+  const WEIGHT: u32 = 20;
+  type Output = Vec<info::HistoricalOrder>;
+
+  #[inline]
+  fn encode_body(&self) -> Result<EncodedBody, EncodeError> {
+    encode_info_request(&self.as_request())
+  }
+
+  #[inline]
+  fn decode_response(&self, status: u16, body: &[u8]) -> Result<Self::Output, DecodeError> {
+    decode_response_data::<Self::Output>(status, body)
+  }
+}
+
+/// Queries the status of an individual order by `oid` or `cloid` (`"orderStatus"`).
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+pub struct OrderStatus {
+  inner: info::OrderStatusRequest,
+}
+
+impl OrderStatus {
+  /// Creates a new `orderStatus` operation for `user` and `oid` (either numeric `oid` or `cloid`).
+  #[inline(always)]
+  pub fn new(user: Address, oid: impl Into<OrderLookupId>) -> Self {
+    Self {
+      inner: info::OrderStatusRequest::new(user, oid),
+    }
+  }
+
+  /// Creates a new `orderStatus` operation querying by numeric [`OrderId`].
+  #[inline(always)]
+  pub const fn by_oid(user: Address, oid: OrderId) -> Self {
+    Self {
+      inner: info::OrderStatusRequest::by_oid(user, oid),
+    }
+  }
+
+  /// Creates a new `orderStatus` operation querying by 16-byte client order ID (`cloid`).
+  #[inline(always)]
+  pub const fn by_cloid(user: Address, cloid: B128) -> Self {
+    Self {
+      inner: info::OrderStatusRequest::by_cloid(user, cloid),
+    }
+  }
+
+  /// Creates a new `orderStatus` operation from an [`info::OrderStatusRequest`].
+  #[inline(always)]
+  pub const fn from_request(inner: info::OrderStatusRequest) -> Self {
+    Self { inner }
+  }
+
+  /// Returns the underlying request parameters.
+  #[inline(always)]
+  pub const fn params(&self) -> &info::OrderStatusRequest {
+    &self.inner
+  }
+
+  /// Returns the corresponding [`InfoRequest`] enum value.
+  #[inline(always)]
+  pub const fn as_request(&self) -> InfoRequest<'static> {
+    InfoRequest::OrderStatus(self.inner)
+  }
+}
+
+impl From<info::OrderStatusRequest> for OrderStatus {
+  #[inline(always)]
+  fn from(inner: info::OrderStatusRequest) -> Self {
+    Self { inner }
+  }
+}
+
+impl From<OrderStatus> for InfoRequest<'static> {
+  #[inline(always)]
+  fn from(op: OrderStatus) -> Self {
+    op.as_request()
+  }
+}
+
+#[cfg(feature = "serde")]
+#[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+impl HttpOperation for OrderStatus {
+  const ENDPOINT: EndpointKind = EndpointKind::Info;
+  const WEIGHT: u32 = 2;
+  type Output = info::OrderStatusResponse;
+
+  #[inline]
+  fn encode_body(&self) -> Result<EncodedBody, EncodeError> {
+    encode_info_request(&self.as_request())
+  }
+
+  #[inline]
+  fn decode_response(&self, status: u16, body: &[u8]) -> Result<Self::Output, DecodeError> {
+    decode_response_data::<Self::Output>(status, body)
+  }
+}
+
+/// Retrieves a user's recent trade fills (`"userFills"`).
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+pub struct UserFills {
+  inner: info::UserFillsRequest,
+}
+
+impl UserFills {
+  /// Creates a new `userFills` operation for `user`.
+  #[inline(always)]
+  pub const fn new(user: Address) -> Self {
+    Self {
+      inner: info::UserFillsRequest::new(user),
+    }
+  }
+
+  /// Creates a new `userFills` operation from an [`info::UserFillsRequest`].
+  #[inline(always)]
+  pub const fn from_request(inner: info::UserFillsRequest) -> Self {
+    Self { inner }
+  }
+
+  /// Controls whether partial fills occurring at the same timestamp are aggregated.
+  #[inline(always)]
+  pub const fn with_aggregate_by_time(mut self, aggregate_by_time: bool) -> Self {
+    self.inner = self.inner.with_aggregate_by_time(aggregate_by_time);
+    self
+  }
+
+  /// Returns the underlying request parameters.
+  #[inline(always)]
+  pub const fn params(&self) -> &info::UserFillsRequest {
+    &self.inner
+  }
+
+  /// Returns the corresponding [`InfoRequest`] enum value.
+  #[inline(always)]
+  pub const fn as_request(&self) -> InfoRequest<'static> {
+    InfoRequest::UserFills(self.inner)
+  }
+}
+
+impl From<info::UserFillsRequest> for UserFills {
+  #[inline(always)]
+  fn from(inner: info::UserFillsRequest) -> Self {
+    Self { inner }
+  }
+}
+
+impl From<UserFills> for InfoRequest<'static> {
+  #[inline(always)]
+  fn from(op: UserFills) -> Self {
+    op.as_request()
+  }
+}
+
+#[cfg(feature = "serde")]
+#[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+impl HttpOperation for UserFills {
+  const ENDPOINT: EndpointKind = EndpointKind::Info;
+  const WEIGHT: u32 = 20;
+  type Output = Vec<info::UserFill>;
+
+  #[inline]
+  fn encode_body(&self) -> Result<EncodedBody, EncodeError> {
+    encode_info_request(&self.as_request())
+  }
+
+  #[inline]
+  fn decode_response(&self, status: u16, body: &[u8]) -> Result<Self::Output, DecodeError> {
+    decode_response_data::<Self::Output>(status, body)
+  }
+}
+
+/// Retrieves a user's trade fills within a time window (`"userFillsByTime"`).
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+pub struct UserFillsByTime {
+  inner: info::UserFillsByTimeRequest,
+}
+
+impl UserFillsByTime {
+  /// Creates a new `userFillsByTime` operation for `user` over `range`.
+  #[inline(always)]
+  pub fn new(user: Address, range: impl Into<TimeRange>) -> Self {
+    Self {
+      inner: info::UserFillsByTimeRequest::new(user, range),
+    }
+  }
+
+  /// Creates a new `userFillsByTime` operation from an [`info::UserFillsByTimeRequest`].
+  #[inline(always)]
+  pub const fn from_request(inner: info::UserFillsByTimeRequest) -> Self {
+    Self { inner }
+  }
+
+  /// Controls whether partial fills occurring at the same timestamp are aggregated.
+  #[inline(always)]
+  pub const fn with_aggregate_by_time(mut self, aggregate_by_time: bool) -> Self {
+    self.inner = self.inner.with_aggregate_by_time(aggregate_by_time);
+    self
+  }
+
+  /// Controls whether fills are returned in reverse chronological order.
+  #[inline(always)]
+  pub const fn with_reversed(mut self, reversed: bool) -> Self {
+    self.inner = self.inner.with_reversed(reversed);
+    self
+  }
+
+  /// Returns the underlying request parameters.
+  #[inline(always)]
+  pub const fn params(&self) -> &info::UserFillsByTimeRequest {
+    &self.inner
+  }
+
+  /// Returns the corresponding [`InfoRequest`] enum value.
+  #[inline(always)]
+  pub const fn as_request(&self) -> InfoRequest<'static> {
+    InfoRequest::UserFillsByTime(self.inner)
+  }
+}
+
+impl From<info::UserFillsByTimeRequest> for UserFillsByTime {
+  #[inline(always)]
+  fn from(inner: info::UserFillsByTimeRequest) -> Self {
+    Self { inner }
+  }
+}
+
+impl From<UserFillsByTime> for InfoRequest<'static> {
+  #[inline(always)]
+  fn from(op: UserFillsByTime) -> Self {
+    op.as_request()
+  }
+}
+
+#[cfg(feature = "serde")]
+#[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+impl HttpOperation for UserFillsByTime {
+  const ENDPOINT: EndpointKind = EndpointKind::Info;
+  const WEIGHT: u32 = 20;
+  type Output = Vec<info::UserFill>;
+
+  #[inline]
+  fn encode_body(&self) -> Result<EncodedBody, EncodeError> {
+    encode_info_request(&self.as_request())
+  }
+
+  #[inline]
+  fn decode_response(&self, status: u16, body: &[u8]) -> Result<Self::Output, DecodeError> {
+    decode_response_data::<Self::Output>(status, body)
+  }
+}
+
+/// Retrieves a user's individual TWAP slice fills (`"userTwapSliceFills"`).
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+pub struct UserTwapSliceFills {
+  user: Address,
+}
+
+impl UserTwapSliceFills {
+  /// Creates a new `userTwapSliceFills` operation for `user`.
+  #[inline(always)]
+  pub const fn new(user: Address) -> Self {
+    Self { user }
+  }
+
+  /// Returns the target user address.
+  #[inline(always)]
+  pub const fn user(&self) -> Address {
+    self.user
+  }
+
+  /// Returns the corresponding [`InfoRequest`] enum value.
+  #[inline(always)]
+  pub const fn as_request(&self) -> InfoRequest<'static> {
+    InfoRequest::UserTwapSliceFills(self.user)
+  }
+}
+
+impl From<UserTwapSliceFills> for InfoRequest<'static> {
+  #[inline(always)]
+  fn from(op: UserTwapSliceFills) -> Self {
+    op.as_request()
+  }
+}
+
+#[cfg(feature = "serde")]
+#[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+impl HttpOperation for UserTwapSliceFills {
+  const ENDPOINT: EndpointKind = EndpointKind::Info;
+  const WEIGHT: u32 = 20;
+  type Output = Vec<info::TwapSliceFill>;
+
+  #[inline]
+  fn encode_body(&self) -> Result<EncodedBody, EncodeError> {
+    encode_info_request(&self.as_request())
+  }
+
+  #[inline]
+  fn decode_response(&self, status: u16, body: &[u8]) -> Result<Self::Output, DecodeError> {
+    decode_response_data::<Self::Output>(status, body)
+  }
+}
+
+/// Retrieves a user's active trading parameters for a perpetual market (`"activeAssetData"`).
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+pub struct ActiveAssetData<'a> {
+  inner: info::ActiveAssetDataRequest<'a>,
+}
+
+impl<'a> ActiveAssetData<'a> {
+  /// Creates a new `activeAssetData` operation for `user` and perpetual market `coin`.
+  #[inline(always)]
+  pub const fn new(user: Address, coin: &'a str) -> Self {
+    Self {
+      inner: info::ActiveAssetDataRequest::new(user, coin),
+    }
+  }
+
+  /// Creates a new `activeAssetData` operation from an [`info::ActiveAssetDataRequest`].
+  #[inline(always)]
+  pub const fn from_request(inner: info::ActiveAssetDataRequest<'a>) -> Self {
+    Self { inner }
+  }
+
+  /// Returns the underlying request parameters.
+  #[inline(always)]
+  pub const fn params(&self) -> &info::ActiveAssetDataRequest<'a> {
+    &self.inner
+  }
+
+  /// Returns the corresponding [`InfoRequest`] enum value.
+  #[inline(always)]
+  pub const fn as_request(&self) -> InfoRequest<'a> {
+    InfoRequest::ActiveAssetData(self.inner)
+  }
+}
+
+impl<'a> From<info::ActiveAssetDataRequest<'a>> for ActiveAssetData<'a> {
+  #[inline(always)]
+  fn from(inner: info::ActiveAssetDataRequest<'a>) -> Self {
+    Self { inner }
+  }
+}
+
+impl<'a> From<ActiveAssetData<'a>> for InfoRequest<'a> {
+  #[inline(always)]
+  fn from(op: ActiveAssetData<'a>) -> Self {
+    op.as_request()
+  }
+}
+
+#[cfg(feature = "serde")]
+#[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+impl HttpOperation for ActiveAssetData<'_> {
+  const ENDPOINT: EndpointKind = EndpointKind::Info;
+  const WEIGHT: u32 = 20;
+  type Output = perps::ActiveAssetData;
+
+  #[inline]
+  fn encode_body(&self) -> Result<EncodedBody, EncodeError> {
+    encode_info_request(&self.as_request())
+  }
+
+  #[inline]
+  fn decode_response(&self, status: u16, body: &[u8]) -> Result<Self::Output, DecodeError> {
+    decode_response_data::<Self::Output>(status, body)
+  }
+}
+
 #[cfg(all(test, feature = "serde"))]
 mod tests {
   use alloy_primitives::{address, b128};
@@ -1244,5 +1943,111 @@ mod tests {
       .decode_response(200, b"null")
       .unwrap();
     assert!(unknown.is_none());
+  }
+
+  #[test]
+  fn market_orders_fills_and_active_asset_data_ops_encode_and_weight() {
+    let user = address!("0x563C175E6f11582f65D6d9E360A618699DEe14a9");
+    let cloid = b128!("0x021300280100000000000000000000c7");
+    let start = Timestamp::from_millisecond(1_700_000_000_000).unwrap();
+    let end = Timestamp::from_millisecond(1_700_003_600_000).unwrap();
+    let range = TimeRange::between(start, end);
+
+    let l2 = L2Book::new("BTC")
+      .with_n_sig_figs(5)
+      .with_mantissa(2)
+      .encode_request()
+      .unwrap();
+    assert_eq!(l2.weight(), 2);
+    assert_eq!(
+      l2.body().as_str().unwrap(),
+      r#"{"type":"l2Book","coin":"BTC","nSigFigs":5,"mantissa":2}"#
+    );
+    assert!(
+      L2Book::new("UNKNOWN")
+        .decode_response(200, b"null")
+        .unwrap()
+        .is_none()
+    );
+
+    let candles = CandleSnapshot::new("BTC", CandleInterval::OneMinute, range)
+      .encode_request()
+      .unwrap();
+    assert_eq!(candles.weight(), 20);
+    assert_eq!(
+      candles.body().as_str().unwrap(),
+      r#"{"type":"candleSnapshot","req":{"coin":"BTC","interval":"1m","startTime":1700000000000,"endTime":1700003600000}}"#
+    );
+
+    let open = OpenOrders::with_dex(user, "xyz").encode_request().unwrap();
+    assert_eq!(open.weight(), 20);
+    let open_json: serde_json::Value = serde_json::from_slice(open.body_bytes()).unwrap();
+    assert_eq!(open_json["type"], "openOrders");
+    assert_eq!(open_json["dex"], "xyz");
+
+    let frontend_open = FrontendOpenOrders::new(user).encode_request().unwrap();
+    assert_eq!(frontend_open.weight(), 20);
+    let frontend_json: serde_json::Value =
+      serde_json::from_slice(frontend_open.body_bytes()).unwrap();
+    assert_eq!(frontend_json["type"], "frontendOpenOrders");
+    assert!(frontend_json.get("dex").is_none());
+
+    let hist = HistoricalOrders::new(user).encode_request().unwrap();
+    assert_eq!(hist.weight(), 20);
+    let hist_json: serde_json::Value = serde_json::from_slice(hist.body_bytes()).unwrap();
+    assert_eq!(hist_json["type"], "historicalOrders");
+
+    let by_oid = OrderStatus::by_oid(user, OrderId::new(123456))
+      .encode_request()
+      .unwrap();
+    assert_eq!(by_oid.weight(), 2);
+    let by_oid_json: serde_json::Value = serde_json::from_slice(by_oid.body_bytes()).unwrap();
+    assert_eq!(by_oid_json["type"], "orderStatus");
+    assert_eq!(by_oid_json["oid"], 123456);
+
+    let by_cloid = OrderStatus::by_cloid(user, cloid).encode_request().unwrap();
+    assert_eq!(by_cloid.weight(), 2);
+    let by_cloid_json: serde_json::Value = serde_json::from_slice(by_cloid.body_bytes()).unwrap();
+    assert_eq!(by_cloid_json["oid"], "0x021300280100000000000000000000c7");
+
+    let unknown_status = OrderStatus::new(user, 1u64)
+      .decode_response(200, br#"{"status":"unknownOid"}"#)
+      .unwrap();
+    assert!(unknown_status.is_unknown_oid());
+    assert!(unknown_status.order().is_none());
+
+    let fills = UserFills::new(user)
+      .with_aggregate_by_time(true)
+      .encode_request()
+      .unwrap();
+    assert_eq!(fills.weight(), 20);
+    let fills_json: serde_json::Value = serde_json::from_slice(fills.body_bytes()).unwrap();
+    assert_eq!(fills_json["type"], "userFills");
+    assert_eq!(fills_json["aggregateByTime"], true);
+
+    let fills_time = UserFillsByTime::new(user, range)
+      .with_aggregate_by_time(false)
+      .with_reversed(true)
+      .encode_request()
+      .unwrap();
+    assert_eq!(fills_time.weight(), 20);
+    let fills_time_json: serde_json::Value =
+      serde_json::from_slice(fills_time.body_bytes()).unwrap();
+    assert_eq!(fills_time_json["type"], "userFillsByTime");
+    assert_eq!(fills_time_json["startTime"], 1_700_000_000_000_i64);
+    assert_eq!(fills_time_json["endTime"], 1_700_003_600_000_i64);
+    assert_eq!(fills_time_json["aggregateByTime"], false);
+    assert_eq!(fills_time_json["reversed"], true);
+
+    let twap = UserTwapSliceFills::new(user).encode_request().unwrap();
+    assert_eq!(twap.weight(), 20);
+    let twap_json: serde_json::Value = serde_json::from_slice(twap.body_bytes()).unwrap();
+    assert_eq!(twap_json["type"], "userTwapSliceFills");
+
+    let active = ActiveAssetData::new(user, "BTC").encode_request().unwrap();
+    assert_eq!(active.weight(), 20);
+    let active_json: serde_json::Value = serde_json::from_slice(active.body_bytes()).unwrap();
+    assert_eq!(active_json["type"], "activeAssetData");
+    assert_eq!(active_json["coin"], "BTC");
   }
 }
