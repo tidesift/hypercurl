@@ -1,9 +1,24 @@
-pub use error::ClientError;
+pub use error::Error;
+#[cfg(feature = "sonic-rs")]
+#[cfg_attr(docsrs, doc(cfg(feature = "sonic-rs")))]
+pub use hypercurl_proto::http::SonicJson;
+#[cfg(feature = "serde")]
+#[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+pub use hypercurl_proto::http::{
+  DefaultJsonCodec, JsonCodec, SerdeJson, decode_json, decode_json_with, encode_json,
+  encode_json_with,
+};
 pub use hypercurl_proto::http::{EncodedBody, EncodedRequest, HttpOperation};
+pub use hypercurl_proto::{
+  EndpointConfigError, EndpointKind, EndpointOptions, EndpointUrlField, Endpoints,
+  InvalidEndpointScheme, Network,
+};
+pub use options::{ClientOptions, ClientOptionsError, ResolvedClientOptions, TimeoutField};
 pub use req::{Json, RawJson, Request, RequestData};
 pub use resp::{Response, ResponseData};
 
 mod error;
+mod options;
 mod req;
 mod resp;
 
@@ -16,10 +31,10 @@ mod async_client;
 
 #[cfg(feature = "ureq")]
 #[cfg_attr(docsrs, doc(cfg(feature = "ureq")))]
-pub use sync_client::{SyncClient, SyncClientError};
+pub use client::{Client, ClientError};
 
 #[cfg(feature = "ureq")]
-mod sync_client;
+mod client;
 
 /// The official mainnet information endpoint URL.
 pub const OFFICIAL_INFORMATION_ENDPOINT: &str = hypercurl_proto::OFFICIAL_MAINNET_INFO_URL;
@@ -32,6 +47,12 @@ pub const OFFICIAL_EXCHANGE_ENDPOINT: &str = hypercurl_proto::OFFICIAL_MAINNET_E
 
 /// The official testnet exchange endpoint URL.
 pub const OFFICIAL_EXCHANGE_TESTNET_ENDPOINT: &str = hypercurl_proto::OFFICIAL_TESTNET_EXCHANGE_URL;
+
+/// The official mainnet explorer RPC endpoint URL.
+pub const OFFICIAL_EXPLORER_ENDPOINT: &str = hypercurl_proto::OFFICIAL_MAINNET_EXPLORER_URL;
+
+/// The official testnet explorer RPC endpoint URL.
+pub const OFFICIAL_EXPLORER_TESTNET_ENDPOINT: &str = hypercurl_proto::OFFICIAL_TESTNET_EXPLORER_URL;
 
 pub use crate::info::{
   ALL_MIDS_REQUEST_BODY, ALL_PERP_METAS_REQUEST_BODY, META_AND_ASSET_CTXS_REQUEST_BODY,
@@ -53,9 +74,14 @@ pub struct Info(());
 /// The exchange endpoint.
 pub struct Exchange(());
 
+/// The explorer RPC endpoint.
+pub struct Explorer(());
+
 #[cfg(any(feature = "reqwest", feature = "ureq"))]
 impl sealed::Endpoint for Info {}
 #[cfg(any(feature = "reqwest", feature = "ureq"))]
 impl sealed::Endpoint for Exchange {}
+#[cfg(any(feature = "reqwest", feature = "ureq"))]
+impl sealed::Endpoint for Explorer {}
 #[cfg(any(feature = "reqwest", feature = "ureq"))]
 impl sealed::Endpoint for () {}

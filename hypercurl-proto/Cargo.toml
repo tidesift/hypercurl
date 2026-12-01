@@ -19,6 +19,7 @@ serde = [
   "dep:serde_json",
 ]
 strict-serde = ["serde", "hypercurl-types/strict-serde"]
+sonic-rs = ["serde", "dep:sonic-rs"]
 
 [dependencies]
 hypercurl-types.workspace = true
@@ -28,6 +29,7 @@ thiserror.workspace = true
 
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
+sonic-rs = { workspace = true, optional = true }
 
 [dev-dependencies]
 jiff.workspace = true

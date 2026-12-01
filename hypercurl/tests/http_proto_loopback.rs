@@ -85,6 +85,76 @@ fn spawn_single_response_server(
   (url, handle)
 }
 
+fn spawn_base_server(
+  responses: Vec<(&'static str, &'static [u8])>,
+) -> (String, thread::JoinHandle<Vec<CapturedRequest>>) {
+  let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback listener");
+  let addr = listener.local_addr().expect("listener addr");
+  let base_url = format!("http://{addr}");
+
+  let handle = thread::spawn(move || {
+    let mut captured = Vec::with_capacity(responses.len());
+    for (status_line, response_body) in responses {
+      let (mut stream, _) = listener.accept().expect("accept loopback client");
+      let mut raw = Vec::new();
+      let mut buf = [0u8; 4096];
+
+      let header_end = loop {
+        let n = stream.read(&mut buf).expect("read request headers");
+        assert!(n > 0, "unexpected EOF while reading headers");
+        raw.extend_from_slice(&buf[..n]);
+        if let Some(pos) = raw.windows(4).position(|w| w == b"\r\n\r\n") {
+          break pos + 4;
+        }
+      };
+
+      let head = String::from_utf8(raw[..header_end - 4].to_vec()).expect("UTF-8 headers");
+      let mut lines = head.split("\r\n");
+      let request_line = lines.next().expect("request line").to_owned();
+      let mut headers = Vec::new();
+      let mut content_length = 0usize;
+      for line in lines {
+        if let Some((name, value)) = line.split_once(':') {
+          let name_lower = name.trim().to_ascii_lowercase();
+          let value_trimmed = value.trim().to_owned();
+          if name_lower == "content-length" {
+            content_length = value_trimmed.parse().expect("valid content-length");
+          }
+          headers.push((name_lower, value_trimmed));
+        }
+      }
+
+      while raw.len() < header_end + content_length {
+        let n = stream.read(&mut buf).expect("read request body");
+        assert!(n > 0, "unexpected EOF while reading body");
+        raw.extend_from_slice(&buf[..n]);
+      }
+      let body = raw[header_end..header_end + content_length].to_vec();
+
+      let response_head = format!(
+        "HTTP/1.1 {status_line}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        response_body.len()
+      );
+      stream
+        .write_all(response_head.as_bytes())
+        .expect("write response headers");
+      stream
+        .write_all(response_body)
+        .expect("write response body");
+      stream.flush().expect("flush response");
+
+      captured.push(CapturedRequest {
+        request_line,
+        headers,
+        body,
+      });
+    }
+    captured
+  });
+
+  (base_url, handle)
+}
+
 fn assert_header(captured: &CapturedRequest, name: &str, expected: &str) {
   let found = captured
     .headers
@@ -95,18 +165,18 @@ fn assert_header(captured: &CapturedRequest, name: &str, expected: &str) {
 }
 
 #[cfg(feature = "ureq")]
-mod sync_client_tests {
+mod client_tests {
   use super::*;
   use hypercurl::{
-    http::{ClientError, Response, SyncClient},
+    http::{Client, ClientError, Response},
     proto::http::RawExchangeOp,
   };
 
   #[test]
-  fn sync_client_executes_typed_and_quirky_info_ops() {
+  fn client_executes_typed_and_quirky_info_ops() {
     // 1. perpDexs leading-null wire format + static JSON fast path.
     let (url, server) = spawn_single_response_server("200 OK", b"[null]");
-    let client = SyncClient::with_url(url).info();
+    let client = Client::with_url(url).info();
     let resp: Response<Vec<hypercurl::info::perps::Dex>> = client.perp_dexs().unwrap();
     assert_eq!(resp.status(), StatusCode::OK);
     assert!(resp.into_data().into_inner().is_empty());
@@ -117,7 +187,7 @@ mod sync_client_tests {
 
     // 2. allMids default DEX via execute_op.
     let (url, server) = spawn_single_response_server("200 OK", br#"{"BTC":"100000.5"}"#);
-    let client = SyncClient::with_url(url).info();
+    let client = Client::with_url(url).info();
     let mids = client.all_mids_default().unwrap().into_data().into_inner();
     assert_eq!(mids.len(), 1);
     assert_eq!(mids[0].name().to_string(), "BTC");
@@ -126,7 +196,7 @@ mod sync_client_tests {
 
     // 3. metaAndAssetCtxs unknown HIP-3 DEX returns HTTP 500 with body `null` -> Ok(None).
     let (url, server) = spawn_single_response_server("500 Internal Server Error", b"null");
-    let client = SyncClient::with_url(url).info();
+    let client = Client::with_url(url).info();
     let resp = client.meta_and_asset_ctxs_with_dex("unknown").unwrap();
     assert_eq!(resp.status(), StatusCode::INTERNAL_SERVER_ERROR);
     assert!(resp.into_data().into_inner().is_none());
@@ -137,7 +207,7 @@ mod sync_client_tests {
 
     // 4. Non-2xx error returns ClientError::Decode(DecodeError::HttpStatus).
     let (url, server) = spawn_single_response_server("429 Too Many Requests", b"rate limited");
-    let client = SyncClient::with_url(url);
+    let client = Client::with_url(url);
     let err = client.execute_op(info_ops::AllMids).unwrap_err();
     assert!(err.is_decode());
     assert_eq!(err.status(), Some(429));
@@ -155,7 +225,7 @@ mod sync_client_tests {
     // 5. Custom header + URI override via send_op + RawExchangeOp.
     let (url, server) = spawn_single_response_server("200 OK", br#"{"status":"ok"}"#);
     let override_uri: Uri = url.replace("/info", "/exchange").parse().unwrap();
-    let client = SyncClient::with_url("http://127.0.0.1:1/unused");
+    let client = Client::with_url("http://127.0.0.1:1/unused");
     let req = Request::post(RawExchangeOp::new(r#"{"action":{"type":"noop"}}"#))
       .with_uri(override_uri)
       .with_header(
@@ -174,7 +244,7 @@ mod sync_client_tests {
       "200 OK",
       br#"{"coin":"BTC","time":1700000000000,"levels":[[{"px":"95000.0","sz":"1.5","n":3}],[{"px":"95001.0","sz":"2.0","n":4}]],"spread":"1.0"}"#,
     );
-    let client = SyncClient::with_url(url).info();
+    let client = Client::with_url(url).info();
     let book = client
       .l2_book_with_options(
         hypercurl::info::L2BookRequest::new("BTC")
@@ -193,7 +263,7 @@ mod sync_client_tests {
     );
 
     let (url, server) = spawn_single_response_server("200 OK", br#"{"status":"unknownOid"}"#);
-    let client = SyncClient::with_url(url).info();
+    let client = Client::with_url(url).info();
     let status = client
       .order_status(alloy_primitives::Address::ZERO, 42u64)
       .unwrap()
@@ -207,7 +277,7 @@ mod sync_client_tests {
 
     // 7. Batch 1B-2 typed endpoints: userRole, allBorrowLendReserveStates, userDexAbstraction 422.
     let (url, server) = spawn_single_response_server("200 OK", br#"{"role":"user"}"#);
-    let client = SyncClient::with_url(url).info();
+    let client = Client::with_url(url).info();
     let role = client
       .user_role(alloy_primitives::Address::ZERO)
       .unwrap()
@@ -220,7 +290,7 @@ mod sync_client_tests {
     );
 
     let (url, server) = spawn_single_response_server("200 OK", b"[]");
-    let client = SyncClient::with_url(url).info();
+    let client = Client::with_url(url).info();
     let reserves = client
       .all_borrow_lend_reserve_states()
       .unwrap()
@@ -236,7 +306,7 @@ mod sync_client_tests {
       "422 Unprocessable Entity",
       b"Failed to deserialize the JSON body into the target type",
     );
-    let client = SyncClient::with_url(url).info();
+    let client = Client::with_url(url).info();
     let err = client
       .user_dex_abstraction(alloy_primitives::Address::ZERO)
       .unwrap_err();
@@ -246,6 +316,150 @@ mod sync_client_tests {
       Some("Failed to deserialize the JSON body into the target type")
     );
     let _ = server.join().unwrap();
+
+    // 8. Explorer RPC endpoints: blockDetails (Value & ActionTag), txDetails, userDetails, error, null.
+    let block_payload = br#"{"type":"blockDetails","blockDetails":{"height":300000000,"blockTime":1726386357810,"hash":"0xbc8ca29934aec997faad38f467279faa782c518b70f7937f8f70b06fbaeb7679","proposer":"0x5ac99df645f3414876c816caa18b2d234024b487","numTxs":1,"txs":[{"time":1726386357810,"user":"0x8bf3ac5c417624b3bde7901de3c4ad7659599060","action":{"type":"cancel","cancels":[{"a":14,"o":37936165424}]},"block":300000000,"hash":"0xd922352fa7994f92f5e60411e1a3000000779f001a040bc0e0698f45b5e8955c","error":null}]}}"#;
+    let (url, server) = spawn_single_response_server("200 OK", block_payload);
+    let explorer = Client::with_url(url).explorer();
+    let block = explorer
+      .block_details(300_000_000_u64)
+      .unwrap()
+      .into_data()
+      .into_inner()
+      .unwrap();
+    assert_eq!(
+      block.height(),
+      hypercurl::explorer::BlockHeight::new(300_000_000)
+    );
+    assert_eq!(block.txs_ref()[0].action()["type"], "cancel");
+    assert_eq!(
+      server.join().unwrap().body,
+      br#"{"type":"blockDetails","height":300000000}"#
+    );
+
+    let (url, server) = spawn_single_response_server("200 OK", block_payload);
+    let explorer = Client::with_url(url).explorer();
+    let tag_block = explorer
+      .block_details_as::<hypercurl::explorer::ActionTag>(300_000_000_u64)
+      .unwrap()
+      .into_data()
+      .into_inner()
+      .unwrap();
+    assert_eq!(tag_block.txs_ref()[0].action().kind_ref(), "cancel");
+    let _ = server.join().unwrap();
+
+    let (url, server) = spawn_single_response_server(
+      "200 OK",
+      br#"{"type":"error","message":"invalid block height: 999999999999999"}"#,
+    );
+    let explorer = Client::with_url(url).explorer();
+    let err = explorer.block_details(999_999_999_999_999_u64).unwrap_err();
+    assert!(err.unwrap_decode_ref().is_explorer());
+    assert_eq!(
+      err.unwrap_decode_ref().unwrap_explorer_ref().message_ref(),
+      "invalid block height: 999999999999999"
+    );
+    let _ = server.join().unwrap();
+
+    let (url, server) = spawn_single_response_server("200 OK", b"null");
+    let explorer = Client::with_url(url).explorer();
+    assert!(
+      explorer
+        .user_details(alloy_primitives::Address::ZERO)
+        .unwrap()
+        .into_data()
+        .into_inner()
+        .is_none()
+    );
+    let _ = server.join().unwrap();
+  }
+
+  #[test]
+  fn client_routes_private_hypercore_node_options_and_headers() {
+    use core::time::Duration;
+    use hypercurl::http::{ClientOptions, Network};
+
+    let (node_base, node_server) = spawn_base_server(vec![
+      ("200 OK", br#"{"BTC":"100000.0"}"#),
+      ("200 OK", br#"{"type":"userDetails","txs":[]}"#),
+    ]);
+    let (exchange_base, exchange_server) =
+      spawn_base_server(vec![("200 OK", br#"{"status":"ok"}"#)]);
+    let exchange_url = format!("{exchange_base}/exchange");
+
+    let opts = ClientOptions::private_node(Network::Mainnet, &node_base)
+      .with_exchange_url(&exchange_url)
+      .try_with_bearer_token("private-token")
+      .unwrap()
+      .try_with_header("x-tenant", "desk-a")
+      .unwrap()
+      .with_timeout(Duration::from_secs(5))
+      .with_connect_timeout(Duration::from_secs(2))
+      .with_user_agent("hypercurl-private/1.0");
+
+    let client = Client::from_options(opts).unwrap();
+    assert_eq!(
+      client.endpoints().unwrap().info_url(),
+      format!("{node_base}/info")
+    );
+    assert_eq!(
+      client.endpoints().unwrap().explorer_url(),
+      format!("{node_base}/explorer")
+    );
+    assert_eq!(client.endpoints().unwrap().exchange_url(), exchange_url);
+
+    // 1. /info routes to private HyperCore node with default auth headers & user-agent.
+    let mids = client
+      .clone()
+      .info()
+      .all_mids_default()
+      .unwrap()
+      .into_data()
+      .into_inner();
+    assert_eq!(mids.len(), 1);
+    assert_eq!(mids[0].name().to_string(), "BTC");
+
+    // 2. /explorer routes to private HyperCore node /explorer path.
+    let user = client
+      .clone()
+      .explorer()
+      .user_details_as::<hypercurl::explorer::ActionTag>(alloy_primitives::Address::ZERO)
+      .unwrap()
+      .into_data()
+      .into_inner()
+      .unwrap();
+    assert!(user.is_empty());
+
+    // 3. /exchange routes to the split override URL, and per-request header overrides x-tenant only.
+    let ex_req = Request::post(RawExchangeOp::new(r#"{"action":{"type":"noop"}}"#)).with_header(
+      HeaderName::from_static("x-tenant"),
+      HeaderValue::from_static("desk-override"),
+    );
+    let raw = client.send_op(ex_req).unwrap().into_data().into_inner();
+    assert_eq!(raw, br#"{"status":"ok"}"#);
+
+    let node_reqs = node_server.join().unwrap();
+    assert!(node_reqs[0].request_line.starts_with("POST /info "));
+    assert_header(&node_reqs[0], "authorization", "Bearer private-token");
+    assert_header(&node_reqs[0], "x-tenant", "desk-a");
+    assert_header(&node_reqs[0], "user-agent", "hypercurl-private/1.0");
+
+    assert!(node_reqs[1].request_line.starts_with("POST /explorer "));
+    assert_header(&node_reqs[1], "authorization", "Bearer private-token");
+    assert_header(&node_reqs[1], "x-tenant", "desk-a");
+
+    let ex_reqs = exchange_server.join().unwrap();
+    assert!(ex_reqs[0].request_line.starts_with("POST /exchange "));
+    assert_header(&ex_reqs[0], "authorization", "Bearer private-token");
+    assert_header(&ex_reqs[0], "x-tenant", "desk-override");
+    assert_eq!(
+      ex_reqs[0]
+        .headers
+        .iter()
+        .filter(|(k, _)| k == "x-tenant")
+        .count(),
+      1
+    );
   }
 }
 
@@ -253,7 +467,7 @@ mod sync_client_tests {
 mod async_client_tests {
   use super::*;
   use hypercurl::{
-    http::{AsyncClient, ClientError},
+    http::{AsyncClient, AsyncClientError},
     proto::http::RawInfoOp,
   };
 
@@ -284,7 +498,7 @@ mod async_client_tests {
       br#"{"type":"metaAndAssetCtxs","dex":"unknown"}"#
     );
 
-    // 3. Non-2xx error returns ClientError::Decode(DecodeError::HttpStatus).
+    // 3. Non-2xx error returns AsyncClientError::Decode(DecodeError::HttpStatus).
     let (url, server) = spawn_single_response_server("429 Too Many Requests", b"rate limited");
     let client = AsyncClient::with_url(url);
     let err = client.execute_op(info_ops::AllMids).await.unwrap_err();
@@ -292,7 +506,7 @@ mod async_client_tests {
     assert_eq!(err.status(), Some(429));
     assert!(matches!(
       &err,
-      ClientError::Decode(DecodeError::HttpStatus(status_err)) if status_err.status() == 429
+      AsyncClientError::Decode(DecodeError::HttpStatus(status_err)) if status_err.status() == 429
     ));
     assert_eq!(
       err.unwrap_decode_ref().unwrap_http_status_ref().status(),
@@ -315,5 +529,128 @@ mod async_client_tests {
     let captured = server.join().unwrap();
     assert_header(&captured, "x-node-token", "node-123");
     assert_eq!(captured.body, br#"{"type":"custom"}"#);
+
+    // 5. Async Explorer RPC endpoints: txDetails, userDetails, and error envelope.
+    let tx_payload = br#"{"type":"txDetails","tx":{"time":1733776136428,"user":"0xe86b057f5eb764c9738d6b0d38170befd0723664","action":{"type":"cancelByCloid","cancels":[{"asset":15,"cloid":"0x0000000000000000003f21b00010004b"}]},"block":416632723,"hash":"0xd1cd453424b3eb295e660418d54f930101005f5a5d0ce924c088dbda99877da2","error":null}}"#;
+    let hash =
+      alloy_primitives::b256!("0xd1cd453424b3eb295e660418d54f930101005f5a5d0ce924c088dbda99877da2");
+    let (url, server) = spawn_single_response_server("200 OK", tx_payload);
+    let explorer = AsyncClient::with_url(url).explorer();
+    let tx = explorer
+      .tx_details(hash)
+      .await
+      .unwrap()
+      .into_data()
+      .into_inner()
+      .unwrap();
+    assert_eq!(tx.hash(), &hash);
+    assert_eq!(tx.action()["type"], "cancelByCloid");
+    assert_eq!(
+      server.join().unwrap().body,
+      br#"{"type":"txDetails","hash":"0xd1cd453424b3eb295e660418d54f930101005f5a5d0ce924c088dbda99877da2"}"#
+    );
+
+    let (url, server) =
+      spawn_single_response_server("200 OK", br#"{"type":"userDetails","txs":[]}"#);
+    let explorer = AsyncClient::with_url(url).explorer();
+    let user_details = explorer
+      .user_details_as::<hypercurl::explorer::ActionTag>(alloy_primitives::Address::ZERO)
+      .await
+      .unwrap()
+      .into_data()
+      .into_inner()
+      .unwrap();
+    assert!(user_details.is_empty());
+    let _ = server.join().unwrap();
+  }
+
+  #[tokio::test]
+  async fn async_client_routes_private_hypercore_node_options_and_headers() {
+    use core::time::Duration;
+    use hypercurl::{
+      http::{ClientOptions, Network},
+      proto::http::RawExchangeOp,
+    };
+
+    let (node_base, node_server) = spawn_base_server(vec![
+      ("200 OK", br#"{"BTC":"100000.0"}"#),
+      ("200 OK", br#"{"type":"userDetails","txs":[]}"#),
+    ]);
+    let (exchange_base, exchange_server) =
+      spawn_base_server(vec![("200 OK", br#"{"status":"ok"}"#)]);
+    let exchange_url = format!("{exchange_base}/exchange");
+
+    let opts = ClientOptions::private_node(Network::Mainnet, &node_base)
+      .with_exchange_url(&exchange_url)
+      .try_with_bearer_token("private-token")
+      .unwrap()
+      .try_with_header("x-tenant", "desk-a")
+      .unwrap()
+      .with_timeout(Duration::from_secs(5))
+      .with_connect_timeout(Duration::from_secs(2))
+      .with_user_agent("hypercurl-private/1.0");
+
+    let client = AsyncClient::from_options(opts).unwrap();
+
+    // 1. AsyncClient<Info>::all_mids routes via AsyncClient::execute to private /info with default headers.
+    let mids = client
+      .clone()
+      .info()
+      .all_mids("")
+      .await
+      .unwrap()
+      .into_data()
+      .into_inner()
+      .unwrap();
+    assert_eq!(mids.len(), 1);
+    assert_eq!(mids[0].name().to_string(), "BTC");
+
+    // 2. AsyncClient<Explorer>::user_details routes via send_op to private /explorer.
+    let user = client
+      .clone()
+      .explorer()
+      .user_details_as::<hypercurl::explorer::ActionTag>(alloy_primitives::Address::ZERO)
+      .await
+      .unwrap()
+      .into_data()
+      .into_inner()
+      .unwrap();
+    assert!(user.is_empty());
+
+    // 3. Split /exchange override + per-request header override precedence.
+    let ex_req = Request::post(RawExchangeOp::new(r#"{"action":{"type":"noop"}}"#)).with_header(
+      HeaderName::from_static("x-tenant"),
+      HeaderValue::from_static("desk-override"),
+    );
+    let raw = client
+      .send_op(ex_req)
+      .await
+      .unwrap()
+      .into_data()
+      .into_inner();
+    assert_eq!(raw, br#"{"status":"ok"}"#);
+
+    let node_reqs = node_server.join().unwrap();
+    assert!(node_reqs[0].request_line.starts_with("POST /info "));
+    assert_header(&node_reqs[0], "authorization", "Bearer private-token");
+    assert_header(&node_reqs[0], "x-tenant", "desk-a");
+    assert_header(&node_reqs[0], "user-agent", "hypercurl-private/1.0");
+
+    assert!(node_reqs[1].request_line.starts_with("POST /explorer "));
+    assert_header(&node_reqs[1], "authorization", "Bearer private-token");
+    assert_header(&node_reqs[1], "x-tenant", "desk-a");
+
+    let ex_reqs = exchange_server.join().unwrap();
+    assert!(ex_reqs[0].request_line.starts_with("POST /exchange "));
+    assert_header(&ex_reqs[0], "authorization", "Bearer private-token");
+    assert_header(&ex_reqs[0], "x-tenant", "desk-override");
+    assert_eq!(
+      ex_reqs[0]
+        .headers
+        .iter()
+        .filter(|(k, _)| k == "x-tenant")
+        .count(),
+      1
+    );
   }
 }

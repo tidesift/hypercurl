@@ -7,13 +7,13 @@ use hypercurl_proto::{DecodeError, EncodeError};
 #[unwrap(ref, ref_mut)]
 #[try_unwrap(ref, ref_mut)]
 #[non_exhaustive]
-pub enum ClientError<T> {
+pub enum Error<T> {
   /// Encoding the protocol request body failed before any I/O occurred.
   #[error(transparent)]
   Encode(#[from] EncodeError),
 
   /// The underlying HTTP transport failed (DNS, TLS, connection, timeout, or invalid URI).
-  #[error("HTTP transport error: {0}")]
+  #[error(transparent)]
   Transport(T),
 
   /// Decoding the HTTP response (status check or JSON parsing) failed.
@@ -21,8 +21,8 @@ pub enum ClientError<T> {
   Decode(#[from] DecodeError),
 }
 
-impl<T> ClientError<T> {
-  /// Returns the request encoding error if this is [`ClientError::Encode`].
+impl<T> Error<T> {
+  /// Returns the request encoding error if this is [`Error::Encode`].
   #[inline(always)]
   pub const fn as_encode(&self) -> Option<&EncodeError> {
     match self {
@@ -31,7 +31,7 @@ impl<T> ClientError<T> {
     }
   }
 
-  /// Returns the transport error if this is [`ClientError::Transport`].
+  /// Returns the transport error if this is [`Error::Transport`].
   #[inline(always)]
   pub const fn as_transport(&self) -> Option<&T> {
     match self {
@@ -40,7 +40,7 @@ impl<T> ClientError<T> {
     }
   }
 
-  /// Returns the response decoding error if this is [`ClientError::Decode`].
+  /// Returns the response decoding error if this is [`Error::Decode`].
   #[inline(always)]
   pub const fn as_decode(&self) -> Option<&DecodeError> {
     match self {
@@ -49,7 +49,7 @@ impl<T> ClientError<T> {
     }
   }
 
-  /// Returns the HTTP status code if this is [`ClientError::Decode`] containing
+  /// Returns the HTTP status code if this is [`Error::Decode`] containing
   /// [`DecodeError::HttpStatus`].
   #[inline(always)]
   pub const fn status(&self) -> Option<u16> {

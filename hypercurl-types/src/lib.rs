@@ -21,4 +21,7 @@ pub mod info;
 /// The data structures for the Hyperliquid Core API exchange endpoint.
 pub mod exchange;
 
+/// The data structures for the Hyperliquid Core API explorer endpoint.
+pub mod explorer;
+
 mod utils;

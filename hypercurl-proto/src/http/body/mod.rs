@@ -3,7 +3,10 @@ use std::borrow::Cow;
 use derive_more::{AsMut, AsRef, Deref, DerefMut, From, IsVariant, TryUnwrap, Unwrap};
 
 #[cfg(feature = "serde")]
-use hypercurl_types::info::{self, perps, prediction, spot};
+use hypercurl_types::{
+  explorer,
+  info::{self, perps, prediction, spot},
+};
 
 /// Serialized HTTP request payload produced by a protocol operation.
 ///
@@ -503,6 +506,86 @@ const _: () = {
     }
   }
 
+  impl<A: Serialize> ResponseSerialize for explorer::TxDetails<A> {
+    #[inline]
+    fn serialize_response<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+      S: Serializer,
+    {
+      self.serialize(serializer)
+    }
+  }
+
+  impl<'de, A: Deserialize<'de>> ResponseDeserialize<'de> for explorer::TxDetails<A> {
+    #[inline]
+    fn deserialize_response<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+      D: Deserializer<'de>,
+    {
+      explorer::TxDetails::<A>::deserialize(deserializer)
+    }
+  }
+
+  impl<A: Serialize> ResponseSerialize for explorer::BlockDetails<A> {
+    #[inline]
+    fn serialize_response<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+      S: Serializer,
+    {
+      self.serialize(serializer)
+    }
+  }
+
+  impl<'de, A: Deserialize<'de>> ResponseDeserialize<'de> for explorer::BlockDetails<A> {
+    #[inline]
+    fn deserialize_response<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+      D: Deserializer<'de>,
+    {
+      explorer::BlockDetails::<A>::deserialize(deserializer)
+    }
+  }
+
+  impl<A: Serialize> ResponseSerialize for explorer::UserDetails<A> {
+    #[inline]
+    fn serialize_response<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+      S: Serializer,
+    {
+      self.serialize(serializer)
+    }
+  }
+
+  impl<'de, A: Deserialize<'de>> ResponseDeserialize<'de> for explorer::UserDetails<A> {
+    #[inline]
+    fn deserialize_response<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+      D: Deserializer<'de>,
+    {
+      explorer::UserDetails::<A>::deserialize(deserializer)
+    }
+  }
+
+  impl<A: Serialize> ResponseSerialize for explorer::ExplorerResponse<A> {
+    #[inline]
+    fn serialize_response<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+      S: Serializer,
+    {
+      self.serialize(serializer)
+    }
+  }
+
+  impl<'de, A: Deserialize<'de>> ResponseDeserialize<'de> for explorer::ExplorerResponse<A> {
+    #[inline]
+    fn deserialize_response<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+      D: Deserializer<'de>,
+    {
+      explorer::ExplorerResponse::<A>::deserialize(deserializer)
+    }
+  }
+
   impl ResponseSerialize for Vec<perps::Dex> {
     fn serialize_response<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
@@ -600,6 +683,7 @@ macro_rules! serde_response_data {
 serde_response_data!(@forward
   bool,
   alloy_primitives::Address,
+  explorer::ExplorerError,
   info::AllMids,
   info::L2Book,
   info::Candle,

@@ -21,9 +21,7 @@ fn encode_info_request(req: &InfoRequest<'_>) -> Result<EncodedBody, EncodeError
   if let Some(raw) = req.as_static_json() {
     Ok(EncodedBody::from_static_str(raw))
   } else {
-    serde_json::to_vec(req)
-      .map(EncodedBody::Owned)
-      .map_err(EncodeError::from)
+    crate::http::encode_json(req).map(EncodedBody::Owned)
   }
 }
 

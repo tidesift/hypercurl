@@ -32,4 +32,37 @@ fn raw_operations_encode_and_decode() {
     ex_req.url(Network::Testnet),
     "https://api.hyperliquid-testnet.xyz/exchange"
   );
+
+  let exp = RawExplorerOp::new(r#"{"type":"blockDetails","height":1}"#);
+  let exp_req = encode_via_trait(&exp);
+  assert_eq!(exp_req.endpoint(), EndpointKind::Explorer);
+  assert_eq!(exp_req.weight(), 1);
+  assert_eq!(exp_req.path(), "/explorer");
+  assert_eq!(
+    exp_req.url(Network::Mainnet),
+    "https://rpc.hyperliquid.xyz/explorer"
+  );
+  assert_eq!(
+    exp_req.url(Network::Testnet),
+    "https://rpc.hyperliquid-testnet.xyz/explorer"
+  );
+  assert_eq!(exp.decode_response(200, b"null").unwrap(), b"null");
+
+  let custom_endpoints =
+    crate::EndpointOptions::private_node(Network::Mainnet, "https://node.private.internal/hl")
+      .with_exchange_url("https://api.hyperliquid.xyz/exchange")
+      .resolve()
+      .unwrap();
+  assert_eq!(
+    req.url_for(&custom_endpoints),
+    "https://node.private.internal/hl/info"
+  );
+  assert_eq!(
+    exp_req.url_for(&custom_endpoints),
+    "https://node.private.internal/hl/explorer"
+  );
+  assert_eq!(
+    ex_req.url_for(&custom_endpoints),
+    "https://api.hyperliquid.xyz/exchange"
+  );
 }
