@@ -262,6 +262,44 @@ fn funding_mainnet_fixtures_round_trip() {
 }
 
 #[test]
+fn perps_oi_cap_and_clearinghouse_state_mainnet_fixtures_round_trip() {
+  use hypercurl::{
+    Decimal,
+    info::perps::{ClearinghouseState, PerpsMarketIdentifier},
+  };
+  use serde_json::Value;
+
+  let raw_oi: Value = serde_json::from_str(include_str!(
+    "fixtures/mainnet/raw/perpsAtOpenInterestCap.json"
+  ))
+  .unwrap();
+  let oi_coins: ResponseData<Vec<PerpsMarketIdentifier>> =
+    serde_json::from_value(raw_oi.clone()).unwrap();
+  assert_eq!(oi_coins.len(), 10);
+  assert_eq!(oi_coins[0].as_str(), "ACE");
+  assert_eq!(serde_json::to_value(&oi_coins).unwrap(), raw_oi);
+
+  let raw_state: Value =
+    serde_json::from_str(include_str!("fixtures/mainnet/raw/clearinghouseState.json")).unwrap();
+  let state: ResponseData<ClearinghouseState> = serde_json::from_value(raw_state.clone()).unwrap();
+  assert_eq!(
+    state.margin_summary().account_value(),
+    &"565.136441".parse::<Decimal>().unwrap()
+  );
+  assert_eq!(
+    state.cross_margin_summary().account_value(),
+    &"565.136441".parse::<Decimal>().unwrap()
+  );
+  assert_eq!(
+    state.withdrawable(),
+    &"565.136441".parse::<Decimal>().unwrap()
+  );
+  assert!(state.asset_positions_ref().is_empty());
+  assert_eq!(state.time().as_millisecond(), 1_795_932_870_778);
+  assert_eq!(serde_json::to_value(&state).unwrap(), raw_state);
+}
+
+#[test]
 fn test_settled_outcome_active_question_fixture() {
   let resp: ResponseData<Option<SettledOutcome>> = serde_json::from_str(include_str!(
     "fixtures/testnet/settled_outcome_active_10235.json"

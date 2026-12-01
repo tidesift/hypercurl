@@ -9,16 +9,18 @@ use hypercurl::{
   },
   http::{Json, RawJson, Request, RequestData, ResponseData},
   info::{
-    AllMids, DeployerFeeScale, FundingHistoryRequest, InfoRequest, LedgerUpdate, MarketIdentifier,
-    SizeDecimals, TimeRange, TokenSymbol, UserFundingRequest,
+    AllMids, ClearinghouseStateRequest, DeployerFeeScale, FundingHistoryRequest, InfoRequest,
+    LedgerUpdate, MarketIdentifier, SizeDecimals, TimeRange, TokenSymbol, UserFundingRequest,
     perps::{
-      self, Annotation, Category, CoinCategory, CoinConciseAnnotation, CoinOiCap,
-      CoinPredictedFundings, ConciseAnnotation, Dex, DexLimits, DexName, FundingClamp,
-      FundingDelta, FundingHistory, FundingInterestRate, FundingIntervalHours, FundingMultiplier,
-      FundingVenue, GrowthMode, MarginMode, MarginTable, MarginTableEntry, MarginTableId,
-      MaxLeverage, PerpDexIndex, PerpsMarketIdentifier, PerpsMarketIndex, PredictedFunding,
-      StreamingOiCap, SubDeployerFunction, SubDeployerGrant, SubDeployerGrantOperation,
-      SubDeployerPermission, SubDeployerTarget, UserFundingUpdate, VenuePredictedFunding,
+      self, Annotation, AssetPosition, Category, ClearinghouseState, CoinCategory,
+      CoinConciseAnnotation, CoinOiCap, CoinPredictedFundings, ConciseAnnotation, CrossLeverage,
+      CumulativeFunding, Dex, DexLimits, DexName, FundingClamp, FundingDelta, FundingHistory,
+      FundingInterestRate, FundingIntervalHours, FundingMultiplier, FundingVenue, GrowthMode,
+      IsolatedLeverage, Leverage, MarginMode, MarginSummary, MarginTable, MarginTableEntry,
+      MarginTableId, MaxLeverage, PerpDexIndex, PerpsMarketIdentifier, PerpsMarketIndex, Position,
+      PositionLeverage, PredictedFunding, StreamingOiCap, SubDeployerFunction, SubDeployerGrant,
+      SubDeployerGrantOperation, SubDeployerPermission, SubDeployerTarget, UserFundingUpdate,
+      VenuePredictedFunding,
     },
     prediction::{
       self, DescriptionText, OutcomeBalanceIdentifier, OutcomeId, OutcomeMarketIdentifier,
@@ -761,6 +763,225 @@ fn funding_models_time_range_and_ledger_update_round_trip() {
 }
 
 #[test]
+fn perp_clearinghouse_state_and_leverage_round_trip() {
+  use jiff::Timestamp;
+
+  // Leverage newtype & conversion from MaxLeverage
+  assert_eq!(Leverage::from(MaxLeverage::new(50)), Leverage::new(50));
+  assert_eq!(Leverage::new(20).value(), 20);
+  assert_eq!(Leverage::new(20).to_string(), "20");
+  assert_eq!("20".parse::<Leverage>().unwrap(), Leverage::new(20));
+  assert_round_trip(json!(u32::MAX), Leverage::new(u32::MAX));
+
+  let raw = json!({
+    "marginSummary": {
+      "accountValue": "1000.5",
+      "totalNtlPos": "1420.943377",
+      "totalRawUsd": "950.25",
+      "totalMarginUsed": "81.258959"
+    },
+    "crossMarginSummary": {
+      "accountValue": "990.25",
+      "totalNtlPos": "1404.514237",
+      "totalRawUsd": "923.609069",
+      "totalMarginUsed": "71.047168"
+    },
+    "crossMaintenanceMarginUsed": "14.2",
+    "withdrawable": "909.0",
+    "assetPositions": [
+      {
+        "type": "oneWay",
+        "position": {
+          "coin": "BTC",
+          "szi": "-0.02357",
+          "leverage": {
+            "type": "cross",
+            "value": 20
+          },
+          "entryPx": "59921.8",
+          "positionValue": "1420.943377",
+          "unrealizedPnl": "-8.585924",
+          "returnOnEquity": "-0.1215828752",
+          "liquidationPx": "132077598.6012593508",
+          "marginUsed": "71.047168",
+          "maxLeverage": 50,
+          "cumFunding": {
+            "allTime": "-612218.8889669999",
+            "sinceOpen": "-0.153881",
+            "sinceChange": "0.0"
+          }
+        }
+      },
+      {
+        "type": "oneWay",
+        "position": {
+          "coin": "xyz:TSLA",
+          "szi": "-0.078",
+          "leverage": {
+            "type": "isolated",
+            "value": 3,
+            "rawUsd": "26.640931"
+          },
+          "entryPx": null,
+          "positionValue": "16.42914",
+          "unrealizedPnl": "3.45384",
+          "returnOnEquity": "0.521125103",
+          "liquidationPx": null,
+          "marginUsed": "10.211791",
+          "maxLeverage": 10,
+          "cumFunding": {
+            "allTime": "1.50205",
+            "sinceOpen": "1.50205",
+            "sinceChange": "1.50205"
+          }
+        }
+      }
+    ],
+    "time": 1_795_932_870_778_i64
+  });
+
+  let mut state: ClearinghouseState = serde_json::from_value(raw.clone()).unwrap();
+  let margin: MarginSummary = *state.margin_summary();
+  assert_eq!(
+    margin.account_value(),
+    &"1000.5".parse::<Decimal>().unwrap()
+  );
+  assert_eq!(
+    margin.total_ntl_pos(),
+    &"1420.943377".parse::<Decimal>().unwrap()
+  );
+  assert_eq!(
+    margin.total_raw_usd(),
+    &"950.25".parse::<Decimal>().unwrap()
+  );
+  assert_eq!(
+    margin.total_margin_used(),
+    &"81.258959".parse::<Decimal>().unwrap()
+  );
+  assert_eq!(
+    state.cross_margin_summary().account_value(),
+    &"990.25".parse::<Decimal>().unwrap()
+  );
+  assert_eq!(
+    state.cross_maintenance_margin_used(),
+    &"14.2".parse::<Decimal>().unwrap()
+  );
+  assert_eq!(state.withdrawable(), &"909.0".parse::<Decimal>().unwrap());
+  assert_eq!(
+    state.time(),
+    Timestamp::from_millisecond(1_795_932_870_778).unwrap()
+  );
+  assert_eq!(state.asset_positions().len(), 2);
+
+  let cross_entry: &AssetPosition = &state.asset_positions_ref()[0];
+  assert!(cross_entry.is_one_way());
+  let cross_pos: &Position = cross_entry.position();
+  assert_eq!(cross_pos, cross_entry.unwrap_one_way_ref());
+  assert_eq!(cross_pos.coin_ref(), "BTC");
+  assert_eq!(cross_pos.szi(), &"-0.02357".parse::<Decimal>().unwrap());
+  assert!(cross_pos.leverage().is_cross());
+  assert_eq!(
+    cross_pos.leverage().unwrap_cross_ref(),
+    &CrossLeverage::new(Leverage::new(20))
+  );
+  assert_eq!(
+    PositionLeverage::from(CrossLeverage::new(Leverage::new(20))),
+    *cross_pos.leverage()
+  );
+  assert_eq!(cross_pos.leverage().value(), Leverage::new(20));
+  assert_eq!(cross_pos.leverage().raw_usd(), None);
+  assert_eq!(
+    cross_pos.entry_px(),
+    Some(&"59921.8".parse::<Decimal>().unwrap())
+  );
+  assert_eq!(
+    cross_pos.liquidation_px(),
+    Some(&"132077598.6012593508".parse::<Decimal>().unwrap())
+  );
+  assert_eq!(cross_pos.max_leverage(), MaxLeverage::new(50));
+  let cum: CumulativeFunding = *cross_pos.cum_funding();
+  assert_eq!(
+    cum.all_time(),
+    &"-612218.8889669999".parse::<Decimal>().unwrap()
+  );
+  assert_eq!(cum.since_open(), &"-0.153881".parse::<Decimal>().unwrap());
+  assert_eq!(cum.since_change(), &"0.0".parse::<Decimal>().unwrap());
+
+  let iso_pos = state.asset_positions_ref()[1].position();
+  assert_eq!(iso_pos.coin_ref(), "xyz:TSLA");
+  assert_eq!(iso_pos.coin().split_dex(), (Some("xyz"), "TSLA"));
+  assert!(iso_pos.leverage().is_isolated());
+  assert_eq!(
+    iso_pos.leverage().unwrap_isolated_ref(),
+    &IsolatedLeverage::new(Leverage::new(3), "26.640931".parse::<Decimal>().unwrap())
+  );
+  assert_eq!(
+    PositionLeverage::from(IsolatedLeverage::new(
+      Leverage::new(3),
+      "26.640931".parse::<Decimal>().unwrap()
+    )),
+    *iso_pos.leverage()
+  );
+  assert_eq!(
+    AssetPosition::from(iso_pos.clone()),
+    state.asset_positions_ref()[1]
+  );
+  assert_eq!(iso_pos.leverage().value(), Leverage::new(3));
+  assert_eq!(
+    iso_pos.leverage().raw_usd(),
+    Some(&"26.640931".parse::<Decimal>().unwrap())
+  );
+  assert_eq!(iso_pos.entry_px(), None);
+  assert_eq!(iso_pos.liquidation_px(), None);
+  assert_eq!(
+    state.asset_positions_ref()[1].clone().into_position(),
+    iso_pos.clone()
+  );
+
+  // Round-trip preserves all populated fields and omits null optionals cleanly.
+  let encoded = serde_json::to_value(&state).unwrap();
+  assert_eq!(
+    serde_json::from_value::<ClearinghouseState>(encoded).unwrap(),
+    state
+  );
+
+  let taken = state.take_asset_positions();
+  assert_eq!(taken.len(), 2);
+  assert!(state.asset_positions_ref().is_empty());
+  assert!(state.into_asset_positions().is_empty());
+
+  // strict-serde rejects unknown fields on PositionLeverage, AssetPosition, and ClearinghouseState.
+  let cross_with_raw_usd = json!({"type": "cross", "value": 20, "rawUsd": "1.0"});
+  let cross_res = serde_json::from_value::<PositionLeverage>(cross_with_raw_usd);
+  if cfg!(feature = "strict-serde") {
+    assert!(cross_res.is_err());
+  } else {
+    assert_eq!(
+      cross_res.unwrap(),
+      PositionLeverage::Cross(CrossLeverage::new(Leverage::new(20)))
+    );
+  }
+
+  let mut extra_wrapper = raw["assetPositions"][0].clone();
+  extra_wrapper["unexpected"] = json!(true);
+  let wrapper_res = serde_json::from_value::<AssetPosition>(extra_wrapper);
+  if cfg!(feature = "strict-serde") {
+    assert!(wrapper_res.is_err());
+  } else {
+    assert!(wrapper_res.is_ok());
+  }
+
+  let mut extra_state = raw;
+  extra_state["unexpected"] = json!(true);
+  let state_res = serde_json::from_value::<ClearinghouseState>(extra_state);
+  if cfg!(feature = "strict-serde") {
+    assert!(state_res.is_err());
+  } else {
+    assert!(state_res.is_ok());
+  }
+}
+
+#[test]
 fn numeric_domains_are_transparent_at_integer_boundaries() {
   const SIZE: SizeDecimals = SizeDecimals::new(0);
   const VALUE: u8 = SIZE.value();
@@ -1091,6 +1312,7 @@ fn info_request_variants_serialize_cleanly_and_match_static_fast_paths() {
     InfoRequest::PerpCategories,
     InfoRequest::PerpConciseAnnotations,
     InfoRequest::PredictedFundings,
+    InfoRequest::PerpsAtOpenInterestCap(None),
     InfoRequest::SpotMeta,
     InfoRequest::SpotMetaAndAssetCtxs,
     InfoRequest::SpotPairDeployAuctionStatus,
@@ -1201,6 +1423,34 @@ fn info_request_variants_serialize_cleanly_and_match_static_fast_paths() {
       "startTime": 1_795_929_226_591_i64,
       "endTime": 1_795_932_826_591_i64
     })
+  );
+  let oi_dex = InfoRequest::PerpsAtOpenInterestCap(Some("xyz"));
+  assert_eq!(oi_dex.request_type(), "perpsAtOpenInterestCap");
+  assert!(oi_dex.as_static_json().is_none());
+  assert_eq!(
+    serde_json::to_value(oi_dex).unwrap(),
+    json!({"type": "perpsAtOpenInterestCap", "dex": "xyz"})
+  );
+  let chs_default = InfoRequest::ClearinghouseState(ClearinghouseStateRequest::new(user));
+  assert_eq!(chs_default.request_type(), "clearinghouseState");
+  assert!(chs_default.as_static_json().is_none());
+  assert!(chs_default.is_clearinghouse_state());
+  assert_eq!(
+    chs_default.try_unwrap_clearinghouse_state().unwrap().dex(),
+    None
+  );
+  assert_eq!(
+    serde_json::to_value(chs_default).unwrap(),
+    json!({"type": "clearinghouseState", "user": user})
+  );
+  let chs_dex = InfoRequest::ClearinghouseState(ClearinghouseStateRequest::with_dex(user, "xyz"));
+  assert_eq!(
+    chs_dex,
+    InfoRequest::ClearinghouseState(ClearinghouseStateRequest::from_parts(user, Some("xyz")))
+  );
+  assert_eq!(
+    serde_json::to_value(chs_dex).unwrap(),
+    json!({"type": "clearinghouseState", "user": user, "dex": "xyz"})
   );
   assert_eq!(
     InfoRequest::PerpAnnotation("xyz:TSLA").request_type(),

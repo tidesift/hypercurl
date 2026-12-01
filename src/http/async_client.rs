@@ -300,6 +300,58 @@ where
       .await
   }
 
+  /// Sends a request to retrieve perpetual coins currently at their open interest caps on the native DEX.
+  pub async fn perps_at_open_interest_cap(
+    &self,
+  ) -> Result<Response<Vec<perps::PerpsMarketIdentifier>>> {
+    self
+      .send(Request::post(InfoRequest::PerpsAtOpenInterestCap(None)))
+      .await
+  }
+
+  /// Sends a request to retrieve perpetual coins currently at their open interest caps for a specific HIP-3 DEX.
+  pub async fn perps_at_open_interest_cap_with_dex<D>(
+    &self,
+    dex: D,
+  ) -> Result<Response<Vec<perps::PerpsMarketIdentifier>>>
+  where
+    D: AsRef<str>,
+  {
+    self
+      .send(Request::post(InfoRequest::PerpsAtOpenInterestCap(Some(
+        dex.as_ref(),
+      ))))
+      .await
+  }
+
+  /// Sends a request to retrieve a user's perpetual clearinghouse state on the native DEX.
+  pub async fn clearinghouse_state(
+    &self,
+    user: Address,
+  ) -> Result<Response<perps::ClearinghouseState>> {
+    self
+      .send(Request::post(InfoRequest::ClearinghouseState(
+        info::ClearinghouseStateRequest::new(user),
+      )))
+      .await
+  }
+
+  /// Sends a request to retrieve a user's perpetual clearinghouse state for a specific HIP-3 DEX.
+  pub async fn clearinghouse_state_with_dex<D>(
+    &self,
+    user: Address,
+    dex: D,
+  ) -> Result<Response<perps::ClearinghouseState>>
+  where
+    D: AsRef<str>,
+  {
+    self
+      .send(Request::post(InfoRequest::ClearinghouseState(
+        info::ClearinghouseStateRequest::with_dex(user, dex.as_ref()),
+      )))
+      .await
+  }
+
   /// Sends a request to retrieve the spot metadata.
   pub async fn spot_meta(&self) -> Result<Response<spot::Meta>> {
     self.send(Request::post(InfoRequest::SpotMeta)).await
