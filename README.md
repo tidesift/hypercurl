@@ -17,13 +17,22 @@ Rust models and an asynchronous HTTP client for Hyperliquid's information API.
 
 </div>
 
+## Workspace crates
+
+| Crate | Role |
+| --- | --- |
+| [`hypercurl-types`](hypercurl-types) | Pure data models and wire `serde` codecs for Hyperliquid's Core API (zero HTTP/I/O dependencies). |
+| [`hypercurl`](hypercurl) | Umbrella crate re-exporting `hypercurl-types` alongside HTTP request/response wrappers and optional clients. |
+
 ## Installation
 
-For a local checkout, enable the HTTP client as needed:
+For a local checkout, depend on the umbrella crate or just the pure models crate:
 
 ```toml
 [dependencies]
-hypercurl = { path = "../hypercurl", features = ["reqwest"] }
+hypercurl = { path = "../hypercurl/hypercurl", features = ["reqwest"] }
+# Or pure data models without HTTP dependencies:
+hypercurl-types = { path = "../hypercurl/hypercurl-types", features = ["serde"] }
 ```
 
 ## Features
@@ -57,7 +66,7 @@ null and omission behavior.
 Run the committed fixtures with:
 
 ```sh
-cargo test --features reqwest,strict-serde --test fixture_roundtrip
+cargo test -p hypercurl --features reqwest,strict-serde --test fixture_roundtrip
 ```
 
 To fetch full responses from the public mainnet and testnet endpoints and replay them locally:
@@ -65,7 +74,7 @@ To fetch full responses from the public mainnet and testnet endpoints and replay
 ```sh
 scratch=$(mktemp -d)
 python3 -B ci/fetch_fixtures.py --output "$scratch/responses"
-HYPERCURL_FIXTURE_DIR="$scratch/responses" cargo test --features reqwest,strict-serde --test fixture_roundtrip
+HYPERCURL_FIXTURE_DIR="$scratch/responses" cargo test -p hypercurl --features reqwest,strict-serde --test fixture_roundtrip
 ```
 
 The output directory must not already exist. The refresh preserves the checked-in snapshots and

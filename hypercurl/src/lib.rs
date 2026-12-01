@@ -1,0 +1,17 @@
+#![doc = include_str!("../README.md")]
+#![cfg_attr(docsrs, feature(doc_cfg))]
+#![cfg_attr(docsrs, allow(unused_attributes))]
+#![deny(missing_docs)]
+
+/// The version of this crate, as `Cargo.toml` declares it.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Pure Hyperliquid Core API data models.
+pub use hypercurl_types as types;
+pub use hypercurl_types::{Decimal, ImmutableSlice, error, exchange, info};
+
+/// The HTTP request/response types, client, and related utilities for the Hyperliquid Core API.
+pub mod http;
+
+#[cfg(test)]
+mod tests;
