@@ -1,11 +1,12 @@
 use crate::{
+  endpoints::Endpoints,
   error::{DecodeError, EncodeError},
   http::EncodedBody,
   network::{EndpointKind, Network},
 };
 
 #[cfg(feature = "serde")]
-use crate::http::ResponseData;
+use crate::http::{DefaultJsonCodec, JsonCodec, ResponseData};
 
 /// Content-Type header value used by all Hyperliquid Core JSON endpoints.
 pub const JSON_CONTENT_TYPE: &str = "application/json";
@@ -55,7 +56,7 @@ impl EncodedRequest {
     self.endpoint.method()
   }
 
-  /// Returns the HTTP request path (`"/info"` or `"/exchange"`).
+  /// Returns the HTTP request path (`"/info"`, `"/exchange"`, or `"/explorer"`).
   #[inline(always)]
   pub const fn path(&self) -> &'static str {
     self.endpoint.path()
@@ -65,6 +66,13 @@ impl EncodedRequest {
   #[inline(always)]
   pub const fn url(&self, network: Network) -> &'static str {
     network.http_url(self.endpoint)
+  }
+
+  /// Returns the resolved HTTP URL for this request using `endpoints`
+  /// (supporting privately deployed HyperCore nodes and per-endpoint overrides).
+  #[inline(always)]
+  pub fn url_for<'a>(&self, endpoints: &'a Endpoints) -> &'a str {
+    endpoints.http_url(self.endpoint)
   }
 
   /// Returns the `Content-Type` header value.
@@ -163,7 +171,22 @@ impl<T: HttpOperation + ?Sized> HttpOperation for &T {
   }
 }
 
-/// Checks for a `2xx` HTTP status and decodes `body` via [`ResponseData<T>`].
+/// Checks for a `2xx` HTTP status and decodes `body` via [`ResponseData<T>`] using [`JsonCodec`] `C`.
+#[cfg(feature = "serde")]
+#[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+#[inline]
+pub fn decode_response_data_with<T, C>(status: u16, body: &[u8]) -> Result<T, DecodeError>
+where
+  ResponseData<T>: serde::de::DeserializeOwned,
+  C: JsonCodec,
+{
+  if !(200..=299).contains(&status) {
+    return Err(DecodeError::http_status(status, body));
+  }
+  C::from_slice::<ResponseData<T>>(body).map(ResponseData::into_inner)
+}
+
+/// Checks for a `2xx` HTTP status and decodes `body` via [`ResponseData<T>`] using [`DefaultJsonCodec`].
 #[cfg(feature = "serde")]
 #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
 #[inline]
@@ -171,15 +194,25 @@ pub fn decode_response_data<T>(status: u16, body: &[u8]) -> Result<T, DecodeErro
 where
   ResponseData<T>: serde::de::DeserializeOwned,
 {
+  decode_response_data_with::<T, DefaultJsonCodec>(status, body)
+}
+
+/// Checks for a `2xx` HTTP status and decodes `body` directly as JSON into `T` using [`JsonCodec`] `C`.
+#[cfg(feature = "serde")]
+#[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+#[inline]
+pub fn decode_json_response_with<T, C>(status: u16, body: &[u8]) -> Result<T, DecodeError>
+where
+  T: serde::de::DeserializeOwned,
+  C: JsonCodec,
+{
   if !(200..=299).contains(&status) {
     return Err(DecodeError::http_status(status, body));
   }
-  serde_json::from_slice::<ResponseData<T>>(body)
-    .map(ResponseData::into_inner)
-    .map_err(DecodeError::from)
+  C::from_slice::<T>(body)
 }
 
-/// Checks for a `2xx` HTTP status and decodes `body` directly as JSON into `T`.
+/// Checks for a `2xx` HTTP status and decodes `body` directly as JSON into `T` using [`DefaultJsonCodec`].
 #[cfg(feature = "serde")]
 #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
 #[inline]
@@ -187,10 +220,7 @@ pub fn decode_json_response<T>(status: u16, body: &[u8]) -> Result<T, DecodeErro
 where
   T: serde::de::DeserializeOwned,
 {
-  if !(200..=299).contains(&status) {
-    return Err(DecodeError::http_status(status, body));
-  }
-  serde_json::from_slice::<T>(body).map_err(DecodeError::from)
+  decode_json_response_with::<T, DefaultJsonCodec>(status, body)
 }
 
 /// Raw pre-encoded `/info` operation returning the raw response body bytes.
@@ -292,6 +322,65 @@ impl RawExchangeOp {
 
 impl HttpOperation for RawExchangeOp {
   const ENDPOINT: EndpointKind = EndpointKind::Exchange;
+  const WEIGHT: u32 = Self::DEFAULT_WEIGHT;
+  type Output = Vec<u8>;
+
+  #[inline(always)]
+  fn weight(&self) -> u32 {
+    self.weight
+  }
+
+  #[inline]
+  fn encode_body(&self) -> Result<EncodedBody, EncodeError> {
+    Ok(self.body.clone())
+  }
+
+  #[inline]
+  fn decode_response(&self, status: u16, body: &[u8]) -> Result<Self::Output, DecodeError> {
+    if !(200..=299).contains(&status) {
+      return Err(DecodeError::http_status(status, body));
+    }
+    Ok(body.to_vec())
+  }
+}
+
+/// Raw pre-encoded `/explorer` operation returning the raw response body bytes.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct RawExplorerOp {
+  body: EncodedBody,
+  weight: u32,
+}
+
+impl RawExplorerOp {
+  /// Default rate-limit weight assigned to `/explorer` operations.
+  pub const DEFAULT_WEIGHT: u32 = 1;
+
+  /// Creates a raw `/explorer` operation with the default weight (`1`).
+  #[inline]
+  pub fn new(body: impl Into<EncodedBody>) -> Self {
+    Self {
+      body: body.into(),
+      weight: Self::DEFAULT_WEIGHT,
+    }
+  }
+
+  /// Overrides the rate-limit weight for this operation.
+  #[must_use]
+  #[inline(always)]
+  pub const fn with_weight(mut self, weight: u32) -> Self {
+    self.weight = weight;
+    self
+  }
+
+  /// Returns a reference to the pre-encoded request body.
+  #[inline(always)]
+  pub const fn body(&self) -> &EncodedBody {
+    &self.body
+  }
+}
+
+impl HttpOperation for RawExplorerOp {
+  const ENDPOINT: EndpointKind = EndpointKind::Explorer;
   const WEIGHT: u32 = Self::DEFAULT_WEIGHT;
   type Output = Vec<u8>;
 

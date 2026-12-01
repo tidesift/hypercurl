@@ -10,7 +10,7 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub use hypercurl_proto as proto;
 /// Pure Hyperliquid Core API data models.
 pub use hypercurl_types as types;
-pub use hypercurl_types::{Decimal, ImmutableSlice, error, exchange, info};
+pub use hypercurl_types::{Decimal, ImmutableSlice, error, exchange, explorer, info};
 
 /// The HTTP request/response types, client, and related utilities for the Hyperliquid Core API.
 pub mod http;

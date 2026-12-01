@@ -1,125 +1,215 @@
 use core::marker::PhantomData;
 
-use alloy_primitives::{Address, B128};
-use hypercurl_proto::http::info as info_ops;
+use alloy_primitives::{Address, B128, B256};
+use hypercurl_proto::http::{explorer as explorer_ops, info as info_ops};
+use serde::de::DeserializeOwned;
 use ureq::Agent;
 
-use crate::info::{self, perps, prediction, spot};
+use crate::{
+  explorer,
+  info::{self, perps, prediction, spot},
+};
 
 use super::*;
 
-/// Error returned by [`SyncClient`] operations.
-pub type SyncClientError = ClientError<ureq::Error>;
+/// Error returned by [`Client`] operations.
+pub type ClientError = Error<ureq::Error>;
 
-type Result<T> = core::result::Result<T, SyncClientError>;
+type Result<T> = core::result::Result<T, ClientError>;
 
 /// A synchronous HTTP client backed by [`ureq::Agent`] and driven by
 /// [`hypercurl_proto::HttpOperation`].
 #[derive(Debug, Clone)]
-pub struct SyncClient<E = (), Url = &'static str> {
+pub struct Client<E = (), Url = &'static str> {
   agent: Agent,
   url: Url,
+  endpoints: Option<Endpoints>,
+  default_headers: Option<::http::HeaderMap>,
   _m: PhantomData<E>,
 }
 
-impl Default for SyncClient {
+impl Default for Client {
   #[inline(always)]
   fn default() -> Self {
     Self::mainnet()
   }
 }
 
-impl SyncClient {
-  /// Returns a new synchronous client targeting the official mainnet `/info` endpoint.
+impl Client {
+  /// Returns a new synchronous client targeting the official mainnet endpoints (defaulting to `/info`).
   #[inline(always)]
   pub fn mainnet() -> Self {
     Self {
       agent: Agent::new_with_defaults(),
       url: OFFICIAL_INFORMATION_ENDPOINT,
+      endpoints: Some(Endpoints::mainnet()),
+      default_headers: None,
       _m: PhantomData,
     }
   }
 
-  /// Returns a new synchronous client targeting the official testnet `/info` endpoint.
+  /// Returns a new synchronous client targeting the official testnet endpoints (defaulting to `/info`).
   #[inline(always)]
   pub fn testnet() -> Self {
     Self {
       agent: Agent::new_with_defaults(),
       url: OFFICIAL_INFORMATION_TESTNET_ENDPOINT,
+      endpoints: Some(Endpoints::testnet()),
+      default_headers: None,
       _m: PhantomData,
     }
   }
 
   /// Returns a new synchronous client pre-configured for the official mainnet `/info` endpoint.
   #[inline(always)]
-  pub fn mainnet_info() -> SyncClient<Info, &'static str> {
+  pub fn mainnet_info() -> Client<Info, &'static str> {
     Self::mainnet().info()
   }
 
   /// Returns a new synchronous client pre-configured for the official testnet `/info` endpoint.
   #[inline(always)]
-  pub fn testnet_info() -> SyncClient<Info, &'static str> {
+  pub fn testnet_info() -> Client<Info, &'static str> {
     Self::testnet().info()
   }
 
   /// Returns a new synchronous client pre-configured for the official mainnet `/exchange` endpoint.
   #[inline(always)]
-  pub fn mainnet_exchange() -> SyncClient<Exchange, &'static str> {
-    SyncClient {
+  pub fn mainnet_exchange() -> Client<Exchange, &'static str> {
+    Client {
       agent: Agent::new_with_defaults(),
       url: OFFICIAL_EXCHANGE_ENDPOINT,
+      endpoints: Some(Endpoints::mainnet()),
+      default_headers: None,
       _m: PhantomData,
     }
   }
 
   /// Returns a new synchronous client pre-configured for the official testnet `/exchange` endpoint.
   #[inline(always)]
-  pub fn testnet_exchange() -> SyncClient<Exchange, &'static str> {
-    SyncClient {
+  pub fn testnet_exchange() -> Client<Exchange, &'static str> {
+    Client {
       agent: Agent::new_with_defaults(),
       url: OFFICIAL_EXCHANGE_TESTNET_ENDPOINT,
+      endpoints: Some(Endpoints::testnet()),
+      default_headers: None,
       _m: PhantomData,
     }
   }
 
-  /// Creates a new `SyncClient` instance with the specified [`ureq::Agent`].
+  /// Returns a new synchronous client pre-configured for the official mainnet `/explorer` RPC endpoint.
+  #[inline(always)]
+  pub fn mainnet_explorer() -> Client<Explorer, &'static str> {
+    Client {
+      agent: Agent::new_with_defaults(),
+      url: OFFICIAL_EXPLORER_ENDPOINT,
+      endpoints: Some(Endpoints::mainnet()),
+      default_headers: None,
+      _m: PhantomData,
+    }
+  }
+
+  /// Returns a new synchronous client pre-configured for the official testnet `/explorer` RPC endpoint.
+  #[inline(always)]
+  pub fn testnet_explorer() -> Client<Explorer, &'static str> {
+    Client {
+      agent: Agent::new_with_defaults(),
+      url: OFFICIAL_EXPLORER_TESTNET_ENDPOINT,
+      endpoints: Some(Endpoints::testnet()),
+      default_headers: None,
+      _m: PhantomData,
+    }
+  }
+
+  /// Builds a [`Client`] from [`ClientOptions`] (supporting privately deployed
+  /// HyperCore nodes, split per-endpoint URLs, default auth headers, and timeouts).
+  pub fn from_options(
+    options: ClientOptions,
+  ) -> core::result::Result<Client<(), String>, ClientOptionsError> {
+    let resolved = options.resolve()?;
+    Ok(Self::from_resolved_options(resolved))
+  }
+
+  /// Builds a [`Client`] from already validated [`ResolvedClientOptions`].
+  pub fn from_resolved_options(resolved: ResolvedClientOptions) -> Client<(), String> {
+    let mut cfg = Agent::config_builder()
+      .timeout_global(resolved.timeout())
+      .timeout_connect(resolved.connect_timeout());
+    if let Some(user_agent) = resolved.user_agent() {
+      cfg = cfg.user_agent(user_agent.to_owned());
+    }
+    let agent = Agent::new_with_config(cfg.build());
+    Self::from_resolved_with_agent(agent, resolved)
+  }
+
+  /// Builds a [`Client`] from [`ClientOptions`] reusing a caller-supplied [`ureq::Agent`]
+  /// (e.g., with custom TLS configuration or proxy settings for private HyperCore nodes).
+  pub fn from_options_with_agent(
+    agent: Agent,
+    options: ClientOptions,
+  ) -> core::result::Result<Client<(), String>, ClientOptionsError> {
+    let resolved = options.resolve()?;
+    Ok(Self::from_resolved_with_agent(agent, resolved))
+  }
+
+  fn from_resolved_with_agent(agent: Agent, resolved: ResolvedClientOptions) -> Client<(), String> {
+    let url = resolved.endpoints().info_url().to_owned();
+    let default_headers =
+      (!resolved.default_headers().is_empty()).then(|| resolved.default_headers().clone());
+    Client {
+      agent,
+      url,
+      endpoints: Some(resolved.endpoints().clone()),
+      default_headers,
+      _m: PhantomData,
+    }
+  }
+
+  /// Creates a new `Client` instance with the specified [`ureq::Agent`].
   #[inline(always)]
   pub const fn with_agent(agent: Agent) -> Self {
     Self {
       agent,
       url: OFFICIAL_INFORMATION_ENDPOINT,
+      endpoints: None,
+      default_headers: None,
       _m: PhantomData,
     }
   }
 }
 
-impl<Url> SyncClient<(), Url> {
-  /// Creates a new `SyncClient` instance with the specified URL.
+impl<Url> Client<(), Url> {
+  /// Creates a new `Client` instance with the specified URL.
   #[inline(always)]
   pub fn with_url(url: Url) -> Self {
     Self {
       agent: Agent::new_with_defaults(),
       url,
+      endpoints: None,
+      default_headers: None,
       _m: PhantomData,
     }
   }
 }
 
-impl<E, Url> SyncClient<E, Url> {
-  /// Creates a new `SyncClient` instance with the specified [`ureq::Agent`] and URL.
+impl<E, Url> Client<E, Url> {
+  /// Creates a new `Client` instance with the specified [`ureq::Agent`] and URL.
   #[inline(always)]
   pub const fn with_agent_and_url(agent: Agent, url: Url) -> Self {
     Self {
       agent,
       url,
+      endpoints: None,
+      default_headers: None,
       _m: PhantomData,
     }
   }
 
-  /// Sets the URL for the client instance.
+  /// Sets the URL for the client instance, clearing any multi-endpoint map so the explicit
+  /// URL takes precedence.
   #[inline(always)]
   pub fn set_url(&mut self, url: Url) -> &mut Self {
     self.url = url;
+    self.endpoints = None;
     self
   }
 
@@ -127,6 +217,32 @@ impl<E, Url> SyncClient<E, Url> {
   #[inline(always)]
   pub fn set_agent(&mut self, agent: Agent) -> &mut Self {
     self.agent = agent;
+    self
+  }
+
+  /// Returns the resolved multi-endpoint configuration, if configured.
+  #[inline(always)]
+  pub const fn endpoints(&self) -> Option<&Endpoints> {
+    self.endpoints.as_ref()
+  }
+
+  /// Sets the resolved multi-endpoint configuration in place.
+  #[inline]
+  pub fn set_endpoints(&mut self, endpoints: Endpoints) -> &mut Self {
+    self.endpoints = Some(endpoints);
+    self
+  }
+
+  /// Returns the default HTTP headers attached to every request, if configured.
+  #[inline(always)]
+  pub const fn default_headers(&self) -> Option<&::http::HeaderMap> {
+    self.default_headers.as_ref()
+  }
+
+  /// Sets default HTTP headers attached to every request unless overridden per request.
+  #[inline]
+  pub fn set_default_headers(&mut self, headers: ::http::HeaderMap) -> &mut Self {
+    self.default_headers = (!headers.is_empty()).then_some(headers);
     self
   }
 
@@ -149,30 +265,104 @@ impl<E, Url> SyncClient<E, Url> {
   }
 }
 
-impl<E, Url> SyncClient<E, Url>
+impl<E, Url> Client<E, Url>
 where
   E: sealed::Endpoint,
 {
   /// Returns a new client instance configured for the `Info` endpoint.
-  pub fn info(self) -> SyncClient<Info, Url> {
-    SyncClient {
+  pub fn info(self) -> Client<Info, Url> {
+    Client {
       agent: self.agent,
       url: self.url,
+      endpoints: self.endpoints,
+      default_headers: self.default_headers,
       _m: PhantomData,
     }
   }
 
   /// Returns a new client instance configured for the `Exchange` endpoint.
-  pub fn exchange(self) -> SyncClient<Exchange, Url> {
-    SyncClient {
+  pub fn exchange(self) -> Client<Exchange, Url> {
+    Client {
       agent: self.agent,
       url: self.url,
+      endpoints: self.endpoints,
+      default_headers: self.default_headers,
+      _m: PhantomData,
+    }
+  }
+
+  /// Returns a new client instance configured for the `Explorer` RPC endpoint.
+  pub fn explorer(self) -> Client<Explorer, Url> {
+    Client {
+      agent: self.agent,
+      url: self.url,
+      endpoints: self.endpoints,
+      default_headers: self.default_headers,
       _m: PhantomData,
     }
   }
 }
 
-impl<E, Url> SyncClient<E, Url>
+impl<Url> Client<Explorer, Url>
+where
+  Url: AsRef<str>,
+{
+  /// Retrieves block metadata and execution-ordered transactions for `height` with dynamic JSON actions.
+  pub fn block_details(
+    &self,
+    height: impl Into<explorer::BlockHeight>,
+  ) -> Result<Response<Option<explorer::BlockDetails<serde_json::Value>>>> {
+    self.block_details_as(height)
+  }
+
+  /// Retrieves block metadata and transactions for `height`, decoding each transaction's `action` into `A`.
+  pub fn block_details_as<A>(
+    &self,
+    height: impl Into<explorer::BlockHeight>,
+  ) -> Result<Response<Option<explorer::BlockDetails<A>>>>
+  where
+    A: DeserializeOwned,
+  {
+    self.execute_op(explorer_ops::BlockDetails::<A>::new(height))
+  }
+
+  /// Retrieves a single L1 transaction by `hash` with a dynamic JSON action payload.
+  pub fn tx_details(
+    &self,
+    hash: B256,
+  ) -> Result<Response<Option<explorer::TxDetails<serde_json::Value>>>> {
+    self.tx_details_as(hash)
+  }
+
+  /// Retrieves a single L1 transaction by `hash`, decoding its `action` payload into `A`.
+  pub fn tx_details_as<A>(&self, hash: B256) -> Result<Response<Option<explorer::TxDetails<A>>>>
+  where
+    A: DeserializeOwned,
+  {
+    self.execute_op(explorer_ops::TxDetails::<A>::new(hash))
+  }
+
+  /// Retrieves recent L1 transactions for `user` with dynamic JSON action payloads.
+  pub fn user_details(
+    &self,
+    user: Address,
+  ) -> Result<Response<Option<explorer::UserDetails<serde_json::Value>>>> {
+    self.user_details_as(user)
+  }
+
+  /// Retrieves recent L1 transactions for `user`, decoding each transaction's `action` into `A`.
+  pub fn user_details_as<A>(
+    &self,
+    user: Address,
+  ) -> Result<Response<Option<explorer::UserDetails<A>>>>
+  where
+    A: DeserializeOwned,
+  {
+    self.execute_op(explorer_ops::UserDetails::<A>::new(user))
+  }
+}
+
+impl<E, Url> Client<E, Url>
 where
   Url: AsRef<str>,
 {
@@ -195,12 +385,16 @@ where
     let encoded = op.encode_request()?;
 
     if parts.uri.scheme().is_none() {
-      parts.uri = self
-        .url
-        .as_ref()
+      let target_url = match &self.endpoints {
+        Some(endpoints) => encoded.url_for(endpoints),
+        None => self.url.as_ref(),
+      };
+      parts.uri = target_url
         .parse::<::http::Uri>()
         .map_err(|err| ClientError::Transport(ureq::Error::Http(err.into())))?;
     }
+
+    options::apply_default_headers(self.default_headers.as_ref(), &mut parts.headers);
 
     if !parts.headers.contains_key(::http::header::CONTENT_TYPE) {
       parts.headers.insert(
@@ -226,7 +420,7 @@ where
   }
 }
 
-impl<Url> SyncClient<Info, Url>
+impl<Url> Client<Info, Url>
 where
   Url: AsRef<str>,
 {

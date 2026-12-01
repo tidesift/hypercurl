@@ -1,4 +1,6 @@
-use derive_more::IsVariant;
+use derive_more::{Display, IsVariant};
+#[cfg(feature = "serde")]
+use serde::{Deserialize, Serialize};
 
 /// Official Hyperliquid mainnet HTTP/WebSocket host authority.
 pub const MAINNET_HOST: &str = "api.hyperliquid.xyz";
@@ -6,11 +8,20 @@ pub const MAINNET_HOST: &str = "api.hyperliquid.xyz";
 /// Official Hyperliquid testnet HTTP/WebSocket host authority.
 pub const TESTNET_HOST: &str = "api.hyperliquid-testnet.xyz";
 
+/// Official Hyperliquid mainnet Explorer RPC host authority.
+pub const MAINNET_RPC_HOST: &str = "rpc.hyperliquid.xyz";
+
+/// Official Hyperliquid testnet Explorer RPC host authority.
+pub const TESTNET_RPC_HOST: &str = "rpc.hyperliquid-testnet.xyz";
+
 /// Path for Hyperliquid Core read-only `/info` HTTP requests.
 pub const INFO_PATH: &str = "/info";
 
 /// Path for Hyperliquid Core signed `/exchange` HTTP requests.
 pub const EXCHANGE_PATH: &str = "/exchange";
+
+/// Path for Hyperliquid Core `/explorer` RPC requests.
+pub const EXPLORER_PATH: &str = "/explorer";
 
 /// Path for Hyperliquid Core WebSocket connections.
 pub const WS_PATH: &str = "/ws";
@@ -27,6 +38,12 @@ pub const OFFICIAL_MAINNET_EXCHANGE_URL: &str = "https://api.hyperliquid.xyz/exc
 /// Official testnet `/exchange` endpoint URL.
 pub const OFFICIAL_TESTNET_EXCHANGE_URL: &str = "https://api.hyperliquid-testnet.xyz/exchange";
 
+/// Official mainnet `/explorer` endpoint URL.
+pub const OFFICIAL_MAINNET_EXPLORER_URL: &str = "https://rpc.hyperliquid.xyz/explorer";
+
+/// Official testnet `/explorer` endpoint URL.
+pub const OFFICIAL_TESTNET_EXPLORER_URL: &str = "https://rpc.hyperliquid-testnet.xyz/explorer";
+
 /// Official mainnet WebSocket endpoint URL.
 pub const OFFICIAL_MAINNET_WS_URL: &str = "wss://api.hyperliquid.xyz/ws";
 
@@ -34,7 +51,10 @@ pub const OFFICIAL_MAINNET_WS_URL: &str = "wss://api.hyperliquid.xyz/ws";
 pub const OFFICIAL_TESTNET_WS_URL: &str = "wss://api.hyperliquid-testnet.xyz/ws";
 
 /// Target Hyperliquid network.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, Default, Display)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
+#[display("{}", self.as_str())]
 pub enum Network {
   /// Hyperliquid production mainnet (`api.hyperliquid.xyz`).
   #[default]
@@ -44,6 +64,15 @@ pub enum Network {
 }
 
 impl Network {
+  /// Returns the canonical lowercase network identifier (`"mainnet"` or `"testnet"`).
+  #[inline(always)]
+  pub const fn as_str(self) -> &'static str {
+    match self {
+      Self::Mainnet => "mainnet",
+      Self::Testnet => "testnet",
+    }
+  }
+
   /// Returns `true` if this is [`Network::Mainnet`].
   #[inline(always)]
   pub const fn is_mainnet(self) -> bool {
@@ -62,6 +91,15 @@ impl Network {
     match self {
       Self::Mainnet => MAINNET_HOST,
       Self::Testnet => TESTNET_HOST,
+    }
+  }
+
+  /// Returns the official Explorer RPC host authority for this network.
+  #[inline(always)]
+  pub const fn rpc_host(self) -> &'static str {
+    match self {
+      Self::Mainnet => MAINNET_RPC_HOST,
+      Self::Testnet => TESTNET_RPC_HOST,
     }
   }
 
@@ -92,6 +130,15 @@ impl Network {
     }
   }
 
+  /// Returns the official `/explorer` RPC URL for this network.
+  #[inline(always)]
+  pub const fn explorer_url(self) -> &'static str {
+    match self {
+      Self::Mainnet => OFFICIAL_MAINNET_EXPLORER_URL,
+      Self::Testnet => OFFICIAL_TESTNET_EXPLORER_URL,
+    }
+  }
+
   /// Returns the official `/ws` URL for this network.
   #[inline(always)]
   pub const fn ws_url(self) -> &'static str {
@@ -107,6 +154,7 @@ impl Network {
     match endpoint {
       EndpointKind::Info => self.info_url(),
       EndpointKind::Exchange => self.exchange_url(),
+      EndpointKind::Explorer => self.explorer_url(),
     }
   }
 }
@@ -118,15 +166,18 @@ pub enum EndpointKind {
   Info,
   /// Signed `/exchange` endpoint.
   Exchange,
+  /// Read-only `/explorer` RPC endpoint.
+  Explorer,
 }
 
 impl EndpointKind {
-  /// Returns the HTTP request path (`"/info"` or `"/exchange"`).
+  /// Returns the HTTP request path (`"/info"`, `"/exchange"`, or `"/explorer"`).
   #[inline(always)]
   pub const fn path(self) -> &'static str {
     match self {
       Self::Info => INFO_PATH,
       Self::Exchange => EXCHANGE_PATH,
+      Self::Explorer => EXPLORER_PATH,
     }
   }
 

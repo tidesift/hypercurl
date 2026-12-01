@@ -1,3 +1,6 @@
+#[cfg(feature = "serde")]
+use serde::{Deserialize, Serialize};
+
 /// Default Hyperliquid Core REST IP rate-limit capacity (1,200 weight per minute).
 pub const DEFAULT_WEIGHT_LIMIT: u32 = 1_200;
 
@@ -6,6 +9,9 @@ pub const DEFAULT_WINDOW_MS: u64 = 60_000;
 
 /// Configuration for [`RateLimitBudget`].
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
+#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct RateLimitConfig {
   /// Maximum weight permitted per window.
   pub max_weight: u32,
@@ -13,13 +19,43 @@ pub struct RateLimitConfig {
   pub window_ms: u64,
 }
 
+impl RateLimitConfig {
+  /// Creates a [`RateLimitConfig`] with explicit `max_weight` and `window_ms`.
+  #[inline(always)]
+  pub const fn new(max_weight: u32, window_ms: u64) -> Self {
+    Self {
+      max_weight,
+      window_ms,
+    }
+  }
+
+  /// Creates the default Hyperliquid public IP rate-limit configuration (`1,200` weight / `60,000` ms).
+  #[inline(always)]
+  pub const fn public_default() -> Self {
+    Self::new(DEFAULT_WEIGHT_LIMIT, DEFAULT_WINDOW_MS)
+  }
+
+  /// Returns a copy with `max_weight` updated.
+  #[must_use]
+  #[inline(always)]
+  pub const fn with_max_weight(mut self, max_weight: u32) -> Self {
+    self.max_weight = max_weight;
+    self
+  }
+
+  /// Returns a copy with `window_ms` updated.
+  #[must_use]
+  #[inline(always)]
+  pub const fn with_window_ms(mut self, window_ms: u64) -> Self {
+    self.window_ms = window_ms;
+    self
+  }
+}
+
 impl Default for RateLimitConfig {
   #[inline(always)]
   fn default() -> Self {
-    Self {
-      max_weight: DEFAULT_WEIGHT_LIMIT,
-      window_ms: DEFAULT_WINDOW_MS,
-    }
+    Self::public_default()
   }
 }
 
