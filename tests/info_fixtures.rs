@@ -297,6 +297,15 @@ fn perps_oi_cap_and_clearinghouse_state_mainnet_fixtures_round_trip() {
   assert!(state.asset_positions_ref().is_empty());
   assert_eq!(state.time().as_millisecond(), 1_795_932_870_778);
   assert_eq!(serde_json::to_value(&state).unwrap(), raw_state);
+
+  let raw_ledger: Value = serde_json::from_str(include_str!(
+    "fixtures/mainnet/raw/userNonFundingLedgerUpdates.json"
+  ))
+  .unwrap();
+  let ledger: ResponseData<Vec<hypercurl::info::UserNonFundingLedgerUpdate>> =
+    serde_json::from_value(raw_ledger.clone()).unwrap();
+  assert!(ledger.is_empty());
+  assert_eq!(serde_json::to_value(&ledger).unwrap(), raw_ledger);
 }
 
 #[test]

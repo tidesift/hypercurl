@@ -4,6 +4,10 @@ use jiff::Timestamp;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
+mod non_funding;
+
+pub use non_funding::*;
+
 /// A timestamped user ledger update entry returned by Hyperliquid ledger info endpoints
 /// (such as `userFunding` and `userNonFundingLedgerUpdates`).
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]

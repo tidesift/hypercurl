@@ -253,7 +253,7 @@ impl SubDeployerPermission {
 const _: () = {
   use serde::{
     Deserializer, Serializer,
-    de::{Error, MapAccess, Visitor, value::MapAccessDeserializer},
+    de::{Error, IntoDeserializer, MapAccess, Visitor, value::MapAccessDeserializer},
   };
 
   impl Serialize for SubDeployerTarget {
@@ -286,18 +286,16 @@ const _: () = {
         where
           E: Error,
         {
-          Ok(SubDeployerTarget::Function(
-            SubDeployerFunction::from_str_inner(value),
-          ))
+          SubDeployerFunction::deserialize(value.into_deserializer())
+            .map(SubDeployerTarget::Function)
         }
 
         fn visit_string<E>(self, value: String) -> Result<Self::Value, E>
         where
           E: Error,
         {
-          Ok(SubDeployerTarget::Function(
-            SubDeployerFunction::from_str_inner(value),
-          ))
+          SubDeployerFunction::deserialize(value.into_deserializer())
+            .map(SubDeployerTarget::Function)
         }
 
         fn visit_map<A>(self, map: A) -> Result<Self::Value, A::Error>

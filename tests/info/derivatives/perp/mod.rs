@@ -255,3 +255,39 @@ async fn clearinghouse_state_testnet() {
     .await
     .unwrap();
 }
+
+#[tokio::test]
+async fn user_non_funding_ledger_updates_mainnet() {
+  use jiff::Timestamp;
+
+  let info = AsyncClient::mainnet().info();
+  for addr in [
+    "0x677d831aef5328190852e24f13c46cac05f984e7",
+    "0x010461c14e146ac35fe42271bdc1134ee31c703a",
+  ] {
+    let user = addr.parse().unwrap();
+    let resp = info
+      .user_non_funding_ledger_updates(user, Timestamp::UNIX_EPOCH..)
+      .await
+      .unwrap();
+    assert!(!resp.body().is_empty());
+  }
+}
+
+#[tokio::test]
+async fn user_non_funding_ledger_updates_testnet() {
+  use jiff::Timestamp;
+
+  let info = AsyncClient::testnet().info();
+  for addr in [
+    "0x563C175E6f11582f65D6d9E360A618699DEe14a9",
+    "0xe5a98580141e63b236dd0d075ed17339801172fe",
+  ] {
+    let user = addr.parse().unwrap();
+    let resp = info
+      .user_non_funding_ledger_updates(user, Timestamp::UNIX_EPOCH..)
+      .await
+      .unwrap();
+    assert!(!resp.body().is_empty());
+  }
+}

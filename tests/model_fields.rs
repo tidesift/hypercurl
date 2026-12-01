@@ -9,8 +9,15 @@ use hypercurl::{
   },
   http::{Json, RawJson, Request, RequestData, ResponseData},
   info::{
-    AllMids, ClearinghouseStateRequest, DeployerFeeScale, FundingHistoryRequest, InfoRequest,
-    LedgerUpdate, MarketIdentifier, SizeDecimals, TimeRange, TokenSymbol, UserFundingRequest,
+    AccountClassTransferDelta, ActivateDexAbstractionDelta, AllMids, BorrowLendDelta,
+    BorrowLendOperation, CStakingTransferDelta, ClearinghouseStateRequest, DeployGasAuctionDelta,
+    DeployerFeeScale, DepositDelta, FundingHistoryRequest, InfoRequest, InternalTransferDelta,
+    LedgerUpdate, LiquidatedPosition, LiquidationDelta, LiquidationLeverageType, MarketIdentifier,
+    NonFundingLedgerDelta, RewardsClaimDelta, SendDelta, SizeDecimals, SpotGenesisDelta,
+    SpotTransferDelta, SubAccountTransferDelta, TimeRange, TokenSymbol, TransferDex,
+    UserFundingRequest, UserNonFundingLedgerUpdate, UserNonFundingLedgerUpdatesRequest,
+    VaultCreateDelta, VaultDepositDelta, VaultDistributionDelta, VaultLeaderCommissionDelta,
+    VaultWithdrawDelta, WithdrawDelta,
     perps::{
       self, Annotation, AssetPosition, Category, ClearinghouseState, CoinCategory,
       CoinConciseAnnotation, CoinOiCap, CoinPredictedFundings, ConciseAnnotation, CrossLeverage,
@@ -586,14 +593,26 @@ fn funding_models_time_range_and_ledger_update_round_trip() {
     ("BinPerp", FundingVenue::BinancePerp),
     ("HlPerp", FundingVenue::HyperliquidPerp),
     ("BybitPerp", FundingVenue::BybitPerp),
-    ("OkxPerp", FundingVenue::from("OkxPerp")),
   ] {
     assert_round_trip(json!(wire), expected.clone());
     assert_eq!(expected.as_str(), wire);
     assert_eq!(expected.to_string(), wire);
     assert_eq!(expected, wire);
+    assert!(!expected.is_other());
   }
-  assert!(FundingVenue::from("OkxPerp").is_other());
+  let other_venue = FundingVenue::from("OkxPerp");
+  assert!(other_venue.is_other());
+  assert_eq!(other_venue.as_str(), "OkxPerp");
+  assert_eq!(
+    serde_json::to_value(&other_venue).unwrap(),
+    json!("OkxPerp")
+  );
+  let other_venue_de = serde_json::from_value::<FundingVenue>(json!("OkxPerp"));
+  if cfg!(feature = "strict-serde") {
+    assert!(other_venue_de.is_err());
+  } else {
+    assert_eq!(other_venue_de.unwrap(), other_venue);
+  }
 
   // FundingHistory (both native and HIP-3 coins)
   let raw_history = json!({
@@ -979,6 +998,344 @@ fn perp_clearinghouse_state_and_leverage_round_trip() {
   } else {
     assert!(state_res.is_ok());
   }
+}
+
+#[test]
+fn non_funding_ledger_updates_cover_all_variants_key_orders_and_strict_serde() {
+  // TransferDex enum (lossless round-trip in both default and strict-serde)
+  for (wire, expected) in [
+    ("", TransferDex::MainPerp),
+    ("spot", TransferDex::Spot),
+    ("xyz", TransferDex::Hip3(DexName::from("xyz"))),
+  ] {
+    assert_round_trip(json!(wire), expected.clone());
+    assert_eq!(expected.as_str(), wire);
+    assert_eq!(expected.to_string(), wire);
+    assert_eq!(expected, wire);
+    assert_eq!(TransferDex::from(wire), expected);
+    assert_eq!(wire.parse::<TransferDex>().unwrap(), expected);
+  }
+  assert_eq!(TransferDex::from(DexName::from("")), TransferDex::MainPerp);
+  assert_eq!(TransferDex::from(DexName::from("spot")), TransferDex::Spot);
+  assert_eq!(
+    TransferDex::from(DexName::from("hb")).hip3(),
+    Some(&DexName::from("hb"))
+  );
+  assert_eq!(TransferDex::MainPerp.hip3(), None);
+
+  // LiquidationLeverageType closed PascalCase enum
+  for (wire, expected) in [
+    ("Cross", LiquidationLeverageType::Cross),
+    ("Isolated", LiquidationLeverageType::Isolated),
+  ] {
+    assert_round_trip(json!(wire), expected);
+    assert_eq!(expected.as_str(), wire);
+    assert_eq!(wire.parse::<LiquidationLeverageType>().unwrap(), expected);
+  }
+  assert!("cross".parse::<LiquidationLeverageType>().is_err());
+  assert!(serde_json::from_value::<LiquidationLeverageType>(json!("cross")).is_err());
+
+  // BorrowLendOperation open enum with strict-serde enforcement
+  for (wire, expected) in [
+    ("supply", BorrowLendOperation::Supply),
+    ("withdraw", BorrowLendOperation::Withdraw),
+    ("borrow", BorrowLendOperation::Borrow),
+    ("repay", BorrowLendOperation::Repay),
+  ] {
+    assert_round_trip(json!(wire), expected.clone());
+    assert!(!expected.is_other());
+  }
+  let other_op = BorrowLendOperation::from("liquidate");
+  assert!(other_op.is_other());
+  assert_eq!(serde_json::to_value(&other_op).unwrap(), json!("liquidate"));
+  let other_op_de = serde_json::from_value::<BorrowLendOperation>(json!("liquidate"));
+  if cfg!(feature = "strict-serde") {
+    assert!(other_op_de.is_err());
+  } else {
+    assert_eq!(other_op_de.unwrap(), other_op);
+  }
+
+  let addr1 = "0x5e9ee1089755c3435139848e47e6635505d5a13a";
+  let addr2 = "0x677d831aef5328190852e24f13c46cac05f984e7";
+  let vault = "0x010461c14e146ac35fe42271bdc1134ee31c703a";
+
+  // All 19 known variants tested on BOTH streaming fast path (`"type"` first) AND sorted Value slow path.
+  let fast_path_cases: [(&str, &str); 19] = [
+    ("deposit", r#"{"type":"deposit","usdc":"4.0"}"#),
+    (
+      "withdraw",
+      r#"{"type":"withdraw","usdc":"1.1","nonce":0,"fee":"0.0"}"#,
+    ),
+    (
+      "internalTransfer",
+      r#"{"type":"internalTransfer","usdc":"1000.0","user":"0x5e9ee1089755c3435139848e47e6635505d5a13a","destination":"0x677d831aef5328190852e24f13c46cac05f984e7","fee":"0.0"}"#,
+    ),
+    (
+      "subAccountTransfer",
+      r#"{"type":"subAccountTransfer","usdc":"100.0","user":"0x5e9ee1089755c3435139848e47e6635505d5a13a","destination":"0x677d831aef5328190852e24f13c46cac05f984e7"}"#,
+    ),
+    (
+      "accountClassTransfer",
+      r#"{"type":"accountClassTransfer","usdc":"99.53","toPerp":false}"#,
+    ),
+    (
+      "spotTransfer",
+      r#"{"type":"spotTransfer","token":"USDC","amount":"1.0","usdcValue":"1.0","user":"0x5e9ee1089755c3435139848e47e6635505d5a13a","destination":"0x677d831aef5328190852e24f13c46cac05f984e7","fee":"0.0","nativeTokenFee":"0.0","nonce":null,"feeToken":""}"#,
+    ),
+    (
+      "send",
+      r#"{"type":"send","user":"0x5e9ee1089755c3435139848e47e6635505d5a13a","destination":"0x677d831aef5328190852e24f13c46cac05f984e7","sourceDex":"","destinationDex":"xyz","token":"USDC","amount":"10.0","usdcValue":"10.0","fee":"0.0","nativeTokenFee":"0.0","nonce":1770629452350,"feeToken":""}"#,
+    ),
+    (
+      "spotGenesis",
+      r#"{"type":"spotGenesis","token":"MAX","amount":"0.0"}"#,
+    ),
+    (
+      "cStakingTransfer",
+      r#"{"type":"cStakingTransfer","token":"HYPE","amount":"9.0","isDeposit":true}"#,
+    ),
+    (
+      "deployGasAuction",
+      r#"{"type":"deployGasAuction","token":"HYPE","amount":"500.0"}"#,
+    ),
+    (
+      "rewardsClaim",
+      r#"{"type":"rewardsClaim","amount":"14.972807","token":""}"#,
+    ),
+    (
+      "liquidation",
+      r#"{"type":"liquidation","liquidatedNtlPos":"356.80015","accountValue":"2.956494","leverageType":"Cross","liquidatedPositions":[{"coin":"ATOM","szi":"29.21"}]}"#,
+    ),
+    (
+      "vaultCreate",
+      r#"{"type":"vaultCreate","vault":"0x010461c14e146ac35fe42271bdc1134ee31c703a","usdc":"100.0","fee":"0.0"}"#,
+    ),
+    (
+      "vaultDeposit",
+      r#"{"type":"vaultDeposit","vault":"0x010461c14e146ac35fe42271bdc1134ee31c703a","usdc":"2966.666666"}"#,
+    ),
+    (
+      "vaultDistribution",
+      r#"{"type":"vaultDistribution","vault":"0x010461c14e146ac35fe42271bdc1134ee31c703a","usdc":"100.0"}"#,
+    ),
+    (
+      "vaultWithdraw",
+      r#"{"type":"vaultWithdraw","vault":"0x010461c14e146ac35fe42271bdc1134ee31c703a","user":"0x5e9ee1089755c3435139848e47e6635505d5a13a","requestedUsd":"2673.99446","commission":"0.0","closingCost":"-0.000001","basis":"3013.719287","netWithdrawnUsd":"2673.994461"}"#,
+    ),
+    (
+      "vaultLeaderCommission",
+      r#"{"type":"vaultLeaderCommission","user":"0x677d831aef5328190852e24f13c46cac05f984e7","usdc":"12.5"}"#,
+    ),
+    (
+      "activateDexAbstraction",
+      r#"{"type":"activateDexAbstraction","dex":"xyz","token":"USDC","amount":"50.0"}"#,
+    ),
+    (
+      "borrowLend",
+      r#"{"type":"borrowLend","token":"USDC","operation":"withdraw","amount":"5.05000023","interestAmount":"0.00000023"}"#,
+    ),
+  ];
+
+  for (expected_kind, raw_str) in fast_path_cases {
+    let from_str: NonFundingLedgerDelta = serde_json::from_str(raw_str).unwrap();
+    assert_eq!(from_str.kind(), expected_kind);
+
+    let as_value: Value = serde_json::from_str(raw_str).unwrap();
+    let from_value: NonFundingLedgerDelta = serde_json::from_value(as_value.clone()).unwrap();
+    assert_eq!(from_value, from_str);
+
+    let reencoded = serde_json::to_value(&from_str).unwrap();
+    assert_eq!(reencoded["type"], json!(expected_kind));
+    assert_eq!(
+      serde_json::from_value::<NonFundingLedgerDelta>(reencoded).unwrap(),
+      from_str
+    );
+  }
+
+  // Spot-check concrete payload getters & From conversions across key variants.
+  let deposit: DepositDelta = serde_json::from_value(json!({"usdc": "4.0"})).unwrap();
+  assert_eq!(deposit.usdc(), &"4.0".parse::<Decimal>().unwrap());
+  assert!(NonFundingLedgerDelta::from(deposit).is_deposit());
+
+  let withdraw: WithdrawDelta =
+    serde_json::from_value(json!({"usdc": "1.1", "nonce": 7, "fee": "1.0"})).unwrap();
+  assert_eq!(withdraw.nonce(), 7);
+  assert_eq!(withdraw.fee(), &"1.0".parse::<Decimal>().unwrap());
+  assert!(NonFundingLedgerDelta::from(withdraw).is_withdraw());
+
+  let internal: InternalTransferDelta = serde_json::from_value(json!({
+    "usdc": "10.0", "user": addr1, "destination": addr2, "fee": "0.0"
+  }))
+  .unwrap();
+  assert_eq!(internal.user(), &addr1.parse::<Address>().unwrap());
+  assert_eq!(internal.destination(), &addr2.parse::<Address>().unwrap());
+  assert!(NonFundingLedgerDelta::from(internal).is_internal_transfer());
+
+  let sub: SubAccountTransferDelta = serde_json::from_value(json!({
+    "usdc": "100.0", "user": addr1, "destination": addr2
+  }))
+  .unwrap();
+  assert!(NonFundingLedgerDelta::from(sub).is_sub_account_transfer());
+
+  let acct: AccountClassTransferDelta =
+    serde_json::from_value(json!({"usdc": "99.53", "toPerp": true})).unwrap();
+  assert!(acct.to_perp());
+  assert!(NonFundingLedgerDelta::from(acct).is_account_class_transfer());
+
+  let spot_tx: SpotTransferDelta = serde_json::from_str(
+    r#"{"token":"USDC","amount":"1.0","usdcValue":"1.0","user":"0x5e9ee1089755c3435139848e47e6635505d5a13a","destination":"0x677d831aef5328190852e24f13c46cac05f984e7","fee":"0.0","nativeTokenFee":"0.0","nonce":null,"feeToken":""}"#,
+  )
+  .unwrap();
+  assert_eq!(spot_tx.token_ref(), "USDC");
+  assert_eq!(spot_tx.nonce(), None);
+  assert_eq!(spot_tx.fee_token_ref(), "");
+  assert!(NonFundingLedgerDelta::from(spot_tx).is_spot_transfer());
+
+  let send_delta: SendDelta = serde_json::from_str(
+    r#"{"user":"0x5e9ee1089755c3435139848e47e6635505d5a13a","destination":"0x677d831aef5328190852e24f13c46cac05f984e7","sourceDex":"spot","destinationDex":"xyz","token":"USDC","amount":"10.0","usdcValue":"10.0","fee":"0.0","nativeTokenFee":"0.0","nonce":1770629452350,"feeToken":"USDC"}"#,
+  )
+  .unwrap();
+  assert_eq!(send_delta.source_dex(), &TransferDex::Spot);
+  assert_eq!(
+    send_delta.destination_dex(),
+    &TransferDex::Hip3(DexName::from("xyz"))
+  );
+  assert_eq!(send_delta.nonce(), Some(1_770_629_452_350));
+  assert_eq!(send_delta.fee_token_ref(), "USDC");
+  assert!(NonFundingLedgerDelta::from(send_delta).is_send());
+
+  let genesis: SpotGenesisDelta =
+    serde_json::from_value(json!({"token": "PURR", "amount": "1.0"})).unwrap();
+  assert_eq!(genesis.token_ref(), "PURR");
+  assert!(NonFundingLedgerDelta::from(genesis).is_spot_genesis());
+
+  let staking: CStakingTransferDelta =
+    serde_json::from_value(json!({"token": "HYPE", "amount": "9.0", "isDeposit": true})).unwrap();
+  assert!(staking.is_deposit());
+  assert!(NonFundingLedgerDelta::from(staking).is_c_staking_transfer());
+
+  let gas: DeployGasAuctionDelta =
+    serde_json::from_value(json!({"token": "HYPE", "amount": "500.0"})).unwrap();
+  assert_eq!(gas.token_ref(), "HYPE");
+  assert!(NonFundingLedgerDelta::from(gas).is_deploy_gas_auction());
+
+  let rewards: RewardsClaimDelta =
+    serde_json::from_value(json!({"amount": "14.972807", "token": ""})).unwrap();
+  assert_eq!(rewards.token_ref(), "");
+  assert!(NonFundingLedgerDelta::from(rewards).is_rewards_claim());
+
+  let liq: LiquidationDelta = serde_json::from_value(json!({
+    "liquidatedNtlPos": "1114.07868",
+    "accountValue": "7.134771",
+    "leverageType": "Isolated",
+    "liquidatedPositions": [{"coin": "RLB", "szi": "9581.0"}]
+  }))
+  .unwrap();
+  assert_eq!(liq.leverage_type(), LiquidationLeverageType::Isolated);
+  let pos: &LiquidatedPosition = &liq.liquidated_positions_ref()[0];
+  assert_eq!(pos.coin_ref(), "RLB");
+  assert_eq!(pos.szi(), &"9581.0".parse::<Decimal>().unwrap());
+  assert!(NonFundingLedgerDelta::from(liq).is_liquidation());
+
+  let vc: VaultCreateDelta =
+    serde_json::from_value(json!({"vault": vault, "usdc": "100.0", "fee": "0.0"})).unwrap();
+  assert_eq!(vc.vault(), &vault.parse::<Address>().unwrap());
+  assert!(NonFundingLedgerDelta::from(vc).is_vault_create());
+
+  let vd: VaultDepositDelta =
+    serde_json::from_value(json!({"vault": vault, "usdc": "5.0"})).unwrap();
+  assert!(NonFundingLedgerDelta::from(vd).is_vault_deposit());
+
+  let vdist: VaultDistributionDelta =
+    serde_json::from_value(json!({"vault": vault, "usdc": "5.0"})).unwrap();
+  assert!(NonFundingLedgerDelta::from(vdist).is_vault_distribution());
+
+  let vw: VaultWithdrawDelta = serde_json::from_value(json!({
+    "vault": vault,
+    "user": addr1,
+    "requestedUsd": "5.0",
+    "commission": "0.0",
+    "closingCost": "0.0",
+    "basis": "5.0",
+    "netWithdrawnUsd": "5.0"
+  }))
+  .unwrap();
+  assert_eq!(vw.net_withdrawn_usd(), &"5.0".parse::<Decimal>().unwrap());
+  assert!(NonFundingLedgerDelta::from(vw).is_vault_withdraw());
+
+  let vlc: VaultLeaderCommissionDelta =
+    serde_json::from_value(json!({"user": addr2, "usdc": "12.5"})).unwrap();
+  assert!(NonFundingLedgerDelta::from(vlc).is_vault_leader_commission());
+
+  let ada: ActivateDexAbstractionDelta = serde_json::from_value(json!({
+    "dex": "xyz", "token": "USDC", "amount": "50.0"
+  }))
+  .unwrap();
+  assert_eq!(ada.dex_ref(), "xyz");
+  assert_eq!(ada.token_ref(), "USDC");
+  assert!(NonFundingLedgerDelta::from(ada).is_activate_dex_abstraction());
+
+  let bl: BorrowLendDelta = serde_json::from_value(json!({
+    "token": "USDC", "operation": "supply", "amount": "2.02", "interestAmount": "0.0"
+  }))
+  .unwrap();
+  assert_eq!(bl.operation(), &BorrowLendOperation::Supply);
+  assert!(NonFundingLedgerDelta::from(bl).is_borrow_lend());
+
+  // Unknown delta `"type"` on BOTH fast path and slow path
+  let unknown_fast = r#"{"type":"futureEvent","nested":[1,{"k":"v"}]}"#;
+  let unknown_slow = r#"{"a":1,"type":"futureEvent","z":true}"#;
+  for raw_unknown in [unknown_fast, unknown_slow] {
+    let res = serde_json::from_str::<NonFundingLedgerDelta>(raw_unknown);
+    if cfg!(feature = "strict-serde") {
+      assert!(res.is_err());
+    } else {
+      let delta = res.unwrap();
+      assert!(delta.is_other());
+      assert_eq!(delta.kind(), "futureEvent");
+      assert_eq!(
+        serde_json::to_value(&delta).unwrap(),
+        json!({"type": "futureEvent"})
+      );
+    }
+  }
+
+  // Malformed objects (including malformed known variants that must NOT fall through to `Other`)
+  assert!(serde_json::from_str::<NonFundingLedgerDelta>(r#"{}"#).is_err());
+  assert!(serde_json::from_str::<NonFundingLedgerDelta>(r#"{"usdc":"4.0"}"#).is_err());
+  assert!(serde_json::from_str::<NonFundingLedgerDelta>(r#"{"type":"deposit"}"#).is_err());
+  assert!(
+    serde_json::from_str::<NonFundingLedgerDelta>(r#"{"type":"deposit","usdc":123}"#).is_err()
+  );
+  assert!(serde_json::from_str::<NonFundingLedgerDelta>(r#"{"type":123,"usdc":"4.0"}"#).is_err());
+  assert!(
+    serde_json::from_str::<NonFundingLedgerDelta>(
+      r#"{"usdc":"4.0","type":"deposit","type":"deposit"}"#
+    )
+    .is_err()
+  );
+
+  for extra_known in [
+    r#"{"type":"deposit","usdc":"4.0","extra":true}"#,
+    r#"{"extra":true,"type":"deposit","usdc":"4.0"}"#,
+  ] {
+    let res = serde_json::from_str::<NonFundingLedgerDelta>(extra_known);
+    if cfg!(feature = "strict-serde") {
+      assert!(res.is_err());
+    } else {
+      assert!(res.unwrap().is_deposit());
+    }
+  }
+
+  // Full UserNonFundingLedgerUpdate wrapper round-trip
+  let raw_update = r#"{"time":1762508758804,"hash":"0x91baedca0349964b9334042f02c35302024d00af9e4cb51d3583991cc24d7036","delta":{"type":"deposit","usdc":"4.0"}}"#;
+  let update: UserNonFundingLedgerUpdate = serde_json::from_str(raw_update).unwrap();
+  assert_eq!(update.time().as_millisecond(), 1_762_508_758_804);
+  assert!(update.delta().is_deposit());
+  assert_eq!(
+    serde_json::to_value(&update).unwrap(),
+    serde_json::from_str::<Value>(raw_update).unwrap()
+  );
 }
 
 #[test]
@@ -1424,6 +1781,41 @@ fn info_request_variants_serialize_cleanly_and_match_static_fast_paths() {
       "endTime": 1_795_932_826_591_i64
     })
   );
+  let unflu_open = InfoRequest::UserNonFundingLedgerUpdates(
+    UserNonFundingLedgerUpdatesRequest::new(user, funding_start..),
+  );
+  assert_eq!(unflu_open.request_type(), "userNonFundingLedgerUpdates");
+  assert!(unflu_open.as_static_json().is_none());
+  assert!(unflu_open.is_user_non_funding_ledger_updates());
+  assert_eq!(
+    unflu_open
+      .try_unwrap_user_non_funding_ledger_updates()
+      .unwrap()
+      .user(),
+    &user
+  );
+  assert_eq!(
+    serde_json::to_value(unflu_open).unwrap(),
+    json!({
+      "type": "userNonFundingLedgerUpdates",
+      "user": user,
+      "startTime": 1_795_929_226_591_i64
+    })
+  );
+  let unflu_bounded =
+    InfoRequest::UserNonFundingLedgerUpdates(UserNonFundingLedgerUpdatesRequest::from_range(
+      user,
+      TimeRange::between(funding_start, funding_end),
+    ));
+  assert_eq!(
+    serde_json::to_value(unflu_bounded).unwrap(),
+    json!({
+      "type": "userNonFundingLedgerUpdates",
+      "user": user,
+      "startTime": 1_795_929_226_591_i64,
+      "endTime": 1_795_932_826_591_i64
+    })
+  );
   let oi_dex = InfoRequest::PerpsAtOpenInterestCap(Some("xyz"));
   assert_eq!(oi_dex.request_type(), "perpsAtOpenInterestCap");
   assert!(oi_dex.as_static_json().is_none());
@@ -1822,16 +2214,30 @@ fn outcome_sub_deployer_operation_covers_known_variants_and_unknown_fallback() {
   let unknown = OutcomeSubDeployerOperation::from("futureTemplateOp");
   assert!(unknown.is_other());
   assert_eq!(unknown.as_str(), "futureTemplateOp");
-  assert_round_trip(json!("futureTemplateOp"), unknown);
+  assert_eq!(
+    serde_json::to_value(&unknown).unwrap(),
+    json!("futureTemplateOp")
+  );
+  let unknown_de = serde_json::from_value::<OutcomeSubDeployerOperation>(json!("futureTemplateOp"));
+  if cfg!(feature = "strict-serde") {
+    assert!(unknown_de.is_err());
+  } else {
+    assert_eq!(unknown_de.unwrap(), unknown);
+  }
 
   let raw_grant = json!([
     "futureTemplateOp",
     ["0x051dbfc562d44e4a01ebb986da35a47ab4f346db"]
   ]);
-  let grant: OutcomeSubDeployerGrant = serde_json::from_value(raw_grant.clone()).unwrap();
-  assert!(grant.operation().is_other());
-  assert_eq!(grant.operation_ref(), "futureTemplateOp");
-  assert_eq!(serde_json::to_value(&grant).unwrap(), raw_grant);
+  let grant_de = serde_json::from_value::<OutcomeSubDeployerGrant>(raw_grant.clone());
+  if cfg!(feature = "strict-serde") {
+    assert!(grant_de.is_err());
+  } else {
+    let grant = grant_de.unwrap();
+    assert!(grant.operation().is_other());
+    assert_eq!(grant.operation_ref(), "futureTemplateOp");
+    assert_eq!(serde_json::to_value(&grant).unwrap(), raw_grant);
+  }
 
   assert!(serde_json::from_value::<OutcomeSubDeployerOperation>(json!(123)).is_err());
 }
@@ -1875,7 +2281,16 @@ fn perps_sub_deployer_permission_models_functions_grants_and_unknowns() {
 
   let unknown_fn = SubDeployerFunction::from("setGrowthModes");
   assert!(unknown_fn.is_other());
-  assert_round_trip(json!("setGrowthModes"), unknown_fn.clone());
+  assert_eq!(
+    serde_json::to_value(&unknown_fn).unwrap(),
+    json!("setGrowthModes")
+  );
+  let unknown_fn_de = serde_json::from_value::<SubDeployerFunction>(json!("setGrowthModes"));
+  if cfg!(feature = "strict-serde") {
+    assert!(unknown_fn_de.is_err());
+  } else {
+    assert_eq!(unknown_fn_de.unwrap(), unknown_fn);
+  }
 
   let known_grants = [
     ("modifyApproval", SubDeployerGrantOperation::ModifyApproval),
@@ -1901,7 +2316,17 @@ fn perps_sub_deployer_permission_models_functions_grants_and_unknowns() {
 
   let unknown_grant_op = SubDeployerGrantOperation::from("futureHip3StarOp");
   assert!(unknown_grant_op.is_other());
-  assert_round_trip(json!("futureHip3StarOp"), unknown_grant_op.clone());
+  assert_eq!(
+    serde_json::to_value(&unknown_grant_op).unwrap(),
+    json!("futureHip3StarOp")
+  );
+  let unknown_grant_de =
+    serde_json::from_value::<SubDeployerGrantOperation>(json!("futureHip3StarOp"));
+  if cfg!(feature = "strict-serde") {
+    assert!(unknown_grant_de.is_err());
+  } else {
+    assert_eq!(unknown_grant_de.unwrap(), unknown_grant_op);
+  }
 
   let fn_perm_raw = json!(["setOracle", ["0x051dbfc562d44e4a01ebb986da35a47ab4f346db"]]);
   let fn_perm: SubDeployerPermission = serde_json::from_value(fn_perm_raw.clone()).unwrap();
@@ -1915,27 +2340,37 @@ fn perps_sub_deployer_permission_models_functions_grants_and_unknowns() {
     "setGrowthModes",
     ["0x051dbfc562d44e4a01ebb986da35a47ab4f346db"]
   ]);
-  let unknown_fn_perm: SubDeployerPermission =
-    serde_json::from_value(unknown_fn_perm_raw.clone()).unwrap();
-  assert_eq!(unknown_fn_perm.function(), Some(&unknown_fn));
-  assert_eq!(unknown_fn_perm.function_name(), Some("setGrowthModes"));
-  assert_eq!(
-    serde_json::to_value(&unknown_fn_perm).unwrap(),
-    unknown_fn_perm_raw
-  );
+  let unknown_fn_perm_de =
+    serde_json::from_value::<SubDeployerPermission>(unknown_fn_perm_raw.clone());
+  if cfg!(feature = "strict-serde") {
+    assert!(unknown_fn_perm_de.is_err());
+  } else {
+    let unknown_fn_perm = unknown_fn_perm_de.unwrap();
+    assert_eq!(unknown_fn_perm.function(), Some(&unknown_fn));
+    assert_eq!(unknown_fn_perm.function_name(), Some("setGrowthModes"));
+    assert_eq!(
+      serde_json::to_value(&unknown_fn_perm).unwrap(),
+      unknown_fn_perm_raw
+    );
+  }
 
   let grant_perm_raw = json!([
     {"hip3Star": "futureHip3StarOp"},
     ["0x051dbfc562d44e4a01ebb986da35a47ab4f346db"]
   ]);
-  let grant_perm: SubDeployerPermission = serde_json::from_value(grant_perm_raw.clone()).unwrap();
-  assert!(grant_perm.target().is_grant());
-  assert!(grant_perm.function().is_none());
-  assert!(grant_perm.function_name().is_none());
-  let grant: &SubDeployerGrant = grant_perm.grant().unwrap();
-  assert_eq!(grant.hip3_star(), &unknown_grant_op);
-  assert_eq!(grant.hip3_star_ref(), "futureHip3StarOp");
-  assert_eq!(serde_json::to_value(&grant_perm).unwrap(), grant_perm_raw);
+  let grant_perm_de = serde_json::from_value::<SubDeployerPermission>(grant_perm_raw.clone());
+  if cfg!(feature = "strict-serde") {
+    assert!(grant_perm_de.is_err());
+  } else {
+    let grant_perm = grant_perm_de.unwrap();
+    assert!(grant_perm.target().is_grant());
+    assert!(grant_perm.function().is_none());
+    assert!(grant_perm.function_name().is_none());
+    let grant: &SubDeployerGrant = grant_perm.grant().unwrap();
+    assert_eq!(grant.hip3_star(), &unknown_grant_op);
+    assert_eq!(grant.hip3_star_ref(), "futureHip3StarOp");
+    assert_eq!(serde_json::to_value(&grant_perm).unwrap(), grant_perm_raw);
+  }
 
   for invalid in [json!(123), json!([]), json!(null), json!({})] {
     assert!(serde_json::from_value::<SubDeployerTarget>(invalid).is_err());
