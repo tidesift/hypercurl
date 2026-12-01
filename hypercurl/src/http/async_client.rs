@@ -1,17 +1,21 @@
 use core::marker::PhantomData;
 
-use alloy_primitives::{Address, B128};
+use alloy_primitives::{Address, B128, B256};
+use hypercurl_proto::http::explorer as explorer_ops;
 use reqwest::{Body, Client as HttpClient, IntoUrl, RequestBuilder};
 use serde::{Serialize, de::DeserializeOwned};
 
-use crate::info::{self, InfoRequest, perps, prediction, spot};
+use crate::{
+  explorer,
+  info::{self, InfoRequest, perps, prediction, spot},
+};
 
 use super::*;
 
 type Result<T> = core::result::Result<T, reqwest::Error>;
 
 /// Error returned by [`AsyncClient::execute_op`] and [`AsyncClient::send_op`].
-pub type AsyncClientError = ClientError<reqwest::Error>;
+pub type AsyncClientError = Error<reqwest::Error>;
 
 mod body_sealed {
   use super::*;
@@ -30,6 +34,12 @@ mod body_sealed {
       } else {
         builder.json(&self)
       }
+    }
+  }
+
+  impl ReqwestBody for explorer::ExplorerRequest {
+    fn apply(self, builder: RequestBuilder) -> RequestBuilder {
+      builder.json(&self)
     }
   }
 
@@ -77,6 +87,9 @@ impl<T: body_sealed::ReqwestBody> IntoReqwestBody for T {}
 pub struct AsyncClient<E = (), Url = &'static str> {
   client: HttpClient,
   url: Url,
+  endpoints: Option<Endpoints>,
+  active_endpoint: Option<EndpointKind>,
+  default_headers: Option<::http::HeaderMap>,
   _m: PhantomData<E>,
 }
 
@@ -88,22 +101,28 @@ impl Default for AsyncClient {
 }
 
 impl AsyncClient {
-  /// Returns a new instance targeting the official mainnet `/info` endpoint.
+  /// Returns a new instance targeting the official mainnet endpoints (defaulting to `/info`).
   #[inline(always)]
   pub fn mainnet() -> Self {
     Self {
       client: HttpClient::new(),
       url: OFFICIAL_INFORMATION_ENDPOINT,
+      endpoints: Some(Endpoints::mainnet()),
+      active_endpoint: None,
+      default_headers: None,
       _m: PhantomData,
     }
   }
 
-  /// Returns a new instance targeting the official testnet `/info` endpoint.
+  /// Returns a new instance targeting the official testnet endpoints (defaulting to `/info`).
   #[inline(always)]
   pub fn testnet() -> Self {
     Self {
       client: HttpClient::new(),
       url: OFFICIAL_INFORMATION_TESTNET_ENDPOINT,
+      endpoints: Some(Endpoints::testnet()),
+      active_endpoint: None,
+      default_headers: None,
       _m: PhantomData,
     }
   }
@@ -126,6 +145,9 @@ impl AsyncClient {
     AsyncClient {
       client: HttpClient::new(),
       url: OFFICIAL_EXCHANGE_ENDPOINT,
+      endpoints: Some(Endpoints::mainnet()),
+      active_endpoint: Some(EndpointKind::Exchange),
+      default_headers: None,
       _m: PhantomData,
     }
   }
@@ -136,6 +158,89 @@ impl AsyncClient {
     AsyncClient {
       client: HttpClient::new(),
       url: OFFICIAL_EXCHANGE_TESTNET_ENDPOINT,
+      endpoints: Some(Endpoints::testnet()),
+      active_endpoint: Some(EndpointKind::Exchange),
+      default_headers: None,
+      _m: PhantomData,
+    }
+  }
+
+  /// Returns a new instance pre-configured for the official mainnet `/explorer` RPC endpoint.
+  #[inline(always)]
+  pub fn mainnet_explorer() -> AsyncClient<Explorer, &'static str> {
+    AsyncClient {
+      client: HttpClient::new(),
+      url: OFFICIAL_EXPLORER_ENDPOINT,
+      endpoints: Some(Endpoints::mainnet()),
+      active_endpoint: Some(EndpointKind::Explorer),
+      default_headers: None,
+      _m: PhantomData,
+    }
+  }
+
+  /// Returns a new instance pre-configured for the official testnet `/explorer` RPC endpoint.
+  #[inline(always)]
+  pub fn testnet_explorer() -> AsyncClient<Explorer, &'static str> {
+    AsyncClient {
+      client: HttpClient::new(),
+      url: OFFICIAL_EXPLORER_TESTNET_ENDPOINT,
+      endpoints: Some(Endpoints::testnet()),
+      active_endpoint: Some(EndpointKind::Explorer),
+      default_headers: None,
+      _m: PhantomData,
+    }
+  }
+
+  /// Builds an [`AsyncClient`] from [`ClientOptions`] (supporting privately deployed
+  /// HyperCore nodes, split per-endpoint URLs, default auth headers, and timeouts).
+  pub fn from_options(
+    options: ClientOptions,
+  ) -> core::result::Result<AsyncClient<(), String>, ClientOptionsError> {
+    let resolved = options.resolve()?;
+    Self::from_resolved_options(resolved)
+  }
+
+  /// Builds an [`AsyncClient`] from already validated [`ResolvedClientOptions`].
+  pub fn from_resolved_options(
+    resolved: ResolvedClientOptions,
+  ) -> core::result::Result<AsyncClient<(), String>, ClientOptionsError> {
+    let mut builder = HttpClient::builder();
+    if let Some(timeout) = resolved.timeout() {
+      builder = builder.timeout(timeout);
+    }
+    if let Some(connect_timeout) = resolved.connect_timeout() {
+      builder = builder.connect_timeout(connect_timeout);
+    }
+    if let Some(user_agent) = resolved.user_agent() {
+      builder = builder.user_agent(user_agent);
+    }
+    let client = builder.build()?;
+    Ok(Self::from_resolved_with_client(client, resolved))
+  }
+
+  /// Builds an [`AsyncClient`] from [`ClientOptions`] reusing a caller-supplied [`reqwest::Client`]
+  /// (e.g., with custom TLS root certificates or proxy pools for private HyperCore nodes).
+  pub fn from_options_with_client(
+    client: HttpClient,
+    options: ClientOptions,
+  ) -> core::result::Result<AsyncClient<(), String>, ClientOptionsError> {
+    let resolved = options.resolve()?;
+    Ok(Self::from_resolved_with_client(client, resolved))
+  }
+
+  fn from_resolved_with_client(
+    client: HttpClient,
+    resolved: ResolvedClientOptions,
+  ) -> AsyncClient<(), String> {
+    let url = resolved.endpoints().info_url().to_owned();
+    let default_headers =
+      (!resolved.default_headers().is_empty()).then(|| resolved.default_headers().clone());
+    AsyncClient {
+      client,
+      url,
+      endpoints: Some(resolved.endpoints().clone()),
+      active_endpoint: None,
+      default_headers,
       _m: PhantomData,
     }
   }
@@ -146,6 +251,9 @@ impl AsyncClient {
     Self {
       client,
       url: OFFICIAL_INFORMATION_ENDPOINT,
+      endpoints: None,
+      active_endpoint: None,
+      default_headers: None,
       _m: PhantomData,
     }
   }
@@ -158,6 +266,9 @@ impl<Url> AsyncClient<(), Url> {
     Self {
       client: HttpClient::new(),
       url,
+      endpoints: None,
+      active_endpoint: None,
+      default_headers: None,
       _m: PhantomData,
     }
   }
@@ -170,21 +281,52 @@ impl<E, Url> AsyncClient<E, Url> {
     Self {
       client,
       url,
+      endpoints: None,
+      active_endpoint: None,
+      default_headers: None,
       _m: PhantomData,
     }
   }
 
-  /// Sets the URL for the client instance.
+  /// Sets the URL for the client instance, clearing any multi-endpoint map so the explicit
+  /// URL takes precedence.
   #[inline(always)]
   pub fn set_url(&mut self, url: Url) -> &mut Self {
     self.url = url;
+    self.endpoints = None;
     self
   }
 
-  /// Sets the HTTP client for the client instance.
+  /// Sets the underlying `reqwest::Client` for the client instance.
   #[inline(always)]
   pub fn set_client(&mut self, client: HttpClient) -> &mut Self {
     self.client = client;
+    self
+  }
+
+  /// Returns the resolved multi-endpoint configuration, if configured.
+  #[inline(always)]
+  pub const fn endpoints(&self) -> Option<&Endpoints> {
+    self.endpoints.as_ref()
+  }
+
+  /// Sets the resolved multi-endpoint configuration in place.
+  #[inline]
+  pub fn set_endpoints(&mut self, endpoints: Endpoints) -> &mut Self {
+    self.endpoints = Some(endpoints);
+    self
+  }
+
+  /// Returns the default HTTP headers attached to every request, if configured.
+  #[inline(always)]
+  pub const fn default_headers(&self) -> Option<&::http::HeaderMap> {
+    self.default_headers.as_ref()
+  }
+
+  /// Sets default HTTP headers attached to every request unless overridden per request.
+  #[inline]
+  pub fn set_default_headers(&mut self, headers: ::http::HeaderMap) -> &mut Self {
+    self.default_headers = (!headers.is_empty()).then_some(headers);
     self
   }
 
@@ -216,6 +358,9 @@ where
     AsyncClient {
       client: self.client,
       url: self.url,
+      endpoints: self.endpoints,
+      active_endpoint: Some(EndpointKind::Info),
+      default_headers: self.default_headers,
       _m: PhantomData,
     }
   }
@@ -225,8 +370,100 @@ where
     AsyncClient {
       client: self.client,
       url: self.url,
+      endpoints: self.endpoints,
+      active_endpoint: Some(EndpointKind::Exchange),
+      default_headers: self.default_headers,
       _m: PhantomData,
     }
+  }
+
+  /// Returns a new client instance configured for the `Explorer` RPC endpoint.
+  pub fn explorer(self) -> AsyncClient<Explorer, Url> {
+    AsyncClient {
+      client: self.client,
+      url: self.url,
+      endpoints: self.endpoints,
+      active_endpoint: Some(EndpointKind::Explorer),
+      default_headers: self.default_headers,
+      _m: PhantomData,
+    }
+  }
+}
+
+impl<Url> AsyncClient<Explorer, Url>
+where
+  Url: IntoUrl + Clone,
+{
+  /// Retrieves block metadata and execution-ordered transactions for `height` with dynamic JSON actions.
+  pub async fn block_details(
+    &self,
+    height: impl Into<explorer::BlockHeight>,
+  ) -> core::result::Result<
+    Response<Option<explorer::BlockDetails<serde_json::Value>>>,
+    AsyncClientError,
+  > {
+    self.block_details_as(height).await
+  }
+
+  /// Retrieves block metadata and transactions for `height`, decoding each transaction's `action` into `A`.
+  pub async fn block_details_as<A>(
+    &self,
+    height: impl Into<explorer::BlockHeight>,
+  ) -> core::result::Result<Response<Option<explorer::BlockDetails<A>>>, AsyncClientError>
+  where
+    A: DeserializeOwned,
+  {
+    self
+      .execute_op(explorer_ops::BlockDetails::<A>::new(height))
+      .await
+  }
+
+  /// Retrieves a single L1 transaction by `hash` with a dynamic JSON action payload.
+  pub async fn tx_details(
+    &self,
+    hash: B256,
+  ) -> core::result::Result<
+    Response<Option<explorer::TxDetails<serde_json::Value>>>,
+    AsyncClientError,
+  > {
+    self.tx_details_as(hash).await
+  }
+
+  /// Retrieves a single L1 transaction by `hash`, decoding its `action` payload into `A`.
+  pub async fn tx_details_as<A>(
+    &self,
+    hash: B256,
+  ) -> core::result::Result<Response<Option<explorer::TxDetails<A>>>, AsyncClientError>
+  where
+    A: DeserializeOwned,
+  {
+    self
+      .execute_op(explorer_ops::TxDetails::<A>::new(hash))
+      .await
+  }
+
+  /// Retrieves recent L1 transactions for `user` with dynamic JSON action payloads.
+  pub async fn user_details(
+    &self,
+    user: Address,
+  ) -> core::result::Result<
+    Response<Option<explorer::UserDetails<serde_json::Value>>>,
+    AsyncClientError,
+  > {
+    self.user_details_as(user).await
+  }
+
+  /// Retrieves recent L1 transactions for `user`, decoding each transaction's `action` into `A`.
+  pub async fn user_details_as<A>(
+    &self,
+    user: Address,
+  ) -> core::result::Result<Response<Option<explorer::UserDetails<A>>>, AsyncClientError>
+  where
+    A: DeserializeOwned,
+  {
+    self
+      .execute_op(explorer_ops::UserDetails::<A>::new(user))
+      .await
   }
 }
 
@@ -915,15 +1152,21 @@ where
   {
     use core::mem::take;
 
-    let (parts, op) = ::http::Request::from(req).into_parts();
+    let (mut parts, op) = ::http::Request::from(req).into_parts();
     let op = op.into_inner();
     let encoded = op.encode_request()?;
 
     let mut builder = if parts.uri.scheme().is_some() {
       self.client.request(parts.method, parts.uri.to_string())
+    } else if let Some(endpoints) = &self.endpoints {
+      self
+        .client
+        .request(parts.method, encoded.url_for(endpoints))
     } else {
       self.client.request(parts.method, self.url.clone())
     };
+
+    options::apply_default_headers(self.default_headers.as_ref(), &mut parts.headers);
 
     if !parts.headers.contains_key(::http::header::CONTENT_TYPE) {
       builder = builder.header(::http::header::CONTENT_TYPE, encoded.content_type());
@@ -938,7 +1181,7 @@ where
       EncodedBody::Owned(bytes) => builder.body(bytes),
     };
 
-    let mut resp = builder.send().await.map_err(ClientError::Transport)?;
+    let mut resp = builder.send().await.map_err(Error::Transport)?;
 
     let headers = take(resp.headers_mut());
     let extensions = take(resp.extensions_mut());
@@ -946,7 +1189,7 @@ where
     let status = resp.status();
     let remote_addr = resp.remote_addr();
 
-    let body = resp.bytes().await.map_err(ClientError::Transport)?;
+    let body = resp.bytes().await.map_err(Error::Transport)?;
     let output = op.decode_response(status.as_u16(), &body)?;
 
     let mut ret = ::http::Response::new(ResponseData::new(output));
@@ -997,14 +1240,18 @@ where
   {
     use core::mem::take;
 
-    let (parts, body) = ::http::Request::from(req).into_parts();
+    let (mut parts, body) = ::http::Request::from(req).into_parts();
     let body = body.into_inner();
 
     let mut builder = if parts.uri.scheme().is_some() {
       self.client.request(parts.method, parts.uri.to_string())
+    } else if let (Some(endpoints), Some(kind)) = (&self.endpoints, self.active_endpoint) {
+      self.client.request(parts.method, endpoints.http_url(kind))
     } else {
       self.client.request(parts.method, self.url.clone())
     };
+
+    options::apply_default_headers(self.default_headers.as_ref(), &mut parts.headers);
 
     if B::HAS_JSON_CONTENT_TYPE && !parts.headers.contains_key(::http::header::CONTENT_TYPE) {
       builder = builder.header(::http::header::CONTENT_TYPE, "application/json");

@@ -2,6 +2,25 @@ use core::fmt;
 
 use derive_more::{IsVariant, TryUnwrap, Unwrap};
 
+/// Error returned while serializing or deserializing JSON payloads.
+#[cfg(feature = "serde")]
+#[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+#[derive(Debug, thiserror::Error, IsVariant, TryUnwrap, Unwrap)]
+#[unwrap(ref, ref_mut)]
+#[try_unwrap(ref, ref_mut)]
+#[non_exhaustive]
+pub enum JsonError {
+  /// Error reported by `serde_json`.
+  #[error(transparent)]
+  Serde(#[from] serde_json::Error),
+
+  /// Error reported by `sonic-rs`.
+  #[cfg(feature = "sonic-rs")]
+  #[cfg_attr(docsrs, doc(cfg(feature = "sonic-rs")))]
+  #[error(transparent)]
+  Sonic(#[from] sonic_rs::Error),
+}
+
 /// Error returned while encoding a Hyperliquid protocol request payload.
 #[derive(Debug, thiserror::Error, IsVariant, TryUnwrap, Unwrap)]
 #[unwrap(ref, ref_mut)]
@@ -12,11 +31,27 @@ pub enum EncodeError {
   #[cfg(feature = "serde")]
   #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
   #[error("failed to serialize request body: {0}")]
-  Json(#[from] serde_json::Error),
+  Json(#[from] JsonError),
 
   /// Request parameters violated a protocol invariant before encoding.
   #[error("invalid request: {0}")]
   InvalidInput(&'static str),
+}
+
+#[cfg(feature = "serde")]
+impl From<serde_json::Error> for EncodeError {
+  #[inline]
+  fn from(err: serde_json::Error) -> Self {
+    Self::Json(JsonError::Serde(err))
+  }
+}
+
+#[cfg(feature = "sonic-rs")]
+impl From<sonic_rs::Error> for EncodeError {
+  #[inline]
+  fn from(err: sonic_rs::Error) -> Self {
+    Self::Json(JsonError::Sonic(err))
+  }
 }
 
 /// Non-success HTTP status code and raw response body payload for [`DecodeError::HttpStatus`].
@@ -76,11 +111,32 @@ pub enum DecodeError {
   #[cfg(feature = "serde")]
   #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
   #[error("failed to deserialize response body: {0}")]
-  Json(#[from] serde_json::Error),
+  Json(#[from] JsonError),
+
+  /// The Hyperliquid `/explorer` RPC returned an application-level error payload
+  /// (`{"type": "error", "message": "..."}`).
+  #[error("explorer RPC error: {0}")]
+  Explorer(#[from] hypercurl_types::explorer::ExplorerError),
 
   /// The response body did not match the expected protocol shape.
   #[error("unexpected response: {0}")]
   UnexpectedResponse(&'static str),
+}
+
+#[cfg(feature = "serde")]
+impl From<serde_json::Error> for DecodeError {
+  #[inline]
+  fn from(err: serde_json::Error) -> Self {
+    Self::Json(JsonError::Serde(err))
+  }
+}
+
+#[cfg(feature = "sonic-rs")]
+impl From<sonic_rs::Error> for DecodeError {
+  #[inline]
+  fn from(err: sonic_rs::Error) -> Self {
+    Self::Json(JsonError::Sonic(err))
+  }
 }
 
 impl DecodeError {

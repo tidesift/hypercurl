@@ -46,10 +46,11 @@ No features are enabled by default.
 
 | Feature | What it adds |
 | --- | --- |
-| `serde` | Serialization and deserialization for API models and protocol operations. |
+| `serde` | Serialization and deserialization for API models and protocol operations (uses `serde_json` by default). |
+| `sonic-rs` | Enables `serde` and switches the default JSON codec to the SIMD-accelerated `sonic-rs` backend. |
 | `strict-serde` | Enables `serde` and rejects unknown fields on supported models. |
 | `reqwest` | Enables `serde` and the asynchronous `AsyncClient` (`reqwest`) adapter. |
-| `ureq` | Enables `serde` and the synchronous `SyncClient` (`ureq`) adapter. |
+| `ureq` | Enables `serde` and the synchronous `Client` (`ureq`) adapter. |
 
 ## Fixture tests
 

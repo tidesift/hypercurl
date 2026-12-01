@@ -20,9 +20,10 @@ strict-serde = [
   "hypercurl-types/strict-serde",
   "hypercurl-proto/strict-serde",
 ]
+sonic-rs = ["serde", "hypercurl-proto/sonic-rs"]
 
-reqwest = ["dep:reqwest", "dep:alloy-primitives", "serde"]
-ureq = ["dep:ureq", "dep:alloy-primitives", "serde"]
+reqwest = ["dep:reqwest", "dep:alloy-primitives", "dep:serde_json", "serde"]
+ureq = ["dep:ureq", "dep:alloy-primitives", "dep:serde_json", "serde"]
 
 [dependencies]
 derive_more.workspace = true
@@ -34,6 +35,7 @@ thiserror.workspace = true
 alloy-primitives = { workspace = true, optional = true }
 reqwest = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
 ureq = { workspace = true, optional = true }
 
 [dev-dependencies]
