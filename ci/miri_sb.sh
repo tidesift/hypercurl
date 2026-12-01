@@ -43,5 +43,7 @@ source ci/offline_tests.sh
 offline_test_args
 cargo miri test -p hypercurl-types --target "$TARGET" --all-features
 cargo miri test -p hypercurl-types --target "$TARGET" --no-default-features
+cargo miri test -p hypercurl-proto --target "$TARGET" --all-features
+cargo miri test -p hypercurl-proto --target "$TARGET" --no-default-features
 cargo miri test -p hypercurl --target "$TARGET" --all-features "${OFFLINE_TEST_ARGS[@]}"
 cargo miri test -p hypercurl --target "$TARGET" --no-default-features "${OFFLINE_TEST_ARGS[@]}"

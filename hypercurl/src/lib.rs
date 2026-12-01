@@ -6,6 +6,8 @@
 /// The version of this crate, as `Cargo.toml` declares it.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// Transport-blind Sans-I/O protocol layer for Hyperliquid's Core API.
+pub use hypercurl_proto as proto;
 /// Pure Hyperliquid Core API data models.
 pub use hypercurl_types as types;
 pub use hypercurl_types::{Decimal, ImmutableSlice, error, exchange, info};

@@ -22,15 +22,20 @@ Rust models and an asynchronous HTTP client for Hyperliquid's information API.
 | Crate | Role |
 | --- | --- |
 | [`hypercurl-types`](hypercurl-types) | Pure data models and wire `serde` codecs for Hyperliquid's Core API (zero HTTP/I/O dependencies). |
-| [`hypercurl`](hypercurl) | Umbrella crate re-exporting `hypercurl-types` alongside HTTP request/response wrappers and optional clients. |
+| [`hypercurl-proto`](hypercurl-proto) | Transport-blind Sans-I/O protocol layer: typed `HttpOperation` codecs, network metadata, nonce generator, and rate-limit accounting. |
+| [`hypercurl`](hypercurl) | Umbrella crate re-exporting `hypercurl-types` and `hypercurl-proto` alongside HTTP request/response wrappers and optional `reqwest`/`ureq` clients. |
 
 ## Installation
 
-For a local checkout, depend on the umbrella crate or just the pure models crate:
+For a local checkout, depend on the umbrella crate or just the lower-level crates:
 
 ```toml
 [dependencies]
 hypercurl = { path = "../hypercurl/hypercurl", features = ["reqwest"] }
+# Or synchronous HTTP via ureq:
+hypercurl = { path = "../hypercurl/hypercurl", features = ["ureq"] }
+# Or transport-blind Sans-I/O protocol layer (WASM / FFI / custom I/O):
+hypercurl-proto = { path = "../hypercurl/hypercurl-proto", features = ["serde"] }
 # Or pure data models without HTTP dependencies:
 hypercurl-types = { path = "../hypercurl/hypercurl-types", features = ["serde"] }
 ```
@@ -41,10 +46,10 @@ No features are enabled by default.
 
 | Feature | What it adds |
 | --- | --- |
-| `serde` | Serialization and deserialization for API models. |
+| `serde` | Serialization and deserialization for API models and protocol operations. |
 | `strict-serde` | Enables `serde` and rejects unknown fields on supported models. |
-| `reqwest` | Enables `serde` and the asynchronous HTTP client. |
-| `ureq` | Enables `serde`, the HTTP response types, and the `ureq` dependency. |
+| `reqwest` | Enables `serde` and the asynchronous `AsyncClient` (`reqwest`) adapter. |
+| `ureq` | Enables `serde` and the synchronous `SyncClient` (`ureq`) adapter. |
 
 ## Fixture tests
 

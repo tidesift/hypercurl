@@ -14,16 +14,21 @@ exclude = ["/tests/"]
 [features]
 default = []
 
-serde = ["hypercurl-types/serde", "dep:serde"]
-strict-serde = ["serde", "hypercurl-types/strict-serde"]
+serde = ["hypercurl-types/serde", "hypercurl-proto/serde", "dep:serde"]
+strict-serde = [
+  "serde",
+  "hypercurl-types/strict-serde",
+  "hypercurl-proto/strict-serde",
+]
 
 reqwest = ["dep:reqwest", "dep:alloy-primitives", "serde"]
-ureq = ["dep:ureq", "serde"]
+ureq = ["dep:ureq", "dep:alloy-primitives", "serde"]
 
 [dependencies]
+hypercurl-proto.workspace = true
 hypercurl-types.workspace = true
-derive_more.workspace = true
 http.workspace = true
+thiserror.workspace = true
 
 alloy-primitives = { workspace = true, optional = true }
 reqwest = { workspace = true, optional = true }

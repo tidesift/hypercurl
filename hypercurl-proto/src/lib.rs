@@ -1,0 +1,41 @@
+#![doc = include_str!("../README.md")]
+#![cfg_attr(docsrs, feature(doc_cfg))]
+#![cfg_attr(docsrs, allow(unused_attributes))]
+#![deny(missing_docs)]
+
+/// The version of this crate, as `Cargo.toml` declares it.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Pure Hyperliquid Core API data models.
+pub use hypercurl_types as types;
+
+/// Protocol encoding and response decoding errors.
+pub mod error;
+/// Transport-blind HTTP operations, bodies, and wire codecs.
+pub mod http;
+/// Hyperliquid network environments, hosts, paths, and endpoint URLs.
+pub mod network;
+/// Deterministic millisecond nonce generator for `/exchange` actions.
+pub mod nonce;
+/// Deterministic weight-based REST rate-limit budget tracker.
+pub mod rate_limit;
+
+pub use error::{DecodeError, EncodeError};
+pub use http::{EncodedBody, EncodedRequest, HttpOperation};
+pub use network::{
+  EXCHANGE_PATH, EndpointKind, INFO_PATH, MAINNET_HOST, Network, OFFICIAL_MAINNET_EXCHANGE_URL,
+  OFFICIAL_MAINNET_INFO_URL, OFFICIAL_MAINNET_WS_URL, OFFICIAL_TESTNET_EXCHANGE_URL,
+  OFFICIAL_TESTNET_INFO_URL, OFFICIAL_TESTNET_WS_URL, TESTNET_HOST, WS_PATH,
+};
+pub use nonce::NonceGenerator;
+pub use rate_limit::{DEFAULT_WEIGHT_LIMIT, DEFAULT_WINDOW_MS, RateLimitBudget, RateLimitConfig};
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn version_is_the_manifest_version() {
+    assert_eq!(VERSION, env!("CARGO_PKG_VERSION"));
+  }
+}
