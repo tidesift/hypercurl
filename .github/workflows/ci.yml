@@ -106,10 +106,11 @@ jobs:
       # Non-reqwest configurations have unused HTTP/model helpers.
       - name: Clippy for each feature
         run: |
-          cargo hack clippy --each-feature --exclude-features reqwest --tests --keep-going -- -D warnings -A dead_code
-          cargo clippy --features reqwest --tests -- -D warnings
-      - name: cargo clippy --all-features --all-targets
-        run: cargo clippy --all-features --all-targets -- -D warnings
+          cargo hack clippy -p hypercurl-types --each-feature --tests --keep-going -- -D warnings
+          cargo hack clippy -p hypercurl --each-feature --exclude-features reqwest --tests --keep-going -- -D warnings -A dead_code
+          cargo clippy -p hypercurl --features reqwest --tests -- -D warnings
+      - name: cargo clippy --workspace --all-features --all-targets
+        run: cargo clippy --workspace --all-features --all-targets -- -D warnings
 
   # Build every combination of the crate's features.
   build:
@@ -137,8 +138,8 @@ jobs:
         uses: taiki-e/install-action@v2
         with:
           tool: cargo-hack
-      - name: cargo hack build --feature-powerset
-        run: cargo hack build --feature-powerset --keep-going
+      - name: cargo hack build --workspace --feature-powerset
+        run: cargo hack build --workspace --feature-powerset --keep-going
 
   test:
     name: test
@@ -166,16 +167,18 @@ jobs:
         with:
           tool: cargo-hack
       - name: Test committed fixtures
-        run: cargo test --features reqwest,strict-serde --test fixture_roundtrip
+        run: cargo test -p hypercurl --features reqwest,strict-serde --test fixture_roundtrip
       # The info target calls the public API and runs in the live fixtures workflow instead.
       - name: Test offline targets across features and in release mode
         run: |
           source ci/offline_tests.sh
           offline_test_args
-          cargo hack test --feature-powerset --keep-going "${OFFLINE_TEST_ARGS[@]}"
-          cargo test --release --all-features "${OFFLINE_TEST_ARGS[@]}"
+          cargo hack test -p hypercurl-types --feature-powerset --keep-going
+          cargo hack test -p hypercurl --feature-powerset --keep-going "${OFFLINE_TEST_ARGS[@]}"
+          cargo test --release -p hypercurl-types --all-features
+          cargo test --release -p hypercurl --all-features "${OFFLINE_TEST_ARGS[@]}"
       - name: Test documentation examples
-        run: cargo test --all-features --doc
+        run: cargo test --workspace --all-features --doc
 
   # Every other job runs `rustup update stable`, so without this one the declared MSRV is never
   # exercised and drifts upward unnoticed. The toolchain is READ from Cargo.toml: to move the
@@ -235,12 +238,15 @@ jobs:
       # Check the base library, each public feature, and their combined configuration.
       - name: cargo +${{ steps.msrv.outputs.version }} check --lib, features
         run: |
-          cargo "+$MSRV" check --lib --no-default-features
-          cargo "+$MSRV" check --lib --no-default-features --features serde
-          cargo "+$MSRV" check --lib --no-default-features --features strict-serde
-          cargo "+$MSRV" check --lib --no-default-features --features reqwest
-          cargo "+$MSRV" check --lib --no-default-features --features ureq
-          cargo "+$MSRV" check --lib --all-features
+          cargo "+$MSRV" check -p hypercurl-types --lib --no-default-features
+          cargo "+$MSRV" check -p hypercurl-types --lib --no-default-features --features serde
+          cargo "+$MSRV" check -p hypercurl-types --lib --no-default-features --features strict-serde
+          cargo "+$MSRV" check -p hypercurl --lib --no-default-features
+          cargo "+$MSRV" check -p hypercurl --lib --no-default-features --features serde
+          cargo "+$MSRV" check -p hypercurl --lib --no-default-features --features strict-serde
+          cargo "+$MSRV" check -p hypercurl --lib --no-default-features --features reqwest
+          cargo "+$MSRV" check -p hypercurl --lib --no-default-features --features ureq
+          cargo "+$MSRV" check --workspace --lib --all-features
 
   doc:
     name: doc
@@ -261,22 +267,22 @@ jobs:
             ${{ runner.os }}-doc-
       - name: Install Rust
         run: rustup update stable --no-self-update && rustup default stable
-      - name: cargo doc --all-features --no-deps
-        run: cargo doc --all-features --no-deps
+      - name: cargo doc --workspace --all-features --no-deps
+        run: cargo doc --workspace --all-features --no-deps
       # The only leg that sees a broken link into a feature-gated item from an ungated one:
       # `--all-features` documents every item, so such a link always resolves there.
-      - name: cargo doc --no-default-features --no-deps
-        run: cargo doc --no-default-features --no-deps
+      - name: cargo doc --workspace --no-default-features --no-deps
+        run: cargo doc --workspace --no-default-features --no-deps
       # The configuration docs.rs builds with. `#[cfg_attr(docsrs, doc(cfg(...)))]` is inert
       # without `--cfg docsrs`, so the two steps above cannot tell a correct attribute from a
       # misapplied one, and a fault only this leg sees is a published-docs failure found after the
       # release. Nightly, because `doc(cfg)` is a nightly feature, as it is on docs.rs.
       - name: Install Rust (nightly, for the docs.rs configuration)
         run: rustup toolchain install nightly --profile minimal --no-self-update
-      - name: cargo +nightly doc --all-features --no-deps, with --cfg docsrs
+      - name: cargo +nightly doc --workspace --all-features --no-deps, with --cfg docsrs
         env:
           RUSTDOCFLAGS: --cfg docsrs -D warnings
-        run: cargo +nightly doc --all-features --no-deps
+        run: cargo +nightly doc --workspace --all-features --no-deps
 
   # Check model support without cross-linking native HTTP/TLS dependencies.
   cross:
@@ -318,7 +324,8 @@ jobs:
       - name: Check ${{ matrix.target }}
         run: |
           rustup target add ${{ matrix.target }}
-          cargo check --lib --no-default-features --features serde --target ${{ matrix.target }}
+          cargo check -p hypercurl-types --lib --no-default-features --features serde --target ${{ matrix.target }}
+          cargo check -p hypercurl --lib --no-default-features --features serde --target ${{ matrix.target }}
 
   # Nightly, and only here. `address` is the one sanitizer in the matrix; `ci/sanitizer.sh` says
   # why the other three are not, and how to add them.
@@ -369,8 +376,8 @@ jobs:
             ${{ runner.os }}-publish-dry-run-
       - name: Install Rust
         run: rustup update stable --no-self-update && rustup default stable
-      - name: cargo publish --dry-run
-        run: cargo publish --dry-run
+      - name: cargo publish --dry-run --workspace
+        run: cargo publish --dry-run --workspace
 
   # Seconds, no toolchain. The self-test runs first and is not optional: a checker that cannot fail
   # is not a check, and a green from it means nothing until it has been seen to go red.

@@ -13,7 +13,8 @@ fn perp_dexs_serde_preserves_leading_null() {
   use hypercurl::{http::ResponseData, info::perps::Dex};
   use serde_json::{Value, json};
 
-  let raw: Value = serde_json::from_str(include_str!("fixtures/testnet/perp_dexs.json")).unwrap();
+  let raw: Value =
+    serde_json::from_str(include_str!("../../tests/fixtures/testnet/perp_dexs.json")).unwrap();
   let dexes: ResponseData<Vec<Dex>> = serde_json::from_value(raw.clone()).unwrap();
   assert_eq!(dexes.as_inner()[0].name(), "test");
   let dex = dexes
@@ -42,8 +43,10 @@ fn perp_dex_limits_mainnet_fixture_round_trips() {
   use hypercurl::{Decimal, http::ResponseData, info::perps::DexLimits};
   use serde_json::{Value, json};
 
-  let raw: Value =
-    serde_json::from_str(include_str!("fixtures/mainnet/raw/perpDexLimits.json")).unwrap();
+  let raw: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/perpDexLimits.json"
+  ))
+  .unwrap();
   let resp: ResponseData<Option<DexLimits>> = serde_json::from_value(raw.clone()).unwrap();
   let limits = resp.as_inner().as_ref().unwrap();
   assert_eq!(
@@ -73,16 +76,20 @@ fn perp_annotation_and_categories_mainnet_fixtures_round_trip() {
   };
   use serde_json::{Value, json};
 
-  let raw_annotation: Value =
-    serde_json::from_str(include_str!("fixtures/mainnet/raw/perpAnnotation.json")).unwrap();
+  let raw_annotation: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/perpAnnotation.json"
+  ))
+  .unwrap();
   assert!(raw_annotation.is_null());
   let null_annotation: ResponseData<Option<Annotation>> =
     serde_json::from_value(raw_annotation).unwrap();
   assert!(null_annotation.as_inner().is_none());
   assert_eq!(serde_json::to_value(&null_annotation).unwrap(), json!(null));
 
-  let raw_categories: Value =
-    serde_json::from_str(include_str!("fixtures/mainnet/raw/perpCategories.json")).unwrap();
+  let raw_categories: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/perpCategories.json"
+  ))
+  .unwrap();
   let categories: ResponseData<Vec<CoinCategory>> =
     serde_json::from_value(raw_categories.clone()).unwrap();
   assert_eq!(categories.len(), 241);
@@ -99,7 +106,7 @@ fn perp_concise_annotations_mainnet_fixture_round_trips() {
   use serde_json::Value;
 
   let raw: Value = serde_json::from_str(include_str!(
-    "fixtures/mainnet/raw/perpConciseAnnotations.json"
+    "../../tests/fixtures/mainnet/raw/perpConciseAnnotations.json"
   ))
   .unwrap();
   let entries: ResponseData<Vec<CoinConciseAnnotation>> =
@@ -140,8 +147,10 @@ fn all_perp_metas_mainnet_fixture_round_trips() {
   };
   use serde_json::Value;
 
-  let raw: Value =
-    serde_json::from_str(include_str!("fixtures/mainnet/raw/allPerpMetas.json")).unwrap();
+  let raw: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/allPerpMetas.json"
+  ))
+  .unwrap();
   let metas: ResponseData<Vec<Meta>> = serde_json::from_value(raw.clone()).unwrap();
   assert_eq!(metas.len(), 11);
   assert_eq!(metas[0].universe()[0].name_ref(), "BTC");
@@ -156,8 +165,10 @@ fn all_perp_metas_mainnet_fixture_round_trips() {
   );
 
   // Builder DEXs at indices 1.. align 1-to-1 with `perpDexs`.
-  let dexs: ResponseData<Vec<Dex>> =
-    serde_json::from_str(include_str!("fixtures/mainnet/raw/perpDexs.json")).unwrap();
+  let dexs: ResponseData<Vec<Dex>> = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/perpDexs.json"
+  ))
+  .unwrap();
   assert_eq!(metas.len(), dexs.len() + 1);
   for (offset, dex) in dexs.iter().enumerate() {
     let meta = &metas[offset + 1];
@@ -188,8 +199,10 @@ fn funding_mainnet_fixtures_round_trip() {
   use serde_json::Value;
 
   // fundingHistory
-  let raw_history: Value =
-    serde_json::from_str(include_str!("fixtures/mainnet/raw/fundingHistory.json")).unwrap();
+  let raw_history: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/fundingHistory.json"
+  ))
+  .unwrap();
   let history: ResponseData<Vec<FundingHistory>> =
     serde_json::from_value(raw_history.clone()).unwrap();
   assert_eq!(history.len(), 1);
@@ -206,8 +219,10 @@ fn funding_mainnet_fixtures_round_trip() {
   assert_eq!(serde_json::to_value(&history).unwrap(), raw_history);
 
   // predictedFundings (all 235 mainnet coins, including null venues and omitted fundingIntervalHours)
-  let raw_predicted: Value =
-    serde_json::from_str(include_str!("fixtures/mainnet/raw/predictedFundings.json")).unwrap();
+  let raw_predicted: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/predictedFundings.json"
+  ))
+  .unwrap();
   let predicted: ResponseData<Vec<CoinPredictedFundings>> =
     serde_json::from_value(raw_predicted.clone()).unwrap();
   assert_eq!(predicted.len(), 235);
@@ -250,8 +265,10 @@ fn funding_mainnet_fixtures_round_trip() {
   assert_eq!(serde_json::to_value(&predicted).unwrap(), raw_predicted);
 
   // userFunding empty fixture
-  let raw_user_funding: Value =
-    serde_json::from_str(include_str!("fixtures/mainnet/raw/userFunding.json")).unwrap();
+  let raw_user_funding: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/userFunding.json"
+  ))
+  .unwrap();
   let user_funding: ResponseData<Vec<UserFundingUpdate>> =
     serde_json::from_value(raw_user_funding.clone()).unwrap();
   assert!(user_funding.is_empty());
@@ -270,7 +287,7 @@ fn perps_oi_cap_and_clearinghouse_state_mainnet_fixtures_round_trip() {
   use serde_json::Value;
 
   let raw_oi: Value = serde_json::from_str(include_str!(
-    "fixtures/mainnet/raw/perpsAtOpenInterestCap.json"
+    "../../tests/fixtures/mainnet/raw/perpsAtOpenInterestCap.json"
   ))
   .unwrap();
   let oi_coins: ResponseData<Vec<PerpsMarketIdentifier>> =
@@ -279,8 +296,10 @@ fn perps_oi_cap_and_clearinghouse_state_mainnet_fixtures_round_trip() {
   assert_eq!(oi_coins[0].as_str(), "ACE");
   assert_eq!(serde_json::to_value(&oi_coins).unwrap(), raw_oi);
 
-  let raw_state: Value =
-    serde_json::from_str(include_str!("fixtures/mainnet/raw/clearinghouseState.json")).unwrap();
+  let raw_state: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/clearinghouseState.json"
+  ))
+  .unwrap();
   let state: ResponseData<ClearinghouseState> = serde_json::from_value(raw_state.clone()).unwrap();
   assert_eq!(
     state.margin_summary().account_value(),
@@ -299,7 +318,7 @@ fn perps_oi_cap_and_clearinghouse_state_mainnet_fixtures_round_trip() {
   assert_eq!(serde_json::to_value(&state).unwrap(), raw_state);
 
   let raw_ledger: Value = serde_json::from_str(include_str!(
-    "fixtures/mainnet/raw/userNonFundingLedgerUpdates.json"
+    "../../tests/fixtures/mainnet/raw/userNonFundingLedgerUpdates.json"
   ))
   .unwrap();
   let ledger: ResponseData<Vec<hypercurl::info::UserNonFundingLedgerUpdate>> =
@@ -311,7 +330,7 @@ fn perps_oi_cap_and_clearinghouse_state_mainnet_fixtures_round_trip() {
 #[test]
 fn test_settled_outcome_active_question_fixture() {
   let resp: ResponseData<Option<SettledOutcome>> = serde_json::from_str(include_str!(
-    "fixtures/testnet/settled_outcome_active_10235.json"
+    "../../tests/fixtures/testnet/settled_outcome_active_10235.json"
   ))
   .unwrap();
   let outcome = resp.into_inner().unwrap();
@@ -325,13 +344,15 @@ fn test_settled_outcome_active_question_fixture() {
 
 #[test]
 fn test_settled_outcome_constructed_deployer() {
-  let mut response: serde_json::Value =
-    serde_json::from_str(include_str!("fixtures/testnet/settled_outcome_10970.json")).unwrap();
+  let mut response: serde_json::Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/testnet/settled_outcome_10970.json"
+  ))
+  .unwrap();
   let captured: ResponseData<Option<SettledOutcome>> =
     serde_json::from_value(response.clone()).unwrap();
   let spec = captured.as_inner().as_ref().unwrap().spec();
   let deployer: serde_json::Value = serde_json::from_str(include_str!(
-    "fixtures/testnet/outcome_meta_deployer_am.json"
+    "../../tests/fixtures/testnet/outcome_meta_deployer_am.json"
   ))
   .unwrap();
   assert_eq!(

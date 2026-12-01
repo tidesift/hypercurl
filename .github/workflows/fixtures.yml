@@ -37,13 +37,13 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           HYPERCURL_FIXTURE_DIR: ${{ runner.temp }}/hypercurl-fixtures
-        run: cargo test --features reqwest,strict-serde --test fixture_roundtrip
+        run: cargo test -p hypercurl --features reqwest,strict-serde --test fixture_roundtrip
       - name: Test live API clients
         if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'pull_request') }}
-        run: cargo test --features reqwest,strict-serde --test info
+        run: cargo test -p hypercurl --features reqwest,strict-serde --test info --test additional
       - name: Check official API documentation for drift
         if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
         run: python3 -B ci/check_fixture_coverage.py --docs-live
       - name: Test full suite
         if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
-        run: cargo test --all-features
+        run: cargo test --workspace --all-features

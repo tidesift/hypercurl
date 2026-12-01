@@ -1,0 +1,47 @@
+[package]
+name = "hypercurl-types"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/hypercurl-types"
+description = "Data models for Hyperliquid's Core API"
+keywords = ["hyperliquid", "dex", "trading", "types"]
+categories = ["api-bindings", "data-structures"]
+
+[features]
+default = []
+
+serde = [
+  "dep:serde",
+  "smol_str/serde",
+  "alloy-primitives/serde",
+  "jiff/serde",
+  "rust_decimal/serde-str",
+]
+strict-serde = ["serde"]
+
+[dependencies]
+alloy-primitives.workspace = true
+atoi_simd.workspace = true
+derive_more.workspace = true
+itoa.workspace = true
+jiff.workspace = true
+paste.workspace = true
+rust_decimal.workspace = true
+smol_str.workspace = true
+thiserror.workspace = true
+triomphe.workspace = true
+
+serde = { workspace = true, optional = true }
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
