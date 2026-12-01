@@ -41,5 +41,7 @@ export MIRIFLAGS="-Zmiri-strict-provenance -Zmiri-disable-isolation -Zmiri-symbo
 # Exercise all features and the default configuration without live network requests.
 source ci/offline_tests.sh
 offline_test_args
-cargo miri test --target "$TARGET" --all-features "${OFFLINE_TEST_ARGS[@]}"
-cargo miri test --target "$TARGET" --no-default-features "${OFFLINE_TEST_ARGS[@]}"
+cargo miri test -p hypercurl-types --target "$TARGET" --all-features
+cargo miri test -p hypercurl-types --target "$TARGET" --no-default-features
+cargo miri test -p hypercurl --target "$TARGET" --all-features "${OFFLINE_TEST_ARGS[@]}"
+cargo miri test -p hypercurl --target "$TARGET" --no-default-features "${OFFLINE_TEST_ARGS[@]}"

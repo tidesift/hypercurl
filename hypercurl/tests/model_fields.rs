@@ -254,8 +254,10 @@ fn perp_array_kv_newtypes_round_trip_without_http() {
 
 #[test]
 fn perp_dex_limits_round_trips_and_validates_wire_shape() {
-  let raw: Value =
-    serde_json::from_str(include_str!("fixtures/mainnet/raw/perpDexLimits.json")).unwrap();
+  let raw: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/perpDexLimits.json"
+  ))
+  .unwrap();
   let limits: DexLimits = serde_json::from_value(raw.clone()).unwrap();
   assert_eq!(
     limits.total_oi_cap(),
@@ -401,8 +403,10 @@ fn perp_annotation_and_categories_round_trip_and_share_category_type() {
   );
   assert!(serde_json::from_value::<CoinCategory>(json!(["@107", "stocks"])).is_err());
 
-  let raw_categories: Value =
-    serde_json::from_str(include_str!("fixtures/mainnet/raw/perpCategories.json")).unwrap();
+  let raw_categories: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/perpCategories.json"
+  ))
+  .unwrap();
   let categories: ResponseData<Vec<CoinCategory>> =
     serde_json::from_value(raw_categories.clone()).unwrap();
   assert_eq!(categories.len(), raw_categories.as_array().unwrap().len());
@@ -509,8 +513,10 @@ fn perp_dex_index_and_margin_table_entry_round_trip() {
   assert_eq!(market_idx.to_asset_id(PerpDexIndex::new(1)), 110_007);
   assert_eq!(market_idx.to_asset_id(PerpDexIndex::new(2)), 120_007);
 
-  let raw_table: Value =
-    serde_json::from_str(include_str!("fixtures/mainnet/raw/marginTable.json")).unwrap();
+  let raw_table: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/raw/marginTable.json"
+  ))
+  .unwrap();
   let table: MarginTable = serde_json::from_value(raw_table.clone()).unwrap();
   assert_eq!(table.description_ref(), "");
   assert_eq!(table.margin_tiers().len(), 1);

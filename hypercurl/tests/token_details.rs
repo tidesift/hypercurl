@@ -16,7 +16,7 @@ fn parse_details(raw: &str) -> TokenDetails {
 
 #[test]
 fn carsea_details_preserve_genesis_tuples_and_deploy_gas() {
-  let raw = include_str!("fixtures/testnet/token_details_carsea.json");
+  let raw = include_str!("../../tests/fixtures/testnet/token_details_carsea.json");
   let details = parse_details(raw);
   assert_eq!(details.name_ref(), "CARSEA");
   assert_eq!(details.size_decimals(), SizeDecimals::new(0));
@@ -90,14 +90,14 @@ fn carsea_details_preserve_genesis_tuples_and_deploy_gas() {
 fn purr_and_usdc_distinguish_zero_deploy_gas_from_absence() {
   for (raw, name, size, wei, gas) in [
     (
-      include_str!("fixtures/testnet/token_details_purr.json"),
+      include_str!("../../tests/fixtures/testnet/token_details_purr.json"),
       "PURR",
       0,
       5,
       Some("0.0"),
     ),
     (
-      include_str!("fixtures/testnet/token_details_usdc.json"),
+      include_str!("../../tests/fixtures/testnet/token_details_usdc.json"),
       "USDC",
       8,
       0,

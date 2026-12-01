@@ -7,8 +7,8 @@ use hypercurl::{
 };
 use serde_json::{Value, json};
 
-const MAINNET: &[u8] = include_bytes!("fixtures/mainnet/raw/outcomeMeta.json");
-const TESTNET: &[u8] = include_bytes!("fixtures/testnet/raw/outcomeMeta.json");
+const MAINNET: &[u8] = include_bytes!("../../tests/fixtures/mainnet/raw/outcomeMeta.json");
+const TESTNET: &[u8] = include_bytes!("../../tests/fixtures/testnet/raw/outcomeMeta.json");
 
 fn decode(raw: &[u8]) -> (OutcomeMeta, Value) {
   let captured: Value = serde_json::from_slice(raw).unwrap();

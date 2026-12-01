@@ -79,10 +79,11 @@ jobs:
       # Non-reqwest configurations have unused HTTP/model helpers.
       - name: Clippy for each feature
         run: |
-          cargo hack clippy --each-feature --exclude-features reqwest --tests --keep-going -- -D warnings -A dead_code
-          cargo clippy --features reqwest --tests -- -D warnings
-      - name: cargo clippy --all-features --all-targets
-        run: cargo clippy --all-features --all-targets -- -D warnings
+          cargo hack clippy -p hypercurl-types --each-feature --tests --keep-going -- -D warnings
+          cargo hack clippy -p hypercurl --each-feature --exclude-features reqwest --tests --keep-going -- -D warnings -A dead_code
+          cargo clippy -p hypercurl --features reqwest --tests -- -D warnings
+      - name: cargo clippy --workspace --all-features --all-targets
+        run: cargo clippy --workspace --all-features --all-targets -- -D warnings
 
   build:
     name: build
@@ -110,8 +111,8 @@ jobs:
         uses: taiki-e/install-action@v2
         with:
           tool: cargo-hack
-      - name: cargo hack build --feature-powerset
-        run: cargo hack build --feature-powerset --keep-going
+      - name: cargo hack build --workspace --feature-powerset
+        run: cargo hack build --workspace --feature-powerset --keep-going
 
   test:
     name: test
@@ -143,4 +144,5 @@ jobs:
         run: |
           source ci/offline_tests.sh
           offline_test_args
-          cargo hack test --feature-powerset --keep-going "${OFFLINE_TEST_ARGS[@]}"
+          cargo hack test -p hypercurl-types --feature-powerset --keep-going
+          cargo hack test -p hypercurl --feature-powerset --keep-going "${OFFLINE_TEST_ARGS[@]}"

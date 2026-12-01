@@ -279,12 +279,13 @@ where
 
 #[test]
 fn fixture_roundtrip() {
-  let manifest: Manifest = serde_json::from_str(include_str!("fixtures/manifest.json")).unwrap();
+  let manifest: Manifest =
+    serde_json::from_str(include_str!("../../tests/fixtures/manifest.json")).unwrap();
   assert_eq!(manifest.version, 1);
   assert!(!manifest.cases.is_empty());
   let root = env::var_os("HYPERCURL_FIXTURE_DIR")
     .map(PathBuf::from)
-    .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures"));
+    .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/fixtures"));
   let mut names = BTreeSet::new();
   let mut files = BTreeSet::new();
   let mut request_types = BTreeSet::new();
@@ -404,10 +405,18 @@ fn mainnet_fixtures_cover_token_account_outcome_and_dex_branches() {
       .into_inner()
       .unwrap()
   }
-  let usdc = token(include_bytes!("fixtures/mainnet/token_details_usdc.json"));
-  let purr = token(include_bytes!("fixtures/mainnet/token_details_purr.json"));
-  let hfun = token(include_bytes!("fixtures/mainnet/token_details_hfun.json"));
-  let ubtc = token(include_bytes!("fixtures/mainnet/token_details_ubtc.json"));
+  let usdc = token(include_bytes!(
+    "../../tests/fixtures/mainnet/token_details_usdc.json"
+  ));
+  let purr = token(include_bytes!(
+    "../../tests/fixtures/mainnet/token_details_purr.json"
+  ));
+  let hfun = token(include_bytes!(
+    "../../tests/fixtures/mainnet/token_details_hfun.json"
+  ));
+  let ubtc = token(include_bytes!(
+    "../../tests/fixtures/mainnet/token_details_ubtc.json"
+  ));
   assert_eq!(usdc.name_ref(), "USDC");
   assert!(usdc.genesis().is_none() && usdc.deploy_gas().is_none());
   assert_eq!(purr.name_ref(), "PURR");
@@ -429,37 +438,43 @@ fn mainnet_fixtures_cover_token_account_outcome_and_dex_branches() {
     Some("263397.569889")
   );
 
-  let deploy: spot::DeployState =
-    serde_json::from_slice(include_bytes!("fixtures/mainnet/spot_deploy_ubtc.json")).unwrap();
-  let clearing: spot::ClearinghouseState =
-    serde_json::from_slice(include_bytes!("fixtures/mainnet/spot_clearing_ubtc.json")).unwrap();
+  let deploy: spot::DeployState = serde_json::from_slice(include_bytes!(
+    "../../tests/fixtures/mainnet/spot_deploy_ubtc.json"
+  ))
+  .unwrap();
+  let clearing: spot::ClearinghouseState = serde_json::from_slice(include_bytes!(
+    "../../tests/fixtures/mainnet/spot_clearing_ubtc.json"
+  ))
+  .unwrap();
   assert!(!deploy.token_states_ref().is_empty());
   assert_eq!(deploy.token_states().len(), deploy.token_states_ref().len());
   assert!(!clearing.balances_ref().is_empty());
 
-  let settled: prediction::SettledOutcome =
-    serde_json::from_slice(include_bytes!("fixtures/mainnet/raw/settledOutcome.json")).unwrap();
+  let settled: prediction::SettledOutcome = serde_json::from_slice(include_bytes!(
+    "../../tests/fixtures/mainnet/raw/settledOutcome.json"
+  ))
+  .unwrap();
   assert!(matches!(
     settled.parent_question().unwrap().question(),
     prediction::QuestionIdentifier::Settled(_)
   ));
   let standalone: prediction::SettledOutcome = serde_json::from_slice(include_bytes!(
-    "fixtures/mainnet/settled_outcome_10970.json"
+    "../../tests/fixtures/mainnet/settled_outcome_10970.json"
   ))
   .unwrap();
   assert!(standalone.parent_question().is_none());
   let missing: Option<prediction::SettledOutcome> = serde_json::from_slice(include_bytes!(
-    "fixtures/mainnet/settled_outcome_missing.json"
+    "../../tests/fixtures/mainnet/settled_outcome_missing.json"
   ))
   .unwrap();
   assert!(missing.is_none());
 
   let dex: Option<perps::MetaAndAssetContexts> = serde_json::from_slice(include_bytes!(
-    "fixtures/mainnet/perp_meta_contexts_xyz.json"
+    "../../tests/fixtures/mainnet/perp_meta_contexts_xyz.json"
   ))
   .unwrap();
   let missing_dex: Option<perps::MetaAndAssetContexts> = serde_json::from_slice(include_bytes!(
-    "fixtures/mainnet/perp_meta_contexts_invalid.json"
+    "../../tests/fixtures/mainnet/perp_meta_contexts_invalid.json"
   ))
   .unwrap();
   assert!(dex.is_some() && missing_dex.is_none());

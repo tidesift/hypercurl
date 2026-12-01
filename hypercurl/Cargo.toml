@@ -1,0 +1,57 @@
+[package]
+name = "hypercurl"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/hypercurl"
+description = "Rust models and HTTP client for Hyperliquid's Core API"
+keywords = ["hyperliquid", "dex", "trading", "http"]
+categories = ["api-bindings", "network-programming"]
+exclude = ["/tests/"]
+
+[features]
+default = []
+
+serde = ["hypercurl-types/serde", "dep:serde"]
+strict-serde = ["serde", "hypercurl-types/strict-serde"]
+
+reqwest = ["dep:reqwest", "dep:alloy-primitives", "serde"]
+ureq = ["dep:ureq", "serde"]
+
+[dependencies]
+hypercurl-types.workspace = true
+derive_more.workspace = true
+http.workspace = true
+
+alloy-primitives = { workspace = true, optional = true }
+reqwest = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+ureq = { workspace = true, optional = true }
+
+[dev-dependencies]
+alloy-primitives.workspace = true
+criterion.workspace = true
+jiff.workspace = true
+reqwest.workspace = true
+serde_json.workspace = true
+smol_str.workspace = true
+tokio.workspace = true
+
+[lints]
+workspace = true
+
+# Without `bench = false`, `cargo bench` also builds the lib under libtest's bench harness, which
+# is not what the `[[bench]]` target below, or `-- --test` in `perf.yml`, is for.
+[lib]
+bench = false
+
+[[bench]]
+path = "benches/foo.rs"
+name = "foo"
+harness = false
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
