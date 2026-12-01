@@ -47,11 +47,15 @@ for san in $SANITIZERS; do
       RUSTFLAGS="-Z sanitizer=${san}" \
         cargo -Zbuild-std test -p hypercurl-types --target "$TARGET" --all-features
       RUSTFLAGS="-Z sanitizer=${san}" \
+        cargo -Zbuild-std test -p hypercurl-proto --target "$TARGET" --all-features
+      RUSTFLAGS="-Z sanitizer=${san}" \
         cargo -Zbuild-std test -p hypercurl "${OFFLINE_TEST_ARGS[@]}" --target "$TARGET" --all-features
       ;;
     *)
       RUSTFLAGS="-Z sanitizer=${san}" \
         cargo test -p hypercurl-types --target "$TARGET" --all-features
+      RUSTFLAGS="-Z sanitizer=${san}" \
+        cargo test -p hypercurl-proto --target "$TARGET" --all-features
       RUSTFLAGS="-Z sanitizer=${san}" \
         cargo test -p hypercurl "${OFFLINE_TEST_ARGS[@]}" --target "$TARGET" --all-features
       ;;

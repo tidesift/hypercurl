@@ -1,0 +1,437 @@
+use core::marker::PhantomData;
+
+use alloy_primitives::{Address, B128};
+use hypercurl_proto::http::info as info_ops;
+use ureq::Agent;
+
+use crate::info::{self, perps, prediction, spot};
+
+use super::*;
+
+/// Error returned by [`SyncClient`] operations.
+pub type SyncClientError = ClientError<ureq::Error>;
+
+type Result<T> = core::result::Result<T, SyncClientError>;
+
+/// A synchronous HTTP client backed by [`ureq::Agent`] and driven by
+/// [`hypercurl_proto::HttpOperation`].
+#[derive(Debug, Clone)]
+pub struct SyncClient<E = (), Url = &'static str> {
+  agent: Agent,
+  url: Url,
+  _m: PhantomData<E>,
+}
+
+impl Default for SyncClient {
+  #[inline(always)]
+  fn default() -> Self {
+    Self::mainnet()
+  }
+}
+
+impl SyncClient {
+  /// Returns a new synchronous client targeting the official mainnet `/info` endpoint.
+  #[inline(always)]
+  pub fn mainnet() -> Self {
+    Self {
+      agent: Agent::new_with_defaults(),
+      url: OFFICIAL_INFORMATION_ENDPOINT,
+      _m: PhantomData,
+    }
+  }
+
+  /// Returns a new synchronous client targeting the official testnet `/info` endpoint.
+  #[inline(always)]
+  pub fn testnet() -> Self {
+    Self {
+      agent: Agent::new_with_defaults(),
+      url: OFFICIAL_INFORMATION_TESTNET_ENDPOINT,
+      _m: PhantomData,
+    }
+  }
+
+  /// Returns a new synchronous client pre-configured for the official mainnet `/info` endpoint.
+  #[inline(always)]
+  pub fn mainnet_info() -> SyncClient<Info, &'static str> {
+    Self::mainnet().info()
+  }
+
+  /// Returns a new synchronous client pre-configured for the official testnet `/info` endpoint.
+  #[inline(always)]
+  pub fn testnet_info() -> SyncClient<Info, &'static str> {
+    Self::testnet().info()
+  }
+
+  /// Returns a new synchronous client pre-configured for the official mainnet `/exchange` endpoint.
+  #[inline(always)]
+  pub fn mainnet_exchange() -> SyncClient<Exchange, &'static str> {
+    SyncClient {
+      agent: Agent::new_with_defaults(),
+      url: OFFICIAL_EXCHANGE_ENDPOINT,
+      _m: PhantomData,
+    }
+  }
+
+  /// Returns a new synchronous client pre-configured for the official testnet `/exchange` endpoint.
+  #[inline(always)]
+  pub fn testnet_exchange() -> SyncClient<Exchange, &'static str> {
+    SyncClient {
+      agent: Agent::new_with_defaults(),
+      url: OFFICIAL_EXCHANGE_TESTNET_ENDPOINT,
+      _m: PhantomData,
+    }
+  }
+
+  /// Creates a new `SyncClient` instance with the specified [`ureq::Agent`].
+  #[inline(always)]
+  pub const fn with_agent(agent: Agent) -> Self {
+    Self {
+      agent,
+      url: OFFICIAL_INFORMATION_ENDPOINT,
+      _m: PhantomData,
+    }
+  }
+}
+
+impl<Url> SyncClient<(), Url> {
+  /// Creates a new `SyncClient` instance with the specified URL.
+  #[inline(always)]
+  pub fn with_url(url: Url) -> Self {
+    Self {
+      agent: Agent::new_with_defaults(),
+      url,
+      _m: PhantomData,
+    }
+  }
+}
+
+impl<E, Url> SyncClient<E, Url> {
+  /// Creates a new `SyncClient` instance with the specified [`ureq::Agent`] and URL.
+  #[inline(always)]
+  pub const fn with_agent_and_url(agent: Agent, url: Url) -> Self {
+    Self {
+      agent,
+      url,
+      _m: PhantomData,
+    }
+  }
+
+  /// Sets the URL for the client instance.
+  #[inline(always)]
+  pub fn set_url(&mut self, url: Url) -> &mut Self {
+    self.url = url;
+    self
+  }
+
+  /// Sets the underlying [`ureq::Agent`] for the client instance.
+  #[inline(always)]
+  pub fn set_agent(&mut self, agent: Agent) -> &mut Self {
+    self.agent = agent;
+    self
+  }
+
+  /// Returns a reference to the underlying [`ureq::Agent`].
+  #[inline(always)]
+  pub const fn agent(&self) -> &Agent {
+    &self.agent
+  }
+
+  /// Returns the URL of the client instance.
+  #[inline(always)]
+  pub const fn url(&self) -> &Url {
+    &self.url
+  }
+
+  /// Returns a mutable reference to the URL of the client instance.
+  #[inline(always)]
+  pub const fn url_mut(&mut self) -> &mut Url {
+    &mut self.url
+  }
+}
+
+impl<E, Url> SyncClient<E, Url>
+where
+  E: sealed::Endpoint,
+{
+  /// Returns a new client instance configured for the `Info` endpoint.
+  pub fn info(self) -> SyncClient<Info, Url> {
+    SyncClient {
+      agent: self.agent,
+      url: self.url,
+      _m: PhantomData,
+    }
+  }
+
+  /// Returns a new client instance configured for the `Exchange` endpoint.
+  pub fn exchange(self) -> SyncClient<Exchange, Url> {
+    SyncClient {
+      agent: self.agent,
+      url: self.url,
+      _m: PhantomData,
+    }
+  }
+}
+
+impl<E, Url> SyncClient<E, Url>
+where
+  Url: AsRef<str>,
+{
+  /// Executes any transport-blind [`HttpOperation`] synchronously against this client's URL.
+  pub fn execute_op<Op>(&self, op: Op) -> Result<Response<Op::Output>>
+  where
+    Op: HttpOperation,
+  {
+    self.send_op(Request::post(op))
+  }
+
+  /// Sends a customizable [`Request`] carrying any [`HttpOperation`] synchronously,
+  /// preserving custom URI, headers, and HTTP extensions set by the caller.
+  pub fn send_op<Op>(&self, req: Request<Op>) -> Result<Response<Op::Output>>
+  where
+    Op: HttpOperation,
+  {
+    let (mut parts, op) = ::http::Request::from(req).into_parts();
+    let op = op.into_inner();
+    let encoded = op.encode_request()?;
+
+    if parts.uri.scheme().is_none() {
+      parts.uri = self
+        .url
+        .as_ref()
+        .parse::<::http::Uri>()
+        .map_err(|err| ClientError::Transport(ureq::Error::Http(err.into())))?;
+    }
+
+    if !parts.headers.contains_key(::http::header::CONTENT_TYPE) {
+      parts.headers.insert(
+        ::http::header::CONTENT_TYPE,
+        ::http::HeaderValue::from_static(encoded.content_type()),
+      );
+    }
+
+    let http_req = ::http::Request::from_parts(parts, encoded.body_bytes());
+    let http_req = self
+      .agent
+      .configure_request(http_req)
+      .http_status_as_error(false)
+      .build();
+
+    let resp = self.agent.run(http_req).map_err(ClientError::Transport)?;
+    let (resp_parts, mut body) = resp.into_parts();
+    let bytes = body.read_to_vec().map_err(ClientError::Transport)?;
+    let output = op.decode_response(resp_parts.status.as_u16(), &bytes)?;
+
+    let ret = ::http::Response::from_parts(resp_parts, ResponseData::new(output));
+    Ok(Response::new(ret))
+  }
+}
+
+impl<Url> SyncClient<Info, Url>
+where
+  Url: AsRef<str>,
+{
+  /// Retrieves native perpetuals metadata.
+  pub fn meta(&self) -> Result<Response<perps::Meta>> {
+    self.execute_op(info_ops::Meta)
+  }
+
+  /// Retrieves perpetuals metadata scoped to a specific HIP-3 DEX.
+  pub fn meta_with_dex<D: AsRef<str>>(&self, dex: D) -> Result<Response<perps::Meta>> {
+    self.execute_op(info_ops::MetaWithDex::new(dex.as_ref()))
+  }
+
+  /// Retrieves perpetuals metadata across the native DEX and all HIP-3 DEXs.
+  pub fn all_perp_metas(&self) -> Result<Response<Vec<perps::Meta>>> {
+    self.execute_op(info_ops::AllPerpMetas)
+  }
+
+  /// Retrieves native perpetuals metadata and asset contexts.
+  pub fn meta_and_asset_ctxs(&self) -> Result<Response<perps::MetaAndAssetContexts>> {
+    self.execute_op(info_ops::MetaAndAssetCtxs)
+  }
+
+  /// Retrieves perpetuals metadata and asset contexts for a specific HIP-3 DEX.
+  pub fn meta_and_asset_ctxs_with_dex<D: AsRef<str>>(
+    &self,
+    dex: D,
+  ) -> Result<Response<Option<perps::MetaAndAssetContexts>>> {
+    self.execute_op(info_ops::MetaAndAssetCtxsWithDex::new(dex.as_ref()))
+  }
+
+  /// Retrieves all builder-deployed perpetual DEXs.
+  pub fn perp_dexs(&self) -> Result<Response<Vec<perps::Dex>>> {
+    self.execute_op(info_ops::PerpDexs)
+  }
+
+  /// Retrieves the status of a builder-deployed perpetual DEX.
+  pub fn perp_dex_status<D: AsRef<str>>(
+    &self,
+    dex: D,
+  ) -> Result<Response<Option<perps::DexStatus>>> {
+    self.execute_op(info_ops::PerpDexStatus::new(dex.as_ref()))
+  }
+
+  /// Retrieves open interest and transfer limits for a builder-deployed perpetual DEX.
+  pub fn perp_dex_limits<D: AsRef<str>>(
+    &self,
+    dex: D,
+  ) -> Result<Response<Option<perps::DexLimits>>> {
+    self.execute_op(info_ops::PerpDexLimits::new(dex.as_ref()))
+  }
+
+  /// Retrieves detailed annotation metadata for a perpetual coin.
+  pub fn perp_annotation<C: AsRef<str>>(
+    &self,
+    coin: C,
+  ) -> Result<Response<Option<perps::Annotation>>> {
+    self.execute_op(info_ops::PerpAnnotation::new(coin.as_ref()))
+  }
+
+  /// Retrieves category labels for all annotated perpetual coins.
+  pub fn perp_categories(&self) -> Result<Response<Vec<perps::CoinCategory>>> {
+    self.execute_op(info_ops::PerpCategories)
+  }
+
+  /// Retrieves concise annotation metadata for all annotated perpetual coins.
+  pub fn perp_concise_annotations(&self) -> Result<Response<Vec<perps::CoinConciseAnnotation>>> {
+    self.execute_op(info_ops::PerpConciseAnnotations)
+  }
+
+  /// Retrieves historical funding rates for a perpetual market.
+  pub fn funding_history<C: AsRef<str>>(
+    &self,
+    coin: C,
+    range: impl Into<info::TimeRange>,
+  ) -> Result<Response<Vec<perps::FundingHistory>>> {
+    self.execute_op(info_ops::FundingHistory::new(coin.as_ref(), range))
+  }
+
+  /// Retrieves predicted funding rates across venues.
+  pub fn predicted_fundings(&self) -> Result<Response<Vec<perps::CoinPredictedFundings>>> {
+    self.execute_op(info_ops::PredictedFundings)
+  }
+
+  /// Retrieves a user's historical perpetual funding payments.
+  pub fn user_funding(
+    &self,
+    user: Address,
+    range: impl Into<info::TimeRange>,
+  ) -> Result<Response<Vec<perps::UserFundingUpdate>>> {
+    self.execute_op(info_ops::UserFunding::new(user, range))
+  }
+
+  /// Retrieves a user's non-funding ledger updates.
+  pub fn user_non_funding_ledger_updates(
+    &self,
+    user: Address,
+    range: impl Into<info::TimeRange>,
+  ) -> Result<Response<Vec<info::UserNonFundingLedgerUpdate>>> {
+    self.execute_op(info_ops::UserNonFundingLedgerUpdates::new(user, range))
+  }
+
+  /// Retrieves native perpetual coins currently at their open interest caps.
+  pub fn perps_at_open_interest_cap(&self) -> Result<Response<Vec<perps::PerpsMarketIdentifier>>> {
+    self.execute_op(info_ops::PerpsAtOpenInterestCap)
+  }
+
+  /// Retrieves perpetual coins currently at their open interest caps for a specific HIP-3 DEX.
+  pub fn perps_at_open_interest_cap_with_dex<D: AsRef<str>>(
+    &self,
+    dex: D,
+  ) -> Result<Response<Vec<perps::PerpsMarketIdentifier>>> {
+    self.execute_op(info_ops::PerpsAtOpenInterestCapWithDex::new(dex.as_ref()))
+  }
+
+  /// Retrieves a user's perpetual clearinghouse state on the native DEX.
+  pub fn clearinghouse_state(&self, user: Address) -> Result<Response<perps::ClearinghouseState>> {
+    self.execute_op(info_ops::ClearinghouseState::new(user))
+  }
+
+  /// Retrieves a user's perpetual clearinghouse state for a specific HIP-3 DEX.
+  pub fn clearinghouse_state_with_dex<D: AsRef<str>>(
+    &self,
+    user: Address,
+    dex: D,
+  ) -> Result<Response<perps::ClearinghouseState>> {
+    self.execute_op(info_ops::ClearinghouseState::with_dex(user, dex.as_ref()))
+  }
+
+  /// Retrieves spot metadata.
+  pub fn spot_meta(&self) -> Result<Response<spot::Meta>> {
+    self.execute_op(info_ops::SpotMeta)
+  }
+
+  /// Retrieves spot metadata and asset contexts.
+  pub fn spot_meta_and_asset_ctxs(&self) -> Result<Response<spot::MetaAndAssetContexts>> {
+    self.execute_op(info_ops::SpotMetaAndAssetCtxs)
+  }
+
+  /// Retrieves perpetual deploy auction status.
+  pub fn perp_deploy_auction_status(&self) -> Result<Response<perps::PairDeployAuctionStatus>> {
+    self.execute_op(info_ops::PerpDeployAuctionStatus)
+  }
+
+  /// Retrieves spot pair deploy auction status.
+  pub fn spot_pair_deploy_auction_status(&self) -> Result<Response<spot::PairDeployAuctionStatus>> {
+    self.execute_op(info_ops::SpotPairDeployAuctionStatus)
+  }
+
+  /// Retrieves the spot deploy state for a specific user.
+  pub fn spot_deploy_state(&self, user: Address) -> Result<Response<spot::DeployState>> {
+    self.execute_op(info_ops::SpotDeployState::new(user))
+  }
+
+  /// Retrieves a user's spot clearinghouse state.
+  pub fn spot_clearinghouse_state(
+    &self,
+    user: Address,
+  ) -> Result<Response<spot::ClearinghouseState>> {
+    self.execute_op(info_ops::SpotClearinghouseState::new(user))
+  }
+
+  /// Retrieves the settled outcome for a specific HIP-4 outcome ID.
+  pub fn settled_outcome(
+    &self,
+    outcome: prediction::OutcomeId,
+  ) -> Result<Response<Option<prediction::SettledOutcome>>> {
+    self.execute_op(info_ops::SettledOutcome::new(outcome))
+  }
+
+  /// Retrieves outcome deployer limits for a specific venue.
+  pub fn outcome_deployer_limits<V: AsRef<str>>(
+    &self,
+    venue: &V,
+  ) -> Result<Response<Option<prediction::OutcomeDeployerLimits>>> {
+    self.execute_op(info_ops::OutcomeDeployerLimits::new(venue.as_ref()))
+  }
+
+  /// Retrieves the details of a specific spot token.
+  pub fn token_details(&self, token_id: B128) -> Result<Response<Option<spot::TokenDetails>>> {
+    self.execute_op(info_ops::TokenDetails::new(token_id))
+  }
+
+  /// Retrieves all HIP-4 outcome templates.
+  pub fn outcome_templates(&self) -> Result<Response<Vec<prediction::OutcomeTemplate>>> {
+    self.execute_op(info_ops::OutcomeTemplates)
+  }
+
+  /// Retrieves HIP-4 outcome metadata.
+  pub fn outcome_meta(&self) -> Result<Response<prediction::OutcomeMeta>> {
+    self.execute_op(info_ops::OutcomeMeta)
+  }
+
+  /// Checks whether a user address has VIP status.
+  pub fn is_vip(&self, user: Address) -> Result<Response<bool>> {
+    self.execute_op(info_ops::IsVip::new(user))
+  }
+
+  /// Retrieves all mid prices on the native DEX.
+  pub fn all_mids_default(&self) -> Result<Response<info::AllMids>> {
+    self.execute_op(info_ops::AllMids)
+  }
+
+  /// Retrieves all mid prices for a specific DEX.
+  pub fn all_mids(&self, dex: impl AsRef<str>) -> Result<Response<Option<info::AllMids>>> {
+    self.execute_op(info_ops::AllMidsWithDex::new(dex.as_ref()))
+  }
+}

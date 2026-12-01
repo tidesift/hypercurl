@@ -107,8 +107,10 @@ jobs:
       - name: Clippy for each feature
         run: |
           cargo hack clippy -p hypercurl-types --each-feature --tests --keep-going -- -D warnings
+          cargo hack clippy -p hypercurl-proto --each-feature --tests --keep-going -- -D warnings
           cargo hack clippy -p hypercurl --each-feature --exclude-features reqwest --tests --keep-going -- -D warnings -A dead_code
           cargo clippy -p hypercurl --features reqwest --tests -- -D warnings
+          cargo clippy -p hypercurl --features ureq --tests -- -D warnings
       - name: cargo clippy --workspace --all-features --all-targets
         run: cargo clippy --workspace --all-features --all-targets -- -D warnings
 
@@ -174,8 +176,10 @@ jobs:
           source ci/offline_tests.sh
           offline_test_args
           cargo hack test -p hypercurl-types --feature-powerset --keep-going
+          cargo hack test -p hypercurl-proto --feature-powerset --keep-going
           cargo hack test -p hypercurl --feature-powerset --keep-going "${OFFLINE_TEST_ARGS[@]}"
           cargo test --release -p hypercurl-types --all-features
+          cargo test --release -p hypercurl-proto --all-features
           cargo test --release -p hypercurl --all-features "${OFFLINE_TEST_ARGS[@]}"
       - name: Test documentation examples
         run: cargo test --workspace --all-features --doc
@@ -241,6 +245,9 @@ jobs:
           cargo "+$MSRV" check -p hypercurl-types --lib --no-default-features
           cargo "+$MSRV" check -p hypercurl-types --lib --no-default-features --features serde
           cargo "+$MSRV" check -p hypercurl-types --lib --no-default-features --features strict-serde
+          cargo "+$MSRV" check -p hypercurl-proto --lib --no-default-features
+          cargo "+$MSRV" check -p hypercurl-proto --lib --no-default-features --features serde
+          cargo "+$MSRV" check -p hypercurl-proto --lib --no-default-features --features strict-serde
           cargo "+$MSRV" check -p hypercurl --lib --no-default-features
           cargo "+$MSRV" check -p hypercurl --lib --no-default-features --features serde
           cargo "+$MSRV" check -p hypercurl --lib --no-default-features --features strict-serde
@@ -325,6 +332,7 @@ jobs:
         run: |
           rustup target add ${{ matrix.target }}
           cargo check -p hypercurl-types --lib --no-default-features --features serde --target ${{ matrix.target }}
+          cargo check -p hypercurl-proto --lib --no-default-features --features serde --target ${{ matrix.target }}
           cargo check -p hypercurl --lib --no-default-features --features serde --target ${{ matrix.target }}
 
   # Nightly, and only here. `address` is the one sanitizer in the matrix; `ci/sanitizer.sh` says

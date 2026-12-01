@@ -1,118 +1,6 @@
 use ::http::{HeaderName, HeaderValue, Method, Uri};
-use derive_more::{AsMut, AsRef, Deref, DerefMut, From};
 
-/// Marks a payload `T` to be serialized as JSON in HTTP requests or deserialized
-/// directly as JSON in [`ResponseData`](super::ResponseData).
-#[derive(
-  Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, AsRef, AsMut, Deref, DerefMut, From,
-)]
-#[repr(transparent)]
-pub struct Json<T>(pub T);
-
-impl<T> Json<T> {
-  /// Creates a new JSON payload wrapper.
-  #[inline(always)]
-  pub const fn new(data: T) -> Self {
-    Self(data)
-  }
-
-  /// Consumes the wrapper and returns the inner value.
-  #[inline(always)]
-  pub fn into_inner(self) -> T {
-    self.0
-  }
-
-  /// Returns a reference to the inner value.
-  #[inline(always)]
-  pub const fn as_inner(&self) -> &T {
-    &self.0
-  }
-
-  /// Returns a mutable reference to the inner value.
-  #[inline(always)]
-  pub const fn as_inner_mut(&mut self) -> &mut T {
-    &mut self.0
-  }
-}
-
-/// Marks a pre-encoded raw JSON payload (`&'static str`, `String`, `Vec<u8>`, etc.)
-/// to be sent as-is with `Content-Type: application/json` without re-serialization.
-#[derive(
-  Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, AsRef, AsMut, Deref, DerefMut, From,
-)]
-#[repr(transparent)]
-pub struct RawJson<B>(pub B);
-
-impl<B> RawJson<B> {
-  /// Creates a new raw JSON payload wrapper.
-  #[inline(always)]
-  pub const fn new(body: B) -> Self {
-    Self(body)
-  }
-
-  /// Consumes the wrapper and returns the inner body.
-  #[inline(always)]
-  pub fn into_inner(self) -> B {
-    self.0
-  }
-
-  /// Returns a reference to the inner body.
-  #[inline(always)]
-  pub const fn as_inner(&self) -> &B {
-    &self.0
-  }
-
-  /// Returns a mutable reference to the inner body.
-  #[inline(always)]
-  pub const fn as_inner_mut(&mut self) -> &mut B {
-    &mut self.0
-  }
-}
-
-/// The request data wrapper, symmetric to [`ResponseData`](super::ResponseData).
-#[derive(Debug, Clone, PartialEq, Eq, Hash, AsRef, AsMut, Deref, DerefMut)]
-#[repr(transparent)]
-pub struct RequestData<B: ?Sized>(pub(crate) B);
-
-impl<B> From<B> for RequestData<B> {
-  #[inline(always)]
-  fn from(data: B) -> Self {
-    Self(data)
-  }
-}
-
-impl<B> RequestData<B> {
-  /// Creates a new `RequestData` wrapper around the given payload.
-  #[inline(always)]
-  pub const fn new(data: B) -> Self {
-    Self(data)
-  }
-
-  /// Consumes the `RequestData` and returns the inner payload.
-  #[inline(always)]
-  pub fn into_inner(self) -> B {
-    self.0
-  }
-
-  /// Returns a reference to the inner payload.
-  #[inline(always)]
-  pub const fn as_inner(&self) -> &B {
-    &self.0
-  }
-
-  /// Returns a mutable reference to the inner payload.
-  #[inline(always)]
-  pub const fn as_inner_mut(&mut self) -> &mut B {
-    &mut self.0
-  }
-
-  /// Casts a reference to the inner payload to a reference to `RequestData`.
-  #[inline(always)]
-  pub const fn ref_cast(data: &B) -> &Self {
-    // SAFETY: `RequestData` is `#[repr(transparent)]`.
-    unsafe { &*(data as *const B as *const Self) }
-  }
-}
+pub use hypercurl_proto::http::{Json, RawJson, RequestData};
 
 /// The HTTP request wrapper, symmetric to [`Response`](super::Response).
 ///
@@ -190,7 +78,7 @@ impl<B> Request<B> {
   /// or `uri_mut()`.
   #[inline]
   pub fn post(data: B) -> Self {
-    let mut req = ::http::Request::new(RequestData(data));
+    let mut req = ::http::Request::new(RequestData::new(data));
     *req.method_mut() = Method::POST;
     Self { req }
   }
@@ -235,7 +123,7 @@ impl<B> Request<B> {
   where
     F: FnOnce(B) -> U,
   {
-    let req = self.req.map(|RequestData(data)| RequestData(f(data)));
+    let req = self.req.map(|data| RequestData::new(f(data.into_inner())));
     Request { req }
   }
 }
@@ -255,48 +143,3 @@ impl<B> Request<RawJson<B>> {
     Self::post(RawJson(body))
   }
 }
-
-#[cfg(feature = "serde")]
-const _: () = {
-  use serde::{Deserialize, Deserializer, Serialize, Serializer};
-
-  impl<T: Serialize> Serialize for Json<T> {
-    #[inline]
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-      S: Serializer,
-    {
-      self.0.serialize(serializer)
-    }
-  }
-
-  impl<'de, T: Deserialize<'de>> Deserialize<'de> for Json<T> {
-    #[inline]
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-      D: Deserializer<'de>,
-    {
-      T::deserialize(deserializer).map(Self)
-    }
-  }
-
-  impl<B: Serialize + ?Sized> Serialize for RequestData<B> {
-    #[inline]
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-      S: Serializer,
-    {
-      self.0.serialize(serializer)
-    }
-  }
-
-  impl<'de, B: Deserialize<'de>> Deserialize<'de> for RequestData<B> {
-    #[inline]
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-      D: Deserializer<'de>,
-    {
-      B::deserialize(deserializer).map(Self)
-    }
-  }
-};
