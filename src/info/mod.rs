@@ -400,7 +400,7 @@ mod req;
 mod time_range;
 
 pub use ledger::LedgerUpdate;
-pub use req::{FundingHistoryRequest, InfoRequest, UserFundingRequest};
+pub use req::{ClearinghouseStateRequest, FundingHistoryRequest, InfoRequest, UserFundingRequest};
 pub use time_range::TimeRange;
 
 /// Represents a single spot token symbol on Hyperliquid (e.g., `"USDC"`, `"USDH"`, `"HYPE"`).

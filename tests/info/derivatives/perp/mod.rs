@@ -200,3 +200,58 @@ async fn user_funding_testnet() {
     .unwrap();
   user_funding(AsyncClient::testnet(), user).await;
 }
+
+async fn perps_at_open_interest_cap(client: AsyncClient) {
+  let info = client.info();
+  let _ = info.perps_at_open_interest_cap().await.unwrap();
+  let _ = info
+    .perps_at_open_interest_cap_with_dex("xyz")
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn perps_at_open_interest_cap_mainnet() {
+  perps_at_open_interest_cap(AsyncClient::mainnet()).await;
+}
+
+#[tokio::test]
+async fn perps_at_open_interest_cap_testnet() {
+  perps_at_open_interest_cap(AsyncClient::testnet()).await;
+}
+
+#[tokio::test]
+async fn clearinghouse_state_mainnet() {
+  let info = AsyncClient::mainnet().info();
+  let native_user = "0x010461c14e146ac35fe42271bdc1134ee31c703a"
+    .parse()
+    .unwrap();
+  let native = info.clearinghouse_state(native_user).await.unwrap();
+  assert!(!native.body().asset_positions_ref().is_empty());
+
+  let hip3_user = "0x9d81a3adf84bd66528b62f2bda03e2e24bed3416"
+    .parse()
+    .unwrap();
+  let _ = info
+    .clearinghouse_state_with_dex(hip3_user, "xyz")
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn clearinghouse_state_testnet() {
+  let info = AsyncClient::testnet().info();
+  let native_user = "0x563C175E6f11582f65D6d9E360A618699DEe14a9"
+    .parse()
+    .unwrap();
+  let native = info.clearinghouse_state(native_user).await.unwrap();
+  assert!(!native.body().asset_positions_ref().is_empty());
+
+  let hip3_user = "0xd1cfee82c4c74539417f3bc38ffe756b1e15da4a"
+    .parse()
+    .unwrap();
+  let _ = info
+    .clearinghouse_state_with_dex(hip3_user, "xyz")
+    .await
+    .unwrap();
+}
