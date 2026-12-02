@@ -1,47 +1,81 @@
-use crate::{
-  exchange::{ExchangeAction, ExchangeRequest},
-  http::Network,
-  signing::{LocalSigner, SignableAction, recover_address},
-};
+use std::collections::HashMap;
+
 use alloy_primitives::{Address, B256};
 use clap::Parser;
 use serde_json::Value;
 
-use crate::cli::{args::Cli, exec::execute};
+use crate::{
+  cli::{
+    args::Cli,
+    exec::execute_with_layers,
+    options::{
+      CliEnvOptions, CliFileOptions, ENV_BASE_URL, ENV_EXPIRES_IN, ENV_NETWORK, ENV_PRIVATE_KEY,
+    },
+  },
+  exchange::{ExchangeAction, ExchangeRequest},
+  http::Network,
+  signing::{LocalSigner, SignableAction, recover_address},
+};
 
 const TEST_KEY: &str = "0x0123456789012345678901234567890123456789012345678901234567890123";
+const FIXED_NOW_MS: u64 = 1_700_000_000_000;
 
 fn run_args(args: &[&str]) -> Value {
+  run_with_layers(args, None, None)
+}
+
+fn run_with_layers(
+  args: &[&str],
+  file: Option<CliFileOptions>,
+  env: Option<CliEnvOptions>,
+) -> Value {
   let cli = Cli::try_parse_from(args).expect("CLI parse failed");
   let mut buf = Vec::new();
-  execute(&cli, &mut buf).expect("CLI execution failed");
+  execute_with_layers(&cli, file, env, FIXED_NOW_MS, &mut buf).expect("CLI execution failed");
   serde_json::from_slice(&buf).expect("CLI output must be valid JSON")
 }
 
 #[test]
-fn endpoints_subcommand_outputs_resolved_private_node_urls() {
-  let out = run_args(&[
-    "hypercurl",
-    "--network",
-    "testnet",
-    "--base-url",
-    "https://node.internal.example:8443",
-    "--explorer-url",
-    "https://explorer.internal.example/explorer",
-    "--compact",
-    "endpoints",
+fn endpoints_subcommand_honors_cli_over_env_over_file_precedence() {
+  let file = CliFileOptions::from_json_str(
+    r#"{
+      "network": "mainnet",
+      "baseUrl": "https://file-node.internal.example:8443",
+      "explorerUrl": "https://file-explorer.internal.example/explorer"
+    }"#,
+  )
+  .unwrap();
+  let env_map: HashMap<&str, &str> = HashMap::from([
+    (ENV_NETWORK, "testnet"),
+    (ENV_BASE_URL, "https://env-node.internal.example:8443"),
   ]);
+  let env = CliEnvOptions::from_lookup(|k| env_map.get(k).map(|s| (*s).to_owned())).unwrap();
+
+  let out = run_with_layers(
+    &[
+      "hypercurl",
+      "--exchange-url",
+      "https://cli-exec.internal.example/exchange",
+      "--compact",
+      "endpoints",
+    ],
+    Some(file),
+    Some(env),
+  );
   assert_eq!(out["network"], "testnet");
-  assert_eq!(out["infoUrl"], "https://node.internal.example:8443/info");
+  assert_eq!(
+    out["infoUrl"],
+    "https://env-node.internal.example:8443/info"
+  );
   assert_eq!(
     out["exchangeUrl"],
-    "https://node.internal.example:8443/exchange"
+    "https://cli-exec.internal.example/exchange"
   );
   assert_eq!(
     out["explorerUrl"],
-    "https://explorer.internal.example/explorer"
+    "https://file-explorer.internal.example/explorer"
   );
-  assert_eq!(out["wsUrl"], "wss://node.internal.example:8443/ws");
+  assert_eq!(out["wsUrl"], "wss://env-node.internal.example:8443/ws");
 }
 
 #[test]
@@ -59,41 +93,46 @@ fn exchange_address_derives_expected_signer_address_offline() {
 }
 
 #[test]
-fn exchange_order_dry_run_signs_and_recovers_on_private_testnet() {
+fn exchange_order_dry_run_resolves_friendly_expires_in_and_env_key_deterministically() {
   let expected_signer = LocalSigner::from_hex_str(TEST_KEY).unwrap().address();
+  let env_map: HashMap<&str, &str> =
+    HashMap::from([(ENV_PRIVATE_KEY, TEST_KEY), (ENV_EXPIRES_IN, "2m")]);
+  let env = CliEnvOptions::from_lookup(|k| env_map.get(k).map(|s| (*s).to_owned())).unwrap();
 
-  let out = run_args(&[
-    "hypercurl",
-    "--network",
-    "testnet",
-    "--base-url",
-    "https://testnet-node.internal.example",
-    "exchange",
-    "order",
-    "--private-key",
-    TEST_KEY,
-    "--nonce",
-    "1700000000000",
-    "--vault-address",
-    "0x1111111111111111111111111111111111111111",
-    "--expires-after",
-    "1700000060000",
-    "--dry-run",
-    "--asset",
-    "0",
-    "--side",
-    "buy",
-    "--price",
-    "95000.50",
-    "--size",
-    "0.010",
-    "--tif",
-    "gtc",
-    "--builder",
-    "0x2222222222222222222222222222222222222222",
-    "--builder-fee",
-    "10",
-  ]);
+  let out = run_with_layers(
+    &[
+      "hypercurl",
+      "--network",
+      "testnet",
+      "--base-url",
+      "https://testnet-node.internal.example",
+      "--timeout",
+      "5s",
+      "exchange",
+      "order",
+      "--vault-address",
+      "0x1111111111111111111111111111111111111111",
+      "--expires-in",
+      "45s",
+      "--dry-run",
+      "--asset",
+      "0",
+      "--side",
+      "buy",
+      "--price",
+      "95000.50",
+      "--size",
+      "0.010",
+      "--tif",
+      "gtc",
+      "--builder",
+      "0x2222222222222222222222222222222222222222",
+      "--builder-fee",
+      "10",
+    ],
+    None,
+    Some(env),
+  );
 
   assert_eq!(out["network"], "testnet");
   assert_eq!(
@@ -103,6 +142,10 @@ fn exchange_order_dry_run_signs_and_recovers_on_private_testnet() {
   let digest: B256 = serde_json::from_value(out["digest"].clone()).unwrap();
   let req: ExchangeRequest<ExchangeAction> =
     serde_json::from_value(out["request"].clone()).unwrap();
+
+  // Nonce defaults deterministically to FIXED_NOW_MS; CLI --expires-in 45s beats env 2m.
+  assert_eq!(req.nonce(), FIXED_NOW_MS);
+  assert_eq!(req.expires_after(), Some(FIXED_NOW_MS + 45_000));
 
   let recomputed = req
     .action()
@@ -183,7 +226,7 @@ fn exchange_usd_send_and_raw_dry_run_sign_and_recover() {
 fn exchange_rejects_missing_private_key_and_incomplete_trigger_flags() {
   let cli = Cli::try_parse_from(["hypercurl", "exchange", "--dry-run", "noop"]).unwrap();
   let mut buf = Vec::new();
-  let err = execute(&cli, &mut buf).unwrap_err();
+  let err = execute_with_layers(&cli, None, None, FIXED_NOW_MS, &mut buf).unwrap_err();
   assert!(err.is_missing_private_key());
 
   let bad_trigger = Cli::try_parse_from([
@@ -205,6 +248,6 @@ fn exchange_rejects_missing_private_key_and_incomplete_trigger_flags() {
     "91000",
   ])
   .unwrap();
-  let err = execute(&bad_trigger, &mut buf).unwrap_err();
+  let err = execute_with_layers(&bad_trigger, None, None, FIXED_NOW_MS, &mut buf).unwrap_err();
   assert!(err.is_invalid_argument());
 }

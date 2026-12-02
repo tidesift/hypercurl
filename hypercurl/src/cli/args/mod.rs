@@ -1,20 +1,23 @@
-//! Clap command-line argument definitions and options resolution.
+//! Clap command-line argument definitions (`Stage 1C` raw CLI input).
 
-use core::{fmt, str::FromStr, time::Duration};
+use core::{fmt, str::FromStr};
 use std::{fs, path::PathBuf};
 
-use crate::{
-  Decimal,
-  exchange::{OrderGrouping, SignatureChainId, Tif, Tpsl},
-  http::{ClientOptions, Network},
-  info::OrderLookupId,
-};
 use alloy_primitives::{Address, B128, B256};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use derive_more::IsVariant;
 use smol_str::SmolStr;
 
-use crate::cli::error::CliError;
+use crate::{
+  Decimal,
+  cli::{
+    error::{CliError, truncate_for_diagnostic},
+    options::{CliOptions, FriendlyDuration, OutputFormat, SigningOptions, parse_header_pair},
+  },
+  exchange::{OrderGrouping, SignatureChainId, Tif, Tpsl},
+  http::Network,
+  info::OrderLookupId,
+};
 
 /// Command-line interface for Hyperliquid Core's `/info`, `/exchange`, and `/explorer` APIs.
 #[derive(Debug, Clone, Parser)]
@@ -24,16 +27,40 @@ use crate::cli::error::CliError;
   about = "CLI for Hyperliquid Core HTTP APIs (/info, /exchange, /explorer)"
 )]
 pub struct Cli {
-  /// Global network, endpoint, authentication, timeout, and output options.
+  /// Global network, config-file, endpoint, authentication, timeout, and output options.
   #[command(flatten)]
-  pub global: GlobalArgs,
+  global: GlobalArgs,
 
   /// Endpoint group or utility subcommand to execute.
   #[command(subcommand)]
-  pub command: Command,
+  command: Command,
 }
 
-/// Target Hyperliquid network selectable from CLI flags or environment variables.
+impl Cli {
+  /// Returns the parsed global CLI arguments.
+  #[inline(always)]
+  pub const fn global(&self) -> &GlobalArgs {
+    &self.global
+  }
+
+  /// Returns the parsed top-level subcommand.
+  #[inline(always)]
+  pub const fn command_ref(&self) -> &Command {
+    &self.command
+  }
+
+  /// Converts parsed CLI flags (including `exchange` signing flags when present) into a
+  /// [`CliOptions`] overlay preserving explicit presence semantics.
+  pub fn to_cli_options(&self) -> Result<CliOptions, CliError> {
+    let mut opts = self.global.to_cli_options()?;
+    if let Command::Exchange(ex) = &self.command {
+      opts = opts.with_signing(ex.signing().to_signing_options());
+    }
+    Ok(opts)
+  }
+}
+
+/// Target Hyperliquid network selectable from CLI flags.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, ValueEnum, IsVariant)]
 pub enum NetworkArg {
   /// Hyperliquid production mainnet.
@@ -52,113 +79,137 @@ impl From<NetworkArg> for Network {
   }
 }
 
-/// Output JSON formatting mode.
-#[derive(Debug, Copy, Clone, Default, PartialEq, Eq, Hash, IsVariant)]
-pub enum OutputFormat {
-  /// Indented human-readable JSON (default).
-  #[default]
-  Pretty,
-  /// Single-line compact JSON suitable for piping to `jq` or scripts.
-  Compact,
-}
-
-/// Global options shared across all `hypercurl` subcommands.
+/// Global CLI flags shared across all `hypercurl` subcommands.
+///
+/// Environment variables (`HYPERCURL_*`) are loaded via
+/// [`CliEnvOptions`](crate::cli::options::CliEnvOptions) so precedence (`CLI > env > file >
+/// default`) remains explicit and testable without mutating process-global state.
 ///
 /// Redacts `bearer_token` in [`fmt::Debug`].
 #[derive(Clone, Default, Args)]
 pub struct GlobalArgs {
-  /// Target Hyperliquid network (`mainnet` or `testnet`).
-  #[arg(long, value_enum, env = "HYPERCURL_NETWORK", global = true)]
-  pub network: Option<NetworkArg>,
+  /// Optional JSON configuration file path [env: HYPERCURL_CONFIG].
+  #[arg(long, value_name = "PATH", global = true)]
+  config: Option<PathBuf>,
 
-  /// Base URL of a privately deployed HyperCore node or gateway (e.g. `https://node.internal:8443`).
-  #[arg(long, env = "HYPERCURL_BASE_URL", global = true)]
-  pub base_url: Option<String>,
+  /// Target Hyperliquid network (`mainnet` or `testnet`) [env: HYPERCURL_NETWORK].
+  #[arg(long, value_enum, global = true)]
+  network: Option<NetworkArg>,
 
-  /// Explicit override URL for the `/info` endpoint.
-  #[arg(long, env = "HYPERCURL_INFO_URL", global = true)]
-  pub info_url: Option<String>,
+  /// Base URL of a privately deployed HyperCore node or gateway [env: HYPERCURL_BASE_URL].
+  #[arg(long, value_name = "URL", global = true)]
+  base_url: Option<String>,
 
-  /// Explicit override URL for the `/exchange` endpoint.
-  #[arg(long, env = "HYPERCURL_EXCHANGE_URL", global = true)]
-  pub exchange_url: Option<String>,
+  /// Explicit override URL for the `/info` endpoint [env: HYPERCURL_INFO_URL].
+  #[arg(long, value_name = "URL", global = true)]
+  info_url: Option<String>,
 
-  /// Explicit override URL for the `/explorer` RPC endpoint.
-  #[arg(long, env = "HYPERCURL_EXPLORER_URL", global = true)]
-  pub explorer_url: Option<String>,
+  /// Explicit override URL for the `/exchange` endpoint [env: HYPERCURL_EXCHANGE_URL].
+  #[arg(long, value_name = "URL", global = true)]
+  exchange_url: Option<String>,
+
+  /// Explicit override URL for the `/explorer` RPC endpoint [env: HYPERCURL_EXPLORER_URL].
+  #[arg(long, value_name = "URL", global = true)]
+  explorer_url: Option<String>,
+
+  /// Explicit override URL for the `/ws` endpoint [env: HYPERCURL_WS_URL].
+  #[arg(long, value_name = "URL", global = true)]
+  ws_url: Option<String>,
 
   /// Additional default HTTP header in `Name: Value` form (repeatable).
   #[arg(short = 'H', long = "header", value_name = "NAME:VALUE", global = true)]
-  pub headers: Vec<String>,
+  headers: Vec<String>,
 
-  /// Bearer token attached as `Authorization: Bearer <token>` on every request.
-  #[arg(
-    long,
-    env = "HYPERCURL_BEARER_TOKEN",
-    hide_env_values = true,
-    global = true
-  )]
-  pub bearer_token: Option<String>,
+  /// Bearer token attached as `Authorization: Bearer <token>` [env: HYPERCURL_BEARER_TOKEN].
+  #[arg(long, value_name = "TOKEN", global = true)]
+  bearer_token: Option<String>,
 
-  /// End-to-end request timeout in milliseconds.
-  #[arg(long, env = "HYPERCURL_TIMEOUT_MS", global = true)]
-  pub timeout_ms: Option<u64>,
+  /// End-to-end request timeout in friendly duration format (e.g. `5s`, `1500ms`, `1m 30s`) [env: HYPERCURL_TIMEOUT].
+  #[arg(long, value_name = "DURATION", global = true)]
+  timeout: Option<FriendlyDuration>,
 
-  /// TCP/TLS connection timeout in milliseconds.
-  #[arg(long, env = "HYPERCURL_CONNECT_TIMEOUT_MS", global = true)]
-  pub connect_timeout_ms: Option<u64>,
+  /// TCP/TLS connection timeout in friendly duration format (e.g. `2s`, `500ms`) [env: HYPERCURL_CONNECT_TIMEOUT].
+  #[arg(long, value_name = "DURATION", global = true)]
+  connect_timeout: Option<FriendlyDuration>,
 
-  /// Custom `User-Agent` header value.
-  #[arg(long, env = "HYPERCURL_USER_AGENT", global = true)]
-  pub user_agent: Option<String>,
+  /// Custom `User-Agent` header value [env: HYPERCURL_USER_AGENT].
+  #[arg(long, value_name = "VALUE", global = true)]
+  user_agent: Option<String>,
 
-  /// Emit compact single-line JSON instead of pretty-printed JSON.
-  #[arg(long, global = true)]
-  pub compact: bool,
+  /// JSON output formatting (`pretty` or `compact`) [env: HYPERCURL_OUTPUT].
+  #[arg(long, value_enum, conflicts_with = "compact", global = true)]
+  output: Option<OutputFormat>,
+
+  /// Shorthand for `--output compact`.
+  #[arg(long, conflicts_with = "output", global = true)]
+  compact: bool,
 }
 
 impl fmt::Debug for GlobalArgs {
   fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
     f.debug_struct("GlobalArgs")
+      .field("config", &self.config)
       .field("network", &self.network)
       .field("base_url", &self.base_url)
       .field("info_url", &self.info_url)
       .field("exchange_url", &self.exchange_url)
       .field("explorer_url", &self.explorer_url)
+      .field("ws_url", &self.ws_url)
       .field("headers_count", &self.headers.len())
       .field(
         "bearer_token",
         &self.bearer_token.as_ref().map(|_| "<redacted>"),
       )
-      .field("timeout_ms", &self.timeout_ms)
-      .field("connect_timeout_ms", &self.connect_timeout_ms)
+      .field("timeout", &self.timeout)
+      .field("connect_timeout", &self.connect_timeout)
       .field("user_agent", &self.user_agent)
+      .field("output", &self.output)
       .field("compact", &self.compact)
       .finish()
   }
 }
 
 impl GlobalArgs {
-  /// Returns the selected [`OutputFormat`].
+  /// Returns the explicit `--config` path, if provided on the command line.
   #[inline(always)]
-  pub const fn output_format(&self) -> OutputFormat {
+  pub fn config_path(&self) -> Option<&std::path::Path> {
+    self.config.as_deref()
+  }
+
+  /// Returns the explicit `--network` argument, if provided on the command line.
+  #[inline(always)]
+  pub const fn network(&self) -> Option<NetworkArg> {
+    self.network
+  }
+
+  /// Returns the explicit `--timeout` duration, if provided on the command line.
+  #[inline(always)]
+  pub const fn timeout(&self) -> Option<FriendlyDuration> {
+    self.timeout
+  }
+
+  /// Returns the explicit `--connect-timeout` duration, if provided on the command line.
+  #[inline(always)]
+  pub const fn connect_timeout(&self) -> Option<FriendlyDuration> {
+    self.connect_timeout
+  }
+
+  /// Returns the explicit output format override, if `--output` or `--compact` was set.
+  #[inline(always)]
+  pub const fn output_override(&self) -> Option<OutputFormat> {
     if self.compact {
-      OutputFormat::Compact
+      Some(OutputFormat::Compact)
     } else {
-      OutputFormat::Pretty
+      self.output
     }
   }
 
-  /// Resolves the target [`Network`] (defaults to [`Network::Mainnet`] when omitted).
-  #[inline(always)]
-  pub fn resolved_network(&self) -> Network {
-    self.network.map_or(Network::Mainnet, Network::from)
-  }
-
-  /// Converts CLI global flags into unvalidated [`ClientOptions`] while preserving
-  /// explicit field presence and precedence.
-  pub fn to_client_options(&self) -> Result<ClientOptions, CliError> {
-    let mut opts = ClientOptions::new().with_network(self.resolved_network());
+  /// Converts global CLI flags into a [`CliOptions`] overlay preserving explicit presence.
+  pub fn to_cli_options(&self) -> Result<CliOptions, CliError> {
+    let mut opts = CliOptions::new();
+    if let Some(network) = self.network {
+      opts = opts.with_network(Network::from(network));
+    }
     if let Some(base) = &self.base_url {
       opts = opts.with_base_url(base.as_str());
     }
@@ -171,37 +222,30 @@ impl GlobalArgs {
     if let Some(explorer_url) = &self.explorer_url {
       opts = opts.with_explorer_url(explorer_url.as_str());
     }
+    if let Some(ws_url) = &self.ws_url {
+      opts = opts.with_ws_url(ws_url.as_str());
+    }
     if let Some(token) = &self.bearer_token {
-      opts = opts.try_with_bearer_token(token)?;
+      opts = opts.with_bearer_token(token.as_str());
     }
     for raw in &self.headers {
       let (name, value) = parse_header_pair(raw)?;
-      opts = opts.try_with_header(name, value)?;
+      opts = opts.with_header(name, value);
     }
-    if let Some(ms) = self.timeout_ms {
-      opts = opts.with_timeout(Duration::from_millis(ms));
+    if let Some(timeout) = self.timeout {
+      opts = opts.with_timeout(timeout.into_duration());
     }
-    if let Some(ms) = self.connect_timeout_ms {
-      opts = opts.with_connect_timeout(Duration::from_millis(ms));
+    if let Some(connect_timeout) = self.connect_timeout {
+      opts = opts.with_connect_timeout(connect_timeout.into_duration());
     }
     if let Some(ua) = &self.user_agent {
       opts = opts.with_user_agent(ua.as_str());
     }
+    if let Some(output) = self.output_override() {
+      opts = opts.with_output(output);
+    }
     Ok(opts)
   }
-}
-
-/// Parses a `Name: Value` CLI header specification without logging secret values.
-pub fn parse_header_pair(raw: &str) -> Result<(&str, &str), CliError> {
-  let Some((name, value)) = raw.split_once(':') else {
-    return Err(CliError::InvalidHeaderFormat(SmolStr::new(raw)));
-  };
-  let name = name.trim();
-  let value = value.trim();
-  if name.is_empty() {
-    return Err(CliError::InvalidHeaderFormat(SmolStr::new(raw)));
-  }
-  Ok((name, value))
 }
 
 /// Top-level `hypercurl` subcommands.
@@ -309,10 +353,27 @@ pub struct L2BookArgs {
   pub mantissa: Option<u8>,
 }
 
-/// Error returned when parsing an [`OrderLookupArg`] from a CLI string.
+/// Bounded error returned when parsing an [`OrderLookupArg`] from a CLI string.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("{0}")]
-pub struct ParseOrderLookupError(SmolStr);
+#[error("invalid order ID `{input}`: expected numeric `u64` OID or `0x`-prefixed 16-byte CLOID")]
+pub struct ParseOrderLookupError {
+  input: SmolStr,
+}
+
+impl ParseOrderLookupError {
+  #[inline]
+  fn new(raw: &str) -> Self {
+    Self {
+      input: truncate_for_diagnostic(raw),
+    }
+  }
+
+  /// Returns the safely truncated input that failed to parse.
+  #[inline(always)]
+  pub fn input(&self) -> &str {
+    self.input.as_str()
+  }
+}
 
 /// CLI wrapper parsing either a numeric `u64` OID or a `0x`-prefixed 16-byte `B128` CLOID.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
@@ -332,18 +393,10 @@ impl FromStr for OrderLookupArg {
   fn from_str(s: &str) -> Result<Self, Self::Err> {
     let trimmed = s.trim();
     if trimmed.starts_with("0x") || trimmed.starts_with("0X") {
-      let cloid: B128 = trimmed.parse().map_err(|_| {
-        ParseOrderLookupError(SmolStr::new(format!(
-          "invalid 16-byte hex cloid: `{trimmed}`"
-        )))
-      })?;
+      let cloid: B128 = trimmed.parse().map_err(|_| ParseOrderLookupError::new(s))?;
       Ok(Self(OrderLookupId::from(cloid)))
     } else {
-      let oid: u64 = trimmed.parse().map_err(|_| {
-        ParseOrderLookupError(SmolStr::new(format!(
-          "invalid numeric order ID or 0x cloid: `{trimmed}`"
-        )))
-      })?;
+      let oid: u64 = trimmed.parse().map_err(|_| ParseOrderLookupError::new(s))?;
       Ok(Self(OrderLookupId::from(oid)))
     }
   }
@@ -440,35 +493,44 @@ pub struct ExplorerUserArgs {
 
 // ── `/exchange` Subcommands ────────────────────────────────────────────────────────────────────
 
-/// Signing credentials and execution envelope options for `POST /exchange`.
+/// Signing credentials and execution envelope CLI flags for `POST /exchange`.
 ///
 /// Redacts `private_key` in [`fmt::Debug`].
 #[derive(Clone, Default, Args)]
 pub struct SigningArgs {
-  /// Hex-encoded 32-byte secp256k1 private key (with or without `0x`).
+  /// Hex-encoded 32-byte secp256k1 private key (with or without `0x`) [env: HYPERCURL_PRIVATE_KEY].
+  #[arg(long, value_name = "HEX", global = true)]
+  private_key: Option<String>,
+
+  /// Explicit millisecond nonce (defaults to runtime Unix epoch milliseconds when omitted).
+  #[arg(long, value_name = "NONCE", global = true)]
+  nonce: Option<u64>,
+
+  /// Optional vault or sub-account address (`vaultAddress` on L1 actions) [env: HYPERCURL_VAULT_ADDRESS].
+  #[arg(long, value_name = "ADDRESS", global = true)]
+  vault_address: Option<Address>,
+
+  /// Explicit Unix millisecond expiration timestamp (`expiresAfter` on L1 actions).
   #[arg(
     long,
-    env = "HYPERCURL_PRIVATE_KEY",
-    hide_env_values = true,
+    value_name = "TIMESTAMP_MS",
+    conflicts_with = "expires_in",
     global = true
   )]
-  pub private_key: Option<String>,
+  expires_after: Option<u64>,
 
-  /// Explicit millisecond nonce (defaults to current Unix epoch milliseconds).
-  #[arg(long, global = true)]
-  pub nonce: Option<u64>,
-
-  /// Optional vault or sub-account address (`vaultAddress` on L1 actions).
-  #[arg(long, global = true)]
-  pub vault_address: Option<Address>,
-
-  /// Optional expiration timestamp in Unix milliseconds (`expiresAfter` on L1 actions).
-  #[arg(long, global = true)]
-  pub expires_after: Option<u64>,
+  /// Relative expiration duration in friendly format (e.g. `30s`, `2m`) [env: HYPERCURL_EXPIRES_IN].
+  #[arg(
+    long,
+    value_name = "DURATION",
+    conflicts_with = "expires_after",
+    global = true
+  )]
+  expires_in: Option<FriendlyDuration>,
 
   /// Sign locally and print the signed request envelope + EIP-712 digest without sending HTTP.
   #[arg(long, global = true)]
-  pub dry_run: bool,
+  dry_run: bool,
 }
 
 impl fmt::Debug for SigningArgs {
@@ -481,8 +543,65 @@ impl fmt::Debug for SigningArgs {
       .field("nonce", &self.nonce)
       .field("vault_address", &self.vault_address)
       .field("expires_after", &self.expires_after)
+      .field("expires_in", &self.expires_in)
       .field("dry_run", &self.dry_run)
       .finish()
+  }
+}
+
+impl SigningArgs {
+  /// Returns the explicit `--nonce` argument, if provided.
+  #[inline(always)]
+  pub const fn nonce(&self) -> Option<u64> {
+    self.nonce
+  }
+
+  /// Returns the explicit `--vault-address` argument, if provided.
+  #[inline(always)]
+  pub const fn vault_address(&self) -> Option<Address> {
+    self.vault_address
+  }
+
+  /// Returns the explicit `--expires-after` timestamp, if provided.
+  #[inline(always)]
+  pub const fn expires_after(&self) -> Option<u64> {
+    self.expires_after
+  }
+
+  /// Returns the explicit `--expires-in` duration, if provided.
+  #[inline(always)]
+  pub const fn expires_in(&self) -> Option<FriendlyDuration> {
+    self.expires_in
+  }
+
+  /// Returns `true` if `--dry-run` was passed on the command line.
+  #[inline(always)]
+  pub const fn is_dry_run(&self) -> bool {
+    self.dry_run
+  }
+
+  /// Converts parsed CLI signing flags into a [`SigningOptions`] overlay preserving presence.
+  pub fn to_signing_options(&self) -> SigningOptions {
+    let mut opts = SigningOptions::new();
+    if let Some(key) = &self.private_key {
+      opts = opts.with_private_key(key.as_str());
+    }
+    if let Some(nonce) = self.nonce {
+      opts = opts.with_nonce(nonce);
+    }
+    if let Some(vault) = self.vault_address {
+      opts = opts.with_vault_address(vault);
+    }
+    if let Some(expires_after) = self.expires_after {
+      opts = opts.with_expires_after(expires_after);
+    }
+    if let Some(expires_in) = self.expires_in {
+      opts = opts.with_expires_in(expires_in.into_duration());
+    }
+    if self.dry_run {
+      opts = opts.with_dry_run(true);
+    }
+    opts
   }
 }
 
@@ -491,11 +610,25 @@ impl fmt::Debug for SigningArgs {
 pub struct ExchangeCommand {
   /// Private key, nonce, vault, expiration, and dry-run controls.
   #[command(flatten)]
-  pub signing: SigningArgs,
+  signing: SigningArgs,
 
   /// Exchange action to sign and execute.
   #[command(subcommand)]
-  pub action: ExchangeSubcommand,
+  action: ExchangeSubcommand,
+}
+
+impl ExchangeCommand {
+  /// Returns the parsed signing flags.
+  #[inline(always)]
+  pub const fn signing(&self) -> &SigningArgs {
+    &self.signing
+  }
+
+  /// Returns the parsed exchange subcommand.
+  #[inline(always)]
+  pub const fn action(&self) -> &ExchangeSubcommand {
+    &self.action
+  }
 }
 
 /// Supported `POST /exchange` CLI subcommands.

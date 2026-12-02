@@ -5,7 +5,18 @@ use std::{
   time::{SystemTime, UNIX_EPOCH},
 };
 
+use serde::Serialize;
+use smol_str::SmolStr;
+
 use crate::{
+  cli::{
+    args::{
+      Cli, Command, ExchangeCommand, ExchangeSubcommand, ExplorerCommand, ExplorerSubcommand,
+      InfoCommand, InfoSubcommand, OrderArgs,
+    },
+    error::CliError,
+    options::{CliEnvOptions, CliFileOptions, CliOptions, OutputFormat, ResolvedCliOptions},
+  },
   exchange::{
     ApproveAgentAction, ApproveBuilderFeeAction, BuilderFee, CancelAction, CancelByCloidAction,
     CancelByCloidWire, CancelWire, ExchangeAction, NoopAction, OrderAction, OrderGrouping,
@@ -14,32 +25,47 @@ use crate::{
     VaultTransferAction, Withdraw3Action,
   },
   explorer::ActionTag,
-  http::{Client, ResolvedClientOptions},
   info::{L2BookRequest, UserFillsRequest},
   proto::http::RawInfoOp,
-  signing::{LocalSigner, SignableAction, Signer},
-};
-use serde::Serialize;
-use smol_str::SmolStr;
-
-use crate::cli::{
-  args::{
-    Cli, Command, ExchangeCommand, ExchangeSubcommand, ExplorerCommand, ExplorerSubcommand,
-    InfoCommand, InfoSubcommand, OrderArgs, OutputFormat, SigningArgs,
-  },
-  error::CliError,
+  signing::{SignableAction, Signer},
 };
 
-/// Executes a parsed [`Cli`] command and writes JSON output to `out`.
+/// Executes a parsed [`Cli`] command using the process environment, optional `--config` /
+/// `HYPERCURL_CONFIG` file, and current wall-clock timestamp.
 pub fn execute<W: Write>(cli: &Cli, out: &mut W) -> Result<(), CliError> {
-  let format = cli.global.output_format();
-  let resolved = cli.global.to_client_options()?.resolve()?;
+  let env = CliEnvOptions::from_process_env()?;
+  let file = match cli
+    .global()
+    .config_path()
+    .map(|p| p.to_path_buf())
+    .or_else(|| env.config_path().map(std::path::PathBuf::from))
+  {
+    Some(path) => Some(CliFileOptions::from_json_file(path)?),
+    None => None,
+  };
+  execute_with_layers(cli, file, Some(env), current_timestamp_ms(), out)
+}
 
-  match &cli.command {
-    Command::Endpoints => execute_endpoints(&resolved, format, out),
-    Command::Info(cmd) => execute_info(resolved, cmd, format, out),
-    Command::Explorer(cmd) => execute_explorer(resolved, cmd, format, out),
-    Command::Exchange(cmd) => execute_exchange(resolved, cmd, format, out),
+/// Executes a parsed [`Cli`] command with explicitly injected configuration layers and runtime
+/// timestamp (`CLI > environment > config file > deterministic default`).
+///
+/// Performs no process-environment reads or wall-clock calls, making full command execution
+/// deterministic and safe for parallel unit tests.
+pub fn execute_with_layers<W: Write>(
+  cli: &Cli,
+  file: Option<CliFileOptions>,
+  env: Option<CliEnvOptions>,
+  now_ms: u64,
+  out: &mut W,
+) -> Result<(), CliError> {
+  let merged = CliOptions::from_layers(file, env, cli.to_cli_options()?);
+  let resolved = merged.resolve()?;
+
+  match cli.command_ref() {
+    Command::Endpoints => execute_endpoints(&resolved, out),
+    Command::Info(cmd) => execute_info(&resolved, cmd, out),
+    Command::Explorer(cmd) => execute_explorer(&resolved, cmd, out),
+    Command::Exchange(cmd) => execute_exchange(&resolved, cmd, now_ms, out),
   }
 }
 
@@ -72,12 +98,8 @@ struct EndpointsOutput<'a> {
   ws_url: &'a str,
 }
 
-fn execute_endpoints<W: Write>(
-  resolved: &ResolvedClientOptions,
-  format: OutputFormat,
-  out: &mut W,
-) -> Result<(), CliError> {
-  let endpoints = resolved.endpoints();
+fn execute_endpoints<W: Write>(resolved: &ResolvedCliOptions, out: &mut W) -> Result<(), CliError> {
+  let endpoints = resolved.client().endpoints();
   let summary = EndpointsOutput {
     network: endpoints.network().as_str(),
     info_url: endpoints.info_url().as_str(),
@@ -85,16 +107,16 @@ fn execute_endpoints<W: Write>(
     explorer_url: endpoints.explorer_url().as_str(),
     ws_url: endpoints.ws_url().as_str(),
   };
-  write_json(&summary, format, out)
+  write_json(&summary, resolved.output(), out)
 }
 
 fn execute_info<W: Write>(
-  resolved: ResolvedClientOptions,
+  resolved: &ResolvedCliOptions,
   cmd: &InfoCommand,
-  format: OutputFormat,
   out: &mut W,
 ) -> Result<(), CliError> {
-  let client = Client::from_resolved_options(resolved).info();
+  let format = resolved.output();
+  let client = resolved.build_client().info();
   match &cmd.action {
     InfoSubcommand::Meta(args) => match &args.dex {
       Some(dex) => write_json(
@@ -264,12 +286,12 @@ fn execute_info<W: Write>(
 }
 
 fn execute_explorer<W: Write>(
-  resolved: ResolvedClientOptions,
+  resolved: &ResolvedCliOptions,
   cmd: &ExplorerCommand,
-  format: OutputFormat,
   out: &mut W,
 ) -> Result<(), CliError> {
-  let client = Client::from_resolved_options(resolved).explorer();
+  let format = resolved.output();
+  let client = resolved.build_client().explorer();
   match &cmd.action {
     ExplorerSubcommand::Block(args) => {
       if args.action_tag {
@@ -326,14 +348,6 @@ fn execute_explorer<W: Write>(
       }
     }
   }
-}
-
-fn build_signer(signing: &SigningArgs) -> Result<LocalSigner, CliError> {
-  let key = signing
-    .private_key
-    .as_deref()
-    .ok_or(CliError::MissingPrivateKey)?;
-  Ok(LocalSigner::from_hex_str(key)?)
 }
 
 fn build_order_action(args: &OrderArgs) -> Result<OrderAction, CliError> {
@@ -404,14 +418,15 @@ struct DryRunOutput<'a> {
 }
 
 fn execute_exchange<W: Write>(
-  resolved: ResolvedClientOptions,
+  resolved: &ResolvedCliOptions,
   cmd: &ExchangeCommand,
-  format: OutputFormat,
+  now_ms: u64,
   out: &mut W,
 ) -> Result<(), CliError> {
-  let signer = build_signer(&cmd.signing)?;
+  let format = resolved.output();
 
-  if cmd.action.is_address() {
+  if cmd.action().is_address() {
+    let signer = resolved.resolve_signer()?;
     return write_json(
       &AddressOutput {
         address: signer.address(),
@@ -421,33 +436,34 @@ fn execute_exchange<W: Write>(
     );
   }
 
-  let network = resolved.endpoints().network();
+  let signing = resolved.resolve_signing(now_ms)?;
+  let network = resolved.client().network();
   let chain = network.chain();
-  let nonce = cmd.signing.nonce.unwrap_or_else(current_timestamp_ms);
+  let nonce = signing.nonce();
 
-  let (action, effective_nonce, vault, expires) = match &cmd.action {
+  let (action, effective_nonce, vault, expires) = match cmd.action() {
     ExchangeSubcommand::Address => unreachable!("handled above"),
     ExchangeSubcommand::Order(args) => (
       ExchangeAction::Order(build_order_action(args)?),
       nonce,
-      cmd.signing.vault_address,
-      cmd.signing.expires_after,
+      signing.vault_address(),
+      signing.expires_after(),
     ),
     ExchangeSubcommand::Cancel(args) => (
       ExchangeAction::Cancel(CancelAction::new(vec![CancelWire::new(
         args.asset, args.oid,
       )])),
       nonce,
-      cmd.signing.vault_address,
-      cmd.signing.expires_after,
+      signing.vault_address(),
+      signing.expires_after(),
     ),
     ExchangeSubcommand::CancelByCloid(args) => (
       ExchangeAction::CancelByCloid(CancelByCloidAction::new(vec![CancelByCloidWire::new(
         args.asset, args.cloid,
       )])),
       nonce,
-      cmd.signing.vault_address,
-      cmd.signing.expires_after,
+      signing.vault_address(),
+      signing.expires_after(),
     ),
     ExchangeSubcommand::ScheduleCancel(args) => {
       let action = match args.time {
@@ -457,8 +473,8 @@ fn execute_exchange<W: Write>(
       (
         ExchangeAction::ScheduleCancel(action),
         nonce,
-        cmd.signing.vault_address,
-        cmd.signing.expires_after,
+        signing.vault_address(),
+        signing.expires_after(),
       )
     }
     ExchangeSubcommand::UpdateLeverage(args) => (
@@ -468,8 +484,8 @@ fn execute_exchange<W: Write>(
         args.leverage,
       )),
       nonce,
-      cmd.signing.vault_address,
-      cmd.signing.expires_after,
+      signing.vault_address(),
+      signing.expires_after(),
     ),
     ExchangeSubcommand::UpdateIsolatedMargin(args) => (
       ExchangeAction::UpdateIsolatedMargin(UpdateIsolatedMarginAction::new(
@@ -478,14 +494,14 @@ fn execute_exchange<W: Write>(
         args.ntli,
       )),
       nonce,
-      cmd.signing.vault_address,
-      cmd.signing.expires_after,
+      signing.vault_address(),
+      signing.expires_after(),
     ),
     ExchangeSubcommand::Noop => (
       ExchangeAction::Noop(NoopAction),
       nonce,
-      cmd.signing.vault_address,
-      cmd.signing.expires_after,
+      signing.vault_address(),
+      signing.expires_after(),
     ),
     ExchangeSubcommand::UsdSend(args) => (
       ExchangeAction::UsdSend(UsdSendAction::new(
@@ -582,27 +598,29 @@ fn execute_exchange<W: Write>(
       (
         action,
         nonce,
-        cmd.signing.vault_address,
-        cmd.signing.expires_after,
+        signing.vault_address(),
+        signing.expires_after(),
       )
     }
   };
 
   let digest = action.signing_hash(network, effective_nonce, vault, expires)?;
-  let signed = signer.sign_action(action, network, effective_nonce, vault, expires)?;
+  let signed = signing
+    .signer()
+    .sign_action(action, network, effective_nonce, vault, expires)?;
 
-  if cmd.signing.dry_run {
+  if signing.is_dry_run() {
     let preview = DryRunOutput {
-      signer: signer.address(),
+      signer: signing.signer().address(),
       network: network.as_str(),
-      endpoint: resolved.endpoints().exchange_url().as_str(),
+      endpoint: resolved.client().endpoints().exchange_url().as_str(),
       digest,
       request: signed,
     };
     return write_json(&preview, format, out);
   }
 
-  let client = Client::from_resolved_options(resolved).exchange();
+  let client = resolved.build_client().exchange();
   let response = client.send_signed_action(signed)?.into_data().into_inner();
   write_json(&response, format, out)
 }
