@@ -5,7 +5,7 @@ use smol_str::SmolStr;
 
 #[cfg(feature = "serde")]
 use hypercurl_types::{
-  explorer,
+  exchange, explorer,
   info::{self, perps, prediction, spot},
 };
 
@@ -591,6 +591,26 @@ const _: () = {
       D: Deserializer<'de>,
     {
       explorer::ExplorerResponse::<A>::deserialize(deserializer)
+    }
+  }
+
+  impl<T: Serialize> ResponseSerialize for exchange::ExchangeResponse<T> {
+    #[inline]
+    fn serialize_response<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+      S: Serializer,
+    {
+      self.serialize(serializer)
+    }
+  }
+
+  impl<'de, T: Deserialize<'de>> ResponseDeserialize<'de> for exchange::ExchangeResponse<T> {
+    #[inline]
+    fn deserialize_response<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+      D: Deserializer<'de>,
+    {
+      exchange::ExchangeResponse::<T>::deserialize(deserializer)
     }
   }
 

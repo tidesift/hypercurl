@@ -111,6 +111,7 @@ jobs:
           cargo hack clippy -p hypercurl --each-feature --exclude-features reqwest --tests --keep-going -- -D warnings -A dead_code
           cargo clippy -p hypercurl --features reqwest --tests -- -D warnings
           cargo clippy -p hypercurl --features ureq --tests -- -D warnings
+          cargo clippy -p hypercurl --features cli --tests --bins -- -D warnings
       - name: cargo clippy --workspace --all-features --all-targets
         run: cargo clippy --workspace --all-features --all-targets -- -D warnings
 
@@ -248,11 +249,14 @@ jobs:
           cargo "+$MSRV" check -p hypercurl-proto --lib --no-default-features
           cargo "+$MSRV" check -p hypercurl-proto --lib --no-default-features --features serde
           cargo "+$MSRV" check -p hypercurl-proto --lib --no-default-features --features strict-serde
+          cargo "+$MSRV" check -p hypercurl-proto --lib --no-default-features --features signing
           cargo "+$MSRV" check -p hypercurl --lib --no-default-features
           cargo "+$MSRV" check -p hypercurl --lib --no-default-features --features serde
           cargo "+$MSRV" check -p hypercurl --lib --no-default-features --features strict-serde
+          cargo "+$MSRV" check -p hypercurl --lib --no-default-features --features signing
           cargo "+$MSRV" check -p hypercurl --lib --no-default-features --features reqwest
           cargo "+$MSRV" check -p hypercurl --lib --no-default-features --features ureq
+          cargo "+$MSRV" check -p hypercurl --lib --no-default-features --features cli
           cargo "+$MSRV" check --workspace --lib --all-features
 
   doc:

@@ -41,6 +41,9 @@ jobs:
       - name: Test live API clients
         if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'pull_request') }}
         run: cargo test -p hypercurl --features reqwest,strict-serde --test info --test additional
+      - name: Test live testnet /exchange signature verification (zero-secret)
+        if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'pull_request') }}
+        run: cargo test -p hypercurl --features reqwest,ureq,signing --test exchange_testnet_live tier1_zero_secret -- --ignored --nocapture
       - name: Check official API documentation for drift
         if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
         run: python3 -B ci/check_fixture_coverage.py --docs-live

@@ -4,7 +4,8 @@ offline_test_args() {
   local targets target
   targets=$(cargo metadata --no-deps --format-version 1 | jq -er '
     [.packages[] | select(.name == "hypercurl") | .targets[]
-      | select(.kind | index("test")) | .name | select(. != "info" and . != "additional")]
+      | select(.kind | index("test")) | .name
+      | select(. != "info" and . != "additional" and . != "exchange_testnet_live")]
     | if length > 0 then .[] else error("no offline integration tests") end
   ') || return 1
 

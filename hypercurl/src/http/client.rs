@@ -2,12 +2,14 @@ use core::marker::PhantomData;
 use std::sync::Arc;
 
 use alloy_primitives::{Address, B128, B256};
-use hypercurl_proto::http::{explorer as explorer_ops, info as info_ops};
-use serde::de::DeserializeOwned;
+use hypercurl_proto::http::{exchange as exchange_ops, explorer as explorer_ops, info as info_ops};
+#[cfg(feature = "signing")]
+use hypercurl_proto::signing::{SignableAction, Signer};
+use serde::{Serialize, de::DeserializeOwned};
 use ureq::Agent;
 
 use crate::{
-  explorer,
+  exchange, explorer,
   info::{self, perps, prediction, spot},
 };
 
@@ -230,6 +232,16 @@ impl<E, Url> Client<E, Url> {
     self.endpoints.as_deref()
   }
 
+  /// Returns the target [`Network`] derived from the configured endpoints (defaults to
+  /// [`Network::Mainnet`]).
+  #[inline(always)]
+  pub fn network(&self) -> Network {
+    self
+      .endpoints
+      .as_deref()
+      .map_or(Network::Mainnet, Endpoints::network)
+  }
+
   /// Sets the resolved multi-endpoint configuration in place.
   #[inline]
   pub fn set_endpoints(&mut self, endpoints: Endpoints) -> &mut Self {
@@ -363,6 +375,612 @@ where
     A: DeserializeOwned,
   {
     self.execute_op(explorer_ops::UserDetails::<A>::new(user))
+  }
+}
+
+impl<Url> Client<Exchange, Url>
+where
+  Url: AsRef<str>,
+{
+  /// Submits a pre-signed [`exchange::ExchangeRequest`] and decodes the response payload into `D`.
+  pub fn send_signed<A, D>(
+    &self,
+    request: exchange::ExchangeRequest<A>,
+  ) -> Result<Response<exchange::ExchangeResponse<D>>>
+  where
+    A: Serialize,
+    D: DeserializeOwned,
+  {
+    self.execute_op(exchange_ops::ExchangeOp::<A, D>::new(request))
+  }
+
+  /// Submits a pre-signed [`exchange::ExchangeAction`] request, automatically computing the
+  /// Hyperliquid batch rate-limit weight (`1 + batch_len / 40`).
+  pub fn send_signed_action(
+    &self,
+    request: exchange::ExchangeRequest<exchange::ExchangeAction>,
+  ) -> Result<Response<exchange::ExchangeResponse>> {
+    self.execute_op(exchange_ops::ExchangeOp::for_action(request))
+  }
+
+  /// Signs and submits any [`exchange::ExchangeAction`] using this client's target [`Network`].
+  #[cfg(feature = "signing")]
+  #[cfg_attr(docsrs, doc(cfg(feature = "signing")))]
+  pub fn execute_action<S>(
+    &self,
+    signer: &S,
+    action: exchange::ExchangeAction,
+    nonce: u64,
+    vault_address: Option<Address>,
+    expires_after: Option<u64>,
+  ) -> Result<Response<exchange::ExchangeResponse>>
+  where
+    S: Signer + ?Sized,
+  {
+    self.execute_action_on(
+      signer,
+      self.network(),
+      action,
+      nonce,
+      vault_address,
+      expires_after,
+    )
+  }
+
+  /// Signs and submits any [`exchange::ExchangeAction`] on an explicit [`Network`].
+  #[cfg(feature = "signing")]
+  #[cfg_attr(docsrs, doc(cfg(feature = "signing")))]
+  pub fn execute_action_on<S>(
+    &self,
+    signer: &S,
+    network: Network,
+    action: exchange::ExchangeAction,
+    nonce: u64,
+    vault_address: Option<Address>,
+    expires_after: Option<u64>,
+  ) -> Result<Response<exchange::ExchangeResponse>>
+  where
+    S: Signer + ?Sized,
+  {
+    let signed = signer.sign_action(action, network, nonce, vault_address, expires_after)?;
+    self.send_signed_action(signed)
+  }
+
+  /// Signs and submits any [`SignableAction`] and decodes the response payload into `D`.
+  #[cfg(feature = "signing")]
+  #[cfg_attr(docsrs, doc(cfg(feature = "signing")))]
+  pub fn execute_action_as<S, A, D>(
+    &self,
+    signer: &S,
+    action: A,
+    nonce: u64,
+    vault_address: Option<Address>,
+    expires_after: Option<u64>,
+  ) -> Result<Response<exchange::ExchangeResponse<D>>>
+  where
+    S: Signer + ?Sized,
+    A: SignableAction + Serialize,
+    D: DeserializeOwned,
+  {
+    let signed = signer.sign_action(action, self.network(), nonce, vault_address, expires_after)?;
+    self.send_signed(signed)
+  }
+
+  /// Signs and submits a batch of limit/trigger orders (`"type": "order"`).
+  #[cfg(feature = "signing")]
+  #[cfg_attr(docsrs, doc(cfg(feature = "signing")))]
+  pub fn place_orders<S>(
+    &self,
+    signer: &S,
+    action: exchange::OrderAction,
+    nonce: u64,
+    vault_address: Option<Address>,
+    expires_after: Option<u64>,
+  ) -> Result<Response<exchange::ExchangeResponse>>
+  where
+    S: Signer + ?Sized,
+  {
+    self.execute_action(
+      signer,
+      exchange::ExchangeAction::Order(action),
+      nonce,
+      vault_address,
+      expires_after,
+    )
+  }
+
+  /// Signs and submits a batch of order cancellations by numeric OID (`"type": "cancel"`).
+  #[cfg(feature = "signing")]
+  #[cfg_attr(docsrs, doc(cfg(feature = "signing")))]
+  pub fn cancel_orders<S>(
+    &self,
+    signer: &S,
+    cancels: Vec<exchange::CancelWire>,
+    nonce: u64,
+    vault_address: Option<Address>,
+    expires_after: Option<u64>,
+  ) -> Result<Response<exchange::ExchangeResponse>>
+  where
+    S: Signer + ?Sized,
+  {
+    self.execute_action(
+      signer,
+      exchange::ExchangeAction::Cancel(exchange::CancelAction::new(cancels)),
+      nonce,
+      vault_address,
+      expires_after,
+    )
+  }
+
+  /// Signs and submits a batch of order cancellations by client order ID (`"type": "cancelByCloid"`).
+  #[cfg(feature = "signing")]
+  #[cfg_attr(docsrs, doc(cfg(feature = "signing")))]
+  pub fn cancel_by_cloid<S>(
+    &self,
+    signer: &S,
+    cancels: Vec<exchange::CancelByCloidWire>,
+    nonce: u64,
+    vault_address: Option<Address>,
+    expires_after: Option<u64>,
+  ) -> Result<Response<exchange::ExchangeResponse>>
+  where
+    S: Signer + ?Sized,
+  {
+    self.execute_action(
+      signer,
+      exchange::ExchangeAction::CancelByCloid(exchange::CancelByCloidAction::new(cancels)),
+      nonce,
+      vault_address,
+      expires_after,
+    )
+  }
+
+  /// Signs and submits a single-order modification (`"type": "modify"`).
+  #[cfg(feature = "signing")]
+  #[cfg_attr(docsrs, doc(cfg(feature = "signing")))]
+  pub fn modify_order<S>(
+    &self,
+    signer: &S,
+    action: exchange::ModifyAction,
+    nonce: u64,
+    vault_address: Option<Address>,
+    expires_after: Option<u64>,
+  ) -> Result<Response<exchange::ExchangeResponse>>
+  where
+    S: Signer + ?Sized,
+  {
+    self.execute_action(
+      signer,
+      exchange::ExchangeAction::Modify(action),
+      nonce,
+      vault_address,
+      expires_after,
+    )
+  }
+
+  /// Signs and submits a batch of order modifications (`"type": "batchModify"`).
+  #[cfg(feature = "signing")]
+  #[cfg_attr(docsrs, doc(cfg(feature = "signing")))]
+  pub fn batch_modify<S>(
+    &self,
+    signer: &S,
+    modifies: Vec<exchange::ModifyWire>,
+    nonce: u64,
+    vault_address: Option<Address>,
+    expires_after: Option<u64>,
+  ) -> Result<Response<exchange::ExchangeResponse>>
+  where
+    S: Signer + ?Sized,
+  {
+    self.execute_action(
+      signer,
+      exchange::ExchangeAction::BatchModify(exchange::BatchModifyAction::new(modifies)),
+      nonce,
+      vault_address,
+      expires_after,
+    )
+  }
+
+  /// Signs and submits a dead-man's-switch scheduled cancel (`"type": "scheduleCancel"`).
+  #[cfg(feature = "signing")]
+  #[cfg_attr(docsrs, doc(cfg(feature = "signing")))]
+  pub fn schedule_cancel<S>(
+    &self,
+    signer: &S,
+    time_ms: Option<u64>,
+    nonce: u64,
+    vault_address: Option<Address>,
+    expires_after: Option<u64>,
+  ) -> Result<Response<exchange::ExchangeResponse>>
+  where
+    S: Signer + ?Sized,
+  {
+    let action = match time_ms {
+      Some(ms) => exchange::ScheduleCancelAction::at(ms),
+      None => exchange::ScheduleCancelAction::clear(),
+    };
+    self.execute_action(
+      signer,
+      exchange::ExchangeAction::ScheduleCancel(action),
+      nonce,
+      vault_address,
+      expires_after,
+    )
+  }
+
+  /// Signs and submits a TWAP order (`"type": "twapOrder"`).
+  #[cfg(feature = "signing")]
+  #[cfg_attr(docsrs, doc(cfg(feature = "signing")))]
+  pub fn twap_order<S>(
+    &self,
+    signer: &S,
+    twap: exchange::TwapWire,
+    nonce: u64,
+    vault_address: Option<Address>,
+    expires_after: Option<u64>,
+  ) -> Result<Response<exchange::ExchangeResponse>>
+  where
+    S: Signer + ?Sized,
+  {
+    self.execute_action(
+      signer,
+      exchange::ExchangeAction::TwapOrder(exchange::TwapOrderAction::new(twap)),
+      nonce,
+      vault_address,
+      expires_after,
+    )
+  }
+
+  /// Signs and submits a TWAP cancellation (`"type": "twapCancel"`).
+  #[cfg(feature = "signing")]
+  #[cfg_attr(docsrs, doc(cfg(feature = "signing")))]
+  pub fn twap_cancel<S>(
+    &self,
+    signer: &S,
+    asset: u32,
+    twap_id: u64,
+    nonce: u64,
+    vault_address: Option<Address>,
+    expires_after: Option<u64>,
+  ) -> Result<Response<exchange::ExchangeResponse>>
+  where
+    S: Signer + ?Sized,
+  {
+    self.execute_action(
+      signer,
+      exchange::ExchangeAction::TwapCancel(exchange::TwapCancelAction::new(asset, twap_id)),
+      nonce,
+      vault_address,
+      expires_after,
+    )
+  }
+
+  /// Signs and submits a leverage update (`"type": "updateLeverage"`).
+  #[cfg(feature = "signing")]
+  #[cfg_attr(docsrs, doc(cfg(feature = "signing")))]
+  pub fn update_leverage<S>(
+    &self,
+    signer: &S,
+    action: exchange::UpdateLeverageAction,
+    nonce: u64,
+    vault_address: Option<Address>,
+    expires_after: Option<u64>,
+  ) -> Result<Response<exchange::ExchangeResponse>>
+  where
+    S: Signer + ?Sized,
+  {
+    self.execute_action(
+      signer,
+      exchange::ExchangeAction::UpdateLeverage(action),
+      nonce,
+      vault_address,
+      expires_after,
+    )
+  }
+
+  /// Signs and submits an isolated margin adjustment (`"type": "updateIsolatedMargin"`).
+  #[cfg(feature = "signing")]
+  #[cfg_attr(docsrs, doc(cfg(feature = "signing")))]
+  pub fn update_isolated_margin<S>(
+    &self,
+    signer: &S,
+    action: exchange::UpdateIsolatedMarginAction,
+    nonce: u64,
+    vault_address: Option<Address>,
+    expires_after: Option<u64>,
+  ) -> Result<Response<exchange::ExchangeResponse>>
+  where
+    S: Signer + ?Sized,
+  {
+    self.execute_action(
+      signer,
+      exchange::ExchangeAction::UpdateIsolatedMargin(action),
+      nonce,
+      vault_address,
+      expires_after,
+    )
+  }
+
+  /// Signs and submits an L1 no-op action (`"type": "noop"`).
+  #[cfg(feature = "signing")]
+  #[cfg_attr(docsrs, doc(cfg(feature = "signing")))]
+  pub fn noop<S>(
+    &self,
+    signer: &S,
+    nonce: u64,
+    vault_address: Option<Address>,
+    expires_after: Option<u64>,
+  ) -> Result<Response<exchange::ExchangeResponse>>
+  where
+    S: Signer + ?Sized,
+  {
+    self.execute_action(
+      signer,
+      exchange::ExchangeAction::Noop(exchange::NoopAction),
+      nonce,
+      vault_address,
+      expires_after,
+    )
+  }
+
+  /// Signs and submits a user-signed USDC transfer (`"type": "usdSend"`).
+  #[cfg(feature = "signing")]
+  #[cfg_attr(docsrs, doc(cfg(feature = "signing")))]
+  pub fn usd_send<S>(
+    &self,
+    signer: &S,
+    action: exchange::UsdSendAction,
+  ) -> Result<Response<exchange::ExchangeResponse>>
+  where
+    S: Signer + ?Sized,
+  {
+    let nonce = action.time();
+    self.execute_action(
+      signer,
+      exchange::ExchangeAction::UsdSend(action),
+      nonce,
+      None,
+      None,
+    )
+  }
+
+  /// Signs and submits a user-signed spot token transfer (`"type": "spotSend"`).
+  #[cfg(feature = "signing")]
+  #[cfg_attr(docsrs, doc(cfg(feature = "signing")))]
+  pub fn spot_send<S>(
+    &self,
+    signer: &S,
+    action: exchange::SpotSendAction,
+  ) -> Result<Response<exchange::ExchangeResponse>>
+  where
+    S: Signer + ?Sized,
+  {
+    let nonce = action.time();
+    self.execute_action(
+      signer,
+      exchange::ExchangeAction::SpotSend(action),
+      nonce,
+      None,
+      None,
+    )
+  }
+
+  /// Signs and submits a user-signed bridge withdrawal (`"type": "withdraw3"`).
+  #[cfg(feature = "signing")]
+  #[cfg_attr(docsrs, doc(cfg(feature = "signing")))]
+  pub fn withdraw<S>(
+    &self,
+    signer: &S,
+    action: exchange::Withdraw3Action,
+  ) -> Result<Response<exchange::ExchangeResponse>>
+  where
+    S: Signer + ?Sized,
+  {
+    let nonce = action.time();
+    self.execute_action(
+      signer,
+      exchange::ExchangeAction::Withdraw3(action),
+      nonce,
+      None,
+      None,
+    )
+  }
+
+  /// Signs and submits a user-signed spot/perp USDC transfer (`"type": "usdClassTransfer"`).
+  #[cfg(feature = "signing")]
+  #[cfg_attr(docsrs, doc(cfg(feature = "signing")))]
+  pub fn usd_class_transfer<S>(
+    &self,
+    signer: &S,
+    action: exchange::UsdClassTransferAction,
+  ) -> Result<Response<exchange::ExchangeResponse>>
+  where
+    S: Signer + ?Sized,
+  {
+    let nonce = action.nonce();
+    self.execute_action(
+      signer,
+      exchange::ExchangeAction::UsdClassTransfer(action),
+      nonce,
+      None,
+      None,
+    )
+  }
+
+  /// Signs and submits a user-signed cross-DEX asset transfer (`"type": "sendAsset"`).
+  #[cfg(feature = "signing")]
+  #[cfg_attr(docsrs, doc(cfg(feature = "signing")))]
+  pub fn send_asset<S>(
+    &self,
+    signer: &S,
+    action: exchange::SendAssetAction,
+  ) -> Result<Response<exchange::ExchangeResponse>>
+  where
+    S: Signer + ?Sized,
+  {
+    let nonce = action.nonce();
+    self.execute_action(
+      signer,
+      exchange::ExchangeAction::SendAsset(action),
+      nonce,
+      None,
+      None,
+    )
+  }
+
+  /// Signs and submits a user-signed agent approval (`"type": "approveAgent"`).
+  #[cfg(feature = "signing")]
+  #[cfg_attr(docsrs, doc(cfg(feature = "signing")))]
+  pub fn approve_agent<S>(
+    &self,
+    signer: &S,
+    action: exchange::ApproveAgentAction,
+  ) -> Result<Response<exchange::ExchangeResponse>>
+  where
+    S: Signer + ?Sized,
+  {
+    let nonce = action.nonce();
+    self.execute_action(
+      signer,
+      exchange::ExchangeAction::ApproveAgent(action),
+      nonce,
+      None,
+      None,
+    )
+  }
+
+  /// Signs and submits a user-signed builder fee approval (`"type": "approveBuilderFee"`).
+  #[cfg(feature = "signing")]
+  #[cfg_attr(docsrs, doc(cfg(feature = "signing")))]
+  pub fn approve_builder_fee<S>(
+    &self,
+    signer: &S,
+    action: exchange::ApproveBuilderFeeAction,
+  ) -> Result<Response<exchange::ExchangeResponse>>
+  where
+    S: Signer + ?Sized,
+  {
+    let nonce = action.nonce();
+    self.execute_action(
+      signer,
+      exchange::ExchangeAction::ApproveBuilderFee(action),
+      nonce,
+      None,
+      None,
+    )
+  }
+
+  /// Signs and submits an L1 vault deposit or withdrawal (`"type": "vaultTransfer"`).
+  #[cfg(feature = "signing")]
+  #[cfg_attr(docsrs, doc(cfg(feature = "signing")))]
+  pub fn vault_transfer<S>(
+    &self,
+    signer: &S,
+    vault_address: Address,
+    is_deposit: bool,
+    usd: u64,
+    nonce: u64,
+  ) -> Result<Response<exchange::ExchangeResponse>>
+  where
+    S: Signer + ?Sized,
+  {
+    self.execute_action(
+      signer,
+      exchange::ExchangeAction::VaultTransfer(exchange::VaultTransferAction::new(
+        vault_address,
+        is_deposit,
+        usd,
+      )),
+      nonce,
+      None,
+      None,
+    )
+  }
+
+  /// Signs and submits a user-signed staking token delegation (`"type": "tokenDelegate"`).
+  #[cfg(feature = "signing")]
+  #[cfg_attr(docsrs, doc(cfg(feature = "signing")))]
+  pub fn token_delegate<S>(
+    &self,
+    signer: &S,
+    action: exchange::TokenDelegateAction,
+  ) -> Result<Response<exchange::ExchangeResponse>>
+  where
+    S: Signer + ?Sized,
+  {
+    let nonce = action.nonce();
+    self.execute_action(
+      signer,
+      exchange::ExchangeAction::TokenDelegate(action),
+      nonce,
+      None,
+      None,
+    )
+  }
+
+  /// Signs and submits a user-signed account abstraction mode update (`"type": "userSetAbstraction"`).
+  #[cfg(feature = "signing")]
+  #[cfg_attr(docsrs, doc(cfg(feature = "signing")))]
+  pub fn user_set_abstraction<S>(
+    &self,
+    signer: &S,
+    action: exchange::UserSetAbstractionAction,
+  ) -> Result<Response<exchange::ExchangeResponse>>
+  where
+    S: Signer + ?Sized,
+  {
+    let nonce = action.nonce();
+    self.execute_action(
+      signer,
+      exchange::ExchangeAction::UserSetAbstraction(action),
+      nonce,
+      None,
+      None,
+    )
+  }
+
+  /// Signs and submits an agent-signed account abstraction update (`"type": "agentSetAbstraction"`).
+  #[cfg(feature = "signing")]
+  #[cfg_attr(docsrs, doc(cfg(feature = "signing")))]
+  pub fn agent_set_abstraction<S>(
+    &self,
+    signer: &S,
+    abstraction: impl Into<smol_str::SmolStr>,
+    nonce: u64,
+  ) -> Result<Response<exchange::ExchangeResponse>>
+  where
+    S: Signer + ?Sized,
+  {
+    self.execute_action(
+      signer,
+      exchange::ExchangeAction::AgentSetAbstraction(exchange::AgentSetAbstractionAction::new(
+        abstraction,
+      )),
+      nonce,
+      None,
+      None,
+    )
+  }
+
+  /// Signs and submits a referral code binding (`"type": "setReferrer"`).
+  #[cfg(feature = "signing")]
+  #[cfg_attr(docsrs, doc(cfg(feature = "signing")))]
+  pub fn set_referrer<S>(
+    &self,
+    signer: &S,
+    code: impl Into<smol_str::SmolStr>,
+    nonce: u64,
+  ) -> Result<Response<exchange::ExchangeResponse>>
+  where
+    S: Signer + ?Sized,
+  {
+    self.execute_action(
+      signer,
+      exchange::ExchangeAction::SetReferrer(exchange::SetReferrerAction::new(code)),
+      nonce,
+      None,
+      None,
+    )
   }
 }
 

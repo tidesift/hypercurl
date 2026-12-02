@@ -21,9 +21,9 @@ Rust models and an asynchronous HTTP client for Hyperliquid's information API.
 
 | Crate | Role |
 | --- | --- |
-| [`hypercurl-types`](hypercurl-types) | Pure data models and wire `serde` codecs for Hyperliquid's Core API (zero HTTP/I/O dependencies). |
-| [`hypercurl-proto`](hypercurl-proto) | Transport-blind Sans-I/O protocol layer: typed `HttpOperation` codecs, network metadata, nonce generator, and rate-limit accounting. |
-| [`hypercurl`](hypercurl) | Umbrella crate re-exporting `hypercurl-types` and `hypercurl-proto` alongside HTTP request/response wrappers and optional `reqwest`/`ureq` clients. |
+| [`hypercurl-types`](hypercurl-types) | Pure data models and wire `serde` codecs for Hyperliquid's Core API (`/info`, `/exchange`, `/explorer`; zero HTTP/I/O dependencies). |
+| [`hypercurl-proto`](hypercurl-proto) | Transport-blind Sans-I/O protocol layer: typed `HttpOperation` codecs, pure-Rust MsgPack/EIP-712 signing engine, network/endpoint resolution, nonce generator, and rate-limit accounting. |
+| [`hypercurl`](hypercurl) | Umbrella crate re-exporting `hypercurl-types` and `hypercurl-proto` alongside HTTP request/response wrappers, optional `reqwest`/`ureq` clients, and the optional `clap`-based `hypercurl` CLI binary (`--features cli`). |
 
 ## Installation
 
@@ -47,10 +47,12 @@ No features are enabled by default.
 | Feature | What it adds |
 | --- | --- |
 | `serde` | Serialization and deserialization for API models and protocol operations (uses `serde_json` by default). |
+| `signing` | Enables `serde` and the pure-Rust `k256` EIP-712 / canonical MsgPack signing engine for `/exchange` actions. |
 | `sonic-rs` | Enables `serde` and switches the default JSON codec to the SIMD-accelerated `sonic-rs` backend. |
 | `strict-serde` | Enables `serde` and rejects unknown fields on supported models. |
 | `reqwest` | Enables `serde` and the asynchronous `AsyncClient` (`reqwest`) adapter. |
 | `ureq` | Enables `serde` and the synchronous `Client` (`ureq`) adapter. |
+| `cli` | Enables `ureq`, `signing`, `hypercurl::cli`, and builds the `hypercurl` CLI binary. |
 
 ## Fixture tests
 
@@ -109,7 +111,8 @@ python3 -B ci/check_fixture_coverage.py --docs-live
 | Workflow | What it runs |
 | --- | --- |
 | `ci.yml` | Linux formatting, linting, feature builds and offline tests, the MSRV, documentation, cross-target model checks, the address sanitizer, package dry run, and changelog validation. |
-| `fixtures.yml` | Fresh `/info` captures and typed replay, unsigned offline `/exchange` fixtures, and live client tests on branch pushes and pull requests. Manual and monthly runs also check official documentation for contract changes and run the full suite. The index and captures are available as an Actions artifact. |
+| `fixtures.yml` | Fresh `/info` captures and typed replay, unsigned offline `/exchange` fixtures, zero-secret live testnet `/exchange` signature verification, and live client tests on branch pushes and pull requests. Manual and monthly runs also check official documentation for contract changes and run the full suite. The index and captures are available as an Actions artifact. |
+| `testnet-exchange.yml` | Serialized live Hyperliquid Testnet `/exchange` workflow: Tier 1 zero-secret L1 & User-Signed server recovery plus optional Tier 2 full Post-Only order lifecycle via a dedicated Testnet API Wallet inside the protected `testnet-exchange` GitHub Environment (`main` / manual / scheduled only). |
 | `macos.yml`, `windows.yml` | Clippy, builds and offline feature tests on those hosts. |
 | `miri-tb.yml`, `miri-sb.yml` | Offline tests under Miri's Tree Borrows and Stacked Borrows models. |
 | `perf.yml` | The Criterion benchmark in smoke-test mode. |
