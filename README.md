@@ -111,7 +111,8 @@ python3 -B ci/check_fixture_coverage.py --docs-live
 | Workflow | What it runs |
 | --- | --- |
 | `ci.yml` | Linux formatting, linting, feature builds and offline tests, the MSRV, documentation, cross-target model checks, the address sanitizer, package dry run, and changelog validation. |
-| `fixtures.yml` | Fresh `/info` captures and typed replay, unsigned offline `/exchange` fixtures, and live client tests on branch pushes and pull requests. Manual and monthly runs also check official documentation for contract changes and run the full suite. The index and captures are available as an Actions artifact. |
+| `fixtures.yml` | Fresh `/info` captures and typed replay, unsigned offline `/exchange` fixtures, zero-secret live testnet `/exchange` signature verification, and live client tests on branch pushes and pull requests. Manual and monthly runs also check official documentation for contract changes and run the full suite. The index and captures are available as an Actions artifact. |
+| `testnet-exchange.yml` | Serialized live Hyperliquid Testnet `/exchange` workflow: Tier 1 zero-secret L1 & User-Signed server recovery plus optional Tier 2 full Post-Only order lifecycle via a dedicated Testnet API Wallet inside the protected `testnet-exchange` GitHub Environment (`main` / manual / scheduled only). |
 | `macos.yml`, `windows.yml` | Clippy, builds and offline feature tests on those hosts. |
 | `miri-tb.yml`, `miri-sb.yml` | Offline tests under Miri's Tree Borrows and Stacked Borrows models. |
 | `perf.yml` | The Criterion benchmark in smoke-test mode. |

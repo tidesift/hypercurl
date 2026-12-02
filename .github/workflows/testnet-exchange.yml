@@ -1,0 +1,88 @@
+name: Testnet Exchange Live
+
+# Dedicated live Hyperliquid Testnet `/exchange` verification lane.
+#
+# Security design:
+# - Tier 1 (zero-secret): generates an ephemeral unfunded key and verifies that live Testnet
+#   recovers the exact address for both L1 MsgPack+EIP-712 and User-Signed EIP-712 actions.
+# - Tier 2 (dedicated Testnet API Wallet / Agent): runs ONLY on `main`, `workflow_dispatch`, or
+#   `schedule` inside the protected `testnet-exchange` GitHub Environment — NEVER on fork PRs.
+#   Hyperliquid API Wallets cannot withdraw or transfer funds, and exist only on Testnet.
+# - Serialized via `concurrency` (`cancel-in-progress: false`) to prevent nonce races or
+#   overlapping resting orders across runs.
+# - If `HYPERCURL_TESTNET_AGENT_KEY` is not yet configured in the `testnet-exchange` environment,
+#   Tier 2 skips cleanly with a notice while Tier 1 still runs.
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - 'COPYRIGHT'
+      - 'LICENSE-*'
+      - '**.txt'
+  workflow_dispatch:
+  schedule:
+    # Run monthly on the default branch alongside the other live lanes.
+    - cron: '17 4 1 * *'
+
+concurrency:
+  group: testnet-exchange-live
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  testnet-exchange:
+    name: testnet-exchange
+    runs-on: ubuntu-latest
+    environment: testnet-exchange
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Cache cargo build and registry
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-testnet-exchange-${{ hashFiles('**/Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-testnet-exchange-
+
+      - name: Install Rust
+        run: rustup update stable --no-self-update && rustup default stable
+
+      - name: Tier 1 — live testnet zero-secret L1 & User-Signed signature verification
+        run: cargo test -p hypercurl --features reqwest,ureq,signing --test exchange_testnet_live tier1_zero_secret -- --ignored --nocapture
+
+      - name: Tier 2 — live testnet API wallet order lifecycle
+        if: ${{ secrets.HYPERCURL_TESTNET_AGENT_KEY != '' && vars.HYPERCURL_TESTNET_ACCOUNT != '' }}
+        env:
+          RUST_BACKTRACE: '0'
+          HYPERCURL_TESTNET_AGENT_KEY: ${{ secrets.HYPERCURL_TESTNET_AGENT_KEY }}
+          HYPERCURL_TESTNET_ACCOUNT: ${{ vars.HYPERCURL_TESTNET_ACCOUNT }}
+          HYPERCURL_TESTNET_VAULT_ADDRESS: ${{ vars.HYPERCURL_TESTNET_VAULT_ADDRESS }}
+        run: cargo test -p hypercurl --features reqwest,ureq,signing --test exchange_testnet_live tier2_testnet_agent_full_order_lifecycle -- --ignored --test-threads=1 --nocapture
+
+      - name: Tier 2 — live testnet CLI noop smoke test
+        if: ${{ secrets.HYPERCURL_TESTNET_AGENT_KEY != '' }}
+        env:
+          RUST_BACKTRACE: '0'
+          HYPERCURL_NETWORK: testnet
+          HYPERCURL_PRIVATE_KEY: ${{ secrets.HYPERCURL_TESTNET_AGENT_KEY }}
+          HYPERCURL_VAULT_ADDRESS: ${{ vars.HYPERCURL_TESTNET_VAULT_ADDRESS }}
+        run: cargo run -p hypercurl --features cli -- exchange noop
+
+      - name: Notice when Tier 2 credentials are not configured
+        if: ${{ secrets.HYPERCURL_TESTNET_AGENT_KEY == '' || vars.HYPERCURL_TESTNET_ACCOUNT == '' }}
+        run: |
+          echo "::notice::Tier 2 testnet order lifecycle skipped — configure secret HYPERCURL_TESTNET_AGENT_KEY and variable HYPERCURL_TESTNET_ACCOUNT in the 'testnet-exchange' GitHub Environment to enable it."
