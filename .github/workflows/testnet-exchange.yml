@@ -65,24 +65,27 @@ jobs:
         run: cargo test -p hypercurl --features reqwest,ureq,signing --test exchange_testnet_live tier1_zero_secret -- --ignored --nocapture
 
       - name: Tier 2 — live testnet API wallet order lifecycle
-        if: ${{ secrets.HYPERCURL_TESTNET_AGENT_KEY != '' && vars.HYPERCURL_TESTNET_ACCOUNT != '' }}
         env:
           RUST_BACKTRACE: '0'
           HYPERCURL_TESTNET_AGENT_KEY: ${{ secrets.HYPERCURL_TESTNET_AGENT_KEY }}
           HYPERCURL_TESTNET_ACCOUNT: ${{ vars.HYPERCURL_TESTNET_ACCOUNT }}
           HYPERCURL_TESTNET_VAULT_ADDRESS: ${{ vars.HYPERCURL_TESTNET_VAULT_ADDRESS }}
-        run: cargo test -p hypercurl --features reqwest,ureq,signing --test exchange_testnet_live tier2_testnet_agent_full_order_lifecycle -- --ignored --test-threads=1 --nocapture
+        run: |
+          if [ -z "${HYPERCURL_TESTNET_AGENT_KEY:-}" ] || [ -z "${HYPERCURL_TESTNET_ACCOUNT:-}" ]; then
+            echo "::notice::Tier 2 testnet order lifecycle skipped — configure secret HYPERCURL_TESTNET_AGENT_KEY and variable HYPERCURL_TESTNET_ACCOUNT in the 'testnet-exchange' GitHub Environment to enable it."
+            exit 0
+          fi
+          cargo test -p hypercurl --features reqwest,ureq,signing --test exchange_testnet_live tier2_testnet_agent_full_order_lifecycle -- --ignored --test-threads=1 --nocapture
 
       - name: Tier 2 — live testnet CLI noop smoke test
-        if: ${{ secrets.HYPERCURL_TESTNET_AGENT_KEY != '' }}
         env:
           RUST_BACKTRACE: '0'
           HYPERCURL_NETWORK: testnet
           HYPERCURL_PRIVATE_KEY: ${{ secrets.HYPERCURL_TESTNET_AGENT_KEY }}
           HYPERCURL_VAULT_ADDRESS: ${{ vars.HYPERCURL_TESTNET_VAULT_ADDRESS }}
-        run: cargo run -p hypercurl --features cli -- exchange noop
-
-      - name: Notice when Tier 2 credentials are not configured
-        if: ${{ secrets.HYPERCURL_TESTNET_AGENT_KEY == '' || vars.HYPERCURL_TESTNET_ACCOUNT == '' }}
         run: |
-          echo "::notice::Tier 2 testnet order lifecycle skipped — configure secret HYPERCURL_TESTNET_AGENT_KEY and variable HYPERCURL_TESTNET_ACCOUNT in the 'testnet-exchange' GitHub Environment to enable it."
+          if [ -z "${HYPERCURL_PRIVATE_KEY:-}" ]; then
+            echo "::notice::Tier 2 CLI noop smoke test skipped — HYPERCURL_TESTNET_AGENT_KEY secret is not configured."
+            exit 0
+          fi
+          cargo run -p hypercurl --features cli -- exchange noop
