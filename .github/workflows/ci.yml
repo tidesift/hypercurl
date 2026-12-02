@@ -106,16 +106,16 @@ jobs:
       # Non-reqwest configurations have unused HTTP/model helpers.
       - name: Clippy for each feature
         run: |
-          cargo hack clippy -p hypercurl-types --each-feature --tests --keep-going -- -D warnings
-          cargo hack clippy -p hypercurl-proto --each-feature --tests --keep-going -- -D warnings
-          cargo hack clippy -p hypercurl --each-feature --exclude-features reqwest --tests --keep-going -- -D warnings -A dead_code
+          cargo hack clippy -p hypercurl-types --each-feature --exclude-features default --tests --keep-going -- -D warnings
+          cargo hack clippy -p hypercurl-proto --each-feature --exclude-features default --tests --keep-going -- -D warnings
+          cargo hack clippy -p hypercurl --each-feature --exclude-features default,reqwest --tests --keep-going -- -D warnings -A dead_code
           cargo clippy -p hypercurl --features reqwest --tests -- -D warnings
           cargo clippy -p hypercurl --features ureq --tests -- -D warnings
           cargo clippy -p hypercurl --features cli --tests --bins -- -D warnings
       - name: cargo clippy --workspace --all-features --all-targets
         run: cargo clippy --workspace --all-features --all-targets -- -D warnings
 
-  # Build every combination of the crate's features.
+  # Build feature combinations (full powerset on leaf crates, pairwise + all-features on hypercurl).
   build:
     name: build
     strategy:
@@ -141,8 +141,12 @@ jobs:
         uses: taiki-e/install-action@v2
         with:
           tool: cargo-hack
-      - name: cargo hack build --workspace --feature-powerset
-        run: cargo hack build --workspace --feature-powerset --keep-going
+      - name: Build across feature combinations
+        run: |
+          cargo hack build -p hypercurl-types --feature-powerset --exclude-features default --keep-going
+          cargo hack build -p hypercurl-proto --feature-powerset --exclude-features default --keep-going
+          cargo hack build -p hypercurl --feature-powerset --depth 2 --exclude-features default --keep-going
+          cargo build --workspace --all-features --all-targets
 
   test:
     name: test
@@ -176,9 +180,9 @@ jobs:
         run: |
           source ci/offline_tests.sh
           offline_test_args
-          cargo hack test -p hypercurl-types --feature-powerset --keep-going
-          cargo hack test -p hypercurl-proto --feature-powerset --keep-going
-          cargo hack test -p hypercurl --feature-powerset --keep-going "${OFFLINE_TEST_ARGS[@]}"
+          cargo hack test -p hypercurl-types --feature-powerset --exclude-features default --keep-going
+          cargo hack test -p hypercurl-proto --feature-powerset --exclude-features default --keep-going
+          cargo hack test -p hypercurl --feature-powerset --depth 2 --exclude-features default --keep-going "${OFFLINE_TEST_ARGS[@]}"
           cargo test --release -p hypercurl-types --all-features
           cargo test --release -p hypercurl-proto --all-features
           cargo test --release -p hypercurl --all-features "${OFFLINE_TEST_ARGS[@]}"

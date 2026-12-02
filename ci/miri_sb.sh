@@ -15,35 +15,29 @@ fi
 
 TARGET="$1"
 
-# A C compiler for the target. `cargo miri test` builds the dev-dependencies for TARGET, and a
-# build script among them (criterion's `alloca` compiles C) needs one. Miri itself links nothing.
-if [ "$(uname)" = "Linux" ]; then
-  packages=""
-  case "$TARGET" in
-    aarch64-unknown-linux-gnu) packages="gcc-aarch64-linux-gnu" ;;
-    i686-unknown-linux-gnu) packages="gcc-multilib" ;;
-    powerpc64-unknown-linux-gnu) packages="gcc-powerpc64-linux-gnu" ;;
-    s390x-unknown-linux-gnu) packages="gcc-s390x-linux-gnu" ;;
-    riscv64gc-unknown-linux-gnu) packages="gcc-riscv64-linux-gnu" ;;
-  esac
-  if [ -n "$packages" ]; then
-    sudo apt-get update
-    sudo apt-get install -y --no-install-recommends "$packages"
-  fi
-fi
-
 rustup toolchain install nightly --profile minimal --component miri --component rust-src
 rustup override set nightly
 cargo miri setup
 
-export MIRIFLAGS="-Zmiri-strict-provenance -Zmiri-disable-isolation -Zmiri-symbolic-alignment-check"
+# Miri targets the workspace crates that actually contain `unsafe` code:
+# - `hypercurl-types`: `ImmutableSlice<T>` pointer-tagging (`ThinArc::into_raw`/`from_raw`,
+#   `NonNull::without_provenance`, `unsafe impl Send/Sync`) and `from_utf8_unchecked`.
+# - `hypercurl-proto`: `#[repr(transparent)]` `ref_cast` in `http::body`.
+#
+# Exclusions:
+# - `hypercurl` has zero `unsafe` code and its HTTP/TLS stack (`reqwest`, `ureq`, `aws-lc-sys`)
+#   pulls C/assembly FFI and OS sockets that cannot cross-compile or run meaningfully under Miri.
+# - `hypercurl-proto`'s `sonic-rs` feature uses arch-specific SIMD (`sonic-simd`, fails on i686)
+#   and `signing` (`k256`/`keccak`) has no `unsafe` in our crate while being very slow under Miri.
+# - `hypercurl-proto` omits `-Zmiri-symbolic-alignment-check` because `memchr` (used inside
+#   `serde_json` error reporting) triggers a known symbolic-alignment false positive on non-SIMD
+#   targets such as `riscv64gc`; Miri's default real-alignment check still runs.
+MIRIFLAGS="-Zmiri-strict-provenance -Zmiri-disable-isolation -Zmiri-symbolic-alignment-check" \
+  cargo miri test -p hypercurl-types --target "$TARGET" --all-features
+MIRIFLAGS="-Zmiri-strict-provenance -Zmiri-disable-isolation -Zmiri-symbolic-alignment-check" \
+  cargo miri test -p hypercurl-types --target "$TARGET" --no-default-features
 
-# Exercise all features and the default configuration without live network requests.
-source ci/offline_tests.sh
-offline_test_args
-cargo miri test -p hypercurl-types --target "$TARGET" --all-features
-cargo miri test -p hypercurl-types --target "$TARGET" --no-default-features
-cargo miri test -p hypercurl-proto --target "$TARGET" --all-features
-cargo miri test -p hypercurl-proto --target "$TARGET" --no-default-features
-cargo miri test -p hypercurl --target "$TARGET" --all-features "${OFFLINE_TEST_ARGS[@]}"
-cargo miri test -p hypercurl --target "$TARGET" --no-default-features "${OFFLINE_TEST_ARGS[@]}"
+MIRIFLAGS="-Zmiri-strict-provenance -Zmiri-disable-isolation" \
+  cargo miri test -p hypercurl-proto --target "$TARGET" --no-default-features --features strict-serde
+MIRIFLAGS="-Zmiri-strict-provenance -Zmiri-disable-isolation" \
+  cargo miri test -p hypercurl-proto --target "$TARGET" --no-default-features

@@ -31,20 +31,16 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Install Rust
-        run: |
-          rustup update stable && rustup default stable
-          rustup component add clippy
-          rustup component add rustfmt
-      
+        run: rustup update stable --no-self-update && rustup default stable
+
       - name: Install tokeit
-        run: |
-          cargo install tokeit --force
-      
+        run: cargo install tokeit --force
+
       - name: Count total lines of code
-        run: |
-          tokeit --lang rust
+        run: tokeit --lang rust
+
       - name: Upload total loc to GitHub Gist
-        if: env.HAS_GIST_PAT == 'true' && env.LOC_GIST_ID != '' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        if: env.HAS_GIST_PAT == 'true' && env.LOC_GIST_ID != '' && github.ref == 'refs/heads/main'
         uses: actions/github-script@v9
         with:
           github-token: ${{ secrets.GIST_PAT }}
@@ -60,3 +56,9 @@ jobs:
                 }
               }
             });
+
+      - name: Say so when the upload could not happen
+        if: (env.HAS_GIST_PAT != 'true' || env.LOC_GIST_ID == '') && github.ref == 'refs/heads/main'
+        run: |
+          echo "::warning::GIST_PAT or LOC_GIST_ID is not set, so tokeit.json was counted but not uploaded to GitHub Gist."
+          echo "::warning::Set them under Settings > Secrets and variables > Actions to publish the LoC data."
