@@ -52,6 +52,13 @@ impl Decimal {
     Self(self.0.abs())
   }
 
+  /// Strips trailing fractional zeros (e.g., `"100.00"` -> `"100"`, `"0.010"` -> `"0.01"`),
+  /// matching Hyperliquid's canonical `/exchange` wire formatting.
+  #[inline]
+  pub fn normalize(self) -> Self {
+    Self(self.0.normalize())
+  }
+
   /// Checked addition, returning `None` on overflow.
   #[inline]
   pub fn checked_add(self, rhs: Self) -> Option<Self> {

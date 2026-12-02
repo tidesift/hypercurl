@@ -464,6 +464,126 @@ mod client_tests {
       1
     );
   }
+
+  #[cfg(feature = "signing")]
+  #[test]
+  fn client_exchange_signs_routes_and_decodes_over_loopback() {
+    use alloy_primitives::address;
+    use hypercurl::{
+      Decimal,
+      exchange::{
+        ExchangeAction, ExchangeRequest, ExchangeResponseData, HyperliquidChain, OrderAction,
+        OrderType, OrderWire, SignatureChainId, Tif, UsdSendAction,
+      },
+      http::{ClientOptions, Network},
+      signing::{LocalSigner, SignableAction, recover_address},
+    };
+
+    let signer = LocalSigner::from_hex_str(
+      "0x0123456789012345678901234567890123456789012345678901234567890123",
+    )
+    .unwrap();
+    let vault = address!("0x1111111111111111111111111111111111111111");
+    let dest = address!("0x2222222222222222222222222222222222222222");
+
+    let (base, server) = spawn_base_server(vec![
+      (
+        "200 OK",
+        br#"{"status":"ok","response":{"type":"order","data":{"statuses":[{"resting":{"oid":987654}}]}}}"#,
+      ),
+      ("200 OK", br#"{"status":"ok","response":{"type":"default"}}"#),
+      (
+        "200 OK",
+        br#"{"status":"err","response":"Order has invalid price."}"#,
+      ),
+    ]);
+
+    let exchange = Client::from_options(ClientOptions::private_node(Network::Testnet, &base))
+      .unwrap()
+      .exchange();
+    assert_eq!(exchange.network(), Network::Testnet);
+
+    // 1. L1 signed order with vaultAddress and expiresAfter.
+    let order = OrderWire::new(
+      0,
+      true,
+      "95000.50".parse::<Decimal>().unwrap(),
+      "0.010".parse::<Decimal>().unwrap(),
+      false,
+      OrderType::limit(Tif::Gtc),
+    );
+    let resp = exchange
+      .place_orders(
+        &signer,
+        OrderAction::new(vec![order]),
+        1_700_000_000_000,
+        Some(vault),
+        Some(1_700_000_060_000),
+      )
+      .unwrap()
+      .into_data()
+      .into_inner();
+    let order_data = resp.unwrap_ok().unwrap_order();
+    assert_eq!(
+      order_data.statuses()[0].unwrap_resting_ref().oid().value(),
+      987_654
+    );
+
+    // 2. User-signed usdSend action.
+    let usd_send = UsdSendAction::new(
+      HyperliquidChain::Testnet,
+      SignatureChainId::ARBITRUM_SEPOLIA,
+      dest,
+      "25.50".parse::<Decimal>().unwrap(),
+      1_700_000_000_001,
+    );
+    let resp2 = exchange
+      .usd_send(&signer, usd_send)
+      .unwrap()
+      .into_data()
+      .into_inner();
+    assert_eq!(resp2.unwrap_ok(), ExchangeResponseData::Default);
+
+    // 3. Exchange-level error response (`status: "err"`).
+    let resp3 = exchange
+      .update_leverage(
+        &signer,
+        hypercurl::exchange::UpdateLeverageAction::new(0, true, 10),
+        1_700_000_000_002,
+        None,
+        None,
+      )
+      .unwrap()
+      .into_data()
+      .into_inner();
+    assert_eq!(resp3.unwrap_err_ref(), "Order has invalid price.");
+
+    let reqs = server.join().unwrap();
+    assert_eq!(reqs.len(), 3);
+    for (idx, captured) in reqs.iter().enumerate() {
+      assert!(
+        captured.request_line.starts_with("POST /exchange "),
+        "req {idx} targeted wrong path: {}",
+        captured.request_line
+      );
+      let wire: ExchangeRequest<ExchangeAction> =
+        serde_json::from_slice(&captured.body).expect("wire exchange request must deserialize");
+      let digest = wire
+        .action()
+        .signing_hash(
+          Network::Testnet,
+          wire.nonce(),
+          wire.vault_address(),
+          wire.expires_after(),
+        )
+        .unwrap();
+      let recovered = recover_address(digest, wire.signature()).unwrap();
+      assert_eq!(recovered, signer.address(), "req {idx} signature mismatch");
+    }
+    let req0: ExchangeRequest<ExchangeAction> = serde_json::from_slice(&reqs[0].body).unwrap();
+    assert_eq!(req0.vault_address(), Some(vault));
+    assert_eq!(req0.expires_after(), Some(1_700_000_060_000));
+  }
 }
 
 #[cfg(feature = "reqwest")]
@@ -655,5 +775,91 @@ mod async_client_tests {
         .count(),
       1
     );
+  }
+
+  #[cfg(feature = "signing")]
+  #[tokio::test]
+  async fn async_client_exchange_signs_routes_and_decodes_over_loopback() {
+    use alloy_primitives::address;
+    use hypercurl::{
+      exchange::{
+        ApproveBuilderFeeAction, CancelWire, ExchangeAction, ExchangeRequest, ExchangeResponseData,
+        HyperliquidChain, SignatureChainId,
+      },
+      http::{ClientOptions, Network},
+      signing::{LocalSigner, SignableAction, recover_address},
+    };
+
+    let signer = LocalSigner::from_hex_str(
+      "0x0123456789012345678901234567890123456789012345678901234567890123",
+    )
+    .unwrap();
+    let builder = address!("0x3333333333333333333333333333333333333333");
+
+    let (base, server) = spawn_base_server(vec![
+      (
+        "200 OK",
+        br#"{"status":"ok","response":{"type":"cancel","data":{"statuses":["success"]}}}"#,
+      ),
+      (
+        "200 OK",
+        br#"{"status":"ok","response":{"type":"default"}}"#,
+      ),
+    ]);
+
+    let exchange = AsyncClient::from_options(ClientOptions::private_node(Network::Mainnet, &base))
+      .unwrap()
+      .exchange();
+    assert_eq!(exchange.network(), Network::Mainnet);
+
+    let cancel_resp = exchange
+      .cancel_orders(
+        &signer,
+        vec![CancelWire::new(0, 42)],
+        1_700_000_000_100,
+        None,
+        None,
+      )
+      .await
+      .unwrap()
+      .into_data()
+      .into_inner();
+    assert!(cancel_resp.unwrap_ok().unwrap_cancel().statuses()[0].is_success());
+
+    let approve = ApproveBuilderFeeAction::new(
+      HyperliquidChain::Mainnet,
+      SignatureChainId::ARBITRUM_MAINNET,
+      builder,
+      "0.01%",
+      1_700_000_000_101,
+    );
+    let approve_resp = exchange
+      .approve_builder_fee(&signer, approve)
+      .await
+      .unwrap()
+      .into_data()
+      .into_inner();
+    assert_eq!(approve_resp.unwrap_ok(), ExchangeResponseData::Default);
+
+    let reqs = server.join().unwrap();
+    assert_eq!(reqs.len(), 2);
+    for (idx, captured) in reqs.iter().enumerate() {
+      assert!(captured.request_line.starts_with("POST /exchange "));
+      let wire: ExchangeRequest<ExchangeAction> = serde_json::from_slice(&captured.body).unwrap();
+      let digest = wire
+        .action()
+        .signing_hash(
+          Network::Mainnet,
+          wire.nonce(),
+          wire.vault_address(),
+          wire.expires_after(),
+        )
+        .unwrap();
+      assert_eq!(
+        recover_address(digest, wire.signature()).unwrap(),
+        signer.address(),
+        "async req {idx} signature mismatch"
+      );
+    }
   }
 }

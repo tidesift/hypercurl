@@ -2,6 +2,12 @@ pub use error::Error;
 #[cfg(feature = "sonic-rs")]
 #[cfg_attr(docsrs, doc(cfg(feature = "sonic-rs")))]
 pub use hypercurl_proto::http::SonicJson;
+pub use hypercurl_proto::http::exchange::{ExchangeOp, exchange_batch_weight};
+#[cfg(feature = "serde")]
+#[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+pub use hypercurl_proto::http::exchange::{
+  decode_exchange_response, decode_exchange_response_with,
+};
 #[cfg(feature = "serde")]
 #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
 pub use hypercurl_proto::http::{

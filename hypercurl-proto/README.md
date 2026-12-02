@@ -15,5 +15,6 @@ Any driver (`reqwest`, `ureq`, future `hypercurl-reactor` / `hypercurl-compio`, 
 No features are enabled by default.
 
 - `serde`: enables JSON request encoding and response decoding (`HttpOperation` + `ResponseData` codecs, using `serde_json` by default).
+- `signing`: enables `serde` and the pure-Rust `k256` canonical MsgPack & EIP-712 signing engine (`signing::LocalSigner`, `signing::Signer`, `signing::SignableAction`, `signing::UserSignedAction`).
 - `sonic-rs`: enables `serde` and switches `DefaultJsonCodec` to the SIMD-accelerated `sonic-rs` backend.
 - `strict-serde`: enables `serde` and forwards `hypercurl-types/strict-serde` to reject unknown fields.

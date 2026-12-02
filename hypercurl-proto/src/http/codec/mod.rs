@@ -5,7 +5,7 @@ use crate::error::{DecodeError, EncodeError};
 /// Pluggable JSON wire codec used by [`HttpOperation`](super::HttpOperation) encoders and decoders.
 ///
 /// By default the crate uses [`SerdeJson`] (portable, pure safe Rust, full `wasm32` support).
-/// Enabling the optional `sonic-rs` feature exposes [`SonicJson`] and switches
+/// Enabling the optional `sonic-rs` feature exposes `SonicJson` and switches
 /// [`DefaultJsonCodec`] to it on non-Miri targets.
 pub trait JsonCodec {
   /// Encodes `value` into compact UTF-8 JSON bytes.

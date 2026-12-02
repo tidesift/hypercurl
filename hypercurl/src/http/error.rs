@@ -1,4 +1,6 @@
 use derive_more::{IsVariant, TryUnwrap, Unwrap};
+#[cfg(feature = "signing")]
+use hypercurl_proto::signing::SigningError;
 use hypercurl_proto::{DecodeError, EncodeError};
 
 /// Error returned by an HTTP transport adapter executing an
@@ -11,6 +13,12 @@ pub enum Error<T> {
   /// Encoding the protocol request body failed before any I/O occurred.
   #[error(transparent)]
   Encode(#[from] EncodeError),
+
+  /// Signing an `/exchange` action failed before any I/O occurred.
+  #[cfg(feature = "signing")]
+  #[cfg_attr(docsrs, doc(cfg(feature = "signing")))]
+  #[error(transparent)]
+  Signing(#[from] SigningError),
 
   /// The underlying HTTP transport failed (DNS, TLS, connection, timeout, or invalid URI).
   #[error(transparent)]
@@ -27,6 +35,17 @@ impl<T> Error<T> {
   pub const fn as_encode(&self) -> Option<&EncodeError> {
     match self {
       Self::Encode(err) => Some(err),
+      _ => None,
+    }
+  }
+
+  /// Returns the signing error if this is [`Error::Signing`].
+  #[cfg(feature = "signing")]
+  #[cfg_attr(docsrs, doc(cfg(feature = "signing")))]
+  #[inline(always)]
+  pub const fn as_signing(&self) -> Option<&SigningError> {
+    match self {
+      Self::Signing(err) => Some(err),
       _ => None,
     }
   }
