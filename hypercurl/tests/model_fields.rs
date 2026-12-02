@@ -1547,11 +1547,28 @@ fn market_identifiers_validate_strictly_and_round_trip() {
   let btc: PerpsMarketIdentifier = "BTC".parse().unwrap();
   let hip3: PerpsMarketIdentifier = "xyz:AAPL".parse().unwrap();
   let colon_in_coin: PerpsMarketIdentifier = "tndex:A B:C".parse().unwrap();
+  let slash_and_unicode_in_hip3_coin: PerpsMarketIdentifier =
+    "tndex:A B:C/../../../../../../../中".parse().unwrap();
+  let ratio_hip3: PerpsMarketIdentifier = "xyz:ETH/BTC".parse().unwrap();
   assert_eq!(btc, "BTC");
   assert_eq!(hip3.to_string(), "xyz:AAPL");
   assert_eq!(hip3.split_dex(), (Some("xyz"), "AAPL"));
   assert_eq!(colon_in_coin.split_dex(), (Some("tndex"), "A B:C"));
-  for invalid in ["", "@1", "#10", "+10", "PURR/USDC", ":AAPL", "xyz:"] {
+  assert_eq!(
+    slash_and_unicode_in_hip3_coin.split_dex(),
+    (Some("tndex"), "A B:C/../../../../../../../中")
+  );
+  assert_eq!(ratio_hip3.split_dex(), (Some("xyz"), "ETH/BTC"));
+  for invalid in [
+    "",
+    "@1",
+    "#10",
+    "+10",
+    "PURR/USDC",
+    "PURR/USDC:AAPL",
+    ":AAPL",
+    "xyz:",
+  ] {
     assert!(
       invalid.parse::<PerpsMarketIdentifier>().is_err(),
       "{invalid}"

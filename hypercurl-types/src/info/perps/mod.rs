@@ -211,13 +211,20 @@ impl PerpsMarketIdentifier {
     let s = src.as_ref();
 
     let bytes = s.as_bytes();
-    if bytes.is_empty() || matches!(bytes[0], b'@' | b'#' | b'+') || bytes.contains(&b'/') {
+    if bytes.is_empty() || matches!(bytes[0], b'@' | b'#' | b'+') {
       return Err(ParsePerpsMarketIdentifierError(src.into()));
     }
-    if let Some((dex, coin)) = s.split_once(':')
-      && (dex.is_empty() || coin.is_empty())
-    {
-      return Err(ParsePerpsMarketIdentifierError(src.into()));
+    match s.split_once(':') {
+      Some((dex, coin)) => {
+        if dex.is_empty() || coin.is_empty() || dex.as_bytes().contains(&b'/') {
+          return Err(ParsePerpsMarketIdentifierError(src.into()));
+        }
+      }
+      None => {
+        if bytes.contains(&b'/') {
+          return Err(ParsePerpsMarketIdentifierError(src.into()));
+        }
+      }
     }
     Ok(Self(src.into()))
   }
