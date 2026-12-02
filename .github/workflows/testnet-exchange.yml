@@ -62,7 +62,7 @@ jobs:
         run: rustup update stable --no-self-update && rustup default stable
 
       - name: Tier 1 — live testnet zero-secret L1 & User-Signed signature verification
-        run: cargo test -p hypercurl --features reqwest,ureq,signing --test exchange_testnet_live tier1_zero_secret -- --ignored --nocapture
+        run: cargo test -p hypercurl --features reqwest,ureq,signing,strict-serde --test exchange_testnet_live tier1_zero_secret -- --ignored --nocapture
 
       - name: Tier 2 — live testnet API wallet order lifecycle
         env:
@@ -71,11 +71,24 @@ jobs:
           HYPERCURL_TESTNET_ACCOUNT: ${{ vars.HYPERCURL_TESTNET_ACCOUNT }}
           HYPERCURL_TESTNET_VAULT_ADDRESS: ${{ vars.HYPERCURL_TESTNET_VAULT_ADDRESS }}
         run: |
-          if [ -z "${HYPERCURL_TESTNET_AGENT_KEY:-}" ] || [ -z "${HYPERCURL_TESTNET_ACCOUNT:-}" ]; then
-            echo "::notice::Tier 2 testnet order lifecycle skipped — configure secret HYPERCURL_TESTNET_AGENT_KEY and variable HYPERCURL_TESTNET_ACCOUNT in the 'testnet-exchange' GitHub Environment to enable it."
+          if [ -z "${HYPERCURL_TESTNET_AGENT_KEY:-}" ]; then
+            echo "::notice::Tier 2 testnet order lifecycle skipped — configure secret HYPERCURL_TESTNET_AGENT_KEY in the 'testnet-exchange' GitHub Environment to enable it."
             exit 0
           fi
-          cargo test -p hypercurl --features reqwest,ureq,signing --test exchange_testnet_live tier2_testnet_agent_full_order_lifecycle -- --ignored --test-threads=1 --nocapture
+          cargo test -p hypercurl --features reqwest,ureq,signing,strict-serde --test exchange_testnet_live tier2_testnet_agent_full_order_lifecycle -- --ignored --test-threads=1 --nocapture
+
+      - name: Tier 2 — live testnet real fill round-trip (IOC open + close)
+        env:
+          RUST_BACKTRACE: '0'
+          HYPERCURL_TESTNET_AGENT_KEY: ${{ secrets.HYPERCURL_TESTNET_AGENT_KEY }}
+          HYPERCURL_TESTNET_ACCOUNT: ${{ vars.HYPERCURL_TESTNET_ACCOUNT }}
+          HYPERCURL_TESTNET_VAULT_ADDRESS: ${{ vars.HYPERCURL_TESTNET_VAULT_ADDRESS }}
+        run: |
+          if [ -z "${HYPERCURL_TESTNET_AGENT_KEY:-}" ]; then
+            echo "::notice::Tier 2 testnet real fill round-trip skipped — configure secret HYPERCURL_TESTNET_AGENT_KEY in the 'testnet-exchange' GitHub Environment to enable it."
+            exit 0
+          fi
+          cargo test -p hypercurl --features reqwest,ureq,signing,strict-serde --test exchange_testnet_live tier2_testnet_agent_live_fill_round_trip -- --ignored --test-threads=1 --nocapture
 
       - name: Tier 2 — live testnet CLI noop smoke test
         env:
