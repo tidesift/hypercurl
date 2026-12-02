@@ -22,6 +22,7 @@ serde = [
 ]
 strict-serde = ["serde", "hypercurl-types/strict-serde"]
 sonic-rs = ["serde", "dep:sonic-rs"]
+signing = ["serde", "dep:k256", "dep:rmp-serde"]
 
 [dependencies]
 hypercurl-types.workspace = true
@@ -31,6 +32,8 @@ smol_str.workspace = true
 thiserror.workspace = true
 url.workspace = true
 
+k256 = { workspace = true, optional = true }
+rmp-serde = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 sonic-rs = { workspace = true, optional = true }

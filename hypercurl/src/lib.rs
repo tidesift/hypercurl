@@ -8,12 +8,22 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Transport-blind Sans-I/O protocol layer for Hyperliquid's Core API.
 pub use hypercurl_proto as proto;
+/// Pure-Rust EIP-712 & canonical MsgPack signing engine for `/exchange` actions.
+#[cfg(feature = "signing")]
+#[cfg_attr(docsrs, doc(cfg(feature = "signing")))]
+pub use hypercurl_proto::signing;
 /// Pure Hyperliquid Core API data models.
 pub use hypercurl_types as types;
 pub use hypercurl_types::{Decimal, ImmutableSlice, error, exchange, explorer, info};
 
 /// The HTTP request/response types, client, and related utilities for the Hyperliquid Core API.
 pub mod http;
+
+/// Command-line interface (`hypercurl`) for Hyperliquid Core's `/info`, `/exchange`, and
+/// `/explorer` endpoints.
+#[cfg(feature = "cli")]
+#[cfg_attr(docsrs, doc(cfg(feature = "cli")))]
+pub mod cli;
 
 #[cfg(test)]
 mod tests;

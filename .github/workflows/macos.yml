@@ -84,6 +84,7 @@ jobs:
           cargo hack clippy -p hypercurl --each-feature --exclude-features reqwest --tests --keep-going -- -D warnings -A dead_code
           cargo clippy -p hypercurl --features reqwest --tests -- -D warnings
           cargo clippy -p hypercurl --features ureq --tests -- -D warnings
+          cargo clippy -p hypercurl --features cli --tests --bins -- -D warnings
       - name: cargo clippy --workspace --all-features --all-targets
         run: cargo clippy --workspace --all-features --all-targets -- -D warnings
 

@@ -1,0 +1,611 @@
+//! Command execution engine for the `hypercurl` CLI.
+
+use std::{
+  io::Write,
+  time::{SystemTime, UNIX_EPOCH},
+};
+
+use crate::{
+  exchange::{
+    ApproveAgentAction, ApproveBuilderFeeAction, BuilderFee, CancelAction, CancelByCloidAction,
+    CancelByCloidWire, CancelWire, ExchangeAction, NoopAction, OrderAction, OrderGrouping,
+    OrderType, OrderWire, ScheduleCancelAction, SetReferrerAction, SpotSendAction, Tif,
+    UpdateIsolatedMarginAction, UpdateLeverageAction, UsdClassTransferAction, UsdSendAction,
+    VaultTransferAction, Withdraw3Action,
+  },
+  explorer::ActionTag,
+  http::{Client, ResolvedClientOptions},
+  info::{L2BookRequest, UserFillsRequest},
+  proto::http::RawInfoOp,
+  signing::{LocalSigner, SignableAction, Signer},
+};
+use serde::Serialize;
+use smol_str::SmolStr;
+
+use crate::cli::{
+  args::{
+    Cli, Command, ExchangeCommand, ExchangeSubcommand, ExplorerCommand, ExplorerSubcommand,
+    InfoCommand, InfoSubcommand, OrderArgs, OutputFormat, SigningArgs,
+  },
+  error::CliError,
+};
+
+/// Executes a parsed [`Cli`] command and writes JSON output to `out`.
+pub fn execute<W: Write>(cli: &Cli, out: &mut W) -> Result<(), CliError> {
+  let format = cli.global.output_format();
+  let resolved = cli.global.to_client_options()?.resolve()?;
+
+  match &cli.command {
+    Command::Endpoints => execute_endpoints(&resolved, format, out),
+    Command::Info(cmd) => execute_info(resolved, cmd, format, out),
+    Command::Explorer(cmd) => execute_explorer(resolved, cmd, format, out),
+    Command::Exchange(cmd) => execute_exchange(resolved, cmd, format, out),
+  }
+}
+
+fn write_json<T: Serialize, W: Write>(
+  value: &T,
+  format: OutputFormat,
+  out: &mut W,
+) -> Result<(), CliError> {
+  match format {
+    OutputFormat::Pretty => serde_json::to_writer_pretty(&mut *out, value)?,
+    OutputFormat::Compact => serde_json::to_writer(&mut *out, value)?,
+  }
+  out.write_all(b"\n")?;
+  Ok(())
+}
+
+fn current_timestamp_ms() -> u64 {
+  SystemTime::now()
+    .duration_since(UNIX_EPOCH)
+    .map_or(0, |d| d.as_millis() as u64)
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct EndpointsOutput<'a> {
+  network: &'a str,
+  info_url: &'a str,
+  exchange_url: &'a str,
+  explorer_url: &'a str,
+  ws_url: &'a str,
+}
+
+fn execute_endpoints<W: Write>(
+  resolved: &ResolvedClientOptions,
+  format: OutputFormat,
+  out: &mut W,
+) -> Result<(), CliError> {
+  let endpoints = resolved.endpoints();
+  let summary = EndpointsOutput {
+    network: endpoints.network().as_str(),
+    info_url: endpoints.info_url().as_str(),
+    exchange_url: endpoints.exchange_url().as_str(),
+    explorer_url: endpoints.explorer_url().as_str(),
+    ws_url: endpoints.ws_url().as_str(),
+  };
+  write_json(&summary, format, out)
+}
+
+fn execute_info<W: Write>(
+  resolved: ResolvedClientOptions,
+  cmd: &InfoCommand,
+  format: OutputFormat,
+  out: &mut W,
+) -> Result<(), CliError> {
+  let client = Client::from_resolved_options(resolved).info();
+  match &cmd.action {
+    InfoSubcommand::Meta(args) => match &args.dex {
+      Some(dex) => write_json(
+        &client.meta_with_dex(dex)?.into_data().into_inner(),
+        format,
+        out,
+      ),
+      None => write_json(&client.meta()?.into_data().into_inner(), format, out),
+    },
+    InfoSubcommand::AllPerpMetas => write_json(
+      &client.all_perp_metas()?.into_data().into_inner(),
+      format,
+      out,
+    ),
+    InfoSubcommand::AllMids(args) => match &args.dex {
+      Some(dex) => write_json(&client.all_mids(dex)?.into_data().into_inner(), format, out),
+      None => write_json(
+        &client.all_mids_default()?.into_data().into_inner(),
+        format,
+        out,
+      ),
+    },
+    InfoSubcommand::SpotMeta => {
+      write_json(&client.spot_meta()?.into_data().into_inner(), format, out)
+    }
+    InfoSubcommand::PerpDexs => {
+      write_json(&client.perp_dexs()?.into_data().into_inner(), format, out)
+    }
+    InfoSubcommand::L2Book(args) => {
+      let mut req = L2BookRequest::new(&args.coin);
+      if let Some(sig) = args.n_sig_figs {
+        req = req.with_n_sig_figs(sig);
+      }
+      if let Some(m) = args.mantissa {
+        req = req.with_mantissa(m);
+      }
+      write_json(
+        &client.l2_book_with_options(req)?.into_data().into_inner(),
+        format,
+        out,
+      )
+    }
+    InfoSubcommand::OpenOrders(args) => match &args.dex {
+      Some(dex) => write_json(
+        &client
+          .open_orders_with_dex(args.user, dex)?
+          .into_data()
+          .into_inner(),
+        format,
+        out,
+      ),
+      None => write_json(
+        &client.open_orders(args.user)?.into_data().into_inner(),
+        format,
+        out,
+      ),
+    },
+    InfoSubcommand::FrontendOpenOrders(args) => match &args.dex {
+      Some(dex) => write_json(
+        &client
+          .frontend_open_orders_with_dex(args.user, dex)?
+          .into_data()
+          .into_inner(),
+        format,
+        out,
+      ),
+      None => write_json(
+        &client
+          .frontend_open_orders(args.user)?
+          .into_data()
+          .into_inner(),
+        format,
+        out,
+      ),
+    },
+    InfoSubcommand::OrderStatus(args) => write_json(
+      &client
+        .order_status(args.user, args.oid.into_inner())?
+        .into_data()
+        .into_inner(),
+      format,
+      out,
+    ),
+    InfoSubcommand::ClearinghouseState(args) => match &args.dex {
+      Some(dex) => write_json(
+        &client
+          .clearinghouse_state_with_dex(args.user, dex)?
+          .into_data()
+          .into_inner(),
+        format,
+        out,
+      ),
+      None => write_json(
+        &client
+          .clearinghouse_state(args.user)?
+          .into_data()
+          .into_inner(),
+        format,
+        out,
+      ),
+    },
+    InfoSubcommand::SpotClearinghouseState(args) => write_json(
+      &client
+        .spot_clearinghouse_state(args.user)?
+        .into_data()
+        .into_inner(),
+      format,
+      out,
+    ),
+    InfoSubcommand::UserFills(args) => {
+      let mut req = UserFillsRequest::new(args.user);
+      if args.aggregate_by_time {
+        req = req.with_aggregate_by_time(true);
+      }
+      write_json(
+        &client
+          .user_fills_with_options(req)?
+          .into_data()
+          .into_inner(),
+        format,
+        out,
+      )
+    }
+    InfoSubcommand::UserRole(args) => write_json(
+      &client.user_role(args.user)?.into_data().into_inner(),
+      format,
+      out,
+    ),
+    InfoSubcommand::UserFees(args) => write_json(
+      &client.user_fees(args.user)?.into_data().into_inner(),
+      format,
+      out,
+    ),
+    InfoSubcommand::UserRateLimit(args) => write_json(
+      &client.user_rate_limit(args.user)?.into_data().into_inner(),
+      format,
+      out,
+    ),
+    InfoSubcommand::SubAccounts(args) => write_json(
+      &client.sub_accounts(args.user)?.into_data().into_inner(),
+      format,
+      out,
+    ),
+    InfoSubcommand::Portfolio(args) => write_json(
+      &client.portfolio(args.user)?.into_data().into_inner(),
+      format,
+      out,
+    ),
+    InfoSubcommand::Raw(raw) => {
+      let payload = raw.load_text()?;
+      let bytes = client
+        .execute_op(RawInfoOp::new(payload))?
+        .into_data()
+        .into_inner();
+      match serde_json::from_slice::<serde_json::Value>(&bytes) {
+        Ok(val) => write_json(&val, format, out),
+        Err(_) => {
+          out.write_all(&bytes)?;
+          if !bytes.ends_with(b"\n") {
+            out.write_all(b"\n")?;
+          }
+          Ok(())
+        }
+      }
+    }
+  }
+}
+
+fn execute_explorer<W: Write>(
+  resolved: ResolvedClientOptions,
+  cmd: &ExplorerCommand,
+  format: OutputFormat,
+  out: &mut W,
+) -> Result<(), CliError> {
+  let client = Client::from_resolved_options(resolved).explorer();
+  match &cmd.action {
+    ExplorerSubcommand::Block(args) => {
+      if args.action_tag {
+        write_json(
+          &client
+            .block_details_as::<ActionTag>(args.height)?
+            .into_data()
+            .into_inner(),
+          format,
+          out,
+        )
+      } else {
+        write_json(
+          &client.block_details(args.height)?.into_data().into_inner(),
+          format,
+          out,
+        )
+      }
+    }
+    ExplorerSubcommand::Tx(args) => {
+      if args.action_tag {
+        write_json(
+          &client
+            .tx_details_as::<ActionTag>(args.hash)?
+            .into_data()
+            .into_inner(),
+          format,
+          out,
+        )
+      } else {
+        write_json(
+          &client.tx_details(args.hash)?.into_data().into_inner(),
+          format,
+          out,
+        )
+      }
+    }
+    ExplorerSubcommand::User(args) => {
+      if args.action_tag {
+        write_json(
+          &client
+            .user_details_as::<ActionTag>(args.user)?
+            .into_data()
+            .into_inner(),
+          format,
+          out,
+        )
+      } else {
+        write_json(
+          &client.user_details(args.user)?.into_data().into_inner(),
+          format,
+          out,
+        )
+      }
+    }
+  }
+}
+
+fn build_signer(signing: &SigningArgs) -> Result<LocalSigner, CliError> {
+  let key = signing
+    .private_key
+    .as_deref()
+    .ok_or(CliError::MissingPrivateKey)?;
+  Ok(LocalSigner::from_hex_str(key)?)
+}
+
+fn build_order_action(args: &OrderArgs) -> Result<OrderAction, CliError> {
+  let order_type = match (args.trigger_px, args.tpsl) {
+    (Some(trigger_px), Some(tpsl)) => OrderType::trigger(args.is_market, trigger_px, tpsl.into()),
+    (Some(_), None) => {
+      return Err(CliError::InvalidArgument(SmolStr::new_static(
+        "--tpsl (`tp` or `sl`) is required when --trigger-px is set",
+      )));
+    }
+    (None, Some(_)) => {
+      return Err(CliError::InvalidArgument(SmolStr::new_static(
+        "--trigger-px is required when --tpsl is set",
+      )));
+    }
+    (None, None) => OrderType::limit(args.tif.map_or(Tif::Gtc, Tif::from)),
+  };
+
+  let mut wire = OrderWire::new(
+    args.asset,
+    args.side.is_buy_bool(),
+    args.price,
+    args.size,
+    args.reduce_only,
+    order_type,
+  );
+  if let Some(cloid) = args.cloid {
+    wire = wire.with_cloid(cloid);
+  }
+
+  let mut action = OrderAction::new(vec![wire]);
+  if let Some(grouping) = args.grouping {
+    action = action.with_grouping(OrderGrouping::from(grouping));
+  }
+  match (args.builder, args.builder_fee) {
+    (Some(builder), Some(fee)) => {
+      action = action.with_builder(BuilderFee::new(builder, fee));
+    }
+    (Some(_), None) => {
+      return Err(CliError::InvalidArgument(SmolStr::new_static(
+        "--builder-fee is required when --builder is set",
+      )));
+    }
+    (None, Some(_)) => {
+      return Err(CliError::InvalidArgument(SmolStr::new_static(
+        "--builder is required when --builder-fee is set",
+      )));
+    }
+    (None, None) => {}
+  }
+
+  Ok(action)
+}
+
+#[derive(Serialize)]
+struct AddressOutput {
+  address: alloy_primitives::Address,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DryRunOutput<'a> {
+  signer: alloy_primitives::Address,
+  network: &'a str,
+  endpoint: &'a str,
+  digest: alloy_primitives::B256,
+  request: crate::exchange::ExchangeRequest<ExchangeAction>,
+}
+
+fn execute_exchange<W: Write>(
+  resolved: ResolvedClientOptions,
+  cmd: &ExchangeCommand,
+  format: OutputFormat,
+  out: &mut W,
+) -> Result<(), CliError> {
+  let signer = build_signer(&cmd.signing)?;
+
+  if cmd.action.is_address() {
+    return write_json(
+      &AddressOutput {
+        address: signer.address(),
+      },
+      format,
+      out,
+    );
+  }
+
+  let network = resolved.endpoints().network();
+  let chain = network.chain();
+  let nonce = cmd.signing.nonce.unwrap_or_else(current_timestamp_ms);
+
+  let (action, effective_nonce, vault, expires) = match &cmd.action {
+    ExchangeSubcommand::Address => unreachable!("handled above"),
+    ExchangeSubcommand::Order(args) => (
+      ExchangeAction::Order(build_order_action(args)?),
+      nonce,
+      cmd.signing.vault_address,
+      cmd.signing.expires_after,
+    ),
+    ExchangeSubcommand::Cancel(args) => (
+      ExchangeAction::Cancel(CancelAction::new(vec![CancelWire::new(
+        args.asset, args.oid,
+      )])),
+      nonce,
+      cmd.signing.vault_address,
+      cmd.signing.expires_after,
+    ),
+    ExchangeSubcommand::CancelByCloid(args) => (
+      ExchangeAction::CancelByCloid(CancelByCloidAction::new(vec![CancelByCloidWire::new(
+        args.asset, args.cloid,
+      )])),
+      nonce,
+      cmd.signing.vault_address,
+      cmd.signing.expires_after,
+    ),
+    ExchangeSubcommand::ScheduleCancel(args) => {
+      let action = match args.time {
+        Some(ts) => ScheduleCancelAction::at(ts),
+        None => ScheduleCancelAction::clear(),
+      };
+      (
+        ExchangeAction::ScheduleCancel(action),
+        nonce,
+        cmd.signing.vault_address,
+        cmd.signing.expires_after,
+      )
+    }
+    ExchangeSubcommand::UpdateLeverage(args) => (
+      ExchangeAction::UpdateLeverage(UpdateLeverageAction::new(
+        args.asset,
+        !args.isolated,
+        args.leverage,
+      )),
+      nonce,
+      cmd.signing.vault_address,
+      cmd.signing.expires_after,
+    ),
+    ExchangeSubcommand::UpdateIsolatedMargin(args) => (
+      ExchangeAction::UpdateIsolatedMargin(UpdateIsolatedMarginAction::new(
+        args.asset,
+        args.side.is_buy_bool(),
+        args.ntli,
+      )),
+      nonce,
+      cmd.signing.vault_address,
+      cmd.signing.expires_after,
+    ),
+    ExchangeSubcommand::Noop => (
+      ExchangeAction::Noop(NoopAction),
+      nonce,
+      cmd.signing.vault_address,
+      cmd.signing.expires_after,
+    ),
+    ExchangeSubcommand::UsdSend(args) => (
+      ExchangeAction::UsdSend(UsdSendAction::new(
+        chain,
+        args.signature_chain_id.unwrap_or_default(),
+        args.destination,
+        args.amount,
+        nonce,
+      )),
+      nonce,
+      None,
+      None,
+    ),
+    ExchangeSubcommand::SpotSend(args) => (
+      ExchangeAction::SpotSend(SpotSendAction::new(
+        chain,
+        args.signature_chain_id.unwrap_or_default(),
+        args.destination,
+        args.token.as_str(),
+        args.amount,
+        nonce,
+      )),
+      nonce,
+      None,
+      None,
+    ),
+    ExchangeSubcommand::Withdraw(args) => (
+      ExchangeAction::Withdraw3(Withdraw3Action::new(
+        chain,
+        args.signature_chain_id.unwrap_or_default(),
+        args.destination,
+        args.amount,
+        nonce,
+      )),
+      nonce,
+      None,
+      None,
+    ),
+    ExchangeSubcommand::UsdClassTransfer(args) => (
+      ExchangeAction::UsdClassTransfer(UsdClassTransferAction::new(
+        chain,
+        args.signature_chain_id.unwrap_or_default(),
+        args.amount.as_str(),
+        args.to_perp,
+        nonce,
+      )),
+      nonce,
+      None,
+      None,
+    ),
+    ExchangeSubcommand::ApproveAgent(args) => (
+      ExchangeAction::ApproveAgent(ApproveAgentAction::new(
+        chain,
+        args.signature_chain_id.unwrap_or_default(),
+        args.agent_address,
+        args.agent_name.as_deref().map(SmolStr::new),
+        nonce,
+      )),
+      nonce,
+      None,
+      None,
+    ),
+    ExchangeSubcommand::ApproveBuilderFee(args) => (
+      ExchangeAction::ApproveBuilderFee(ApproveBuilderFeeAction::new(
+        chain,
+        args.signature_chain_id.unwrap_or_default(),
+        args.builder,
+        args.max_fee_rate.as_str(),
+        nonce,
+      )),
+      nonce,
+      None,
+      None,
+    ),
+    ExchangeSubcommand::VaultTransfer(args) => (
+      ExchangeAction::VaultTransfer(VaultTransferAction::new(
+        args.vault,
+        !args.withdraw,
+        args.usd,
+      )),
+      nonce,
+      None,
+      None,
+    ),
+    ExchangeSubcommand::SetReferrer(args) => (
+      ExchangeAction::SetReferrer(SetReferrerAction::new(args.code.as_str())),
+      nonce,
+      None,
+      None,
+    ),
+    ExchangeSubcommand::Raw(raw) => {
+      let text = raw.load_text()?;
+      let action: ExchangeAction = serde_json::from_str(&text)?;
+      (
+        action,
+        nonce,
+        cmd.signing.vault_address,
+        cmd.signing.expires_after,
+      )
+    }
+  };
+
+  let digest = action.signing_hash(network, effective_nonce, vault, expires)?;
+  let signed = signer.sign_action(action, network, effective_nonce, vault, expires)?;
+
+  if cmd.signing.dry_run {
+    let preview = DryRunOutput {
+      signer: signer.address(),
+      network: network.as_str(),
+      endpoint: resolved.endpoints().exchange_url().as_str(),
+      digest,
+      request: signed,
+    };
+    return write_json(&preview, format, out);
+  }
+
+  let client = Client::from_resolved_options(resolved).exchange();
+  let response = client.send_signed_action(signed)?.into_data().into_inner();
+  write_json(&response, format, out)
+}
+
+#[cfg(test)]
+mod tests;

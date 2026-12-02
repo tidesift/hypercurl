@@ -21,6 +21,8 @@ strict-serde = [
   "hypercurl-proto/strict-serde",
 ]
 sonic-rs = ["serde", "hypercurl-proto/sonic-rs"]
+signing = ["serde", "hypercurl-proto/signing"]
+cli = ["dep:clap", "ureq", "signing"]
 
 reqwest = ["dep:reqwest", "dep:alloy-primitives", "dep:serde_json", "serde"]
 ureq = ["dep:ureq", "dep:alloy-primitives", "dep:serde_json", "serde"]
@@ -35,6 +37,7 @@ thiserror.workspace = true
 url.workspace = true
 
 alloy-primitives = { workspace = true, optional = true }
+clap = { workspace = true, optional = true }
 reqwest = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
@@ -55,6 +58,12 @@ workspace = true
 # is not what the `[[bench]]` target below, or `-- --test` in `perf.yml`, is for.
 [lib]
 bench = false
+
+[[bin]]
+name = "hypercurl"
+path = "src/main.rs"
+required-features = ["cli"]
+doc = false
 
 [[bench]]
 path = "benches/foo.rs"

@@ -3,6 +3,7 @@
 mod body;
 #[cfg(feature = "serde")]
 mod codec;
+pub mod exchange;
 pub mod explorer;
 pub mod info;
 mod operation;

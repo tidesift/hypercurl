@@ -112,6 +112,16 @@ impl Network {
     }
   }
 
+  /// Returns the typed [`HyperliquidChain`](hypercurl_types::exchange::HyperliquidChain)
+  /// corresponding to this network.
+  #[inline(always)]
+  pub const fn chain(self) -> hypercurl_types::exchange::HyperliquidChain {
+    match self {
+      Self::Mainnet => hypercurl_types::exchange::HyperliquidChain::Mainnet,
+      Self::Testnet => hypercurl_types::exchange::HyperliquidChain::Testnet,
+    }
+  }
+
   /// Returns the official `/info` URL for this network.
   #[inline(always)]
   pub const fn info_url(self) -> &'static str {
@@ -155,6 +165,23 @@ impl Network {
       EndpointKind::Info => self.info_url(),
       EndpointKind::Exchange => self.exchange_url(),
       EndpointKind::Explorer => self.explorer_url(),
+    }
+  }
+}
+
+impl From<Network> for hypercurl_types::exchange::HyperliquidChain {
+  #[inline(always)]
+  fn from(network: Network) -> Self {
+    network.chain()
+  }
+}
+
+impl From<hypercurl_types::exchange::HyperliquidChain> for Network {
+  #[inline(always)]
+  fn from(chain: hypercurl_types::exchange::HyperliquidChain) -> Self {
+    match chain {
+      hypercurl_types::exchange::HyperliquidChain::Mainnet => Self::Mainnet,
+      hypercurl_types::exchange::HyperliquidChain::Testnet => Self::Testnet,
     }
   }
 }

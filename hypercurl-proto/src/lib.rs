@@ -21,6 +21,10 @@ pub mod network;
 pub mod nonce;
 /// Deterministic weight-based REST rate-limit budget tracker.
 pub mod rate_limit;
+/// Deterministic MsgPack + EIP-712 signing engine for Hyperliquid `/exchange` actions.
+#[cfg(feature = "signing")]
+#[cfg_attr(docsrs, doc(cfg(feature = "signing")))]
+pub mod signing;
 
 pub use endpoints::{
   EndpointConfigError, EndpointOptions, EndpointUrlField, Endpoints, InvalidEndpointScheme,
@@ -46,6 +50,9 @@ pub use network::{
 };
 pub use nonce::NonceGenerator;
 pub use rate_limit::{DEFAULT_WEIGHT_LIMIT, DEFAULT_WINDOW_MS, RateLimitBudget, RateLimitConfig};
+#[cfg(feature = "signing")]
+#[cfg_attr(docsrs, doc(cfg(feature = "signing")))]
+pub use signing::{LocalSigner, SignableAction, Signer, SigningError, UserSignedAction};
 
 #[cfg(test)]
 mod tests;
