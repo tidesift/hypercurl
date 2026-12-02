@@ -9,11 +9,21 @@
 yanked = "deny"
 
 [licenses]
-# The template's own licenses, and the one criterion's tree needs besides: `unicode-ident` is
-# "(MIT OR Apache-2.0) AND Unicode-3.0". The list is derived from `cargo metadata`: each package's
-# `license` field, read as an SPDX expression. Every other package in the tree is MIT, Apache-2.0,
-# or an OR that includes one of the two. A crate adds the licenses its own dependencies need.
-allow = ["MIT", "Apache-2.0", "Unicode-3.0"]
+# The template's own licenses, plus permissive licenses required by our dependency tree
+# (`unicode-ident` uses Unicode-3.0; `reqwest`/`ureq`/`rustls`/`aws-lc-rs`/`ring` pull in
+# BSD-3-Clause, ISC, MIT-0, and Mozilla root cert data under CDLA-Permissive-2.0; `foldhash`
+# uses Zlib). The list is derived from `cargo metadata`: each package's `license` field, read
+# as an SPDX expression.
+allow = [
+  "MIT",
+  "Apache-2.0",
+  "Unicode-3.0",
+  "BSD-3-Clause",
+  "ISC",
+  "MIT-0",
+  "Zlib",
+  "CDLA-Permissive-2.0",
+]
 # criterion is a dev-dependency, which the tool skips by default because no consumer receives it.
 # Contributors and CI build it, so its tree is checked as well.
 include-dev = true
