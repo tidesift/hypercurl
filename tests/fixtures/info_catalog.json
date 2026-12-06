@@ -1290,7 +1290,7 @@
         "type": "userStarState",
         "user": "0x0000000000000000000000000000000000000000"
       },
-      "shape": "object",
+      "shape": "object_or_null",
       "file": "testnet/raw/userStarState.json"
     },
     {
@@ -1580,7 +1580,7 @@
         "type": "userStarState",
         "user": "0x0000000000000000000000000000000000000000"
       },
-      "shape": "object",
+      "shape": "object_or_null",
       "file": "mainnet/raw/userStarState.json"
     },
     {
