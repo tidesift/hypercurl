@@ -20,11 +20,12 @@ A Sans-I/O **Hyperliquid Core API** client family for Rust — pure wire data mo
 ## Introduction
 
 `hypercurl` splits Hyperliquid's wire models and protocol logic from I/O, following a three-crate
-Sans-I/O architecture. [`hypercurl-types`] defines exact wire models for `/info`, `/exchange`, and
-`/explorer` with zero HTTP, runtime, or cryptographic dependencies. [`hypercurl-proto`] layers
-transport-blind `HttpOperation` request/response codecs, endpoint resolution, deterministic nonce
-and rate-limit accounting, and pure-Rust canonical MsgPack + EIP-712 signing on top — owning
-**no sockets, no async runtime, and no system clock**.
+Sans-I/O architecture. [`hypercurl-types`] defines exact wire models for `/info`, `/exchange`,
+`/explorer`, and `/ws` with zero HTTP, runtime, or cryptographic dependencies. [`hypercurl-proto`]
+layers transport-blind `HttpOperation` request/response codecs, WebSocket `WsSession` / `L2BookState`
+state machines, endpoint resolution, deterministic nonce and rate-limit accounting, and pure-Rust
+canonical MsgPack + EIP-712 signing on top — owning **no sockets, no async runtime, and no system
+clock**.
 
 The same protocol and signing core therefore runs identically under asynchronous `reqwest`,
 synchronous `ureq`, future Sans-I/O [`fulmar`] async/thread-per-core drivers, WebAssembly
@@ -35,19 +36,21 @@ synchronous `ureq`, future Sans-I/O [`fulmar`] async/thread-per-core drivers, We
 ## Status
 
 **Pre-release (`0.0.0`).** Full REST coverage of Hyperliquid Core's `/info`, `/exchange`, and
-`/explorer` endpoints, pure-Rust canonical MsgPack & EIP-712 signing (L1 actions and user-signed
+`/explorer` endpoints, full WebSocket wire models (`hypercurl-types::ws`) and Sans-I/O session,
+`post` RPC, compressed-feed (`deflate`), and incremental `l2` book state machines
+(`hypercurl-proto::ws`), pure-Rust canonical MsgPack & EIP-712 signing (L1 actions and user-signed
 actions), the asynchronous `reqwest` and synchronous `ureq` HTTP adapters, and the `hypercurl` CLI
 are implemented and verified by offline and live testnet CI (see *Correctness & Conformance*
-below). WebSocket streaming and native [`fulmar`] transport drivers are under active development;
-the public API may still change before `1.0`.
+below). Native [`fulmar`] HTTP and WebSocket transport drivers are under active development; the
+public API may still change before `1.0`.
 
 ## The family
 
 | Crate | Role |
 |-------|------|
-| [`hypercurl`] | umbrella facade re-exporting `hypercurl-types` (`types`, `info`, `exchange`, `explorer`) and `hypercurl-proto` (`proto`, `signing`), plus HTTP request/response wrappers, optional `reqwest` async & `ureq` sync clients, and the optional `hypercurl` CLI binary |
-| [`hypercurl-proto`] | transport-blind Sans-I/O protocol core — typed `HttpOperation` codecs, zero-allocation static JSON request fast paths, pluggable `JsonCodec` (`serde_json` / `sonic-rs`), official & private HyperCore `Endpoints`, `NonceGenerator`, `RateLimitBudget`, and pure-Rust `k256` MsgPack/EIP-712 `signing` |
-| [`hypercurl-types`] | pure wire data models and `serde` / `strict-serde` codecs for `/info` (perps, HIP-3 DEXs, spot, prediction markets, books, fills, candles, ledgers, staking, vaults), `/exchange`, and `/explorer`, backed by lossless string-serialized `Decimal` and `ImmutableSlice` |
+| [`hypercurl`] | umbrella facade re-exporting `hypercurl-types` (`types`, `info`, `exchange`, `explorer`, `ws`) and `hypercurl-proto` (`proto`, `signing`), plus HTTP request/response wrappers, optional `reqwest` async & `ureq` sync clients, and the optional `hypercurl` CLI binary |
+| [`hypercurl-proto`] | transport-blind Sans-I/O protocol core — typed `HttpOperation` codecs, WebSocket `WsSession` / `L2BookState` / `post` RPC & optional raw-DEFLATE (`deflate`) decoders, pluggable `JsonCodec` (`serde_json` / `sonic-rs`), official & private HyperCore `Endpoints`, `NonceGenerator`, `RateLimitBudget`, and pure-Rust `k256` MsgPack/EIP-712 `signing` |
+| [`hypercurl-types`] | pure wire data models and `serde` / `strict-serde` codecs for `/info` (perps, HIP-3 DEXs, spot, prediction markets, books, fills, candles, ledgers, staking, vaults), `/exchange`, `/explorer`, and `/ws` (all 28 subscription types and 33 channels), backed by lossless string-serialized `Decimal` and `ImmutableSlice` |
 
 ## Features
 
@@ -168,6 +171,7 @@ No features are enabled by default.
 | `strict-serde` | `serde` + rejects unknown fields and unknown open-enum variants during deserialization | no |
 | `sonic-rs` | `serde` + switches `DefaultJsonCodec` to SIMD-accelerated `sonic-rs` | no |
 | `signing` | `serde` + pure-Rust `k256` canonical MsgPack & EIP-712 signing engine (`signing::*`) | no |
+| `deflate` | `serde` + bounded base64 & raw-DEFLATE (RFC 1951) decoders for `fastAssetCtxs`, `l2`, `pac`, and `sac` | no |
 | `reqwest` | `serde` + asynchronous `http::AsyncClient` backed by `reqwest` | yes (async) |
 | `ureq` | `serde` + synchronous `http::Client` backed by `ureq` | yes (sync) |
 | `cli` | `ureq` + `signing` + `cli` module + `hypercurl` CLI binary | yes (sync) |

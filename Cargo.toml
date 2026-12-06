@@ -11,6 +11,7 @@ repository = "https://github.com/tidesift/hypercurl"
 [workspace.dependencies]
 alloy-primitives = { version = "1.7" }
 atoi_simd = "0.18"
+base64 = "0.23"
 clap = { version = "4", features = ["derive"] }
 criterion = "0.8"
 derive_more = { version = "2", default-features = false, features = [
@@ -28,12 +29,13 @@ http = "1.5"
 itoa = "1"
 jiff = "1"
 k256 = { version = "0.14", default-features = false, features = ["ecdsa", "arithmetic"] }
+miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
 paste = { package = "pastey", version = "0.2" }
 reqwest = { version = "0.13", features = ["json"] }
 rmp-serde = "1"
 rust_decimal = "1"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["raw_value"] }
 smol_str = "0.3"
 sonic-rs = "0.5"
 thiserror = "2"

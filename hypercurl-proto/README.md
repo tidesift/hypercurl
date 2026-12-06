@@ -42,6 +42,12 @@ The crate provides:
 - **Deterministic accounting** (`NonceGenerator`, `RateLimitBudget`, `RateLimitConfig`):
   strictly monotonic millisecond nonces and rolling IP weight-budget tracking driven purely by
   caller-supplied timestamps.
+- **Sans-I/O WebSocket protocol (`ws`)**: Hyperliquid rate-limit & heartbeat constants
+  (`ws::limits`), incremental `l2` order-book state applier (`L2BookState`), wire JSON codecs
+  bridging `HttpOperation` over WebSocket `post`, deterministic `WsSession` state machine
+  (canonical subscription dedup/ACKs, reconnect replay, heartbeat ping/pong & RTT, outbound pacing,
+  `post` correlation/timeouts), and optional bounded raw-DEFLATE decoders (`deflate` feature) for
+  `fastAssetCtxs`, `l2`, `pac`, and `sac`.
 - **Pure-Rust signing (`signing` feature)**: canonical MessagePack hashing for L1 actions,
   EIP-712 typed-data hashing for user-signed actions, inline `k256` RFC 6979 deterministic
   secp256k1 ECDSA (`LocalSigner` / `Signer`, with redacted `Debug`), and two-phase external digest
@@ -67,6 +73,7 @@ No features are enabled by default.
 | `strict-serde` | | `serde` + forwards `hypercurl-types/strict-serde` to reject unknown fields and unknown open-enum variants |
 | `sonic-rs` | | `serde` + switches `DefaultJsonCodec` to SIMD-accelerated `SonicJson` (`sonic-rs`) |
 | `signing` | | `serde` + pure-Rust `k256` canonical MsgPack & EIP-712 signing engine (`signing::*`) |
+| `deflate` | | `serde` + bounded base64 & raw-DEFLATE (RFC 1951) decoders (`miniz_oxide`) for `fastAssetCtxs`, `l2`, `pac`, and `sac` |
 
 ## Quick start
 
