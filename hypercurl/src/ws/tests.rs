@@ -15,10 +15,15 @@ fn reconnect_policy_validation_and_exponential_backoff() {
     ReconnectPolicy::exponential(Duration::ZERO, Duration::from_secs(5), None),
     Err(WsOptionsError::ZeroReconnectDelay)
   ));
-  assert!(matches!(
-    ReconnectPolicy::exponential(Duration::from_secs(5), Duration::from_secs(1), None),
-    Err(WsOptionsError::InvalidReconnectBounds { .. })
-  ));
+  let bounds_err =
+    ReconnectPolicy::exponential(Duration::from_secs(5), Duration::from_secs(1), None).unwrap_err();
+  let bounds = bounds_err.unwrap_invalid_reconnect_bounds_ref();
+  assert_eq!(bounds.initial(), Duration::from_secs(5));
+  assert_eq!(bounds.max(), Duration::from_secs(1));
+  assert_eq!(
+    bounds_err.try_unwrap_invalid_reconnect_bounds_ref().ok(),
+    Some(bounds)
+  );
 
   let policy = ReconnectPolicy::exponential(
     Duration::from_millis(100),
@@ -55,7 +60,7 @@ fn reconnect_policy_validation_and_exponential_backoff() {
 
 #[test]
 fn ws_options_resolves_endpoints_auth_headers_and_validates_invariants() {
-  let opts = WsOptions::private_node(Network::Testnet, "https://node.internal.example:8443")
+  let mut opts = WsOptions::private_node(Network::Testnet, "https://node.internal.example:8443")
     .with_bearer_token("secret-token")
     .unwrap()
     .with_header("x-api-key", "k123")
@@ -65,6 +70,19 @@ fn ws_options_resolves_endpoints_auth_headers_and_validates_invariants() {
     .with_read_timeout(Duration::from_secs(2))
     .with_event_buffer(64)
     .with_reconnect_policy(ReconnectPolicy::default_exponential());
+
+  assert_eq!(opts.connect_timeout(), Some(Duration::from_secs(5)));
+  assert_eq!(opts.read_timeout(), Some(Duration::from_secs(2)));
+  assert_eq!(opts.user_agent(), Some("hypercurl-test/1.0"));
+  assert_eq!(opts.endpoints_mut().network(), Network::Testnet);
+  assert!(opts.default_headers_mut().contains_key("x-api-key"));
+
+  let frame = WsFrame::Text("hello".to_owned());
+  assert_eq!(frame.unwrap_text_ref().as_str(), "hello");
+  assert_eq!(
+    frame.try_unwrap_text_ref().ok().map(String::as_str),
+    Some("hello")
+  );
 
   let resolved = opts.resolve().unwrap();
   assert_eq!(resolved.network(), Network::Testnet);
@@ -232,5 +250,15 @@ mod sync_mock_tests {
       sub_frames, 2,
       "expected initial subscribe + reconnect replay"
     );
+  }
+
+  #[test]
+  fn ws_error_post_failed_carries_structured_payload() {
+    let failure = WsPostFailure::new(42, PostFailure::TimedOut);
+    let err: WsError<&'static str> = WsError::from(failure);
+    assert_eq!(err.as_post_failed(), Some(&failure));
+    assert_eq!(err.unwrap_post_failed_ref().id(), 42);
+    assert_eq!(err.unwrap_post_failed_ref().reason(), PostFailure::TimedOut);
+    assert!(err.to_string().contains("42"));
   }
 }

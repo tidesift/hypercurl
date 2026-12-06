@@ -126,7 +126,7 @@ mod sync_loopback {
     assert!(client.subscribe(Subscription::bbo(btc.clone())).unwrap());
     assert!(matches!(
       client.next_event().unwrap(),
-      WsEvent::Subscribed(Subscription::Bbo { .. })
+      WsEvent::Subscribed(Subscription::Bbo(_))
     ));
 
     let mids = client.execute_op(&AllMids).unwrap();
@@ -141,13 +141,13 @@ mod sync_loopback {
     // Automatic heartbeat ping -> pong after ~40ms of silence.
     assert!(matches!(
       client.next_event().unwrap(),
-      WsEvent::Pong { rtt_ms: Some(_) }
+      WsEvent::Pong(Some(_))
     ));
 
     // Server closed connection -> automatic reconnect -> subscription replayed -> ACK arrives!
     assert!(matches!(
       client.next_event().unwrap(),
-      WsEvent::Subscribed(Subscription::Bbo { .. })
+      WsEvent::Subscribed(Subscription::Bbo(_))
     ));
 
     client.close().unwrap();
@@ -172,7 +172,7 @@ mod sync_loopback {
     let mut saw_bbo = false;
     for _ in 0..20 {
       match client.next_event().unwrap() {
-        WsEvent::Subscribed(Subscription::Bbo { .. }) => saw_sub = true,
+        WsEvent::Subscribed(Subscription::Bbo(_)) => saw_sub = true,
         WsEvent::Message(WsMessage::Bbo(_)) => saw_bbo = true,
         _ => {}
       }
@@ -211,8 +211,8 @@ mod sync_loopback {
 
     for _ in 0..40 {
       match client.next_event().unwrap() {
-        WsEvent::Subscribed(Subscription::Bbo { .. }) => saw_bbo_sub = true,
-        WsEvent::Subscribed(Subscription::L2 { .. }) => saw_l2_sub = true,
+        WsEvent::Subscribed(Subscription::Bbo(_)) => saw_bbo_sub = true,
+        WsEvent::Subscribed(Subscription::L2(_)) => saw_l2_sub = true,
         WsEvent::Subscribed(Subscription::FastAssetCtxs) => saw_fast_sub = true,
         WsEvent::Message(WsMessage::FastAssetCtxs(encoded)) => {
           #[cfg(feature = "deflate")]
@@ -393,7 +393,7 @@ mod async_loopback {
     assert!(handle.subscribe(Subscription::bbo(btc)).await.unwrap());
     assert!(matches!(
       events.recv().await,
-      Some(WsEvent::Subscribed(Subscription::Bbo { .. }))
+      Some(WsEvent::Subscribed(Subscription::Bbo(_)))
     ));
 
     // Concurrent RPC via cloned handle while streaming frames flow into `events`!
@@ -405,14 +405,11 @@ mod async_loopback {
       events.recv().await,
       Some(WsEvent::Message(WsMessage::Bbo(_)))
     ));
-    assert!(matches!(
-      events.recv().await,
-      Some(WsEvent::Pong { rtt_ms: Some(_) })
-    ));
+    assert!(matches!(events.recv().await, Some(WsEvent::Pong(Some(_)))));
     // Reconnect + automatic replay ACK!
     assert!(matches!(
       events.recv().await,
-      Some(WsEvent::Subscribed(Subscription::Bbo { .. }))
+      Some(WsEvent::Subscribed(Subscription::Bbo(_)))
     ));
 
     handle.close().await;
@@ -438,7 +435,7 @@ mod async_loopback {
     let mut saw_bbo = false;
     for _ in 0..20 {
       match events.recv().await.unwrap() {
-        WsEvent::Subscribed(Subscription::Bbo { .. }) => saw_sub = true,
+        WsEvent::Subscribed(Subscription::Bbo(_)) => saw_sub = true,
         WsEvent::Message(WsMessage::Bbo(_)) => saw_bbo = true,
         _ => {}
       }
@@ -483,8 +480,8 @@ mod async_loopback {
 
     for _ in 0..40 {
       match events.recv().await.unwrap() {
-        WsEvent::Subscribed(Subscription::Bbo { .. }) => saw_bbo_sub = true,
-        WsEvent::Subscribed(Subscription::L2 { .. }) => saw_l2_sub = true,
+        WsEvent::Subscribed(Subscription::Bbo(_)) => saw_bbo_sub = true,
+        WsEvent::Subscribed(Subscription::L2(_)) => saw_l2_sub = true,
         WsEvent::Subscribed(Subscription::FastAssetCtxs) => saw_fast_sub = true,
         WsEvent::Message(WsMessage::FastAssetCtxs(encoded)) => {
           #[cfg(feature = "deflate")]

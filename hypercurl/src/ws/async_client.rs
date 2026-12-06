@@ -186,7 +186,7 @@ impl<E> Clone for AsyncClientHandle<E> {
   }
 }
 
-impl<E: Send + 'static> AsyncClientHandle<E> {
+impl<E> AsyncClientHandle<E> {
   /// Returns the validated [`ResolvedWsOptions`] for this client.
   #[inline(always)]
   pub fn options(&self) -> &ResolvedWsOptions {
@@ -297,7 +297,7 @@ impl<E: Send + 'static> AsyncClientHandle<E> {
   }
 }
 
-/// Asynchronous Layer 2 WebSocket client backed by a `tokio` actor driving [`WsSession`] and a
+/// Asynchronous WebSocket client backed by a `tokio` actor driving [`WsSession`] and a
 /// pluggable [`AsyncWsConnector`] (defaulting to [`TokioTungsteniteConnector`]).
 #[derive(Debug)]
 pub struct AsyncClient<E = tungstenite::Error> {
@@ -322,7 +322,7 @@ impl AsyncClient<tungstenite::Error> {
   }
 }
 
-impl<E: Send + 'static> AsyncClient<E> {
+impl<E> AsyncClient<E> {
   /// Resolves `options` and connects asynchronously using a custom [`AsyncWsConnector`].
   pub async fn connect_with_connector<C>(
     options: &WsOptions,
@@ -331,6 +331,7 @@ impl<E: Send + 'static> AsyncClient<E> {
   where
     C: AsyncWsConnector,
     C::Transport: AsyncWsTransport<Error = E>,
+    E: Send + 'static,
   {
     let resolved = options.resolve()?;
     Self::connect_resolved(resolved, connector).await
@@ -344,6 +345,7 @@ impl<E: Send + 'static> AsyncClient<E> {
   where
     C: AsyncWsConnector,
     C::Transport: AsyncWsTransport<Error = E>,
+    E: Send + 'static,
   {
     let initial_transport = connector
       .connect(&options)
@@ -669,11 +671,11 @@ async fn drain_driver_events<E>(
           let _ = event_tx.send(WsEvent::PostResponse(resp)).await;
         }
       }
-      WsEvent::PostFailed { id, reason } => {
-        if let Some(waiter) = pending_posts.remove(&id) {
-          let _ = waiter.send(Err(WsError::PostFailed { id, reason }));
+      WsEvent::PostFailed(failure) => {
+        if let Some(waiter) = pending_posts.remove(&failure.id()) {
+          let _ = waiter.send(Err(WsError::PostFailed(failure)));
         } else {
-          let _ = event_tx.send(WsEvent::PostFailed { id, reason }).await;
+          let _ = event_tx.send(WsEvent::PostFailed(failure)).await;
         }
       }
       WsEvent::HeartbeatTimeout => {

@@ -1,11 +1,11 @@
-//! WebSocket wire models, Sans-I/O session protocol, and Layer 2 sync/async clients for
+//! WebSocket wire models, Sans-I/O session protocol, and sync/async clients for
 //! Hyperliquid Core (`wss://api.hyperliquid.xyz/ws`).
 //!
 //! This module mirrors [`crate::http`]:
-//! - Re-exports all Layer 0 wire models from [`hypercurl_types::ws`] and Layer 1A Sans-I/O
-//!   protocol utilities from [`hypercurl_proto::ws`] (`WsSession`, `L2BookState`, codecs, and
-//!   optional `deflate` decoders).
-//! - Provides Layer 2 configuration ([`WsOptions`], [`ResolvedWsOptions`], [`ReconnectPolicy`]),
+//! - Re-exports all wire models from [`hypercurl_types::ws`] and Sans-I/O protocol utilities
+//!   from [`hypercurl_proto::ws`] (`WsSession`, `L2BookState`, codecs, and optional `deflate`
+//!   decoders).
+//! - Provides client configuration ([`WsOptions`], [`ResolvedWsOptions`], [`ReconnectPolicy`]),
 //!   errors ([`WsError`]), and transport-agnostic traits ([`SyncWsTransport`],
 //!   [`SyncWsConnector`], [`AsyncWsTransport`], [`AsyncWsConnector`]) ready for `tungstenite`,
 //!   `tokio-tungstenite`, future `fulmar` WebSocket drivers, or custom backends.
@@ -36,8 +36,8 @@ pub use hypercurl_proto::ws::*;
 pub use hypercurl_types::ws::*;
 pub use options::{
   DEFAULT_CONNECT_TIMEOUT, DEFAULT_EVENT_BUFFER, DEFAULT_RECONNECT_INITIAL_DELAY,
-  DEFAULT_RECONNECT_MAX_DELAY, ReconnectPolicy, ResolvedWsOptions, WsOptions, WsOptionsError,
-  WsTimeoutField,
+  DEFAULT_RECONNECT_MAX_DELAY, ReconnectBoundsError, ReconnectPolicy, ResolvedWsOptions, WsOptions,
+  WsOptionsError, WsTimeoutField,
 };
 pub use transport::{
   AsyncWsConnector, AsyncWsTransport, BoxWsFuture, SyncWsConnector, SyncWsTransport, WsFrame,

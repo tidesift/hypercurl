@@ -1,12 +1,14 @@
 use core::{future::Future, pin::Pin, time::Duration};
 
-use derive_more::IsVariant;
+use derive_more::{IsVariant, TryUnwrap, Unwrap};
 
 use super::ResolvedWsOptions;
 
-/// Transport-agnostic WebSocket frame exchanged between Layer 2 clients and a backing transport
+/// Transport-agnostic WebSocket frame exchanged between WebSocket clients and a backing transport
 /// (`tungstenite`, `tokio-tungstenite`, future `fulmar-ws`, `fastwebsockets`, or test mocks).
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap)]
+#[unwrap(ref, ref_mut)]
+#[try_unwrap(ref, ref_mut)]
 pub enum WsFrame {
   /// UTF-8 text message frame (used by all Hyperliquid WebSocket JSON messages).
   Text(String),
@@ -31,7 +33,7 @@ pub trait SyncWsTransport {
 
   /// Reads the next WebSocket frame, waiting at most `timeout` if provided.
   ///
-  /// Returning `Ok(None)` signals that `timeout` elapsed without a frame so the Layer 2 driver
+  /// Returning `Ok(None)` signals that `timeout` elapsed without a frame so the client driver
   /// can advance `WsSession::handle_timeout` (for keepalive pings, post timeouts, and outbound
   /// rate-limit unblocking).
   fn read_frame(&mut self, timeout: Option<Duration>) -> Result<Option<WsFrame>, Self::Error>;

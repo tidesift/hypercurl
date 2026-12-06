@@ -194,7 +194,7 @@ impl SyncWsConnector for TungsteniteConnector {
   }
 }
 
-/// Synchronous Layer 2 WebSocket client driven by [`WsSession`] and a pluggable
+/// Synchronous WebSocket client driven by [`WsSession`] and a pluggable
 /// [`SyncWsConnector`] (defaulting to [`TungsteniteConnector`] when the `tungstenite` feature is
 /// enabled).
 #[derive(Debug)]
@@ -398,8 +398,8 @@ impl<C: SyncWsConnector> Client<C> {
       let ev = self.pump_next_session_event()?;
       match ev {
         WsEvent::PostResponse(resp) if resp.id() == target_id => return Ok(resp),
-        WsEvent::PostFailed { id, reason } if id == target_id => {
-          return Err(WsError::PostFailed { id, reason });
+        WsEvent::PostFailed(failure) if failure.id() == target_id => {
+          return Err(WsError::PostFailed(failure));
         }
         other => self.deferred_events.push_back(other),
       }

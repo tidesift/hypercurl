@@ -1,15 +1,17 @@
-use derive_more::IsVariant;
+use derive_more::{IsVariant, TryUnwrap, Unwrap};
 #[cfg(feature = "signing")]
 use hypercurl_proto::signing::SigningError;
 #[cfg(feature = "deflate")]
 use hypercurl_proto::ws::WsDecompressError;
 #[cfg(feature = "serde")]
-use hypercurl_proto::ws::{PostFailure, WsPostDecodeError, WsSessionError};
+use hypercurl_proto::ws::{WsPostDecodeError, WsPostFailure, WsSessionError};
 
 use super::WsOptionsError;
 
-/// Error returned by a Layer 2 WebSocket client or transport adapter.
-#[derive(Debug, thiserror::Error, IsVariant)]
+/// Error returned by a WebSocket client or transport adapter.
+#[derive(Debug, thiserror::Error, IsVariant, TryUnwrap, Unwrap)]
+#[unwrap(ref, ref_mut)]
+#[try_unwrap(ref, ref_mut)]
 #[non_exhaustive]
 pub enum WsError<T> {
   /// Client or endpoint configuration validation failed.
@@ -55,13 +57,8 @@ pub enum WsError<T> {
   /// An inflight `"method": "post"` request failed due to timeout or disconnect.
   #[cfg(feature = "serde")]
   #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
-  #[error("WebSocket post request {id} failed: {reason:?}")]
-  PostFailed {
-    /// Client correlation ID of the failed `post` request.
-    id: u64,
-    /// Local failure reason (`Disconnected` or `TimedOut`).
-    reason: PostFailure,
-  },
+  #[error(transparent)]
+  PostFailed(#[from] WsPostFailure),
 }
 
 impl<T> WsError<T> {
@@ -127,6 +124,17 @@ impl<T> WsError<T> {
     }
   }
 
+  /// Returns the local post failure details if this is [`WsError::PostFailed`].
+  #[cfg(feature = "serde")]
+  #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+  #[inline(always)]
+  pub const fn as_post_failed(&self) -> Option<&WsPostFailure> {
+    match self {
+      Self::PostFailed(failure) => Some(failure),
+      _ => None,
+    }
+  }
+
   /// Transforms the inner transport error type `T` into `U`.
   pub fn map_transport<U>(self, f: impl FnOnce(T) -> U) -> WsError<U> {
     match self {
@@ -143,7 +151,7 @@ impl<T> WsError<T> {
       Self::Transport(err) => WsError::Transport(f(err)),
       Self::Closed => WsError::Closed,
       #[cfg(feature = "serde")]
-      Self::PostFailed { id, reason } => WsError::PostFailed { id, reason },
+      Self::PostFailed(failure) => WsError::PostFailed(failure),
     }
   }
 }

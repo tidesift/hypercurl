@@ -4,7 +4,7 @@ use ::http::{
   HeaderMap, HeaderName, HeaderValue,
   header::{AUTHORIZATION, InvalidHeaderName, InvalidHeaderValue, USER_AGENT},
 };
-use derive_more::{Display, IsVariant};
+use derive_more::{Display, IsVariant, TryUnwrap, Unwrap};
 #[cfg(feature = "serde")]
 use hypercurl_proto::ws::WsSessionConfig;
 use hypercurl_proto::{EndpointConfigError, EndpointOptions, Endpoints, Network, Url};
@@ -44,8 +44,39 @@ impl WsTimeoutField {
   }
 }
 
+/// Error payload returned when [`ReconnectPolicy::exponential`] receives a `max_delay` smaller
+/// than `initial_delay`.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, thiserror::Error)]
+#[error("reconnect `maxDelay` ({max:?}) must be >= `initialDelay` ({initial:?})")]
+pub struct ReconnectBoundsError {
+  initial: Duration,
+  max: Duration,
+}
+
+impl ReconnectBoundsError {
+  /// Creates a new [`ReconnectBoundsError`].
+  #[inline(always)]
+  pub const fn new(initial: Duration, max: Duration) -> Self {
+    Self { initial, max }
+  }
+
+  /// Returns the configured initial reconnect delay.
+  #[inline(always)]
+  pub const fn initial(&self) -> Duration {
+    self.initial
+  }
+
+  /// Returns the configured maximum reconnect delay.
+  #[inline(always)]
+  pub const fn max(&self) -> Duration {
+    self.max
+  }
+}
+
 /// Error returned while configuring or resolving [`WsOptions`] or [`ReconnectPolicy`].
-#[derive(Debug, thiserror::Error, IsVariant)]
+#[derive(Debug, thiserror::Error, IsVariant, TryUnwrap, Unwrap)]
+#[unwrap(ref, ref_mut)]
+#[try_unwrap(ref, ref_mut)]
 #[non_exhaustive]
 pub enum WsOptionsError {
   /// Endpoint URL resolution or validation failed.
@@ -77,16 +108,11 @@ pub enum WsOptionsError {
   ZeroReconnectDelay,
 
   /// Maximum reconnect delay was smaller than initial reconnect delay.
-  #[error("reconnect `maxDelay` ({max:?}) must be >= `initialDelay` ({initial:?})")]
-  InvalidReconnectBounds {
-    /// Configured initial reconnect delay.
-    initial: Duration,
-    /// Configured maximum reconnect delay.
-    max: Duration,
-  },
+  #[error(transparent)]
+  InvalidReconnectBounds(#[from] ReconnectBoundsError),
 }
 
-/// Deterministic reconnect backoff policy for Layer 2 WebSocket clients.
+/// Deterministic reconnect backoff policy for WebSocket clients.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub struct ReconnectPolicy {
   enabled: bool,
@@ -141,10 +167,7 @@ impl ReconnectPolicy {
       return Err(WsOptionsError::ZeroReconnectDelay);
     }
     if max_delay < initial_delay {
-      return Err(WsOptionsError::InvalidReconnectBounds {
-        initial: initial_delay,
-        max: max_delay,
-      });
+      return Err(ReconnectBoundsError::new(initial_delay, max_delay).into());
     }
     Ok(Self {
       enabled: true,
@@ -206,7 +229,7 @@ impl ReconnectPolicy {
   }
 }
 
-/// Composable configuration for constructing Layer 2 Hyperliquid WebSocket clients against
+/// Composable configuration for constructing Hyperliquid WebSocket clients against
 /// official networks, self-hosted HyperCore nodes, or authenticated WebSocket gateways.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WsOptions {
@@ -368,6 +391,12 @@ impl WsOptions {
     &self.endpoints
   }
 
+  /// Returns a mutable reference to the nested endpoint options.
+  #[inline(always)]
+  pub fn endpoints_mut(&mut self) -> &mut EndpointOptions {
+    &mut self.endpoints
+  }
+
   /// Returns the target Hyperliquid [`Network`].
   #[inline(always)]
   pub const fn network(&self) -> Network {
@@ -378,6 +407,30 @@ impl WsOptions {
   #[inline(always)]
   pub const fn default_headers(&self) -> &HeaderMap {
     &self.default_headers
+  }
+
+  /// Returns a mutable reference to the configured handshake headers.
+  #[inline(always)]
+  pub fn default_headers_mut(&mut self) -> &mut HeaderMap {
+    &mut self.default_headers
+  }
+
+  /// Returns the configured connection/handshake timeout, if any.
+  #[inline(always)]
+  pub const fn connect_timeout(&self) -> Option<Duration> {
+    self.connect_timeout
+  }
+
+  /// Returns the configured synchronous read poll timeout cap, if any.
+  #[inline(always)]
+  pub const fn read_timeout(&self) -> Option<Duration> {
+    self.read_timeout
+  }
+
+  /// Returns the configured custom `User-Agent` string, if any.
+  #[inline(always)]
+  pub fn user_agent(&self) -> Option<&str> {
+    self.user_agent.as_deref()
   }
 
   /// Returns the configured reconnect policy.
