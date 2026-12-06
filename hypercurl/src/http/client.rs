@@ -1393,7 +1393,10 @@ where
   }
 
   /// Queries a user's approval states across HIP-3* venues.
-  pub fn user_star_state(&self, user: Address) -> Result<Response<info::UserStarState>> {
+  ///
+  /// Returns `Ok(Response(None))` when the API responds with `null` (for
+  /// example, when the user is restricted to non-HIP-3* assets).
+  pub fn user_star_state(&self, user: Address) -> Result<Response<Option<info::UserStarState>>> {
     self.execute_op(info_ops::UserStarState::new(user))
   }
 

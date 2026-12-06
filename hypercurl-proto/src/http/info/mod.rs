@@ -1892,10 +1892,13 @@ user_info_op! {
 
 user_info_op! {
   /// Queries a user's approval states across HIP-3* venues (`"userStarState"`).
+  ///
+  /// Returns `None` when the API responds with `null` (for example, when the
+  /// user is restricted to non-HIP-3* assets).
   pub struct UserStarState {
     variant: InfoRequest::UserStarState,
     weight: 20,
-    output: info::UserStarState,
+    output: Option<info::UserStarState>,
   }
 }
 

@@ -341,8 +341,15 @@ fn account_portfolio_vault_staking_and_borrow_lend_ops_encode_and_weight() {
     UserStarState::new(user)
       .decode_response(200, br#"{"dexToState":[]}"#)
       .unwrap()
+      .unwrap()
       .dex_to_state_ref()
       .is_empty()
+  );
+  assert_eq!(
+    UserStarState::new(user)
+      .decode_response(200, b"null")
+      .unwrap(),
+    None
   );
 
   let max_fee = MaxBuilderFee::new(user, builder).encode_request().unwrap();

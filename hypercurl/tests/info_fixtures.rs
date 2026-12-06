@@ -697,14 +697,24 @@ fn account_fees_referral_and_builders_mainnet_fixtures_round_trip() {
   assert_eq!(abs.as_inner(), &UserAbstraction::Default);
   assert_eq!(serde_json::to_value(&abs).unwrap(), raw_abs);
 
-  // userStarState
+  // userStarState (both object and null responses)
   let raw_star: Value = serde_json::from_str(include_str!(
     "../../tests/fixtures/mainnet/raw/userStarState.json"
   ))
   .unwrap();
-  let star: ResponseData<UserStarState> = serde_json::from_value(raw_star.clone()).unwrap();
-  assert!(star.dex_to_state_ref().is_empty());
+  let star: ResponseData<Option<UserStarState>> = serde_json::from_value(raw_star.clone()).unwrap();
+  assert!(
+    star
+      .as_inner()
+      .as_ref()
+      .unwrap()
+      .dex_to_state_ref()
+      .is_empty()
+  );
   assert_eq!(serde_json::to_value(&star).unwrap(), raw_star);
+  let null_star: ResponseData<Option<UserStarState>> = serde_json::from_value(Value::Null).unwrap();
+  assert!(null_star.as_inner().is_none());
+  assert_eq!(serde_json::to_value(&null_star).unwrap(), Value::Null);
 
   // maxBuilderFee
   let raw_max_fee: Value = serde_json::from_str(include_str!(
