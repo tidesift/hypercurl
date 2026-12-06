@@ -61,11 +61,9 @@ mod serde_tests {
     let before = book.clone();
     assert_eq!(
       book.apply_diff(&bad_oob),
-      Err(L2BookError::RemovedIndexOutOfBounds {
-        side: BookSide::Bid,
-        index: 99,
-        len: 2,
-      })
+      Err(L2BookError::RemovedIndexOutOfBounds(
+        L2IndexOutOfBounds::new(BookSide::Bid, 99, 2),
+      ))
     );
     assert_eq!(book, before);
 
@@ -74,10 +72,7 @@ mod serde_tests {
       serde_json::from_str(r#"{"c":"ETH","t":1500,"l":[[],[]],"r":[[],[]]}"#).unwrap();
     assert_eq!(
       book.apply_diff(&bad_coin),
-      Err(L2BookError::CoinMismatch {
-        expected: btc(),
-        got: eth(),
-      })
+      Err(L2BookError::CoinMismatch(L2CoinMismatch::new(btc(), eth())))
     );
     assert_eq!(book, before);
 
@@ -138,10 +133,8 @@ mod serde_tests {
     let action_post = action_msg.unwrap_post();
     assert!(matches!(
       decode_post_operation(&op, &action_post),
-      Err(WsPostDecodeError::UnexpectedResponseKind {
-        expected: "info",
-        actual: "action",
-      })
+      Err(WsPostDecodeError::UnexpectedResponseKind(kind))
+        if kind.expected() == "info" && kind.actual() == "action"
     ));
 
     // Server error payload maps to WsPostDecodeError::ServerError.
@@ -243,10 +236,8 @@ mod serde_tests {
     );
     assert!(matches!(
       session.poll_event(),
-      Some(WsEvent::PostFailed {
-        id,
-        reason: PostFailure::Disconnected,
-      }) if id == post_id
+      Some(WsEvent::PostFailed(failure))
+        if failure.id() == post_id && failure.reason() == PostFailure::Disconnected
     ));
 
     // Reconnect replays `l2` automatically and does NOT replay `bbo`.
@@ -288,14 +279,14 @@ mod serde_tests {
     // Exceeding max_subscriptions returns SubscriptionLimitExceeded.
     assert!(matches!(
       session.subscribe(Subscription::FastAssetCtxs),
-      Err(WsSessionError::SubscriptionLimitExceeded { max: 3 })
+      Err(WsSessionError::SubscriptionLimitExceeded(3))
     ));
 
     // Drop one subscription of u1, then try u3 -> UniqueUserLimitExceeded.
     assert!(session.unsubscribe(&Subscription::open_orders(u1)).unwrap());
     assert!(matches!(
       session.subscribe(Subscription::user_fills(u3)),
-      Err(WsSessionError::UniqueUserLimitExceeded { max: 2 })
+      Err(WsSessionError::UniqueUserLimitExceeded(2))
     ));
 
     // Connect and test outbound rate pacing (2 messages per 60_000 ms).
@@ -309,7 +300,7 @@ mod serde_tests {
     assert_eq!(id1, 1);
     assert!(matches!(
       session.post_operation(10_000, &AllMids),
-      Err(WsSessionError::InflightPostLimitExceeded { max: 1 })
+      Err(WsSessionError::InflightPostLimitExceeded(1))
     ));
     assert_eq!(session.poll_transmit(10_000), None);
     let wake = session.poll_timeout().unwrap();
@@ -352,10 +343,8 @@ mod serde_tests {
     session.handle_timeout(40_000);
     assert!(matches!(
       session.poll_event(),
-      Some(WsEvent::PostFailed {
-        id: failed_id,
-        reason: PostFailure::TimedOut,
-      }) if failed_id == id
+      Some(WsEvent::PostFailed(failure))
+        if failure.id() == id && failure.reason() == PostFailure::TimedOut
     ));
     assert_eq!(session.inflight_post_count(), 0);
     assert_eq!(session.poll_timeout(), Some(70_000));
@@ -374,7 +363,7 @@ mod serde_tests {
       .unwrap();
     assert!(matches!(
       session.poll_event(),
-      Some(WsEvent::Pong { rtt_ms: Some(42) })
+      Some(WsEvent::Pong(Some(42)))
     ));
     assert_eq!(session.poll_timeout(), Some(120_042));
 
@@ -411,7 +400,7 @@ mod serde_tests {
     // Output limit guard rejects payloads exceeding max_bytes.
     assert!(matches!(
       decompress_raw_deflate_base64_with_limit(official_b64, 16),
-      Err(WsDecompressError::OutputLimitExceeded { max_bytes: 16 })
+      Err(WsDecompressError::OutputLimitExceeded(16))
     ));
 
     // Invalid base64 & invalid deflate errors.

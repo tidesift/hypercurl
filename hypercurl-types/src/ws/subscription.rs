@@ -1,5 +1,5 @@
 use alloy_primitives::Address;
-use derive_more::{Display, IsVariant};
+use derive_more::{Display, IsVariant, TryUnwrap, Unwrap};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
@@ -29,219 +29,375 @@ impl SubscriptionMethod {
   }
 }
 
+/// Parameters for user-scoped perpetual DEX subscriptions (`twapStates`, `clearinghouseState`,
+/// and `openOrders`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct UserDexSubscription {
+  user: Address,
+  dex: Option<SmolStr>,
+}
+
+impl UserDexSubscription {
+  /// Creates a subscription scoped to `user` on the native perpetual DEX.
+  #[inline(always)]
+  pub const fn new(user: Address) -> Self {
+    Self { user, dex: None }
+  }
+
+  /// Creates a subscription scoped to `user` and an explicit HIP-3 perpetual DEX name.
+  #[inline]
+  pub fn with_dex(user: Address, dex: impl Into<SmolStr>) -> Self {
+    Self {
+      user,
+      dex: Some(dex.into()),
+    }
+  }
+
+  /// Creates a subscription from explicit `(user, dex)` parts.
+  #[inline(always)]
+  pub const fn from_parts(user: Address, dex: Option<SmolStr>) -> Self {
+    Self { user, dex }
+  }
+
+  /// Returns the target user address.
+  #[inline(always)]
+  pub const fn user(&self) -> &Address {
+    &self.user
+  }
+
+  /// Returns the optional perpetual DEX name (`None` for the native DEX).
+  #[inline(always)]
+  pub fn dex(&self) -> Option<&str> {
+    self.dex.as_deref()
+  }
+}
+
+/// Parameters for [`Subscription::Candle`].
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct CandleSubscription {
+  coin: MarketIdentifier,
+  interval: CandleInterval,
+}
+
+impl CandleSubscription {
+  /// Creates a candlestick subscription for `coin` and `interval`.
+  #[inline]
+  pub fn new(coin: impl Into<MarketIdentifier>, interval: CandleInterval) -> Self {
+    Self {
+      coin: coin.into(),
+      interval,
+    }
+  }
+
+  /// Returns the target market identifier.
+  #[inline(always)]
+  pub const fn coin(&self) -> &MarketIdentifier {
+    &self.coin
+  }
+
+  /// Returns the candle interval.
+  #[inline(always)]
+  pub const fn interval(&self) -> CandleInterval {
+    self.interval
+  }
+}
+
+/// Parameters for [`Subscription::L2Book`].
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct L2BookSubscription {
+  coin: MarketIdentifier,
+  n_sig_figs: Option<u32>,
+  mantissa: Option<u64>,
+  fast: Option<bool>,
+}
+
+impl L2BookSubscription {
+  /// Creates an L2 order book snapshot subscription for `coin` with default aggregation.
+  #[inline]
+  pub fn new(coin: impl Into<MarketIdentifier>) -> Self {
+    Self {
+      coin: coin.into(),
+      n_sig_figs: None,
+      mantissa: None,
+      fast: None,
+    }
+  }
+
+  /// Configures significant figures price aggregation (`2..=5`).
+  #[must_use]
+  #[inline(always)]
+  pub const fn with_n_sig_figs(mut self, n_sig_figs: u32) -> Self {
+    self.n_sig_figs = Some(n_sig_figs);
+    self
+  }
+
+  /// Configures mantissa aggregation (`2` or `5`, valid when `n_sig_figs == Some(5)`).
+  #[must_use]
+  #[inline(always)]
+  pub const fn with_mantissa(mut self, mantissa: u64) -> Self {
+    self.mantissa = Some(mantissa);
+    self
+  }
+
+  /// Configures the fast-mode flag.
+  #[must_use]
+  #[inline(always)]
+  pub const fn with_fast(mut self, fast: bool) -> Self {
+    self.fast = Some(fast);
+    self
+  }
+
+  /// Returns the target market identifier.
+  #[inline(always)]
+  pub const fn coin(&self) -> &MarketIdentifier {
+    &self.coin
+  }
+
+  /// Returns the optional significant figures aggregation (`2..=5`).
+  #[inline(always)]
+  pub const fn n_sig_figs(&self) -> Option<u32> {
+    self.n_sig_figs
+  }
+
+  /// Returns the optional mantissa aggregation (`2` or `5`).
+  #[inline(always)]
+  pub const fn mantissa(&self) -> Option<u64> {
+    self.mantissa
+  }
+
+  /// Returns the optional fast-mode flag.
+  #[inline(always)]
+  pub const fn fast(&self) -> Option<bool> {
+    self.fast
+  }
+}
+
+/// Parameters for [`Subscription::UserFills`].
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+pub struct UserFillsSubscription {
+  user: Address,
+  aggregate_by_time: Option<bool>,
+}
+
+impl UserFillsSubscription {
+  /// Creates a user fills subscription without time aggregation.
+  #[inline(always)]
+  pub const fn new(user: Address) -> Self {
+    Self {
+      user,
+      aggregate_by_time: None,
+    }
+  }
+
+  /// Configures whether partial fills crossing in the same block are aggregated.
+  #[must_use]
+  #[inline(always)]
+  pub const fn with_aggregate_by_time(mut self, aggregate_by_time: bool) -> Self {
+    self.aggregate_by_time = Some(aggregate_by_time);
+    self
+  }
+
+  /// Returns the target user address.
+  #[inline(always)]
+  pub const fn user(&self) -> &Address {
+    &self.user
+  }
+
+  /// Returns the optional time-aggregation flag.
+  #[inline(always)]
+  pub const fn aggregate_by_time(&self) -> Option<bool> {
+    self.aggregate_by_time
+  }
+}
+
+/// Parameters for [`Subscription::ActiveAssetData`].
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct ActiveAssetDataSubscription {
+  user: Address,
+  coin: PerpsMarketIdentifier,
+}
+
+impl ActiveAssetDataSubscription {
+  /// Creates an `activeAssetData` subscription for `user` and perpetual market `coin`.
+  #[inline]
+  pub fn new(user: Address, coin: impl Into<PerpsMarketIdentifier>) -> Self {
+    Self {
+      user,
+      coin: coin.into(),
+    }
+  }
+
+  /// Returns the target user address.
+  #[inline(always)]
+  pub const fn user(&self) -> &Address {
+    &self.user
+  }
+
+  /// Returns the target perpetual market identifier.
+  #[inline(always)]
+  pub const fn coin(&self) -> &PerpsMarketIdentifier {
+    &self.coin
+  }
+}
+
+/// Parameters for [`Subscription::SpotState`].
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+pub struct SpotStateSubscription {
+  user: Address,
+  ignore_portfolio_margin: Option<bool>,
+}
+
+impl SpotStateSubscription {
+  /// Creates a `spotState` subscription for `user`.
+  #[inline(always)]
+  pub const fn new(user: Address) -> Self {
+    Self {
+      user,
+      ignore_portfolio_margin: None,
+    }
+  }
+
+  /// Configures the portfolio-margin exclusion flag (`ignorePortfolioMargin`).
+  #[must_use]
+  #[inline(always)]
+  pub const fn with_ignore_portfolio_margin(mut self, ignore_portfolio_margin: bool) -> Self {
+    self.ignore_portfolio_margin = Some(ignore_portfolio_margin);
+    self
+  }
+
+  /// Returns the target user address.
+  #[inline(always)]
+  pub const fn user(&self) -> &Address {
+    &self.user
+  }
+
+  /// Returns the optional portfolio-margin exclusion flag.
+  #[inline(always)]
+  pub const fn ignore_portfolio_margin(&self) -> Option<bool> {
+    self.ignore_portfolio_margin
+  }
+}
+
+/// Parameters for [`Subscription::L2`] (incremental snapshot + diff order book feed).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct L2Subscription {
+  coin: MarketIdentifier,
+  n_sig_figs: Option<u32>,
+  mantissa: Option<u64>,
+}
+
+impl L2Subscription {
+  /// Creates an incremental `l2` order book subscription for `coin` with default aggregation.
+  #[inline]
+  pub fn new(coin: impl Into<MarketIdentifier>) -> Self {
+    Self {
+      coin: coin.into(),
+      n_sig_figs: None,
+      mantissa: None,
+    }
+  }
+
+  /// Configures significant figures aggregation (wire field `"s"`).
+  #[must_use]
+  #[inline(always)]
+  pub const fn with_n_sig_figs(mut self, n_sig_figs: u32) -> Self {
+    self.n_sig_figs = Some(n_sig_figs);
+    self
+  }
+
+  /// Configures mantissa aggregation (wire field `"m"`).
+  #[must_use]
+  #[inline(always)]
+  pub const fn with_mantissa(mut self, mantissa: u64) -> Self {
+    self.mantissa = Some(mantissa);
+    self
+  }
+
+  /// Returns the target market identifier (wire field `"c"`).
+  #[inline(always)]
+  pub const fn coin(&self) -> &MarketIdentifier {
+    &self.coin
+  }
+
+  /// Returns the optional significant figures aggregation (wire field `"s"`).
+  #[inline(always)]
+  pub const fn n_sig_figs(&self) -> Option<u32> {
+    self.n_sig_figs
+  }
+
+  /// Returns the optional mantissa aggregation (wire field `"m"`).
+  #[inline(always)]
+  pub const fn mantissa(&self) -> Option<u64> {
+    self.mantissa
+  }
+}
+
 /// Hyperliquid WebSocket subscription descriptor sent in `subscribe` / `unsubscribe` requests
 /// and echoed back inside `subscriptionResponse`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap)]
+#[unwrap(ref, ref_mut)]
+#[try_unwrap(ref, ref_mut)]
 #[non_exhaustive]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "serde", serde(tag = "type", rename_all = "camelCase"))]
-#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub enum Subscription {
   /// User notification messages (`"notification"`).
-  Notification {
-    /// Target user address.
-    user: Address,
-  },
+  Notification(Address),
   /// Aggregate frontend state for a user (`"webData3"`).
-  WebData3 {
-    /// Target user address.
-    user: Address,
-  },
+  WebData3(Address),
   /// Active TWAP order states for a user on a perpetual DEX (`"twapStates"`).
-  TwapStates {
-    /// Target user address.
-    user: Address,
-    /// Optional perpetual DEX name (empty string or omitted for the native DEX).
-    #[cfg_attr(
-      feature = "serde",
-      serde(default, skip_serializing_if = "Option::is_none")
-    )]
-    dex: Option<SmolStr>,
-  },
+  TwapStates(UserDexSubscription),
   /// Perpetual clearinghouse state for a user on a single DEX (`"clearinghouseState"`).
-  ClearinghouseState {
-    /// Target user address.
-    user: Address,
-    /// Optional perpetual DEX name (empty string or omitted for the native DEX).
-    #[cfg_attr(
-      feature = "serde",
-      serde(default, skip_serializing_if = "Option::is_none")
-    )]
-    dex: Option<SmolStr>,
-  },
+  ClearinghouseState(UserDexSubscription),
   /// Open orders for a user on a single DEX (`"openOrders"`).
-  OpenOrders {
-    /// Target user address.
-    user: Address,
-    /// Optional perpetual DEX name (empty string or omitted for the native DEX).
-    #[cfg_attr(
-      feature = "serde",
-      serde(default, skip_serializing_if = "Option::is_none")
-    )]
-    dex: Option<SmolStr>,
-  },
+  OpenOrders(UserDexSubscription),
   /// Real-time candlestick updates (`"candle"`).
-  Candle {
-    /// Target market identifier.
-    coin: MarketIdentifier,
-    /// Candle interval (`"1m"`, `"1h"`, `"1d"`, etc.).
-    interval: CandleInterval,
-  },
+  Candle(CandleSubscription),
   /// Snapshot-based L2 order book stream (`"l2Book"`).
-  L2Book {
-    /// Target market identifier.
-    coin: MarketIdentifier,
-    /// Optional significant figures aggregation (`2..=5`).
-    #[cfg_attr(
-      feature = "serde",
-      serde(default, rename = "nSigFigs", skip_serializing_if = "Option::is_none")
-    )]
-    n_sig_figs: Option<u32>,
-    /// Optional mantissa aggregation (`2` or `5`, only valid when `n_sig_figs == Some(5)`).
-    #[cfg_attr(
-      feature = "serde",
-      serde(default, skip_serializing_if = "Option::is_none")
-    )]
-    mantissa: Option<u64>,
-    /// Optional fast-mode flag echoed by the server in `subscriptionResponse`.
-    #[cfg_attr(
-      feature = "serde",
-      serde(default, skip_serializing_if = "Option::is_none")
-    )]
-    fast: Option<bool>,
-  },
+  L2Book(L2BookSubscription),
   /// Real-time public trade stream (`"trades"`).
-  Trades {
-    /// Target market identifier.
-    coin: MarketIdentifier,
-  },
+  Trades(MarketIdentifier),
   /// User order lifecycle updates (`"orderUpdates"`).
-  OrderUpdates {
-    /// Target user address.
-    user: Address,
-  },
+  OrderUpdates(Address),
   /// Non-order user events (`"userEvents"`; delivered on `"channel": "user"`).
-  UserEvents {
-    /// Target user address.
-    user: Address,
-  },
+  UserEvents(Address),
   /// User trade fills snapshot followed by streaming fills (`"userFills"`).
-  UserFills {
-    /// Target user address.
-    user: Address,
-    /// When `true`, partial fills crossing in the same block are aggregated.
-    #[cfg_attr(
-      feature = "serde",
-      serde(
-        default,
-        rename = "aggregateByTime",
-        skip_serializing_if = "Option::is_none"
-      )
-    )]
-    aggregate_by_time: Option<bool>,
-  },
+  UserFills(UserFillsSubscription),
   /// User funding payments snapshot followed by hourly funding updates (`"userFundings"`).
-  UserFundings {
-    /// Target user address.
-    user: Address,
-  },
+  UserFundings(Address),
   /// User non-funding ledger updates (`"userNonFundingLedgerUpdates"`).
-  UserNonFundingLedgerUpdates {
-    /// Target user address.
-    user: Address,
-  },
+  UserNonFundingLedgerUpdates(Address),
   /// Real-time asset context for a single perpetual or spot market (`"activeAssetCtx"`).
   ///
   /// Delivers on `"channel": "activeAssetCtx"` for perpetuals and
   /// `"channel": "activeSpotAssetCtx"` for spot markets.
-  ActiveAssetCtx {
-    /// Target market identifier.
-    coin: MarketIdentifier,
-  },
+  ActiveAssetCtx(MarketIdentifier),
   /// User-specific active trading parameters for a perpetual market (`"activeAssetData"`).
-  ActiveAssetData {
-    /// Target user address.
-    user: Address,
-    /// Target perpetual market identifier.
-    coin: PerpsMarketIdentifier,
-  },
+  ActiveAssetData(ActiveAssetDataSubscription),
   /// User TWAP slice fills snapshot followed by streaming slice fills (`"userTwapSliceFills"`).
-  UserTwapSliceFills {
-    /// Target user address.
-    user: Address,
-  },
+  UserTwapSliceFills(Address),
   /// User TWAP lifecycle history (`"userTwapHistory"`).
-  UserTwapHistory {
-    /// Target user address.
-    user: Address,
-  },
+  UserTwapHistory(Address),
   /// Real-time best bid/offer updates (`"bbo"`).
-  Bbo {
-    /// Target market identifier.
-    coin: MarketIdentifier,
-  },
+  Bbo(MarketIdentifier),
   /// Spot clearinghouse state for a user (`"spotState"`).
-  SpotState {
-    /// Target user address.
-    user: Address,
-    /// Optional portfolio-margin exclusion flag (wire field `"ignorePortfolioMargin"`).
-    #[cfg_attr(
-      feature = "serde",
-      serde(
-        default,
-        rename = "ignorePortfolioMargin",
-        skip_serializing_if = "Option::is_none"
-      )
-    )]
-    ignore_portfolio_margin: Option<bool>,
-  },
+  SpotState(SpotStateSubscription),
   /// Clearinghouse states across all perpetual DEXs for a user (`"allDexsClearinghouseState"`).
-  AllDexsClearinghouseState {
-    /// Target user address.
-    user: Address,
-  },
+  AllDexsClearinghouseState(Address),
   /// HIP-4 prediction market outcome & question metadata updates (`"outcomeMetaUpdates"`).
   OutcomeMetaUpdates,
   /// Compressed incremental mark/mid price stream across all coins (`"fastAssetCtxs"`).
   FastAssetCtxs,
   /// Incremental L2 order book stream (`"l2"`): initial snapshot followed by diffs.
-  L2 {
-    /// Target market identifier (wire field `"c"`).
-    #[cfg_attr(feature = "serde", serde(rename = "c"))]
-    coin: MarketIdentifier,
-    /// Optional significant figures aggregation (wire field `"s"`).
-    #[cfg_attr(
-      feature = "serde",
-      serde(default, rename = "s", skip_serializing_if = "Option::is_none")
-    )]
-    n_sig_figs: Option<u32>,
-    /// Optional mantissa aggregation (wire field `"m"`).
-    #[cfg_attr(
-      feature = "serde",
-      serde(default, rename = "m", skip_serializing_if = "Option::is_none")
-    )]
-    mantissa: Option<u64>,
-  },
+  L2(L2Subscription),
   /// Compressed incremental perpetual asset contexts across all DEXs (`"pac"`).
   Pac,
   /// Compressed incremental spot asset contexts (`"sac"`).
   Sac,
   /// Mid prices for all markets on a DEX (`"allMids"`; deprecated in favor of `fastAssetCtxs`).
-  AllMids {
-    /// Optional perpetual DEX name (omitted for the native DEX + spot mids).
-    #[cfg_attr(
-      feature = "serde",
-      serde(default, skip_serializing_if = "Option::is_none")
-    )]
-    dex: Option<SmolStr>,
-  },
+  AllMids(Option<SmolStr>),
   /// Asset contexts across all perpetual DEXs (`"allDexsAssetCtxs"`; deprecated in favor of `pac`).
   AllDexsAssetCtxs,
   /// Historical order stream for a user (`"userHistoricalOrders"`).
-  UserHistoricalOrders {
-    /// Target user address.
-    user: Address,
-  },
+  UserHistoricalOrders(Address),
 }
 
 impl Subscription {
@@ -249,34 +405,34 @@ impl Subscription {
   #[inline(always)]
   pub const fn subscription_type(&self) -> &'static str {
     match self {
-      Self::Notification { .. } => "notification",
-      Self::WebData3 { .. } => "webData3",
-      Self::TwapStates { .. } => "twapStates",
-      Self::ClearinghouseState { .. } => "clearinghouseState",
-      Self::OpenOrders { .. } => "openOrders",
-      Self::Candle { .. } => "candle",
-      Self::L2Book { .. } => "l2Book",
-      Self::Trades { .. } => "trades",
-      Self::OrderUpdates { .. } => "orderUpdates",
-      Self::UserEvents { .. } => "userEvents",
-      Self::UserFills { .. } => "userFills",
-      Self::UserFundings { .. } => "userFundings",
-      Self::UserNonFundingLedgerUpdates { .. } => "userNonFundingLedgerUpdates",
-      Self::ActiveAssetCtx { .. } => "activeAssetCtx",
-      Self::ActiveAssetData { .. } => "activeAssetData",
-      Self::UserTwapSliceFills { .. } => "userTwapSliceFills",
-      Self::UserTwapHistory { .. } => "userTwapHistory",
-      Self::Bbo { .. } => "bbo",
-      Self::SpotState { .. } => "spotState",
-      Self::AllDexsClearinghouseState { .. } => "allDexsClearinghouseState",
+      Self::Notification(_) => "notification",
+      Self::WebData3(_) => "webData3",
+      Self::TwapStates(_) => "twapStates",
+      Self::ClearinghouseState(_) => "clearinghouseState",
+      Self::OpenOrders(_) => "openOrders",
+      Self::Candle(_) => "candle",
+      Self::L2Book(_) => "l2Book",
+      Self::Trades(_) => "trades",
+      Self::OrderUpdates(_) => "orderUpdates",
+      Self::UserEvents(_) => "userEvents",
+      Self::UserFills(_) => "userFills",
+      Self::UserFundings(_) => "userFundings",
+      Self::UserNonFundingLedgerUpdates(_) => "userNonFundingLedgerUpdates",
+      Self::ActiveAssetCtx(_) => "activeAssetCtx",
+      Self::ActiveAssetData(_) => "activeAssetData",
+      Self::UserTwapSliceFills(_) => "userTwapSliceFills",
+      Self::UserTwapHistory(_) => "userTwapHistory",
+      Self::Bbo(_) => "bbo",
+      Self::SpotState(_) => "spotState",
+      Self::AllDexsClearinghouseState(_) => "allDexsClearinghouseState",
       Self::OutcomeMetaUpdates => "outcomeMetaUpdates",
       Self::FastAssetCtxs => "fastAssetCtxs",
-      Self::L2 { .. } => "l2",
+      Self::L2(_) => "l2",
       Self::Pac => "pac",
       Self::Sac => "sac",
-      Self::AllMids { .. } => "allMids",
+      Self::AllMids(_) => "allMids",
       Self::AllDexsAssetCtxs => "allDexsAssetCtxs",
-      Self::UserHistoricalOrders { .. } => "userHistoricalOrders",
+      Self::UserHistoricalOrders(_) => "userHistoricalOrders",
     }
   }
 
@@ -288,8 +444,8 @@ impl Subscription {
   #[inline(always)]
   pub const fn expected_channel(&self) -> &'static str {
     match self {
-      Self::UserEvents { .. } => "user",
-      Self::ActiveAssetCtx { coin } => match coin {
+      Self::UserEvents(_) => "user",
+      Self::ActiveAssetCtx(coin) => match coin {
         MarketIdentifier::Spot(_) => "activeSpotAssetCtx",
         MarketIdentifier::Perps(_) | MarketIdentifier::Outcome(_) => "activeAssetCtx",
       },
@@ -302,35 +458,35 @@ impl Subscription {
   /// Useful for tracking Hyperliquid's per-IP limit of 10 unique users across WebSocket
   /// subscriptions.
   #[inline(always)]
-  pub const fn user(&self) -> Option<Address> {
-    match *self {
-      Self::Notification { user }
-      | Self::WebData3 { user }
-      | Self::TwapStates { user, .. }
-      | Self::ClearinghouseState { user, .. }
-      | Self::OpenOrders { user, .. }
-      | Self::OrderUpdates { user }
-      | Self::UserEvents { user }
-      | Self::UserFills { user, .. }
-      | Self::UserFundings { user }
-      | Self::UserNonFundingLedgerUpdates { user }
-      | Self::ActiveAssetData { user, .. }
-      | Self::UserTwapSliceFills { user }
-      | Self::UserTwapHistory { user }
-      | Self::SpotState { user, .. }
-      | Self::AllDexsClearinghouseState { user }
-      | Self::UserHistoricalOrders { user } => Some(user),
-      Self::Candle { .. }
-      | Self::L2Book { .. }
-      | Self::Trades { .. }
-      | Self::ActiveAssetCtx { .. }
-      | Self::Bbo { .. }
+  pub const fn user(&self) -> Option<&Address> {
+    match self {
+      Self::Notification(user)
+      | Self::WebData3(user)
+      | Self::OrderUpdates(user)
+      | Self::UserEvents(user)
+      | Self::UserFundings(user)
+      | Self::UserNonFundingLedgerUpdates(user)
+      | Self::UserTwapSliceFills(user)
+      | Self::UserTwapHistory(user)
+      | Self::AllDexsClearinghouseState(user)
+      | Self::UserHistoricalOrders(user) => Some(user),
+      Self::TwapStates(sub) | Self::ClearinghouseState(sub) | Self::OpenOrders(sub) => {
+        Some(sub.user())
+      }
+      Self::UserFills(sub) => Some(sub.user()),
+      Self::ActiveAssetData(sub) => Some(sub.user()),
+      Self::SpotState(sub) => Some(sub.user()),
+      Self::Candle(_)
+      | Self::L2Book(_)
+      | Self::Trades(_)
+      | Self::ActiveAssetCtx(_)
+      | Self::Bbo(_)
       | Self::OutcomeMetaUpdates
       | Self::FastAssetCtxs
-      | Self::L2 { .. }
+      | Self::L2(_)
       | Self::Pac
       | Self::Sac
-      | Self::AllMids { .. }
+      | Self::AllMids(_)
       | Self::AllDexsAssetCtxs => None,
     }
   }
@@ -351,46 +507,33 @@ impl Subscription {
     let normalize_false = |flag: Option<bool>| flag.filter(|&v| v);
 
     match self {
-      Self::TwapStates { user, dex } => Self::TwapStates {
-        user: *user,
-        dex: normalize_dex(dex),
-      },
-      Self::ClearinghouseState { user, dex } => Self::ClearinghouseState {
-        user: *user,
-        dex: normalize_dex(dex),
-      },
-      Self::OpenOrders { user, dex } => Self::OpenOrders {
-        user: *user,
-        dex: normalize_dex(dex),
-      },
-      Self::L2Book {
-        coin,
-        n_sig_figs,
-        mantissa,
-        fast,
-      } => Self::L2Book {
-        coin: coin.clone(),
-        n_sig_figs: *n_sig_figs,
-        mantissa: *mantissa,
-        fast: normalize_false(*fast),
-      },
-      Self::UserFills {
-        user,
-        aggregate_by_time,
-      } => Self::UserFills {
-        user: *user,
-        aggregate_by_time: normalize_false(*aggregate_by_time),
-      },
-      Self::SpotState {
-        user,
-        ignore_portfolio_margin,
-      } => Self::SpotState {
-        user: *user,
-        ignore_portfolio_margin: normalize_false(*ignore_portfolio_margin),
-      },
-      Self::AllMids { dex } => Self::AllMids {
-        dex: normalize_dex(dex),
-      },
+      Self::TwapStates(sub) => Self::TwapStates(UserDexSubscription {
+        user: sub.user,
+        dex: normalize_dex(&sub.dex),
+      }),
+      Self::ClearinghouseState(sub) => Self::ClearinghouseState(UserDexSubscription {
+        user: sub.user,
+        dex: normalize_dex(&sub.dex),
+      }),
+      Self::OpenOrders(sub) => Self::OpenOrders(UserDexSubscription {
+        user: sub.user,
+        dex: normalize_dex(&sub.dex),
+      }),
+      Self::L2Book(sub) => Self::L2Book(L2BookSubscription {
+        coin: sub.coin.clone(),
+        n_sig_figs: sub.n_sig_figs,
+        mantissa: sub.mantissa,
+        fast: normalize_false(sub.fast),
+      }),
+      Self::UserFills(sub) => Self::UserFills(UserFillsSubscription {
+        user: sub.user,
+        aggregate_by_time: normalize_false(sub.aggregate_by_time),
+      }),
+      Self::SpotState(sub) => Self::SpotState(SpotStateSubscription {
+        user: sub.user,
+        ignore_portfolio_margin: normalize_false(sub.ignore_portfolio_margin),
+      }),
+      Self::AllMids(dex) => Self::AllMids(normalize_dex(dex)),
       other => other.clone(),
     }
   }
@@ -398,100 +541,454 @@ impl Subscription {
   /// Convenience constructor for [`Subscription::AllMids`] on the default DEX.
   #[inline(always)]
   pub const fn all_mids() -> Self {
-    Self::AllMids { dex: None }
+    Self::AllMids(None)
   }
 
   /// Convenience constructor for [`Subscription::Bbo`].
   #[inline(always)]
   pub fn bbo(coin: impl Into<MarketIdentifier>) -> Self {
-    Self::Bbo { coin: coin.into() }
+    Self::Bbo(coin.into())
   }
 
   /// Convenience constructor for [`Subscription::L2Book`] with default aggregation.
   #[inline(always)]
   pub fn l2_book(coin: impl Into<MarketIdentifier>) -> Self {
-    Self::L2Book {
-      coin: coin.into(),
-      n_sig_figs: None,
-      mantissa: None,
-      fast: None,
-    }
+    Self::L2Book(L2BookSubscription::new(coin))
   }
 
   /// Convenience constructor for [`Subscription::L2`] (incremental diff feed) with default aggregation.
   #[inline(always)]
   pub fn l2(coin: impl Into<MarketIdentifier>) -> Self {
-    Self::L2 {
-      coin: coin.into(),
-      n_sig_figs: None,
-      mantissa: None,
-    }
+    Self::L2(L2Subscription::new(coin))
   }
 
   /// Convenience constructor for [`Subscription::Trades`].
   #[inline(always)]
   pub fn trades(coin: impl Into<MarketIdentifier>) -> Self {
-    Self::Trades { coin: coin.into() }
+    Self::Trades(coin.into())
   }
 
   /// Convenience constructor for [`Subscription::Candle`].
   #[inline(always)]
   pub fn candle(coin: impl Into<MarketIdentifier>, interval: CandleInterval) -> Self {
-    Self::Candle {
-      coin: coin.into(),
-      interval,
-    }
+    Self::Candle(CandleSubscription::new(coin, interval))
   }
 
   /// Convenience constructor for [`Subscription::ActiveAssetCtx`].
   #[inline(always)]
   pub fn active_asset_ctx(coin: impl Into<MarketIdentifier>) -> Self {
-    Self::ActiveAssetCtx { coin: coin.into() }
+    Self::ActiveAssetCtx(coin.into())
   }
 
   /// Convenience constructor for [`Subscription::ActiveAssetData`].
   #[inline(always)]
   pub fn active_asset_data(user: Address, coin: impl Into<PerpsMarketIdentifier>) -> Self {
-    Self::ActiveAssetData {
-      user,
-      coin: coin.into(),
-    }
+    Self::ActiveAssetData(ActiveAssetDataSubscription::new(user, coin))
   }
 
   /// Convenience constructor for [`Subscription::UserFills`] without time aggregation.
   #[inline(always)]
   pub const fn user_fills(user: Address) -> Self {
-    Self::UserFills {
-      user,
-      aggregate_by_time: None,
-    }
+    Self::UserFills(UserFillsSubscription::new(user))
   }
 
   /// Convenience constructor for [`Subscription::ClearinghouseState`] on the native DEX.
   #[inline(always)]
   pub const fn clearinghouse_state(user: Address) -> Self {
-    Self::ClearinghouseState { user, dex: None }
+    Self::ClearinghouseState(UserDexSubscription::new(user))
   }
 
   /// Convenience constructor for [`Subscription::OpenOrders`] on the native DEX.
   #[inline(always)]
   pub const fn open_orders(user: Address) -> Self {
-    Self::OpenOrders { user, dex: None }
+    Self::OpenOrders(UserDexSubscription::new(user))
   }
 
   /// Convenience constructor for [`Subscription::SpotState`].
   #[inline(always)]
   pub const fn spot_state(user: Address) -> Self {
-    Self::SpotState {
-      user,
-      ignore_portfolio_margin: None,
-    }
+    Self::SpotState(SpotStateSubscription::new(user))
   }
 
   /// Convenience constructor for [`Subscription::TwapStates`] on the native DEX.
   #[inline(always)]
   pub const fn twap_states(user: Address) -> Self {
-    Self::TwapStates { user, dex: None }
+    Self::TwapStates(UserDexSubscription::new(user))
+  }
+}
+
+#[cfg(feature = "serde")]
+mod serde_impls {
+  use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+  use super::*;
+
+  #[derive(Serialize)]
+  #[serde(tag = "type", rename_all = "camelCase")]
+  enum SubscriptionWireRef<'a> {
+    Notification {
+      user: &'a Address,
+    },
+    WebData3 {
+      user: &'a Address,
+    },
+    TwapStates {
+      user: &'a Address,
+      #[serde(skip_serializing_if = "Option::is_none")]
+      dex: Option<&'a str>,
+    },
+    ClearinghouseState {
+      user: &'a Address,
+      #[serde(skip_serializing_if = "Option::is_none")]
+      dex: Option<&'a str>,
+    },
+    OpenOrders {
+      user: &'a Address,
+      #[serde(skip_serializing_if = "Option::is_none")]
+      dex: Option<&'a str>,
+    },
+    Candle {
+      coin: &'a MarketIdentifier,
+      interval: CandleInterval,
+    },
+    L2Book {
+      coin: &'a MarketIdentifier,
+      #[serde(rename = "nSigFigs", skip_serializing_if = "Option::is_none")]
+      n_sig_figs: Option<u32>,
+      #[serde(skip_serializing_if = "Option::is_none")]
+      mantissa: Option<u64>,
+      #[serde(skip_serializing_if = "Option::is_none")]
+      fast: Option<bool>,
+    },
+    Trades {
+      coin: &'a MarketIdentifier,
+    },
+    OrderUpdates {
+      user: &'a Address,
+    },
+    UserEvents {
+      user: &'a Address,
+    },
+    UserFills {
+      user: &'a Address,
+      #[serde(rename = "aggregateByTime", skip_serializing_if = "Option::is_none")]
+      aggregate_by_time: Option<bool>,
+    },
+    UserFundings {
+      user: &'a Address,
+    },
+    UserNonFundingLedgerUpdates {
+      user: &'a Address,
+    },
+    ActiveAssetCtx {
+      coin: &'a MarketIdentifier,
+    },
+    ActiveAssetData {
+      user: &'a Address,
+      coin: &'a PerpsMarketIdentifier,
+    },
+    UserTwapSliceFills {
+      user: &'a Address,
+    },
+    UserTwapHistory {
+      user: &'a Address,
+    },
+    Bbo {
+      coin: &'a MarketIdentifier,
+    },
+    SpotState {
+      user: &'a Address,
+      #[serde(
+        rename = "ignorePortfolioMargin",
+        skip_serializing_if = "Option::is_none"
+      )]
+      ignore_portfolio_margin: Option<bool>,
+    },
+    AllDexsClearinghouseState {
+      user: &'a Address,
+    },
+    OutcomeMetaUpdates,
+    FastAssetCtxs,
+    L2 {
+      #[serde(rename = "c")]
+      coin: &'a MarketIdentifier,
+      #[serde(rename = "s", skip_serializing_if = "Option::is_none")]
+      n_sig_figs: Option<u32>,
+      #[serde(rename = "m", skip_serializing_if = "Option::is_none")]
+      mantissa: Option<u64>,
+    },
+    Pac,
+    Sac,
+    AllMids {
+      #[serde(skip_serializing_if = "Option::is_none")]
+      dex: Option<&'a str>,
+    },
+    AllDexsAssetCtxs,
+    UserHistoricalOrders {
+      user: &'a Address,
+    },
+  }
+
+  #[derive(Deserialize)]
+  #[serde(tag = "type", rename_all = "camelCase")]
+  #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+  enum SubscriptionWire {
+    Notification {
+      user: Address,
+    },
+    WebData3 {
+      user: Address,
+    },
+    TwapStates {
+      user: Address,
+      #[serde(default)]
+      dex: Option<SmolStr>,
+    },
+    ClearinghouseState {
+      user: Address,
+      #[serde(default)]
+      dex: Option<SmolStr>,
+    },
+    OpenOrders {
+      user: Address,
+      #[serde(default)]
+      dex: Option<SmolStr>,
+    },
+    Candle {
+      coin: MarketIdentifier,
+      interval: CandleInterval,
+    },
+    L2Book {
+      coin: MarketIdentifier,
+      #[serde(default, rename = "nSigFigs")]
+      n_sig_figs: Option<u32>,
+      #[serde(default)]
+      mantissa: Option<u64>,
+      #[serde(default)]
+      fast: Option<bool>,
+    },
+    Trades {
+      coin: MarketIdentifier,
+    },
+    OrderUpdates {
+      user: Address,
+    },
+    UserEvents {
+      user: Address,
+    },
+    UserFills {
+      user: Address,
+      #[serde(default, rename = "aggregateByTime")]
+      aggregate_by_time: Option<bool>,
+    },
+    UserFundings {
+      user: Address,
+    },
+    UserNonFundingLedgerUpdates {
+      user: Address,
+    },
+    ActiveAssetCtx {
+      coin: MarketIdentifier,
+    },
+    ActiveAssetData {
+      user: Address,
+      coin: PerpsMarketIdentifier,
+    },
+    UserTwapSliceFills {
+      user: Address,
+    },
+    UserTwapHistory {
+      user: Address,
+    },
+    Bbo {
+      coin: MarketIdentifier,
+    },
+    SpotState {
+      user: Address,
+      #[serde(default, rename = "ignorePortfolioMargin")]
+      ignore_portfolio_margin: Option<bool>,
+    },
+    AllDexsClearinghouseState {
+      user: Address,
+    },
+    OutcomeMetaUpdates,
+    FastAssetCtxs,
+    L2 {
+      #[serde(rename = "c")]
+      coin: MarketIdentifier,
+      #[serde(default, rename = "s")]
+      n_sig_figs: Option<u32>,
+      #[serde(default, rename = "m")]
+      mantissa: Option<u64>,
+    },
+    Pac,
+    Sac,
+    AllMids {
+      #[serde(default)]
+      dex: Option<SmolStr>,
+    },
+    AllDexsAssetCtxs,
+    UserHistoricalOrders {
+      user: Address,
+    },
+  }
+
+  impl Serialize for Subscription {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+      S: Serializer,
+    {
+      let wire = match self {
+        Self::Notification(user) => SubscriptionWireRef::Notification { user },
+        Self::WebData3(user) => SubscriptionWireRef::WebData3 { user },
+        Self::TwapStates(sub) => SubscriptionWireRef::TwapStates {
+          user: &sub.user,
+          dex: sub.dex.as_deref(),
+        },
+        Self::ClearinghouseState(sub) => SubscriptionWireRef::ClearinghouseState {
+          user: &sub.user,
+          dex: sub.dex.as_deref(),
+        },
+        Self::OpenOrders(sub) => SubscriptionWireRef::OpenOrders {
+          user: &sub.user,
+          dex: sub.dex.as_deref(),
+        },
+        Self::Candle(sub) => SubscriptionWireRef::Candle {
+          coin: &sub.coin,
+          interval: sub.interval,
+        },
+        Self::L2Book(sub) => SubscriptionWireRef::L2Book {
+          coin: &sub.coin,
+          n_sig_figs: sub.n_sig_figs,
+          mantissa: sub.mantissa,
+          fast: sub.fast,
+        },
+        Self::Trades(coin) => SubscriptionWireRef::Trades { coin },
+        Self::OrderUpdates(user) => SubscriptionWireRef::OrderUpdates { user },
+        Self::UserEvents(user) => SubscriptionWireRef::UserEvents { user },
+        Self::UserFills(sub) => SubscriptionWireRef::UserFills {
+          user: &sub.user,
+          aggregate_by_time: sub.aggregate_by_time,
+        },
+        Self::UserFundings(user) => SubscriptionWireRef::UserFundings { user },
+        Self::UserNonFundingLedgerUpdates(user) => {
+          SubscriptionWireRef::UserNonFundingLedgerUpdates { user }
+        }
+        Self::ActiveAssetCtx(coin) => SubscriptionWireRef::ActiveAssetCtx { coin },
+        Self::ActiveAssetData(sub) => SubscriptionWireRef::ActiveAssetData {
+          user: &sub.user,
+          coin: &sub.coin,
+        },
+        Self::UserTwapSliceFills(user) => SubscriptionWireRef::UserTwapSliceFills { user },
+        Self::UserTwapHistory(user) => SubscriptionWireRef::UserTwapHistory { user },
+        Self::Bbo(coin) => SubscriptionWireRef::Bbo { coin },
+        Self::SpotState(sub) => SubscriptionWireRef::SpotState {
+          user: &sub.user,
+          ignore_portfolio_margin: sub.ignore_portfolio_margin,
+        },
+        Self::AllDexsClearinghouseState(user) => {
+          SubscriptionWireRef::AllDexsClearinghouseState { user }
+        }
+        Self::OutcomeMetaUpdates => SubscriptionWireRef::OutcomeMetaUpdates,
+        Self::FastAssetCtxs => SubscriptionWireRef::FastAssetCtxs,
+        Self::L2(sub) => SubscriptionWireRef::L2 {
+          coin: &sub.coin,
+          n_sig_figs: sub.n_sig_figs,
+          mantissa: sub.mantissa,
+        },
+        Self::Pac => SubscriptionWireRef::Pac,
+        Self::Sac => SubscriptionWireRef::Sac,
+        Self::AllMids(dex) => SubscriptionWireRef::AllMids {
+          dex: dex.as_deref(),
+        },
+        Self::AllDexsAssetCtxs => SubscriptionWireRef::AllDexsAssetCtxs,
+        Self::UserHistoricalOrders(user) => SubscriptionWireRef::UserHistoricalOrders { user },
+      };
+      wire.serialize(serializer)
+    }
+  }
+
+  impl<'de> Deserialize<'de> for Subscription {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+      D: Deserializer<'de>,
+    {
+      let wire = SubscriptionWire::deserialize(deserializer)?;
+      Ok(match wire {
+        SubscriptionWire::Notification { user } => Self::Notification(user),
+        SubscriptionWire::WebData3 { user } => Self::WebData3(user),
+        SubscriptionWire::TwapStates { user, dex } => {
+          Self::TwapStates(UserDexSubscription { user, dex })
+        }
+        SubscriptionWire::ClearinghouseState { user, dex } => {
+          Self::ClearinghouseState(UserDexSubscription { user, dex })
+        }
+        SubscriptionWire::OpenOrders { user, dex } => {
+          Self::OpenOrders(UserDexSubscription { user, dex })
+        }
+        SubscriptionWire::Candle { coin, interval } => {
+          Self::Candle(CandleSubscription { coin, interval })
+        }
+        SubscriptionWire::L2Book {
+          coin,
+          n_sig_figs,
+          mantissa,
+          fast,
+        } => Self::L2Book(L2BookSubscription {
+          coin,
+          n_sig_figs,
+          mantissa,
+          fast,
+        }),
+        SubscriptionWire::Trades { coin } => Self::Trades(coin),
+        SubscriptionWire::OrderUpdates { user } => Self::OrderUpdates(user),
+        SubscriptionWire::UserEvents { user } => Self::UserEvents(user),
+        SubscriptionWire::UserFills {
+          user,
+          aggregate_by_time,
+        } => Self::UserFills(UserFillsSubscription {
+          user,
+          aggregate_by_time,
+        }),
+        SubscriptionWire::UserFundings { user } => Self::UserFundings(user),
+        SubscriptionWire::UserNonFundingLedgerUpdates { user } => {
+          Self::UserNonFundingLedgerUpdates(user)
+        }
+        SubscriptionWire::ActiveAssetCtx { coin } => Self::ActiveAssetCtx(coin),
+        SubscriptionWire::ActiveAssetData { user, coin } => {
+          Self::ActiveAssetData(ActiveAssetDataSubscription { user, coin })
+        }
+        SubscriptionWire::UserTwapSliceFills { user } => Self::UserTwapSliceFills(user),
+        SubscriptionWire::UserTwapHistory { user } => Self::UserTwapHistory(user),
+        SubscriptionWire::Bbo { coin } => Self::Bbo(coin),
+        SubscriptionWire::SpotState {
+          user,
+          ignore_portfolio_margin,
+        } => Self::SpotState(SpotStateSubscription {
+          user,
+          ignore_portfolio_margin,
+        }),
+        SubscriptionWire::AllDexsClearinghouseState { user } => {
+          Self::AllDexsClearinghouseState(user)
+        }
+        SubscriptionWire::OutcomeMetaUpdates => Self::OutcomeMetaUpdates,
+        SubscriptionWire::FastAssetCtxs => Self::FastAssetCtxs,
+        SubscriptionWire::L2 {
+          coin,
+          n_sig_figs,
+          mantissa,
+        } => Self::L2(L2Subscription {
+          coin,
+          n_sig_figs,
+          mantissa,
+        }),
+        SubscriptionWire::Pac => Self::Pac,
+        SubscriptionWire::Sac => Self::Sac,
+        SubscriptionWire::AllMids { dex } => Self::AllMids(dex),
+        SubscriptionWire::AllDexsAssetCtxs => Self::AllDexsAssetCtxs,
+        SubscriptionWire::UserHistoricalOrders { user } => Self::UserHistoricalOrders(user),
+      })
+    }
   }
 }
 

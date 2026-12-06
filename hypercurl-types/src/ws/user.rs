@@ -632,7 +632,9 @@ impl WsTwapStates {
 }
 
 /// Lifecycle status tag inside [`TwapStatus`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, Display)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap, Display)]
+#[unwrap(ref, ref_mut)]
+#[try_unwrap(ref, ref_mut)]
 #[display("{}", self.as_str())]
 #[non_exhaustive]
 pub enum TwapStatusKind {

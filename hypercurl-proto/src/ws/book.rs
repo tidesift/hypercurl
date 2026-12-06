@@ -2,7 +2,7 @@
 
 use core::cmp::{Ordering, Reverse};
 
-use derive_more::Display;
+use derive_more::{Display, IsVariant, TryUnwrap, Unwrap};
 use hypercurl_types::{
   Decimal,
   info::{L2Book, L2Level, MarketIdentifier},
@@ -10,8 +10,8 @@ use hypercurl_types::{
 };
 use jiff::Timestamp;
 
-/// Book side referenced by [`L2BookError`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, Display)]
+/// Book side referenced by [`L2IndexOutOfBounds`].
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, IsVariant, Display)]
 pub enum BookSide {
   /// Bid side (sorted descending by price).
   #[display("bids")]
@@ -21,29 +21,88 @@ pub enum BookSide {
   Ask,
 }
 
+/// Market mismatch details carried by [`L2BookError::CoinMismatch`].
+#[derive(Debug, Clone, PartialEq, Eq, Hash, thiserror::Error)]
+#[error("L2 diff coin mismatch: expected `{expected}`, got `{got}`")]
+pub struct L2CoinMismatch {
+  expected: MarketIdentifier,
+  got: MarketIdentifier,
+}
+
+impl L2CoinMismatch {
+  /// Creates a new [`L2CoinMismatch`].
+  #[inline]
+  pub const fn new(expected: MarketIdentifier, got: MarketIdentifier) -> Self {
+    Self { expected, got }
+  }
+
+  /// Returns the market identifier tracked by the book state.
+  #[inline(always)]
+  pub const fn expected(&self) -> &MarketIdentifier {
+    &self.expected
+  }
+
+  /// Returns the market identifier carried in the incoming diff.
+  #[inline(always)]
+  pub const fn got(&self) -> &MarketIdentifier {
+    &self.got
+  }
+}
+
+/// Out-of-bounds removal details carried by [`L2BookError::RemovedIndexOutOfBounds`].
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, thiserror::Error)]
+#[error("L2 diff removed {side} index {index} out of bounds for length {len}")]
+pub struct L2IndexOutOfBounds {
+  side: BookSide,
+  index: usize,
+  len: usize,
+}
+
+impl L2IndexOutOfBounds {
+  /// Creates a new [`L2IndexOutOfBounds`].
+  #[inline(always)]
+  pub const fn new(side: BookSide, index: usize, len: usize) -> Self {
+    Self { side, index, len }
+  }
+
+  /// Returns the side of the book where the invalid index occurred.
+  #[inline(always)]
+  pub const fn side(&self) -> BookSide {
+    self.side
+  }
+
+  /// Returns the out-of-bounds removal index.
+  #[inline(always)]
+  pub const fn index(&self) -> usize {
+    self.index
+  }
+
+  /// Returns the number of levels present on that side prior to applying the diff.
+  #[inline(always)]
+  pub const fn len(&self) -> usize {
+    self.len
+  }
+
+  /// Returns `true` if the side had zero levels prior to applying the diff.
+  #[inline(always)]
+  pub const fn is_empty(&self) -> bool {
+    self.len == 0
+  }
+}
+
 /// Error returned when applying a [`WsL2Diff`] to [`L2BookState`].
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, IsVariant, TryUnwrap, Unwrap)]
+#[unwrap(ref, ref_mut)]
+#[try_unwrap(ref, ref_mut)]
 #[non_exhaustive]
 pub enum L2BookError {
   /// The diff targets a different market than this book state.
-  #[error("L2 diff coin mismatch: expected `{expected}`, got `{got}`")]
-  CoinMismatch {
-    /// Market identifier tracked by this book state.
-    expected: MarketIdentifier,
-    /// Market identifier carried in the incoming diff.
-    got: MarketIdentifier,
-  },
+  #[error(transparent)]
+  CoinMismatch(#[from] L2CoinMismatch),
 
   /// A removal index in `r` was out of bounds for the pre-diff book side.
-  #[error("L2 diff removed {side} index {index} out of bounds for length {len}")]
-  RemovedIndexOutOfBounds {
-    /// Side of the book where the invalid index occurred.
-    side: BookSide,
-    /// Out-of-bounds removal index.
-    index: usize,
-    /// Number of levels present on that side prior to applying the diff.
-    len: usize,
-  },
+  #[error(transparent)]
+  RemovedIndexOutOfBounds(#[from] L2IndexOutOfBounds),
 }
 
 /// Single price level maintained inside [`L2BookState`].
@@ -166,28 +225,24 @@ impl L2BookState {
   /// 4. Updates [`time`](Self::time) to `diff.time()`.
   pub fn apply_diff(&mut self, diff: &WsL2Diff) -> Result<(), L2BookError> {
     if diff.coin() != &self.coin {
-      return Err(L2BookError::CoinMismatch {
-        expected: self.coin.clone(),
-        got: diff.coin().clone(),
-      });
+      return Err(L2BookError::CoinMismatch(L2CoinMismatch::new(
+        self.coin.clone(),
+        diff.coin().clone(),
+      )));
     }
 
     for &idx in diff.removed_bids() {
       if idx >= self.bids.len() {
-        return Err(L2BookError::RemovedIndexOutOfBounds {
-          side: BookSide::Bid,
-          index: idx,
-          len: self.bids.len(),
-        });
+        return Err(L2BookError::RemovedIndexOutOfBounds(
+          L2IndexOutOfBounds::new(BookSide::Bid, idx, self.bids.len()),
+        ));
       }
     }
     for &idx in diff.removed_asks() {
       if idx >= self.asks.len() {
-        return Err(L2BookError::RemovedIndexOutOfBounds {
-          side: BookSide::Ask,
-          index: idx,
-          len: self.asks.len(),
-        });
+        return Err(L2BookError::RemovedIndexOutOfBounds(
+          L2IndexOutOfBounds::new(BookSide::Ask, idx, self.asks.len()),
+        ));
       }
     }
 

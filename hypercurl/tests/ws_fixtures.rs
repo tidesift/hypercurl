@@ -43,12 +43,12 @@ fn umbrella_reexports_drive_full_ws_session_flow() {
     .unwrap();
   assert!(matches!(
     session.poll_event(),
-    Some(WsEvent::Subscribed(Subscription::Bbo { .. }))
+    Some(WsEvent::Subscribed(Subscription::Bbo(_)))
   ));
 
   let post_id = session.post_operation(1_020, &AllMids).unwrap();
   let post_tx = session.poll_transmit(1_020).unwrap();
-  assert_eq!(post_tx.kind(), WsOutboundKind::Post { id: post_id });
+  assert_eq!(post_tx.kind(), WsOutboundKind::Post(post_id));
 
   session
     .handle_text(

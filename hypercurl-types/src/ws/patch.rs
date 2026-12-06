@@ -1,9 +1,11 @@
-use derive_more::IsVariant;
+use derive_more::{IsVariant, TryUnwrap, Unwrap};
 
 /// Tri-state field for incremental WebSocket diff feeds (`fastAssetCtxs`, `pac`, `sac`)
 /// that distinguish between an **omitted** (unchanged) JSON field, an explicit JSON `null`
 /// (field cleared, e.g. a book with no mid price), and a new value.
-#[derive(Debug, Copy, Clone, Default, PartialEq, Eq, Hash, IsVariant)]
+#[derive(Debug, Copy, Clone, Default, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap)]
+#[unwrap(ref, ref_mut)]
+#[try_unwrap(ref, ref_mut)]
 pub enum PatchField<T> {
   /// The field was omitted from the JSON object (unchanged since the previous update).
   #[default]

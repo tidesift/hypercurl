@@ -86,7 +86,7 @@ fn subscription_canonicalize_user_and_expected_channel() {
     sub_fills_client.canonicalize(),
     sub_fills_server.canonicalize()
   );
-  assert_eq!(sub_fills_client.user(), Some(user));
+  assert_eq!(sub_fills_client.user(), Some(&user));
 
   let sub_orders_client = Subscription::open_orders(user);
   let sub_orders_server: Subscription = from_str(
@@ -126,15 +126,14 @@ fn subscription_canonicalize_user_and_expected_channel() {
   );
 
   let sub_mids_client = Subscription::all_mids();
-  let sub_mids_empty_dex = Subscription::AllMids {
-    dex: Some("".into()),
-  };
+  let sub_mids_empty_dex = Subscription::AllMids(Some("".into()));
   assert_eq!(
     sub_mids_client.canonicalize(),
     sub_mids_empty_dex.canonicalize()
   );
 
-  assert_eq!(Subscription::UserEvents { user }.expected_channel(), "user");
+  assert_eq!(Subscription::UserEvents(user).expected_channel(), "user");
+  assert_eq!(Subscription::UserEvents(user).unwrap_user_events(), user);
   assert_eq!(
     Subscription::active_asset_ctx(btc).expected_channel(),
     "activeAssetCtx"
@@ -152,51 +151,39 @@ fn all_subscription_variants_roundtrip() {
   let btc = MarketIdentifier::from(btc_perp.clone());
 
   let subs = [
-    Subscription::Notification { user },
-    Subscription::WebData3 { user },
+    Subscription::Notification(user),
+    Subscription::WebData3(user),
     Subscription::twap_states(user),
     Subscription::clearinghouse_state(user),
     Subscription::open_orders(user),
     Subscription::candle(btc.clone(), CandleInterval::OneMinute),
-    Subscription::L2Book {
-      coin: btc.clone(),
-      n_sig_figs: Some(5),
-      mantissa: Some(2),
-      fast: Some(true),
-    },
+    Subscription::L2Book(
+      L2BookSubscription::new(btc.clone())
+        .with_n_sig_figs(5)
+        .with_mantissa(2)
+        .with_fast(true),
+    ),
     Subscription::trades(btc.clone()),
-    Subscription::OrderUpdates { user },
-    Subscription::UserEvents { user },
-    Subscription::UserFills {
-      user,
-      aggregate_by_time: Some(true),
-    },
-    Subscription::UserFundings { user },
-    Subscription::UserNonFundingLedgerUpdates { user },
+    Subscription::OrderUpdates(user),
+    Subscription::UserEvents(user),
+    Subscription::UserFills(UserFillsSubscription::new(user).with_aggregate_by_time(true)),
+    Subscription::UserFundings(user),
+    Subscription::UserNonFundingLedgerUpdates(user),
     Subscription::active_asset_ctx(btc.clone()),
     Subscription::active_asset_data(user, btc_perp),
-    Subscription::UserTwapSliceFills { user },
-    Subscription::UserTwapHistory { user },
+    Subscription::UserTwapSliceFills(user),
+    Subscription::UserTwapHistory(user),
     Subscription::bbo(btc.clone()),
-    Subscription::SpotState {
-      user,
-      ignore_portfolio_margin: Some(true),
-    },
-    Subscription::AllDexsClearinghouseState { user },
+    Subscription::SpotState(SpotStateSubscription::new(user).with_ignore_portfolio_margin(true)),
+    Subscription::AllDexsClearinghouseState(user),
     Subscription::OutcomeMetaUpdates,
     Subscription::FastAssetCtxs,
-    Subscription::L2 {
-      coin: btc,
-      n_sig_figs: Some(4),
-      mantissa: None,
-    },
+    Subscription::L2(L2Subscription::new(btc).with_n_sig_figs(4)),
     Subscription::Pac,
     Subscription::Sac,
-    Subscription::AllMids {
-      dex: Some("xyz".into()),
-    },
+    Subscription::AllMids(Some("xyz".into())),
     Subscription::AllDexsAssetCtxs,
-    Subscription::UserHistoricalOrders { user },
+    Subscription::UserHistoricalOrders(user),
   ];
 
   assert_eq!(subs.len(), 28);

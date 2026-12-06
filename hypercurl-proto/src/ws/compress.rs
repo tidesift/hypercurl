@@ -17,7 +17,9 @@ use crate::{
 
 /// Error returned while base64-decoding, inflating, or JSON-parsing a compressed Hyperliquid
 /// WebSocket feed payload.
-#[derive(Debug, thiserror::Error, IsVariant)]
+#[derive(Debug, thiserror::Error, IsVariant, TryUnwrap, Unwrap)]
+#[unwrap(ref, ref_mut)]
+#[try_unwrap(ref, ref_mut)]
 #[non_exhaustive]
 pub enum WsDecompressError {
   /// Base64 decoding failed.
@@ -25,11 +27,8 @@ pub enum WsDecompressError {
   Base64(#[from] base64::DecodeError),
 
   /// Decompressed output exceeded the configured safety byte limit.
-  #[error("decompressed WebSocket payload exceeded limit of {max_bytes} bytes")]
-  OutputLimitExceeded {
-    /// Configured maximum decompressed output size in bytes.
-    max_bytes: usize,
-  },
+  #[error("decompressed WebSocket payload exceeded limit of {0} bytes")]
+  OutputLimitExceeded(usize),
 
   /// Raw DEFLATE (RFC 1951) decompression failed.
   #[error("failed to raw-DEFLATE decompress WebSocket payload: {0}")]
@@ -63,7 +62,7 @@ pub fn decompress_raw_deflate_base64_with_limit(
   let compressed = STANDARD.decode(encoded.as_bytes())?;
   decompress_to_vec_with_limit(&compressed, max_bytes).map_err(|err| {
     if err.status == TINFLStatus::HasMoreOutput {
-      WsDecompressError::OutputLimitExceeded { max_bytes }
+      WsDecompressError::OutputLimitExceeded(max_bytes)
     } else {
       WsDecompressError::Deflate(err)
     }

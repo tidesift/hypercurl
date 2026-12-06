@@ -22,16 +22,19 @@ pub mod limits;
 #[cfg(feature = "serde")]
 mod session;
 
-pub use book::{BookSide, L2BookError, L2BookLevel, L2BookState};
+pub use book::{
+  BookSide, L2BookError, L2BookLevel, L2BookState, L2CoinMismatch, L2IndexOutOfBounds,
+};
 #[cfg(feature = "serde")]
 #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
 pub use codec::{
-  WsPostDecodeError, WsRawMessage, WsRawPostResponse, decode_post_operation, decode_raw_ws_message,
-  decode_raw_ws_message_bytes, decode_raw_ws_message_bytes_with, decode_ws_message,
-  decode_ws_message_with, encode_ping, encode_post_action, encode_post_action_raw,
-  encode_post_action_with, encode_post_info, encode_post_info_raw, encode_post_info_with,
-  encode_post_operation, encode_subscribe, encode_subscribe_with, encode_unsubscribe,
-  encode_unsubscribe_with, encode_ws_request, encode_ws_request_with,
+  UnexpectedPostResponseKind, WsPostDecodeError, WsRawMessage, WsRawPostResponse,
+  decode_post_operation, decode_raw_ws_message, decode_raw_ws_message_bytes,
+  decode_raw_ws_message_bytes_with, decode_ws_message, decode_ws_message_with, encode_ping,
+  encode_post_action, encode_post_action_raw, encode_post_action_with, encode_post_info,
+  encode_post_info_raw, encode_post_info_with, encode_post_operation, encode_subscribe,
+  encode_subscribe_with, encode_unsubscribe, encode_unsubscribe_with, encode_ws_request,
+  encode_ws_request_with,
 };
 #[cfg(feature = "deflate")]
 #[cfg_attr(docsrs, doc(cfg(feature = "deflate")))]
@@ -49,8 +52,8 @@ pub use limits::{
 #[cfg(feature = "serde")]
 #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
 pub use session::{
-  PostFailure, SubscriptionState, WsEvent, WsOutboundKind, WsOutboundMessage, WsSession,
-  WsSessionConfig, WsSessionError,
+  PostFailure, SubscriptionState, WsEvent, WsOutboundKind, WsOutboundMessage, WsPostFailure,
+  WsSession, WsSessionConfig, WsSessionError,
 };
 
 #[cfg(test)]

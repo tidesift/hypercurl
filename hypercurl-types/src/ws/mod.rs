@@ -16,8 +16,12 @@ pub use market::{
 };
 pub use message::{WsMessage, WsPostInfoPayload, WsPostResponse, WsPostResponseBody};
 pub use patch::PatchField;
-pub use request::{PING_REQUEST_BODY, WsPostRequest, WsRequest};
-pub use subscription::{Subscription, SubscriptionMethod, SubscriptionResponse};
+pub use request::{PING_REQUEST_BODY, WsPostPayload, WsPostRequest, WsRequest};
+pub use subscription::{
+  ActiveAssetDataSubscription, CandleSubscription, L2BookSubscription, L2Subscription,
+  SpotStateSubscription, Subscription, SubscriptionMethod, SubscriptionResponse,
+  UserDexSubscription, UserFillsSubscription,
+};
 pub use user::{
   DexClearinghouseState, TwapState, TwapStateEntry, TwapStatus, TwapStatusKind,
   WsAllDexsClearinghouseState, WsClearinghouseState, WsLeadingVault, WsLiquidation,

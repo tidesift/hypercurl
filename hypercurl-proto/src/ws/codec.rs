@@ -1,6 +1,6 @@
 //! Sans-I/O JSON wire encoders and decoders for Hyperliquid Core's WebSocket API.
 
-use derive_more::IsVariant;
+use derive_more::{IsVariant, TryUnwrap, Unwrap};
 use hypercurl_types::ws::{
   PING_REQUEST_BODY, Subscription, WsMessage, WsPostInfoPayload, WsPostResponse,
   WsPostResponseBody, WsRequest,
@@ -22,9 +22,39 @@ pub type WsRawMessage = WsMessage<Box<RawValue>, Box<RawValue>>;
 /// Response envelope carried inside [`WsMessage::Post`] when decoded as [`WsRawMessage`].
 pub type WsRawPostResponse = WsPostResponse<Box<RawValue>, Box<RawValue>>;
 
+/// Mismatch details carried by [`WsPostDecodeError::UnexpectedResponseKind`].
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, thiserror::Error)]
+#[error("unexpected WebSocket post response kind: expected `{expected}`, got `{actual}`")]
+pub struct UnexpectedPostResponseKind {
+  expected: &'static str,
+  actual: &'static str,
+}
+
+impl UnexpectedPostResponseKind {
+  /// Creates a new [`UnexpectedPostResponseKind`].
+  #[inline(always)]
+  pub const fn new(expected: &'static str, actual: &'static str) -> Self {
+    Self { expected, actual }
+  }
+
+  /// Returns the expected post response kind (`"info"` or `"action"`).
+  #[inline(always)]
+  pub const fn expected(&self) -> &'static str {
+    self.expected
+  }
+
+  /// Returns the actual post response kind received from the server.
+  #[inline(always)]
+  pub const fn actual(&self) -> &'static str {
+    self.actual
+  }
+}
+
 /// Error returned while decoding a correlated WebSocket `"channel": "post"` response into an
 /// [`HttpOperation::Output`].
-#[derive(Debug, thiserror::Error, IsVariant)]
+#[derive(Debug, thiserror::Error, IsVariant, TryUnwrap, Unwrap)]
+#[unwrap(ref, ref_mut)]
+#[try_unwrap(ref, ref_mut)]
 #[non_exhaustive]
 pub enum WsPostDecodeError {
   /// The server returned a `"type": "error"` post response payload.
@@ -32,13 +62,8 @@ pub enum WsPostDecodeError {
   ServerError(SmolStr),
 
   /// The response kind (`info` vs `action`) did not match the target [`HttpOperation::ENDPOINT`].
-  #[error("unexpected WebSocket post response kind: expected `{expected}`, got `{actual}`")]
-  UnexpectedResponseKind {
-    /// Expected post response kind (`"info"` or `"action"`).
-    expected: &'static str,
-    /// Actual post response kind received from the server.
-    actual: &'static str,
-  },
+  #[error(transparent)]
+  UnexpectedResponseKind(#[from] UnexpectedPostResponseKind),
 
   /// Decoding the inner response payload via [`HttpOperation::decode_response`] failed.
   #[error(transparent)]
@@ -358,20 +383,18 @@ pub fn decode_post_operation<Op: HttpOperation + ?Sized>(
     WsPostResponseBody::Error(msg) => Err(WsPostDecodeError::ServerError(msg.clone())),
     WsPostResponseBody::Info(payload) => {
       if Op::ENDPOINT != EndpointKind::Info {
-        return Err(WsPostDecodeError::UnexpectedResponseKind {
-          expected,
-          actual: "info",
-        });
+        return Err(WsPostDecodeError::UnexpectedResponseKind(
+          UnexpectedPostResponseKind::new(expected, "info"),
+        ));
       }
       op.decode_response(200, payload.data().get().as_bytes())
         .map_err(WsPostDecodeError::Decode)
     }
     WsPostResponseBody::Action(raw) => {
       if Op::ENDPOINT != EndpointKind::Exchange {
-        return Err(WsPostDecodeError::UnexpectedResponseKind {
-          expected,
-          actual: "action",
-        });
+        return Err(WsPostDecodeError::UnexpectedResponseKind(
+          UnexpectedPostResponseKind::new(expected, "action"),
+        ));
       }
       op.decode_response(200, raw.get().as_bytes())
         .map_err(WsPostDecodeError::Decode)
