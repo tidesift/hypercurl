@@ -184,6 +184,80 @@ mod sync_loopback {
     assert!(saw_bbo, "expected live bbo message");
     client.close().unwrap();
   }
+
+  /// Read-only live testnet `wss://api.hyperliquid-testnet.xyz/ws` smoke test verifying `rustls`
+  /// TLS handshake, `bbo` subscription, `l2` incremental book (when `deflate` is enabled), and
+  /// `allMids` post RPC against Hyperliquid Testnet.
+  #[test]
+  #[ignore = "requires live network access to wss://api.hyperliquid-testnet.xyz/ws"]
+  fn live_testnet_tungstenite_bbo_l2_and_all_mids_post() {
+    let btc: hypercurl::info::MarketIdentifier =
+      "BTC".parse::<PerpsMarketIdentifier>().unwrap().into();
+    let mut client = Client::connect_testnet().unwrap();
+    assert!(client.subscribe(Subscription::bbo(btc.clone())).unwrap());
+    assert!(client.subscribe(Subscription::l2(btc)).unwrap());
+    assert!(client.subscribe(Subscription::FastAssetCtxs).unwrap());
+
+    let mids = client.execute_op(&AllMids).unwrap();
+    assert!(!mids.is_empty());
+
+    let mut saw_bbo_sub = false;
+    let mut saw_l2_sub = false;
+    let mut saw_fast_sub = false;
+    let mut saw_fast_msg = false;
+    #[cfg(feature = "deflate")]
+    let mut l2_book: Option<hypercurl::ws::L2BookState> = None;
+    let mut saw_l2_snap = false;
+
+    for _ in 0..40 {
+      match client.next_event().unwrap() {
+        WsEvent::Subscribed(Subscription::Bbo { .. }) => saw_bbo_sub = true,
+        WsEvent::Subscribed(Subscription::L2 { .. }) => saw_l2_sub = true,
+        WsEvent::Subscribed(Subscription::FastAssetCtxs) => saw_fast_sub = true,
+        WsEvent::Message(WsMessage::FastAssetCtxs(encoded)) => {
+          #[cfg(feature = "deflate")]
+          {
+            let fast = hypercurl::ws::decode_fast_asset_ctxs(&encoded).unwrap();
+            assert!(!fast.is_empty());
+          }
+          #[cfg(not(feature = "deflate"))]
+          assert!(!encoded.is_empty());
+          saw_fast_msg = true;
+        }
+        WsEvent::Message(WsMessage::L2(payload)) => {
+          #[cfg(feature = "deflate")]
+          match hypercurl::ws::decode_l2(payload).unwrap() {
+            hypercurl::ws::DecodedWsL2::Snapshot(snap) => {
+              l2_book = Some(hypercurl::ws::L2BookState::from_snapshot(&snap));
+              saw_l2_snap = true;
+            }
+            hypercurl::ws::DecodedWsL2::Diff(diff) => {
+              if let Some(book) = l2_book.as_mut() {
+                book.apply_diff(&diff).unwrap();
+              }
+            }
+          }
+          #[cfg(not(feature = "deflate"))]
+          {
+            saw_l2_snap |= payload.is_snapshot();
+          }
+        }
+        _ => {}
+      }
+      if saw_bbo_sub && saw_l2_sub && saw_fast_sub && saw_fast_msg && saw_l2_snap {
+        break;
+      }
+    }
+    assert!(saw_bbo_sub, "expected testnet subscriptionResponse for bbo");
+    assert!(saw_l2_sub, "expected testnet subscriptionResponse for l2");
+    assert!(
+      saw_fast_sub,
+      "expected testnet subscriptionResponse for fastAssetCtxs"
+    );
+    assert!(saw_fast_msg, "expected live testnet fastAssetCtxs frame");
+    assert!(saw_l2_snap, "expected live testnet l2 snapshot");
+    client.close().unwrap();
+  }
 }
 
 #[cfg(feature = "tokio-tungstenite")]
@@ -374,6 +448,86 @@ mod async_loopback {
     }
     assert!(saw_sub, "expected subscriptionResponse for bbo");
     assert!(saw_bbo, "expected live bbo message");
+    handle.close().await;
+  }
+
+  /// Read-only live testnet `wss://api.hyperliquid-testnet.xyz/ws` smoke test verifying async
+  /// `rustls` TLS handshake, `.split()`, `bbo`/`l2`/`fastAssetCtxs` streams, and `allMids` post.
+  #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+  #[ignore = "requires live network access to wss://api.hyperliquid-testnet.xyz/ws"]
+  async fn live_testnet_tokio_tungstenite_bbo_l2_and_all_mids_post() {
+    let btc: hypercurl::info::MarketIdentifier =
+      "BTC".parse::<PerpsMarketIdentifier>().unwrap().into();
+    let client = AsyncClient::connect_testnet().await.unwrap();
+    let (handle, mut events) = client.split();
+
+    assert!(
+      handle
+        .subscribe(Subscription::bbo(btc.clone()))
+        .await
+        .unwrap()
+    );
+    assert!(handle.subscribe(Subscription::l2(btc)).await.unwrap());
+    assert!(handle.subscribe(Subscription::FastAssetCtxs).await.unwrap());
+
+    let mids = handle.execute_op(&AllMids).await.unwrap();
+    assert!(!mids.is_empty());
+
+    let mut saw_bbo_sub = false;
+    let mut saw_l2_sub = false;
+    let mut saw_fast_sub = false;
+    let mut saw_fast_msg = false;
+    #[cfg(feature = "deflate")]
+    let mut l2_book: Option<hypercurl::ws::L2BookState> = None;
+    let mut saw_l2_snap = false;
+
+    for _ in 0..40 {
+      match events.recv().await.unwrap() {
+        WsEvent::Subscribed(Subscription::Bbo { .. }) => saw_bbo_sub = true,
+        WsEvent::Subscribed(Subscription::L2 { .. }) => saw_l2_sub = true,
+        WsEvent::Subscribed(Subscription::FastAssetCtxs) => saw_fast_sub = true,
+        WsEvent::Message(WsMessage::FastAssetCtxs(encoded)) => {
+          #[cfg(feature = "deflate")]
+          {
+            let fast = hypercurl::ws::decode_fast_asset_ctxs(&encoded).unwrap();
+            assert!(!fast.is_empty());
+          }
+          #[cfg(not(feature = "deflate"))]
+          assert!(!encoded.is_empty());
+          saw_fast_msg = true;
+        }
+        WsEvent::Message(WsMessage::L2(payload)) => {
+          #[cfg(feature = "deflate")]
+          match hypercurl::ws::decode_l2(payload).unwrap() {
+            hypercurl::ws::DecodedWsL2::Snapshot(snap) => {
+              l2_book = Some(hypercurl::ws::L2BookState::from_snapshot(&snap));
+              saw_l2_snap = true;
+            }
+            hypercurl::ws::DecodedWsL2::Diff(diff) => {
+              if let Some(book) = l2_book.as_mut() {
+                book.apply_diff(&diff).unwrap();
+              }
+            }
+          }
+          #[cfg(not(feature = "deflate"))]
+          {
+            saw_l2_snap |= payload.is_snapshot();
+          }
+        }
+        _ => {}
+      }
+      if saw_bbo_sub && saw_l2_sub && saw_fast_sub && saw_fast_msg && saw_l2_snap {
+        break;
+      }
+    }
+    assert!(saw_bbo_sub, "expected testnet subscriptionResponse for bbo");
+    assert!(saw_l2_sub, "expected testnet subscriptionResponse for l2");
+    assert!(
+      saw_fast_sub,
+      "expected testnet subscriptionResponse for fastAssetCtxs"
+    );
+    assert!(saw_fast_msg, "expected live testnet fastAssetCtxs frame");
+    assert!(saw_l2_snap, "expected live testnet l2 snapshot");
     handle.close().await;
   }
 }
