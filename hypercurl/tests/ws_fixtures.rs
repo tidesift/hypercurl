@@ -100,6 +100,7 @@ fn verify_live_mainnet_ws_capture_corpus_if_present() {
   );
 
   let mut total_frames = 0usize;
+  #[cfg(feature = "deflate")]
   let mut total_compressed = 0usize;
 
   for path in json_files {
@@ -111,6 +112,7 @@ fn verify_live_mainnet_ws_capture_corpus_if_present() {
       other => panic!("unexpected JSON root in {}: {other}", path.display()),
     };
 
+    #[cfg(feature = "deflate")]
     let mut l2_book: Option<L2BookState> = None;
 
     for (idx, frame) in frames.iter().enumerate() {
@@ -188,13 +190,17 @@ fn verify_live_mainnet_ws_capture_corpus_if_present() {
     "expected at least 30 captured frames, got {total_frames}"
   );
   #[cfg(feature = "deflate")]
-  assert!(
-    total_compressed >= 5,
-    "expected compressed frames to be verified, got {total_compressed}"
-  );
-  eprintln!(
-    "Verified {total_frames} live mainnet WS frames ({total_compressed} compressed payloads) cleanly!"
-  );
+  {
+    assert!(
+      total_compressed >= 5,
+      "expected compressed frames to be verified, got {total_compressed}"
+    );
+    eprintln!(
+      "Verified {total_frames} live mainnet WS frames ({total_compressed} compressed payloads) cleanly!"
+    );
+  }
+  #[cfg(not(feature = "deflate"))]
+  eprintln!("Verified {total_frames} live mainnet WS frames cleanly!");
 }
 
 fn collect_capture_json_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
