@@ -1652,7 +1652,13 @@ where
   }
 
   /// Sends a request to query a user's approval states across HIP-3* venues.
-  pub async fn user_star_state(&self, user: Address) -> Result<Response<info::UserStarState>> {
+  ///
+  /// Returns `Ok(Response(None))` when the API responds with `null` (for
+  /// example, when the user is restricted to non-HIP-3* assets).
+  pub async fn user_star_state(
+    &self,
+    user: Address,
+  ) -> Result<Response<Option<info::UserStarState>>> {
     self
       .send(Request::post(InfoRequest::UserStarState(user)))
       .await
