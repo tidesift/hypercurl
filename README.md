@@ -20,18 +20,17 @@ A Sans-I/O **Hyperliquid Core API** client family for Rust — pure wire data mo
 ## Introduction
 
 `hypercurl` splits Hyperliquid's wire models and protocol logic from I/O, following a three-crate
-Sans-I/O architecture. [`hypercurl-types`](hypercurl-types) defines exact wire models for `/info`,
-`/exchange`, and `/explorer` with zero HTTP, runtime, or cryptographic dependencies.
-[`hypercurl-proto`](hypercurl-proto) layers transport-blind `HttpOperation` request/response
-codecs, endpoint resolution, deterministic nonce and rate-limit accounting, and pure-Rust
-canonical MsgPack + EIP-712 signing on top — owning **no sockets, no async runtime, and no system
-clock**.
+Sans-I/O architecture. [`hypercurl-types`] defines exact wire models for `/info`, `/exchange`, and
+`/explorer` with zero HTTP, runtime, or cryptographic dependencies. [`hypercurl-proto`] layers
+transport-blind `HttpOperation` request/response codecs, endpoint resolution, deterministic nonce
+and rate-limit accounting, and pure-Rust canonical MsgPack + EIP-712 signing on top — owning
+**no sockets, no async runtime, and no system clock**.
 
 The same protocol and signing core therefore runs identically under asynchronous `reqwest`,
 synchronous `ureq`, future Sans-I/O [`fulmar`] async/thread-per-core drivers, WebAssembly
 (`wasm32-unknown-unknown` / `fetch()`), language FFI boundaries, or an offline test harness. The
-[`hypercurl`](hypercurl) umbrella crate re-exports both lower crates alongside ready-to-use
-`reqwest` and `ureq` clients and an optional `clap`-based CLI binary behind feature flags.
+[`hypercurl`] umbrella crate re-exports both lower crates alongside ready-to-use `reqwest` and
+`ureq` clients and an optional `clap`-based CLI binary behind feature flags.
 
 ## Status
 
@@ -46,9 +45,9 @@ the public API may still change before `1.0`.
 
 | Crate | Role |
 |-------|------|
-| [`hypercurl`](hypercurl) | umbrella facade re-exporting `hypercurl-types` (`types`, `info`, `exchange`, `explorer`) and `hypercurl-proto` (`proto`, `signing`), plus HTTP request/response wrappers, optional `reqwest` async & `ureq` sync clients, and the optional `hypercurl` CLI binary |
-| [`hypercurl-proto`](hypercurl-proto) | transport-blind Sans-I/O protocol core — typed `HttpOperation` codecs, zero-allocation static JSON request fast paths, pluggable `JsonCodec` (`serde_json` / `sonic-rs`), official & private HyperCore `Endpoints`, `NonceGenerator`, `RateLimitBudget`, and pure-Rust `k256` MsgPack/EIP-712 `signing` |
-| [`hypercurl-types`](hypercurl-types) | pure wire data models and `serde` / `strict-serde` codecs for `/info` (perps, HIP-3 DEXs, spot, prediction markets, books, fills, candles, ledgers, staking, vaults), `/exchange`, and `/explorer`, backed by lossless string-serialized `Decimal` and `ImmutableSlice` |
+| [`hypercurl`] | umbrella facade re-exporting `hypercurl-types` (`types`, `info`, `exchange`, `explorer`) and `hypercurl-proto` (`proto`, `signing`), plus HTTP request/response wrappers, optional `reqwest` async & `ureq` sync clients, and the optional `hypercurl` CLI binary |
+| [`hypercurl-proto`] | transport-blind Sans-I/O protocol core — typed `HttpOperation` codecs, zero-allocation static JSON request fast paths, pluggable `JsonCodec` (`serde_json` / `sonic-rs`), official & private HyperCore `Endpoints`, `NonceGenerator`, `RateLimitBudget`, and pure-Rust `k256` MsgPack/EIP-712 `signing` |
+| [`hypercurl-types`] | pure wire data models and `serde` / `strict-serde` codecs for `/info` (perps, HIP-3 DEXs, spot, prediction markets, books, fills, candles, ledgers, staking, vaults), `/exchange`, and `/explorer`, backed by lossless string-serialized `Decimal` and `ImmutableSlice` |
 
 ## Features
 
@@ -74,15 +73,34 @@ the public API may still change before `1.0`.
 
 ## Example (shape of the API)
 
+Add `hypercurl` to your `Cargo.toml` with the features you need (no features are enabled by
+default):
+
+```toml
+# Asynchronous HTTP client (reqwest) + pure-Rust EIP-712 / MsgPack signing
+hypercurl = { version = "0.0.0", features = ["reqwest", "signing"] }
+
+# Synchronous HTTP client (ureq) with SIMD JSON decoding (sonic-rs)
+hypercurl = { version = "0.0.0", features = ["ureq", "sonic-rs"] }
+
+# Pure models & Sans-I/O protocol only (WASM / FFI / custom transport; no HTTP/TLS)
+hypercurl = { version = "0.0.0", features = ["serde", "signing"] }
+```
+
 Asynchronous HTTP client (`reqwest` feature):
 
 ```rust,no_run
-use hypercurl::http::AsyncClient;
-
+#[cfg(feature = "reqwest")]
 async fn run() -> Result<(), Box<dyn std::error::Error>> {
+  use hypercurl::http::AsyncClient;
+
   let client = AsyncClient::mainnet_info();
   let mids = client.all_mids("").await?;
-  println!("status: {}, coins: {:?}", mids.status(), mids.body().as_inner().as_ref().map(|m| m.len()));
+  println!(
+    "status: {}, markets: {:?}",
+    mids.status(),
+    mids.body().as_inner().as_ref().map(|m| m.len()),
+  );
   Ok(())
 }
 ```
@@ -90,37 +108,38 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 Synchronous HTTP client (`ureq` feature):
 
 ```rust,no_run
-use hypercurl::http::Client;
-
+#[cfg(feature = "ureq")]
 fn run() -> Result<(), Box<dyn std::error::Error>> {
+  use hypercurl::http::Client;
+
   let client = Client::mainnet_info();
   let mids = client.all_mids_default()?;
-  println!("status: {}, coins: {}", mids.status(), mids.body().as_inner().len());
+  println!("status: {}, markets: {}", mids.status(), mids.body().as_inner().len());
   Ok(())
 }
 ```
 
-Embedding the transport-blind Sans-I/O protocol core directly (`hypercurl-proto`, `serde` feature):
+Embedding the transport-blind Sans-I/O protocol core directly (`serde` feature):
 
-```rust,no_run
-use hypercurl_proto::{Endpoints, HttpOperation, http::info::AllMids};
+```rust
+#[cfg(feature = "serde")]
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+  use hypercurl::proto::{Endpoints, HttpOperation, http::info::AllMids};
 
-fn drive_sans_io() -> Result<(), Box<dyn std::error::Error>> {
   let endpoints = Endpoints::mainnet();
   let req = AllMids.encode_request()?;
-  let url = req.url_for(&endpoints);
-  let body_bytes = req.body_bytes(); // static JSON: b"{\"type\":\"allMids\"}"
+  assert_eq!(req.url_for(&endpoints).as_str(), "https://api.hyperliquid.xyz/info");
+  assert_eq!(req.body_bytes(), br#"{"type":"allMids"}"#);
 
-  // Send POST `body_bytes` with Content-Type `req.content_type()` to `url` over any transport...
-  let (status, response_bytes): (u16, &[u8]) = (200, br#"{"BTC":"95000.5"}"#);
-  let _ = (url, body_bytes);
-
-  let mids = AllMids.decode_response(status, response_bytes)?;
-  for mid in mids.as_slice() {
-    println!("{}: {}", mid.name(), mid.value());
-  }
+  // Feed the HTTP status and response bytes returned by any transport:
+  let mids = AllMids.decode_response(200, br#"{"BTC":"95000.5"}"#)?;
+  assert_eq!(mids.len(), 1);
+  assert_eq!(mids.as_slice()[0].value().to_string(), "95000.5");
   Ok(())
 }
+
+#[cfg(not(feature = "serde"))]
+fn main() {}
 ```
 
 Command-line interface (`cli` feature):
