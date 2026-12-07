@@ -29,10 +29,11 @@ cargo miri setup
 #   pulls C/assembly FFI and OS sockets that cannot cross-compile or run meaningfully under Miri.
 # - `hypercurl-proto`'s `sonic-rs` feature uses arch-specific SIMD (`sonic-simd`, fails on i686)
 #   and `signing` (`k256`/`keccak`) has no `unsafe` in our crate while being very slow under Miri.
-# - `hypercurl-proto` omits `-Zmiri-symbolic-alignment-check` because `memchr` (used inside
-#   `serde_json` error reporting) triggers a known symbolic-alignment false positive on non-SIMD
-#   targets such as `riscv64gc`; Miri's default real-alignment check still runs.
-MIRIFLAGS="-Zmiri-strict-provenance -Zmiri-disable-isolation -Zmiri-symbolic-alignment-check" \
+# - `serde_json` error reporting uses `memchr`, whose SWAR fallback triggers a known
+#   `-Zmiri-symbolic-alignment-check` false positive on non-SIMD targets (`s390x`, `riscv64gc`,
+#   `powerpc64`, `i686`); omit symbolic alignment checks whenever `serde_json` is exercised while
+#   retaining Miri's default real-alignment and strict-provenance checks everywhere.
+MIRIFLAGS="-Zmiri-strict-provenance -Zmiri-disable-isolation" \
   cargo miri test -p hypercurl-types --target "$TARGET" --all-features
 MIRIFLAGS="-Zmiri-strict-provenance -Zmiri-disable-isolation -Zmiri-symbolic-alignment-check" \
   cargo miri test -p hypercurl-types --target "$TARGET" --no-default-features

@@ -53,6 +53,8 @@ pub enum FillDirection {
   LiquidatedIsolatedShort,
   /// Market settlement fill (`"Settlement"`).
   Settlement,
+  /// Vault netting fill across child vaults (`"Net Child Vaults"`).
+  NetChildVaults,
   /// A fill direction not yet explicitly modeled by this crate.
   Other(SmolStr),
 }
@@ -75,6 +77,7 @@ impl FillDirection {
       Self::LiquidatedIsolatedLong => "Liquidated Isolated Long",
       Self::LiquidatedIsolatedShort => "Liquidated Isolated Short",
       Self::Settlement => "Settlement",
+      Self::NetChildVaults => "Net Child Vaults",
       Self::Other(s) => s.as_str(),
     }
   }
@@ -97,6 +100,7 @@ impl FillDirection {
       "Liquidated Isolated Long" => Self::LiquidatedIsolatedLong,
       "Liquidated Isolated Short" => Self::LiquidatedIsolatedShort,
       "Settlement" => Self::Settlement,
+      "Net Child Vaults" => Self::NetChildVaults,
       _ => Self::Other(src.into()),
     }
   }

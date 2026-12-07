@@ -1,0 +1,472 @@
+use super::*;
+
+#[test]
+fn limits_match_documented_hyperliquid_constants() {
+  assert_eq!(SERVER_IDLE_TIMEOUT_MS, 60_000);
+  assert_eq!(DEFAULT_PING_INTERVAL_MS, 50_000);
+  assert_eq!(DEFAULT_PONG_TIMEOUT_MS, 10_000);
+  assert_eq!(MAX_CONNECTIONS_PER_IP, 10);
+  assert_eq!(MAX_NEW_CONNECTIONS_PER_MINUTE, 30);
+  assert_eq!(MAX_SUBSCRIPTIONS_PER_IP, 1_000);
+  assert_eq!(MAX_UNIQUE_USERS_PER_IP, 10);
+  assert_eq!(MAX_OUTBOUND_MESSAGES_PER_MINUTE, 2_000);
+  assert_eq!(MAX_INFLIGHT_POSTS_PER_IP, 100);
+}
+
+#[cfg(feature = "serde")]
+mod serde_tests {
+  use alloy_primitives::Address;
+  use hypercurl_types::{
+    Decimal,
+    info::{L2Book, MarketIdentifier, perps::PerpsMarketIdentifier},
+    ws::{Subscription, WsL2Diff, WsMessage},
+  };
+  use jiff::Timestamp;
+
+  use super::*;
+  use crate::http::{RawExchangeOp, RawExplorerOp, info::AllMids};
+
+  fn btc() -> MarketIdentifier {
+    MarketIdentifier::from("BTC".parse::<PerpsMarketIdentifier>().unwrap())
+  }
+
+  fn eth() -> MarketIdentifier {
+    MarketIdentifier::from("ETH".parse::<PerpsMarketIdentifier>().unwrap())
+  }
+
+  #[test]
+  fn l2_book_state_applies_diffs_atomically_and_rejects_errors() {
+    let snap: L2Book = serde_json::from_str(
+      r#"{"coin":"BTC","time":1000,"levels":[[{"px":"100.0","sz":"2.0","n":3},{"px":"99.0","sz":"4.0","n":5}],[{"px":"101.0","sz":"1.5","n":2},{"px":"102.0","sz":"3.0","n":4}]]}"#,
+    )
+    .unwrap();
+    let mut book = L2BookState::from_snapshot(&snap);
+    assert_eq!(
+      book.best_bid().unwrap().px(),
+      &"100.0".parse::<Decimal>().unwrap()
+    );
+    assert_eq!(book.best_bid().unwrap().num_orders(), Some(3));
+    assert_eq!(
+      book.best_ask().unwrap().px(),
+      &"101.0".parse::<Decimal>().unwrap()
+    );
+    assert_eq!(book.mid_px(), Some("100.5".parse::<Decimal>().unwrap()));
+    assert_eq!(book.spread(), Some("1.0".parse::<Decimal>().unwrap()));
+
+    // Out-of-bounds removal must fail atomically without mutating the book.
+    let bad_oob: WsL2Diff = serde_json::from_str(
+      r#"{"c":"BTC","t":1500,"l":[[{"p":"100.5","s":"1.0"}],[]],"r":[[0,99],[]]}"#,
+    )
+    .unwrap();
+    let before = book.clone();
+    assert_eq!(
+      book.apply_diff(&bad_oob),
+      Err(L2BookError::RemovedIndexOutOfBounds(
+        L2IndexOutOfBounds::new(BookSide::Bid, 99, 2),
+      ))
+    );
+    assert_eq!(book, before);
+
+    // Coin mismatch must also fail atomically.
+    let bad_coin: WsL2Diff =
+      serde_json::from_str(r#"{"c":"ETH","t":1500,"l":[[],[]],"r":[[],[]]}"#).unwrap();
+    assert_eq!(
+      book.apply_diff(&bad_coin),
+      Err(L2BookError::CoinMismatch(L2CoinMismatch::new(btc(), eth())))
+    );
+    assert_eq!(book, before);
+
+    // Valid diff: remove top bid (index 0 -> 100.0), update 99.0 size, insert 98.5, insert ask 100.5.
+    let diff: WsL2Diff = serde_json::from_str(
+      r#"{"c":"BTC","t":2000,"l":[[{"p":"99.0","s":"9.0"},{"p":"98.5","s":"1.0"}],[{"p":"100.5","s":"0.5"}]],"r":[[0],[]]}"#,
+    )
+    .unwrap();
+    book.apply_diff(&diff).unwrap();
+    assert_eq!(book.time(), Timestamp::from_millisecond(2000).unwrap());
+    assert_eq!(book.bids().len(), 2);
+    assert_eq!(book.bids()[0].px(), &"99.0".parse::<Decimal>().unwrap());
+    assert_eq!(book.bids()[0].sz(), &"9.0".parse::<Decimal>().unwrap());
+    assert_eq!(book.bids()[0].num_orders(), None);
+    assert_eq!(book.bids()[1].px(), &"98.5".parse::<Decimal>().unwrap());
+    assert_eq!(book.asks().len(), 3);
+    assert_eq!(book.asks()[0].px(), &"100.5".parse::<Decimal>().unwrap());
+    assert_eq!(book.asks()[0].num_orders(), None);
+    // Untouched snapshot ask retains its order count.
+    assert_eq!(book.asks()[1].px(), &"101.0".parse::<Decimal>().unwrap());
+    assert_eq!(book.asks()[1].num_orders(), Some(2));
+
+    // Reset snapshot restores fresh state.
+    book.reset_snapshot(&snap);
+    assert_eq!(book, before);
+  }
+
+  #[test]
+  fn codec_post_operation_encode_and_decode() {
+    let op = AllMids;
+    let frame = encode_post_operation(7, &op).unwrap();
+    let parsed: serde_json::Value = serde_json::from_str(&frame).unwrap();
+    assert_eq!(
+      parsed,
+      serde_json::json!({
+        "method": "post",
+        "id": 7,
+        "request": {
+          "type": "info",
+          "payload": { "type": "allMids" }
+        }
+      })
+    );
+
+    let resp_msg = decode_raw_ws_message(
+      r#"{"channel":"post","data":{"id":7,"response":{"type":"info","payload":{"type":"allMids","data":{"BTC":"46039.5"}}}}}"#,
+    )
+    .unwrap();
+    let post = resp_msg.unwrap_post();
+    let mids = decode_post_operation(&op, &post).unwrap();
+    assert_eq!(mids.len(), 1);
+
+    // Mismatched response kind fails cleanly.
+    let action_msg = decode_raw_ws_message(
+      r#"{"channel":"post","data":{"id":8,"response":{"type":"action","payload":{"status":"err","response":"bad sig"}}}}"#,
+    )
+    .unwrap();
+    let action_post = action_msg.unwrap_post();
+    assert!(matches!(
+      decode_post_operation(&op, &action_post),
+      Err(WsPostDecodeError::UnexpectedResponseKind(kind))
+        if kind.expected() == "info" && kind.actual() == "action"
+    ));
+
+    // Server error payload maps to WsPostDecodeError::ServerError.
+    let err_msg = decode_raw_ws_message(
+      r#"{"channel":"post","data":{"id":9,"response":{"type":"error","payload":"Rate limited"}}}"#,
+    )
+    .unwrap();
+    let err_post = err_msg.unwrap_post();
+    assert!(matches!(
+      decode_post_operation(&op, &err_post),
+      Err(WsPostDecodeError::ServerError(msg)) if msg == "Rate limited"
+    ));
+
+    // Raw exchange op works over WS post; explorer op is rejected.
+    let ex_op = RawExchangeOp::new(
+      r#"{"action":{"type":"noop"},"nonce":1,"signature":{"r":"0x1","s":"0x2","v":27}}"#,
+    );
+    let ex_frame = encode_post_operation(10, &ex_op).unwrap();
+    assert!(ex_frame.contains(r#""type":"action""#));
+    let ex_bytes = decode_post_operation(&ex_op, &action_post).unwrap();
+    assert_eq!(ex_bytes, br#"{"status":"err","response":"bad sig"}"#);
+
+    let exp_op = RawExplorerOp::new(r#"{"type":"blockDetails","height":1}"#);
+    assert!(encode_post_operation(11, &exp_op).is_err());
+
+    // Out-of-order JSON keys (`data` before `channel`, `payload` before `type`) decode cleanly.
+    let reversed = decode_raw_ws_message(
+      r#"{"data":{"response":{"payload":{"data":{"BTC":"46039.5"},"type":"allMids"},"type":"info"},"id":12},"channel":"post"}"#,
+    )
+    .unwrap();
+    let rev_post = reversed.unwrap_post();
+    assert_eq!(rev_post.id(), 12);
+    let rev_mids = decode_post_operation(&op, &rev_post).unwrap();
+    assert_eq!(rev_mids.len(), 1);
+  }
+
+  #[test]
+  fn session_subscription_lifecycle_canonical_ack_and_reconnect_replay() {
+    let mut session = WsSession::with_defaults();
+    let sub_l2 = Subscription::l2(btc());
+    let sub_bbo = Subscription::bbo(eth());
+
+    // Register before connect; nothing transmits while disconnected.
+    assert!(session.subscribe(sub_l2.clone()).unwrap());
+    assert!(!session.subscribe(sub_l2.clone()).unwrap());
+    assert!(session.subscribe(sub_bbo.clone()).unwrap());
+    assert_eq!(session.poll_transmit(0), None);
+    assert_eq!(session.poll_timeout(), None);
+
+    // Connect queues both subscriptions in FIFO order.
+    session.handle_connected(1_000);
+    let tx1 = session.poll_transmit(1_000).unwrap();
+    assert_eq!(tx1.kind(), WsOutboundKind::Subscribe);
+    assert!(tx1.as_str().contains(r#""type":"l2""#));
+    let tx2 = session.poll_transmit(1_000).unwrap();
+    assert_eq!(tx2.kind(), WsOutboundKind::Subscribe);
+    assert!(tx2.as_str().contains(r#""type":"bbo""#));
+    assert_eq!(session.poll_transmit(1_000), None);
+
+    // Server ACKs `l2` with explicit `s: null, m: null` — canonicalization matches it!
+    session
+      .handle_text(
+        1_050,
+        r#"{"channel":"subscriptionResponse","data":{"method":"subscribe","subscription":{"type":"l2","c":"BTC","s":null,"m":null}}}"#,
+      )
+      .unwrap();
+    assert_eq!(
+      session.subscription_state(&sub_l2),
+      Some(SubscriptionState::Active)
+    );
+    assert_eq!(session.active_subscription_count(), 1);
+    assert!(matches!(
+      session.poll_event(),
+      Some(WsEvent::Subscribed(s)) if s == sub_l2
+    ));
+
+    // Unsubscribe `bbo` while pending, then disconnect before unsubscribe ACK arrives.
+    assert!(session.unsubscribe(&sub_bbo).unwrap());
+    assert_eq!(
+      session.subscription_state(&sub_bbo),
+      Some(SubscriptionState::PendingUnsubscribe)
+    );
+    let unsub_tx = session.poll_transmit(1_100).unwrap();
+    assert_eq!(unsub_tx.kind(), WsOutboundKind::Unsubscribe);
+
+    // Inflight post fails on disconnect.
+    let post_id = session.post_operation(1_150, &AllMids).unwrap();
+    assert_eq!(session.inflight_post_count(), 1);
+    let _post_tx = session.poll_transmit(1_150).unwrap();
+
+    session.handle_disconnected();
+    assert!(!session.is_connected());
+    assert_eq!(session.inflight_post_count(), 0);
+    // `bbo` was PendingUnsubscribe so it is dropped; `l2` resets to PendingSubscribe.
+    assert_eq!(session.subscription_state(&sub_bbo), None);
+    assert_eq!(
+      session.subscription_state(&sub_l2),
+      Some(SubscriptionState::PendingSubscribe)
+    );
+    assert!(matches!(
+      session.poll_event(),
+      Some(WsEvent::PostFailed(failure))
+        if failure.id() == post_id && failure.reason() == PostFailure::Disconnected
+    ));
+
+    // Reconnect replays `l2` automatically and does NOT replay `bbo`.
+    session.handle_connected(5_000);
+    let replay = session.poll_transmit(5_000).unwrap();
+    assert_eq!(replay.kind(), WsOutboundKind::Subscribe);
+    assert!(replay.as_str().contains(r#""type":"l2""#));
+    assert_eq!(session.poll_transmit(5_000), None);
+  }
+
+  #[test]
+  fn session_enforces_limits_and_outbound_rate_budget() {
+    let config = WsSessionConfig::public_default()
+      .with_max_subscriptions(3)
+      .with_max_unique_users(2)
+      .with_max_inflight_posts(1)
+      .with_outbound_rate_limit(2, 60_000);
+    let mut session = WsSession::new(config);
+
+    let u1 = Address::from([1u8; 20]);
+    let u2 = Address::from([2u8; 20]);
+    let u3 = Address::from([3u8; 20]);
+
+    // Post while disconnected fails with NotConnected.
+    assert!(matches!(
+      session.post_operation(0, &AllMids),
+      Err(WsSessionError::NotConnected)
+    ));
+
+    // User 1 with two subscriptions only counts as 1 unique user.
+    assert!(session.subscribe(Subscription::user_fills(u1)).unwrap());
+    assert!(session.subscribe(Subscription::open_orders(u1)).unwrap());
+    assert_eq!(session.unique_user_count(), 1);
+
+    // User 2 hits max_unique_users = 2 and max_subscriptions = 3.
+    assert!(session.subscribe(Subscription::user_fills(u2)).unwrap());
+    assert_eq!(session.unique_user_count(), 2);
+
+    // Exceeding max_subscriptions returns SubscriptionLimitExceeded.
+    assert!(matches!(
+      session.subscribe(Subscription::FastAssetCtxs),
+      Err(WsSessionError::SubscriptionLimitExceeded(3))
+    ));
+
+    // Drop one subscription of u1, then try u3 -> UniqueUserLimitExceeded.
+    assert!(session.unsubscribe(&Subscription::open_orders(u1)).unwrap());
+    assert!(matches!(
+      session.subscribe(Subscription::user_fills(u3)),
+      Err(WsSessionError::UniqueUserLimitExceeded(2))
+    ));
+
+    // Connect and test outbound rate pacing (2 messages per 60_000 ms).
+    session.handle_connected(10_000);
+    // 2 subscriptions queued -> both transmit immediately.
+    assert!(session.poll_transmit(10_000).is_some());
+    assert!(session.poll_transmit(10_000).is_some());
+
+    // Queue a post -> budget exhausted, so poll_transmit returns None and arms timeout.
+    let id1 = session.post_operation(10_000, &AllMids).unwrap();
+    assert_eq!(id1, 1);
+    assert!(matches!(
+      session.post_operation(10_000, &AllMids),
+      Err(WsSessionError::InflightPostLimitExceeded(1))
+    ));
+    assert_eq!(session.poll_transmit(10_000), None);
+    let wake = session.poll_timeout().unwrap();
+    // 2 msgs / 60_000 ms => 30_000 ms per message -> unblock at 40_000 ms (or earlier post timeout).
+    assert_eq!(wake, 40_000);
+    assert!(session.poll_transmit(40_000).is_some());
+  }
+
+  #[test]
+  fn session_heartbeat_and_post_timeouts() {
+    let config = WsSessionConfig::public_default()
+      .with_ping_interval_ms(50_000)
+      .with_pong_timeout_ms(10_000)
+      .with_post_timeout_ms(15_000);
+    let mut session = WsSession::new(config);
+    session.handle_connected(1_000);
+
+    // First deadline is ping at 51_000.
+    assert_eq!(session.poll_timeout(), Some(51_000));
+
+    // Inbound message at 20_000 defers ping deadline to 70_000.
+    session
+      .handle_text(
+        20_000,
+        r#"{"channel":"notification","data":{"notification":"hello"}}"#,
+      )
+      .unwrap();
+    assert!(matches!(
+      session.poll_event(),
+      Some(WsEvent::Message(WsMessage::Notification(_)))
+    ));
+    assert_eq!(session.poll_timeout(), Some(70_000));
+
+    // Post at 25_000 creates an earlier deadline at 40_000.
+    let id = session.post_operation(25_000, &AllMids).unwrap();
+    let _ = session.poll_transmit(25_000).unwrap();
+    assert_eq!(session.poll_timeout(), Some(40_000));
+
+    // Timeout at 40_000 expires the post.
+    session.handle_timeout(40_000);
+    assert!(matches!(
+      session.poll_event(),
+      Some(WsEvent::PostFailed(failure))
+        if failure.id() == id && failure.reason() == PostFailure::TimedOut
+    ));
+    assert_eq!(session.inflight_post_count(), 0);
+    assert_eq!(session.poll_timeout(), Some(70_000));
+
+    // Silence until 70_000 queues a ping.
+    session.handle_timeout(70_000);
+    let ping = session.poll_transmit(70_000).unwrap();
+    assert_eq!(ping.kind(), WsOutboundKind::Ping);
+    assert_eq!(ping.as_str(), r#"{"method":"ping"}"#);
+    // Pong deadline is 70_000 + 10_000 = 80_000.
+    assert_eq!(session.poll_timeout(), Some(80_000));
+
+    // Pong arrives at 70_042 -> reports RTT 42ms.
+    session
+      .handle_text(70_042, r#"{"channel":"pong"}"#)
+      .unwrap();
+    assert!(matches!(
+      session.poll_event(),
+      Some(WsEvent::Pong(Some(42)))
+    ));
+    assert_eq!(session.poll_timeout(), Some(120_042));
+
+    // Next ping goes unanswered -> emits HeartbeatTimeout.
+    session.handle_timeout(120_042);
+    let _ = session.poll_transmit(120_042).unwrap();
+    assert_eq!(session.poll_timeout(), Some(130_042));
+    session.handle_timeout(130_042);
+    assert!(matches!(
+      session.poll_event(),
+      Some(WsEvent::HeartbeatTimeout)
+    ));
+  }
+
+  #[cfg(feature = "deflate")]
+  #[test]
+  fn deflate_official_vector_and_live_l2_diffs_and_zip_bomb_guard() {
+    use hypercurl_types::ws::PatchField;
+
+    // Official test vector verbatim from Hyperliquid docs `subscriptions.md`:
+    let official_b64 =
+      "q1ZyCnFWsqpWyk0syg6oULJSsjQ3NTDQM1Wq1VFyDfFAkTI2MzXQMwJLVVRWWfmFuTiiyBuamOoZKdXWAgA=";
+    let fast = decode_fast_asset_ctxs(official_b64).unwrap();
+    assert_eq!(fast.len(), 3);
+    assert_eq!(fast[0].coin().to_string(), "BTC");
+    assert_eq!(
+      fast[0].ctx().mark_px(),
+      Some(&"97500.5".parse::<Decimal>().unwrap())
+    );
+    assert_eq!(fast[0].ctx().mid_px(), PatchField::Unchanged);
+    assert_eq!(fast[1].coin().to_string(), "ETH");
+    assert_eq!(fast[2].coin().to_string(), "xyz:NVDA");
+
+    // Output limit guard rejects payloads exceeding max_bytes.
+    assert!(matches!(
+      decompress_raw_deflate_base64_with_limit(official_b64, 16),
+      Err(WsDecompressError::OutputLimitExceeded(16))
+    ));
+
+    // Invalid base64 & invalid deflate errors.
+    assert!(matches!(
+      decompress_raw_deflate_base64("not-valid-base64!!!"),
+      Err(WsDecompressError::Base64(_))
+    ));
+    assert!(matches!(
+      decompress_raw_deflate_base64("AAAA"),
+      Err(WsDecompressError::Deflate(_))
+    ));
+
+    // Live mainnet BTC `l2` snapshot + 2 real compressed diffs captured from wss://api.hyperliquid.xyz/ws!
+    let live_snap = r#"{"channel":"l2","data":{"s":{"coin":"BTC","time":1796567054599,"levels":[[{"px":"45981.0","sz":"0.002","n":1},{"px":"45975.0","sz":"0.087","n":1},{"px":"45974.0","sz":"0.087","n":1},{"px":"45973.0","sz":"0.19575","n":2},{"px":"45972.0","sz":"0.093","n":2},{"px":"45971.0","sz":"0.96312","n":3},{"px":"45970.0","sz":"0.09301","n":2},{"px":"45969.0","sz":"0.96316","n":3},{"px":"45968.0","sz":"0.22445","n":2},{"px":"45967.0","sz":"0.11419","n":2},{"px":"45966.0","sz":"0.66598","n":2},{"px":"45965.0","sz":"1.68076","n":4},{"px":"45964.0","sz":"0.55982","n":5},{"px":"45963.0","sz":"1.18507","n":5},{"px":"45962.0","sz":"1.31654","n":5},{"px":"45961.0","sz":"0.71605","n":6},{"px":"45960.0","sz":"3.12113","n":17},{"px":"45959.0","sz":"4.75259","n":10},{"px":"45958.0","sz":"2.37954","n":9},{"px":"45957.0","sz":"2.28724","n":5}],[{"px":"45982.0","sz":"15.97699","n":58},{"px":"45983.0","sz":"4.02566","n":13},{"px":"45984.0","sz":"7.02325","n":13},{"px":"45985.0","sz":"1.26385","n":5},{"px":"45986.0","sz":"19.60491","n":27},{"px":"45987.0","sz":"19.45755","n":54},{"px":"45988.0","sz":"1.34233","n":6},{"px":"45989.0","sz":"1.06616","n":6},{"px":"45990.0","sz":"2.10795","n":5},{"px":"45991.0","sz":"0.36559","n":2},{"px":"45992.0","sz":"1.58546","n":10},{"px":"45993.0","sz":"1.42041","n":5},{"px":"45994.0","sz":"0.91082","n":8},{"px":"45995.0","sz":"2.9668","n":6},{"px":"45996.0","sz":"31.20743","n":10},{"px":"45997.0","sz":"4.21158","n":6},{"px":"45998.0","sz":"1.18265","n":6},{"px":"45999.0","sz":"2.35963","n":7},{"px":"46000.0","sz":"0.84588","n":8},{"px":"46001.0","sz":"1.12634","n":5}]]}}}"#;
+    let live_diff_1 = r#"{"channel":"l2","data":{"c":"XZSxjh0xCEX/xbWFuGAwvDL5hXSrqdKmiJJ0q/33+K2e7GG7GZ0BwwHPe/vZHu3bj++tt3/tgZluPtkMGr39ao+3t/f2e30yLKcRt97+rjcnAbO2j34oNmXiVMadem4qxIwphcamTKI8rNB5ow6JUajfaPjQWeipGZTCX84dt1hXzSixuikICa6ZVx8vG0IQeAnFDmWakiiqfAl6hSpFJEpDdlflmSXUjiklHmHFo819LMgjLO9F2TG1yvtUcfXbeA+WlRpSOpontRB0SEk9T1lMKsKlo3k6UjJXFM1xbKwnZ6sUuyWhkCklc8imEJrBRUcsRS/PTMIqZa3iDF/JBFbGG7YzM2HEqFX5pkLDUPuN4wrEy1UZYdxdOWRUelyBYMGl5uR9LigDda8SmzKt+5rFRsqmz1iJ0m8eVyCsAZbrm8cVk9vIshtpO/MgDXmee129/Xn+PnjtGEaHdXjH7IiOvK6P/w=="}}"#;
+    let live_diff_2 = r#"{"channel":"l2","data":{"c":"XZQ9bt1ADITvsrVAkLv8fWVyhXSGqrQpAtud4bubLrxLvkoQPg05HBL6GH/HY/z683tc4308yEJFDUXycY1/4/Hy8jH+5ycsYQI4rvGWb0TAbrjG53Uwb4yA0dkqbLnNJpwFkvjkRqlQ0yXeaLb68QTCTamxlQSEQVKVapsicKg1w6qbEkyiFU17kliw3J+0NYhFbl17oiBgl25q7rYCLoF9INpUYS1SbaZw0wlC01vIUsPgCLOqFd/aXK0hRhefNAxmLiEb31e5DN1yBGbCpjYrlHBhG9lOa8wtPdNjOys7cnY+J+e4K1MG4rNV9hMXQvjkdjk+tzZptu2Vz4YRRKntweu4rqq9bR2XXVfX1nGXO7WovI5LKN6OMrBYVpa+w6jjMnuPKubWEqhZMxVrQ8x7RmsDBRfKi70lFSepCVPxyfKJitI9PaURNav8w3yXvu9rvH7/ePLC7PL7/vwC"}}"#;
+
+    let snap_l2 = decode_l2(decode_raw_ws_message(live_snap).unwrap().unwrap_l_2()).unwrap();
+    let mut book = L2BookState::from_snapshot(&snap_l2.unwrap_snapshot());
+    assert_eq!(book.bids().len(), 20);
+    assert_eq!(book.asks().len(), 20);
+    assert_eq!(
+      book.best_bid().unwrap().px(),
+      &"45981.0".parse::<Decimal>().unwrap()
+    );
+    assert_eq!(
+      book.best_ask().unwrap().px(),
+      &"45982.0".parse::<Decimal>().unwrap()
+    );
+
+    let diff1 = decode_l2(decode_raw_ws_message(live_diff_1).unwrap().unwrap_l_2())
+      .unwrap()
+      .unwrap_diff();
+    book.apply_diff(&diff1).unwrap();
+    assert_eq!(book.bids().len(), 20);
+    assert_eq!(book.asks().len(), 20);
+    assert_eq!(
+      book.best_bid().unwrap().px(),
+      &"45975.0".parse::<Decimal>().unwrap()
+    );
+    assert_eq!(
+      book.best_ask().unwrap().px(),
+      &"45976.0".parse::<Decimal>().unwrap()
+    );
+
+    let diff2 = decode_l2(decode_raw_ws_message(live_diff_2).unwrap().unwrap_l_2())
+      .unwrap()
+      .unwrap_diff();
+    book.apply_diff(&diff2).unwrap();
+    assert_eq!(book.bids().len(), 20);
+    assert_eq!(book.asks().len(), 20);
+    assert_eq!(
+      book.best_bid().unwrap().px(),
+      &"45975.0".parse::<Decimal>().unwrap()
+    );
+    assert_eq!(
+      book.best_bid().unwrap().sz(),
+      &"11.48703".parse::<Decimal>().unwrap()
+    );
+    assert_eq!(
+      book.best_ask().unwrap().px(),
+      &"45976.0".parse::<Decimal>().unwrap()
+    );
+    assert_eq!(
+      book.asks().last().unwrap().px(),
+      &"45997.0".parse::<Decimal>().unwrap()
+    );
+  }
+}

@@ -3,8 +3,8 @@
 </div>
 <div align="center">
 
-Pure wire data models and `serde` codecs for Hyperliquid's Core API (`/info`, `/exchange`, and
-`/explorer`) — zero HTTP transport, I/O runtime, or cryptographic dependencies.
+Pure wire data models and `serde` codecs for Hyperliquid's Core API (`/info`, `/exchange`,
+`/explorer`, and `/ws`) — zero HTTP transport, I/O runtime, or cryptographic dependencies.
 
 [<img alt="github" src="https://img.shields.io/badge/github-tidesift/hypercurl-8da0cb?style=for-the-badge&logo=Github" height="22">][Github-url]
 [<img alt="Build" src="https://img.shields.io/github/actions/workflow/status/tidesift/hypercurl/ci.yml?logo=Github-Actions&style=for-the-badge" height="22">][CI-url]
@@ -20,8 +20,8 @@ Pure wire data models and `serde` codecs for Hyperliquid's Core API (`/info`, `/
 ## What it is
 
 `hypercurl-types` holds the pure data layer of the Hypercurl family: every request and response
-type for Hyperliquid Core's `/info`, `/exchange`, and `/explorer` endpoints, with no sockets, no
-HTTP client, no async runtime, and no signing dependencies.
+type for Hyperliquid Core's `/info`, `/exchange`, `/explorer`, and WebSocket (`/ws`) APIs, with no
+sockets, no HTTP client, no async runtime, and no signing dependencies.
 
 Depend on `hypercurl-types` directly when you only need strongly-typed models (for example, in
 shared domain crates, analytics pipelines, WebAssembly frontends, or custom clients).
@@ -42,6 +42,9 @@ shared domain crates, analytics pipelines, WebAssembly frontends, or custom clie
   HIP-3 deploy actions), `ExchangeRequest`, `UnsignedExchangeRequest`, `ExchangeResponse`, and
   `Signature`.
 - `explorer`: `/explorer` RPC block, transaction, and user detail models.
+- `ws`: WebSocket (`wss://api.hyperliquid.xyz/ws`) subscriptions (all 28 subscription types),
+  requests (`subscribe`, `unsubscribe`, `ping`, `post`), tri-state `PatchField`, and all 33 server
+  channel payloads (`WsMessage`).
 - `error`: typed parsing and conversion errors.
 
 ## Feature flags

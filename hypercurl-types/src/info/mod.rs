@@ -389,6 +389,8 @@ macro_rules! open_str_enum_impls {
   };
 }
 
+pub(crate) use open_str_enum_impls;
+
 numeric_value!(
   SizeDecimals,
   u8,
