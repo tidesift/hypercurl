@@ -6,8 +6,8 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 documentation = "https://docs.rs/hypercurl"
-description = "Rust models and HTTP client for Hyperliquid's Core API"
-keywords = ["hyperliquid", "dex", "trading", "http"]
+description = "Rust models, HTTP, and WebSocket clients for Hyperliquid's Core API"
+keywords = ["hyperliquid", "dex", "trading", "http", "websocket"]
 categories = ["api-bindings", "network-programming"]
 exclude = ["/tests/"]
 
@@ -21,12 +21,21 @@ strict-serde = [
   "hypercurl-proto/strict-serde",
 ]
 sonic-rs = ["serde", "hypercurl-proto/sonic-rs"]
-signing = ["serde", "hypercurl-proto/signing"]
+signing = ["serde", "hypercurl-proto/signing", "dep:alloy-primitives"]
 deflate = ["serde", "hypercurl-proto/deflate"]
 cli = ["dep:clap", "dep:jiff", "jiff?/serde", "ureq", "signing"]
 
 reqwest = ["dep:reqwest", "dep:alloy-primitives", "dep:serde_json", "serde"]
 ureq = ["dep:ureq", "dep:alloy-primitives", "dep:serde_json", "serde"]
+tungstenite = ["dep:tungstenite", "dep:rustls", "dep:webpki-roots", "serde"]
+tokio-tungstenite = [
+  "dep:tokio",
+  "dep:tokio-tungstenite",
+  "dep:futures-util",
+  "dep:rustls",
+  "dep:webpki-roots",
+  "serde",
+]
 
 [dependencies]
 derive_more.workspace = true
@@ -39,11 +48,17 @@ url.workspace = true
 
 alloy-primitives = { workspace = true, optional = true }
 clap = { workspace = true, optional = true }
+futures-util = { workspace = true, optional = true }
 jiff = { workspace = true, optional = true }
 reqwest = { workspace = true, optional = true }
+rustls = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true }
+tokio-tungstenite = { workspace = true, optional = true }
+tungstenite = { workspace = true, optional = true }
 ureq = { workspace = true, optional = true }
+webpki-roots = { workspace = true, optional = true }
 
 [dev-dependencies]
 alloy-primitives.workspace = true
@@ -51,7 +66,7 @@ criterion.workspace = true
 jiff.workspace = true
 reqwest.workspace = true
 serde_json.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["full"] }
 
 [lints]
 workspace = true

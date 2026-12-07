@@ -35,20 +35,21 @@ synchronous `ureq`, future Sans-I/O [`fulmar`] async/thread-per-core drivers, We
 
 ## Status
 
-**Pre-release (`0.0.0`).** Full REST coverage of Hyperliquid Core's `/info`, `/exchange`, and
-`/explorer` endpoints, full WebSocket wire models (`hypercurl-types::ws`) and Sans-I/O session,
-`post` RPC, compressed-feed (`deflate`), and incremental `l2` book state machines
-(`hypercurl-proto::ws`), pure-Rust canonical MsgPack & EIP-712 signing (L1 actions and user-signed
-actions), the asynchronous `reqwest` and synchronous `ureq` HTTP adapters, and the `hypercurl` CLI
-are implemented and verified by offline and live testnet CI (see *Correctness & Conformance*
-below). Native [`fulmar`] HTTP and WebSocket transport drivers are under active development; the
-public API may still change before `1.0`.
+**Pre-release (`0.0.1`).** Full REST coverage of Hyperliquid Core's `/info`, `/exchange`, and
+`/explorer` endpoints, full WebSocket wire models (`hypercurl-types::ws`), Sans-I/O session /
+`post` RPC / compressed-feed (`deflate`) / incremental `l2` book state machines
+(`hypercurl-proto::ws`), synchronous (`ureq` / `tungstenite`) and asynchronous
+(`reqwest` / `tokio-tungstenite`) HTTP & WebSocket clients, pure-Rust canonical MsgPack & EIP-712
+signing (L1 actions and user-signed actions), and the `hypercurl` CLI are implemented and verified
+by offline and live testnet CI (see *Correctness & Conformance* below). Native [`fulmar`] HTTP and
+WebSocket transport drivers are under active development; the public API may still change before
+`1.0`.
 
 ## The family
 
 | Crate | Role |
 |-------|------|
-| [`hypercurl`] | umbrella facade re-exporting `hypercurl-types` (`types`, `info`, `exchange`, `explorer`, `ws`) and `hypercurl-proto` (`proto`, `signing`), plus HTTP request/response wrappers, optional `reqwest` async & `ureq` sync clients, and the optional `hypercurl` CLI binary |
+| [`hypercurl`] | umbrella facade re-exporting `hypercurl-types` (`types`, `info`, `exchange`, `explorer`) and `hypercurl-proto` (`proto`, `signing`), plus HTTP (`reqwest` async & `ureq` sync) and WebSocket (`tokio-tungstenite` async & `tungstenite` sync) clients, transport-agnostic WS traits, and the optional `hypercurl` CLI binary |
 | [`hypercurl-proto`] | transport-blind Sans-I/O protocol core — typed `HttpOperation` codecs, WebSocket `WsSession` / `L2BookState` / `post` RPC & optional raw-DEFLATE (`deflate`) decoders, pluggable `JsonCodec` (`serde_json` / `sonic-rs`), official & private HyperCore `Endpoints`, `NonceGenerator`, `RateLimitBudget`, and pure-Rust `k256` MsgPack/EIP-712 `signing` |
 | [`hypercurl-types`] | pure wire data models and `serde` / `strict-serde` codecs for `/info` (perps, HIP-3 DEXs, spot, prediction markets, books, fills, candles, ledgers, staking, vaults), `/exchange`, `/explorer`, and `/ws` (all 28 subscription types and 33 channels), backed by lossless string-serialized `Decimal` and `ImmutableSlice` |
 
@@ -174,6 +175,8 @@ No features are enabled by default.
 | `deflate` | `serde` + bounded base64 & raw-DEFLATE (RFC 1951) decoders for `fastAssetCtxs`, `l2`, `pac`, and `sac` | no |
 | `reqwest` | `serde` + asynchronous `http::AsyncClient` backed by `reqwest` | yes (async) |
 | `ureq` | `serde` + synchronous `http::Client` backed by `ureq` | yes (sync) |
+| `tokio-tungstenite` | `serde` + asynchronous `ws::AsyncClient` / `AsyncClientHandle` / `WsEventStream` backed by `tokio-tungstenite` + `rustls` | yes (async WS) |
+| `tungstenite` | `serde` + synchronous `ws::Client` backed by `tungstenite` + `rustls` | yes (sync WS) |
 | `cli` | `ureq` + `signing` + `cli` module + `hypercurl` CLI binary | yes (sync) |
 
 ## Correctness & Conformance
