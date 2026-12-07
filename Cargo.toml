@@ -25,6 +25,7 @@ derive_more = { version = "2", default-features = false, features = [
   "try_unwrap",
   "unwrap",
 ] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 http = "1.5"
 itoa = "1"
 jiff = "1"
@@ -34,15 +35,19 @@ paste = { package = "pastey", version = "0.2" }
 reqwest = { version = "0.13", features = ["json"] }
 rmp-serde = "1"
 rust_decimal = "1"
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 smol_str = "0.3"
 sonic-rs = "0.5"
 thiserror = "2"
-tokio = { version = "1", features = ["full"] }
+tokio = { version = "1", default-features = false, features = ["rt", "net", "sync", "time", "macros"] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "handshake", "rustls-tls-webpki-roots"] }
 triomphe = "0.1"
+tungstenite = { version = "0.30", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }
 ureq = { version = "3", features = ["json"] }
 url = "2"
+webpki-roots = "1"
 
 hypercurl-types = { version = "0.0.1", path = "hypercurl-types", default-features = false }
 hypercurl-proto = { version = "0.0.1", path = "hypercurl-proto", default-features = false }
