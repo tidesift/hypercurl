@@ -1,6 +1,6 @@
 [package]
 name = "hypercurl-proto"
-version = "0.0.0"
+version = "0.0.1"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -23,23 +23,26 @@ serde = [
 strict-serde = ["serde", "hypercurl-types/strict-serde"]
 sonic-rs = ["serde", "dep:sonic-rs"]
 signing = ["serde", "dep:k256", "dep:rmp-serde"]
+deflate = ["serde", "dep:base64", "dep:miniz_oxide"]
 
 [dependencies]
 hypercurl-types.workspace = true
 alloy-primitives.workspace = true
 derive_more.workspace = true
+jiff.workspace = true
 smol_str.workspace = true
 thiserror.workspace = true
 url.workspace = true
 
+base64 = { workspace = true, optional = true }
 k256 = { workspace = true, optional = true }
+miniz_oxide = { workspace = true, optional = true }
 rmp-serde = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 sonic-rs = { workspace = true, optional = true }
 
 [dev-dependencies]
-jiff.workspace = true
 serde_json.workspace = true
 
 [lints]

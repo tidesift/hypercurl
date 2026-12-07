@@ -1,6 +1,6 @@
 [package]
 name = "hypercurl"
-version = "0.0.0"
+version = "0.0.1"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -22,6 +22,7 @@ strict-serde = [
 ]
 sonic-rs = ["serde", "hypercurl-proto/sonic-rs"]
 signing = ["serde", "hypercurl-proto/signing"]
+deflate = ["serde", "hypercurl-proto/deflate"]
 cli = ["dep:clap", "dep:jiff", "jiff?/serde", "ureq", "signing"]
 
 reqwest = ["dep:reqwest", "dep:alloy-primitives", "dep:serde_json", "serde"]

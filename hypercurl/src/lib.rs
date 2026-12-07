@@ -14,7 +14,7 @@ pub use hypercurl_proto as proto;
 pub use hypercurl_proto::signing;
 /// Pure Hyperliquid Core API data models.
 pub use hypercurl_types as types;
-pub use hypercurl_types::{Decimal, ImmutableSlice, error, exchange, explorer, info};
+pub use hypercurl_types::{Decimal, ImmutableSlice, error, exchange, explorer, info, ws};
 
 /// The HTTP request/response types, client, and related utilities for the Hyperliquid Core API.
 pub mod http;

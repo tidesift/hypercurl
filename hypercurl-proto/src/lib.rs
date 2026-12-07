@@ -25,6 +25,7 @@ pub mod rate_limit;
 #[cfg(feature = "signing")]
 #[cfg_attr(docsrs, doc(cfg(feature = "signing")))]
 pub mod signing;
+pub mod ws;
 
 pub use endpoints::{
   EndpointConfigError, EndpointOptions, EndpointUrlField, Endpoints, InvalidEndpointScheme,

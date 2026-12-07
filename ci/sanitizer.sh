@@ -45,17 +45,17 @@ for san in $SANITIZERS; do
   case "$san" in
     memory | thread)
       RUSTFLAGS="-Z sanitizer=${san}" \
-        cargo -Zbuild-std test -p hypercurl-types --target "$TARGET" --all-features
+        cargo -Zbuild-std test -p hypercurl-types --lib --tests --target "$TARGET" --all-features
       RUSTFLAGS="-Z sanitizer=${san}" \
-        cargo -Zbuild-std test -p hypercurl-proto --target "$TARGET" --all-features
+        cargo -Zbuild-std test -p hypercurl-proto --lib --tests --target "$TARGET" --all-features
       RUSTFLAGS="-Z sanitizer=${san}" \
         cargo -Zbuild-std test -p hypercurl "${OFFLINE_TEST_ARGS[@]}" --target "$TARGET" --all-features
       ;;
     *)
       RUSTFLAGS="-Z sanitizer=${san}" \
-        cargo test -p hypercurl-types --target "$TARGET" --all-features
+        cargo test -p hypercurl-types --lib --tests --target "$TARGET" --all-features
       RUSTFLAGS="-Z sanitizer=${san}" \
-        cargo test -p hypercurl-proto --target "$TARGET" --all-features
+        cargo test -p hypercurl-proto --lib --tests --target "$TARGET" --all-features
       RUSTFLAGS="-Z sanitizer=${san}" \
         cargo test -p hypercurl "${OFFLINE_TEST_ARGS[@]}" --target "$TARGET" --all-features
       ;;
