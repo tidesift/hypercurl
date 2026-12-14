@@ -1,20 +1,21 @@
 <div align="center">
+
 <h1>hypercurl</h1>
-</div>
-<div align="center">
 
-A Sans-I/O **Hyperliquid Core API** client family for Rust — pure wire data models, transport-blind protocol & EIP-712 signing cores, pluggable HTTP drivers, and a CLI.
+[![GitHub][github-badge]][github-url]
+[![Crates.io][crates-badge]][crates-url]
+[![Docs.rs][docs-badge]][docs-url]
+[![CI][ci-badge]][ci-url]
+[![Coverage][codecov-badge]][codecov-url]
+[![License][license-badge]](#license)
 
-[<img alt="github" src="https://img.shields.io/badge/github-tidesift/hypercurl-8da0cb?style=for-the-badge&logo=Github" height="22">][Github-url]
-[<img alt="Build" src="https://img.shields.io/github/actions/workflow/status/tidesift/hypercurl/ci.yml?logo=Github-Actions&style=for-the-badge" height="22">][CI-url]
-[<img alt="codecov" src="https://img.shields.io/codecov/c/gh/tidesift/hypercurl?style=for-the-badge&logo=codecov" height="22">][codecov-url]
+**A Sans-I/O Hyperliquid Core API client family for Rust.**
 
-[<img alt="docs.rs" src="https://img.shields.io/badge/docs.rs-hypercurl-66c2a5?style=for-the-badge&labelColor=555555&logo=docs.rs" height="20">][doc-url]
-[<img alt="crates.io" src="https://img.shields.io/crates/v/hypercurl?style=for-the-badge&logo=rust" height="22">][crates-url]
-[<img alt="crates.io" src="https://img.shields.io/crates/d/hypercurl?color=critical&logo=rust&style=for-the-badge" height="22">][crates-url]
-<img alt="license" src="https://img.shields.io/badge/License-Apache%202.0/MIT-blue.svg?style=for-the-badge" height="22">
+Pure wire data models, transport-blind protocol & EIP-712 signing cores, pluggable HTTP & WebSocket drivers, and an optional CLI.
 
 </div>
+
+---
 
 ## Introduction
 
@@ -263,8 +264,15 @@ Copyright (c) 2026 TideSift Authors.
 [`hypercurl`]: https://crates.io/crates/hypercurl
 [`hypercurl-proto`]: https://crates.io/crates/hypercurl-proto
 [`hypercurl-types`]: https://crates.io/crates/hypercurl-types
-[Github-url]: https://github.com/tidesift/hypercurl/
-[CI-url]: https://github.com/tidesift/hypercurl/actions/workflows/ci.yml
-[codecov-url]: https://app.codecov.io/gh/tidesift/hypercurl/
-[doc-url]: https://docs.rs/hypercurl
+[github-badge]: https://img.shields.io/badge/github-tidesift%2Fhypercurl-134E4A?style=flat-square&logo=github&logoColor=97FCE4&labelColor=0B1B19
+[crates-badge]: https://img.shields.io/crates/v/hypercurl?style=flat-square&logo=rust&logoColor=97FCE4&label=crates.io&labelColor=0B1B19&color=0D9488
+[docs-badge]: https://img.shields.io/docsrs/hypercurl?style=flat-square&logo=docsdotrs&logoColor=97FCE4&label=docs.rs&labelColor=0B1B19&color=0F766E
+[ci-badge]: https://img.shields.io/github/actions/workflow/status/tidesift/hypercurl/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=97FCE4&label=ci&labelColor=0B1B19
+[codecov-badge]: https://img.shields.io/codecov/c/github/tidesift/hypercurl?style=flat-square&logo=codecov&logoColor=50D2C1&label=coverage&labelColor=0B1B19
+[license-badge]: https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-1E3A36?style=flat-square&labelColor=0B1B19
+
+[github-url]: https://github.com/tidesift/hypercurl
 [crates-url]: https://crates.io/crates/hypercurl
+[docs-url]: https://docs.rs/hypercurl
+[ci-url]: https://github.com/tidesift/hypercurl/actions/workflows/ci.yml
+[codecov-url]: https://app.codecov.io/gh/tidesift/hypercurl
