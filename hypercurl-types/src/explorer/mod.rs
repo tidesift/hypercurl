@@ -1,11 +1,12 @@
 use core::str::FromStr;
 
 use alloy_primitives::{Address, B256};
-use derive_more::{AsRef, Deref, From, Into, IsVariant, TryUnwrap, Unwrap};
+use derive_more::{AsRef, Deref, From, Into};
 use jiff::Timestamp;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
+use vitrina::View;
 
 use crate::ImmutableSlice;
 
@@ -14,25 +15,16 @@ mod req;
 pub use req::{BlockDetailsRequest, ExplorerRequest, TxDetailsRequest, UserDetailsRequest};
 
 /// Non-negative Hyperliquid L1 block height.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into, View)]
+#[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 #[repr(transparent)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
-pub struct BlockHeight(u64);
-
-impl BlockHeight {
-  /// Creates a [`BlockHeight`] from a raw `u64`.
-  #[inline(always)]
-  pub const fn new(value: u64) -> Self {
-    Self(value)
-  }
-
-  /// Returns the underlying `u64` block height.
-  #[inline(always)]
-  pub const fn value(&self) -> u64 {
-    self.0
-  }
-}
+pub struct BlockHeight(
+  /// The underlying `u64` block height.
+  #[view(rename = value)]
+  u64,
+);
 
 impl core::fmt::Display for BlockHeight {
   #[inline]
@@ -55,24 +47,17 @@ impl FromStr for BlockHeight {
 /// Preserves the exact wire representation across both historical CometBFT/Tendermint blocks
 /// (40 uppercase hex characters without `0x`) and modern HyperBFT blocks (`0x`-prefixed
 /// 20-byte addresses). Use [`Proposer::to_address`] to parse either form into an [`Address`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash, From, Into, Deref, AsRef)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, From, Into, Deref, AsRef, View)]
+#[view(new(const, attrs(inline)), get(attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
-pub struct Proposer(SmolStr);
+pub struct Proposer(
+  /// The raw wire proposer identifier as a string slice.
+  #[view(rename = as_str)]
+  SmolStr,
+);
 
 impl Proposer {
-  /// Creates a [`Proposer`] from a [`SmolStr`].
-  #[inline(always)]
-  pub const fn new(value: SmolStr) -> Self {
-    Self(value)
-  }
-
-  /// Returns the raw wire proposer identifier as a string slice.
-  #[inline(always)]
-  pub fn as_str(&self) -> &str {
-    self.0.as_str()
-  }
-
   /// Parses the proposer string into a 20-byte [`Address`], accepting both `0x`-prefixed
   /// HyperBFT addresses and bare 40-hex Tendermint validator addresses.
   #[inline]
@@ -143,104 +128,51 @@ impl PartialEq<&str> for Proposer {
 ///
 /// Useful when indexing blocks or user transaction histories at high throughput without
 /// allocating a full dynamic JSON value tree for every action payload.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(new(attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct ActionTag {
+  /// The wire `"type"` discriminator of the transaction action.
   #[cfg_attr(feature = "serde", serde(rename = "type"))]
+  #[view(new(into), get(by = ref), get(name = kind_ref, attrs(inline)))]
   kind: SmolStr,
-}
-
-impl ActionTag {
-  /// Creates an [`ActionTag`] with the given action `"type"` string.
-  #[inline]
-  pub fn new(kind: impl Into<SmolStr>) -> Self {
-    Self { kind: kind.into() }
-  }
-
-  /// Returns the wire `"type"` discriminator of the transaction action.
-  #[inline(always)]
-  pub const fn kind(&self) -> &SmolStr {
-    &self.kind
-  }
-
-  /// Returns the wire `"type"` discriminator as a string slice.
-  #[inline(always)]
-  pub fn kind_ref(&self) -> &str {
-    self.kind.as_str()
-  }
 }
 
 /// A single Hyperliquid L1 transaction returned by `txDetails`, `blockDetails`, and `userDetails`.
 ///
 /// Generic over the action payload type `A` so callers can decode full dynamic JSON values,
 /// lightweight [`ActionTag`] projections, or strongly-typed action models.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct TxDetails<A> {
+  /// The UTC execution timestamp of the transaction.
   #[cfg_attr(
     feature = "serde",
     serde(with = "crate::utils::serde::timestamp_millis")
   )]
+  #[view(get(by = copy))]
   time: Timestamp,
+  /// The resolved sender wallet address.
+  #[view(get(by = ref))]
   user: Address,
+  /// The transaction action payload.
+  #[view(get(by = ref), into(attrs(inline)))]
   action: A,
+  /// The L1 block height in which this transaction was included.
   block: BlockHeight,
+  /// The 32-byte L1 transaction hash.
+  #[view(get(by = ref))]
   hash: B256,
+  /// The top-level execution error message, or `None` if the transaction succeeded.
   #[cfg_attr(feature = "serde", serde(default))]
+  #[view(get(by = as_ref), get(name = error_ref, attrs(inline)))]
   error: Option<SmolStr>,
 }
 
 impl<A> TxDetails<A> {
-  /// Returns the UTC execution timestamp of the transaction.
-  #[inline(always)]
-  pub const fn time(&self) -> Timestamp {
-    self.time
-  }
-
-  /// Returns the resolved sender wallet address.
-  #[inline(always)]
-  pub const fn user(&self) -> &Address {
-    &self.user
-  }
-
-  /// Returns a reference to the transaction action payload.
-  #[inline(always)]
-  pub const fn action(&self) -> &A {
-    &self.action
-  }
-
-  /// Consumes the transaction and returns its action payload.
-  #[inline(always)]
-  pub fn into_action(self) -> A {
-    self.action
-  }
-
-  /// Returns the L1 block height in which this transaction was included.
-  #[inline(always)]
-  pub const fn block(&self) -> BlockHeight {
-    self.block
-  }
-
-  /// Returns the 32-byte L1 transaction hash.
-  #[inline(always)]
-  pub const fn hash(&self) -> &B256 {
-    &self.hash
-  }
-
-  /// Returns the top-level execution error message, or `None` if the transaction succeeded.
-  #[inline(always)]
-  pub const fn error(&self) -> Option<&SmolStr> {
-    self.error.as_ref()
-  }
-
-  /// Returns the top-level execution error message as a string slice, if any.
-  #[inline(always)]
-  pub fn error_ref(&self) -> Option<&str> {
-    self.error.as_deref()
-  }
-
   /// Returns `true` if the transaction succeeded (`error` is `None`).
   #[inline(always)]
   pub const fn is_ok(&self) -> bool {
@@ -268,101 +200,53 @@ impl<A> TxDetails<A> {
 }
 
 /// Block metadata and execution-ordered transactions returned by `blockDetails`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct BlockDetails<A> {
+  /// The L1 block height.
   height: BlockHeight,
+  /// The UTC block timestamp.
   #[cfg_attr(
     feature = "serde",
     serde(with = "crate::utils::serde::timestamp_millis")
   )]
+  #[view(get(by = copy))]
   block_time: Timestamp,
+  /// The 32-byte consensus block hash.
+  #[view(get(by = ref))]
   hash: B256,
+  /// The block proposer identifier.
+  #[view(get(name = proposer_ref, type = &str, fn = Proposer::as_str, attrs(inline)))]
   proposer: Proposer,
+  /// The number of transactions reported for this block.
   num_txs: u64,
+  /// The ordered transactions in this block.
+  #[view(
+    get(by = ref),
+    get(name = txs_ref, type = &[TxDetails<A>], fn = ImmutableSlice::as_slice, attrs(inline)),
+  )]
   txs: ImmutableSlice<TxDetails<A>>,
 }
 
-impl<A> BlockDetails<A> {
-  /// Returns the L1 block height.
-  #[inline(always)]
-  pub const fn height(&self) -> BlockHeight {
-    self.height
-  }
-
-  /// Returns the UTC block timestamp.
-  #[inline(always)]
-  pub const fn block_time(&self) -> Timestamp {
-    self.block_time
-  }
-
-  /// Returns the 32-byte consensus block hash.
-  #[inline(always)]
-  pub const fn hash(&self) -> &B256 {
-    &self.hash
-  }
-
-  /// Returns the block proposer identifier.
-  #[inline(always)]
-  pub const fn proposer(&self) -> &Proposer {
-    &self.proposer
-  }
-
-  /// Returns the block proposer identifier as a string slice.
-  #[inline(always)]
-  pub fn proposer_ref(&self) -> &str {
-    self.proposer.as_str()
-  }
-
-  /// Returns the number of transactions reported for this block.
-  #[inline(always)]
-  pub const fn num_txs(&self) -> u64 {
-    self.num_txs
-  }
-
-  /// Returns the ordered transactions in this block as an [`ImmutableSlice`].
-  #[inline(always)]
-  pub const fn txs(&self) -> &ImmutableSlice<TxDetails<A>> {
-    &self.txs
-  }
-
-  /// Returns the ordered transactions in this block as a slice.
-  #[inline(always)]
-  pub fn txs_ref(&self) -> &[TxDetails<A>] {
-    self.txs.as_ref()
-  }
-}
-
 /// User transaction list returned by `userDetails`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(new(const, attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct UserDetails<A> {
+  /// The user's recent transactions.
+  #[view(
+    get(by = ref),
+    get(name = txs_ref, type = &[TxDetails<A>], fn = ImmutableSlice::as_slice, attrs(inline)),
+  )]
   txs: ImmutableSlice<TxDetails<A>>,
 }
 
 impl<A> UserDetails<A> {
-  /// Creates a [`UserDetails`] from an [`ImmutableSlice`] of transactions.
-  #[inline(always)]
-  pub const fn new(txs: ImmutableSlice<TxDetails<A>>) -> Self {
-    Self { txs }
-  }
-
-  /// Returns the user's recent transactions as an [`ImmutableSlice`].
-  #[inline(always)]
-  pub const fn txs(&self) -> &ImmutableSlice<TxDetails<A>> {
-    &self.txs
-  }
-
-  /// Returns the user's recent transactions as a slice.
-  #[inline(always)]
-  pub fn txs_ref(&self) -> &[TxDetails<A>] {
-    self.txs.as_ref()
-  }
-
   /// Returns `true` if no transactions were returned for the user.
   #[inline(always)]
   pub fn is_empty(&self) -> bool {
@@ -378,41 +262,21 @@ impl<A> UserDetails<A> {
 
 /// Application-level error payload returned with HTTP 200 by the Hyperliquid `/explorer` endpoint
 /// (`{"type": "error", "message": "..."}`).
-#[derive(Debug, Clone, PartialEq, Eq, Hash, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, thiserror::Error, View)]
+#[view(new(attrs(inline)), get(const, attrs(inline)))]
 #[error("{message}")]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct ExplorerError {
+  /// The explorer RPC error message.
+  #[view(new(into), get(by = ref), get(name = message_ref, attrs(inline)))]
   message: SmolStr,
 }
 
-impl ExplorerError {
-  /// Creates an [`ExplorerError`] with the given message.
-  #[inline]
-  pub fn new(message: impl Into<SmolStr>) -> Self {
-    Self {
-      message: message.into(),
-    }
-  }
-
-  /// Returns the explorer RPC error message.
-  #[inline(always)]
-  pub const fn message(&self) -> &SmolStr {
-    &self.message
-  }
-
-  /// Returns the explorer RPC error message as a string slice.
-  #[inline(always)]
-  pub fn message_ref(&self) -> &str {
-    self.message.as_str()
-  }
-}
-
 /// Tagged top-level response envelope returned by the Hyperliquid `/explorer` endpoint.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, From, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, From, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[non_exhaustive]
 pub enum ExplorerResponse<A> {
   /// Block metadata and transactions (`{"type": "blockDetails", "blockDetails": {...}}`).

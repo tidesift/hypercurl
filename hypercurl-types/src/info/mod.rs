@@ -1,9 +1,10 @@
 use core::str::FromStr;
 
-use derive_more::{AsRef, Deref, From, Into, IsVariant, TryUnwrap, Unwrap};
+use derive_more::{AsRef, Deref, From, Into};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
+use vitrina::View;
 
 use crate::{
   Decimal,
@@ -33,26 +34,28 @@ macro_rules! numeric_str_impls {
 macro_rules! numeric_value {
   ($name:ident, $inner:ty, $description:literal) => {
     #[doc = $description]
-    #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-    #[derive(derive_more::From, derive_more::Into)]
+    #[derive(
+      Debug,
+      Copy,
+      Clone,
+      PartialEq,
+      Eq,
+      PartialOrd,
+      Ord,
+      Hash,
+      derive_more::From,
+      derive_more::Into,
+      ::vitrina::View,
+    )]
+    #[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
     #[repr(transparent)]
     #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
     #[cfg_attr(feature = "serde", serde(transparent))]
-    pub struct $name($inner);
-
-    impl $name {
-      /// Creates a value from its underlying integer.
-      #[inline(always)]
-      pub const fn new(value: $inner) -> Self {
-        Self(value)
-      }
-
-      /// Returns the underlying integer.
-      #[inline(always)]
-      pub const fn value(&self) -> $inner {
-        self.0
-      }
-    }
+    pub struct $name(
+      /// The underlying integer.
+      #[view(rename = value)]
+      $inner,
+    );
 
     numeric_str_impls!($name, $inner);
   };
@@ -148,25 +151,17 @@ macro_rules! string_value {
       derive_more::From,
       derive_more::Into,
       derive_more::Deref,
+      ::vitrina::View,
     )]
+    #[view(new(const, attrs(inline)), get(attrs(inline)))]
     #[repr(transparent)]
     #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
     #[cfg_attr(feature = "serde", serde(transparent))]
-    pub struct $name(smol_str::SmolStr);
-
-    impl $name {
-      /// Creates a value from its underlying `SmolStr`.
-      #[inline(always)]
-      pub const fn new(value: smol_str::SmolStr) -> Self {
-        Self(value)
-      }
-
-      /// Returns the underlying string slice.
-      #[inline(always)]
-      pub fn as_str(&self) -> &str {
-        &self.0
-      }
-    }
+    pub struct $name(
+      /// The underlying string value.
+      #[view(rename = value, get(rename = as_str))]
+      smol_str::SmolStr,
+    );
 
     string_newtype_impls!($name);
   };
@@ -466,29 +461,35 @@ pub use time_range::TimeRange;
 pub use vault::*;
 
 /// Represents a single spot token symbol on Hyperliquid (e.g., `"USDC"`, `"USDH"`, `"HYPE"`).
-#[derive(Debug, Clone, PartialEq, Eq, Hash, From, Into, Deref, AsRef)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, From, Into, Deref, AsRef, View)]
+#[view(get(attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
-pub struct TokenSymbol(SmolStr);
+pub struct TokenSymbol(
+  /// The token symbol string.
+  #[view(get(rename = as_str))]
+  SmolStr,
+);
 
 impl TokenSymbol {
   /// Constant for the primary USDC quote token.
   pub const USDC: Self = Self(SmolStr::new_inline("USDC"));
-
-  /// Returns the token symbol as a string slice.
-  #[inline(always)]
-  pub fn as_str(&self) -> &str {
-    &self.0
-  }
 }
 
 string_newtype_impls!(TokenSymbol);
 
 /// Multiplier for deployer fees in HIP-3 / HIP-4 markets (valid range: `0` to `10`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into, Deref, AsRef)]
+#[derive(
+  Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into, Deref, AsRef, View,
+)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
-pub struct DeployerFeeScale(Decimal);
+pub struct DeployerFeeScale(
+  /// The underlying `Decimal` multiplier.
+  #[view(get(rename = value, by = copy))]
+  Decimal,
+);
 
 impl core::fmt::Display for DeployerFeeScale {
   #[inline]
@@ -534,12 +535,6 @@ impl TryFrom<String> for DeployerFeeScale {
 }
 
 impl DeployerFeeScale {
-  /// Returns the underlying `Decimal` multiplier.
-  #[inline(always)]
-  pub const fn value(&self) -> Decimal {
-    self.0
-  }
-
   /// Checks whether the scale is within the protocol-allowed `[0, 10]` range.
   #[inline]
   pub fn is_valid(&self) -> bool {
@@ -548,44 +543,24 @@ impl DeployerFeeScale {
 }
 
 /// The mid price within the Hyperliquid Core API.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 pub struct MidPrice {
+  /// The market identifier of the mid price.
   name: MarketIdentifier,
+  /// The mid price value.
   value: Decimal,
 }
 
-impl MidPrice {
-  /// Returns the market identifier of the mid price.
-  #[inline(always)]
-  pub const fn name(&self) -> &MarketIdentifier {
-    &self.name
-  }
-
-  /// Returns the mid price value.
-  #[inline(always)]
-  pub const fn value(&self) -> &Decimal {
-    &self.value
-  }
-}
-
 /// Collection of market mid prices returned by the `allMids` info endpoint.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, From, Into)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, From, Into, View)]
+#[view(get(const, attrs(inline)), into(attrs(inline)))]
 #[repr(transparent)]
-pub struct AllMids(Vec<MidPrice>);
-
-impl AllMids {
-  /// Returns the mid prices as a slice.
-  #[inline(always)]
-  pub fn as_slice(&self) -> &[MidPrice] {
-    &self.0
-  }
-
-  /// Consumes the collection and returns the underlying `Vec<MidPrice>`.
-  #[inline(always)]
-  pub fn into_vec(self) -> Vec<MidPrice> {
-    self.0
-  }
-}
+pub struct AllMids(
+  /// The mid prices.
+  #[view(get(rename = as_slice), into(rename = into_vec))]
+  Vec<MidPrice>,
+);
 
 impl core::ops::Deref for AllMids {
   type Target = [MidPrice];
@@ -626,9 +601,8 @@ impl<'a> IntoIterator for &'a AllMids {
 /// Unified market identifier across Spot, Perpetuals (Main & HIP-3), and HIP-4 Outcomes.
 ///
 /// Directly usable as the key type in `allMids` responses (`HashMap<MarketIdentifier, Decimal>`).
-#[derive(Debug, Clone, PartialEq, Eq, Hash, From, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, From, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 pub enum MarketIdentifier {
   /// Spot trading pair (`"@107"` or `"PURR/USDC"`).
   Spot(spot::SpotPairIdentifier),

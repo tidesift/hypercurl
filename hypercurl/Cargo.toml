@@ -38,13 +38,13 @@ tokio-tungstenite = [
 ]
 
 [dependencies]
-derive_more.workspace = true
 hypercurl-proto.workspace = true
 hypercurl-types.workspace = true
 http.workspace = true
 smol_str.workspace = true
 thiserror.workspace = true
 url.workspace = true
+vitrina.workspace = true
 
 alloy-primitives = { workspace = true, optional = true }
 clap = { workspace = true, optional = true }

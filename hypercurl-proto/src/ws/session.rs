@@ -3,10 +3,10 @@
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 use alloy_primitives::Address;
-use derive_more::{Display, IsVariant, TryUnwrap, Unwrap};
 use hypercurl_types::ws::{Subscription, SubscriptionMethod, WsMessage};
 use serde::Serialize;
 use smol_str::SmolStr;
+use vitrina::View;
 
 use super::{
   codec::{
@@ -26,15 +26,31 @@ use crate::{
 };
 
 /// Configuration for [`WsSession`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(view = copy, get(const, attrs(inline)))]
 pub struct WsSessionConfig {
+  /// The duration of inbound silence (ms) before scheduling a keepalive ping (`0` disables).
+  #[view(with(const, attrs(inline)))]
   ping_interval_ms: u64,
+  /// The duration (ms) to wait for a pong before emitting [`WsEvent::HeartbeatTimeout`].
+  #[view(with(const, attrs(inline)))]
   pong_timeout_ms: u64,
+  /// The duration (ms) before an unanswered `post` fails with [`PostFailure::TimedOut`] (`0` disables).
+  #[view(with(const, attrs(inline)))]
   post_timeout_ms: u64,
+  /// The maximum number of concurrent subscriptions tracked by this session.
+  #[view(with(const, attrs(inline)))]
   max_subscriptions: usize,
+  /// The maximum number of unique user addresses across user-scoped subscriptions.
+  #[view(with(const, attrs(inline)))]
   max_unique_users: usize,
+  /// The maximum number of simultaneous inflight `"method": "post"` requests.
+  #[view(with(const, attrs(inline)))]
   max_inflight_posts: usize,
+  /// The maximum outbound messages permitted per [`outbound_rate_window_ms`](Self::outbound_rate_window_ms)
+  /// (`0` disables local outbound pacing).
   max_outbound_messages_per_minute: u32,
+  /// The rolling rate-limit window duration in milliseconds for outbound messages.
   outbound_rate_window_ms: u64,
 }
 
@@ -52,103 +68,6 @@ impl WsSessionConfig {
       max_outbound_messages_per_minute: MAX_OUTBOUND_MESSAGES_PER_MINUTE,
       outbound_rate_window_ms: OUTBOUND_RATE_WINDOW_MS,
     }
-  }
-
-  /// Returns the duration of inbound silence (ms) before scheduling a keepalive ping (`0` disables).
-  #[inline(always)]
-  pub const fn ping_interval_ms(&self) -> u64 {
-    self.ping_interval_ms
-  }
-
-  /// Returns the duration (ms) to wait for a pong before emitting [`WsEvent::HeartbeatTimeout`].
-  #[inline(always)]
-  pub const fn pong_timeout_ms(&self) -> u64 {
-    self.pong_timeout_ms
-  }
-
-  /// Returns the duration (ms) before an unanswered `post` fails with [`PostFailure::TimedOut`] (`0` disables).
-  #[inline(always)]
-  pub const fn post_timeout_ms(&self) -> u64 {
-    self.post_timeout_ms
-  }
-
-  /// Returns the maximum number of concurrent subscriptions tracked by this session.
-  #[inline(always)]
-  pub const fn max_subscriptions(&self) -> usize {
-    self.max_subscriptions
-  }
-
-  /// Returns the maximum number of unique user addresses across user-scoped subscriptions.
-  #[inline(always)]
-  pub const fn max_unique_users(&self) -> usize {
-    self.max_unique_users
-  }
-
-  /// Returns the maximum number of simultaneous inflight `"method": "post"` requests.
-  #[inline(always)]
-  pub const fn max_inflight_posts(&self) -> usize {
-    self.max_inflight_posts
-  }
-
-  /// Returns the maximum outbound messages permitted per [`outbound_rate_window_ms`](Self::outbound_rate_window_ms)
-  /// (`0` disables local outbound pacing).
-  #[inline(always)]
-  pub const fn max_outbound_messages_per_minute(&self) -> u32 {
-    self.max_outbound_messages_per_minute
-  }
-
-  /// Returns the rolling rate-limit window duration in milliseconds for outbound messages.
-  #[inline(always)]
-  pub const fn outbound_rate_window_ms(&self) -> u64 {
-    self.outbound_rate_window_ms
-  }
-
-  /// Overrides [`ping_interval_ms`](Self::ping_interval_ms).
-  #[must_use]
-  #[inline(always)]
-  pub const fn with_ping_interval_ms(mut self, ping_interval_ms: u64) -> Self {
-    self.ping_interval_ms = ping_interval_ms;
-    self
-  }
-
-  /// Overrides [`pong_timeout_ms`](Self::pong_timeout_ms).
-  #[must_use]
-  #[inline(always)]
-  pub const fn with_pong_timeout_ms(mut self, pong_timeout_ms: u64) -> Self {
-    self.pong_timeout_ms = pong_timeout_ms;
-    self
-  }
-
-  /// Overrides [`post_timeout_ms`](Self::post_timeout_ms).
-  #[must_use]
-  #[inline(always)]
-  pub const fn with_post_timeout_ms(mut self, post_timeout_ms: u64) -> Self {
-    self.post_timeout_ms = post_timeout_ms;
-    self
-  }
-
-  /// Overrides [`max_subscriptions`](Self::max_subscriptions).
-  #[must_use]
-  #[inline(always)]
-  pub const fn with_max_subscriptions(mut self, max_subscriptions: usize) -> Self {
-    self.max_subscriptions = max_subscriptions;
-    self
-  }
-
-  /// Overrides [`max_unique_users`](Self::max_unique_users).
-  #[must_use]
-  #[inline(always)]
-  pub const fn with_max_unique_users(mut self, max_unique_users: usize) -> Self {
-    self.max_unique_users = max_unique_users;
-    self
-  }
-
-  /// Overrides [`max_inflight_posts`](Self::max_inflight_posts).
-  #[must_use]
-  #[inline(always)]
-  pub const fn with_max_inflight_posts(mut self, max_inflight_posts: usize) -> Self {
-    self.max_inflight_posts = max_inflight_posts;
-    self
   }
 
   /// Overrides outbound message pacing (`max_messages == 0` disables pacing).
@@ -169,7 +88,8 @@ impl Default for WsSessionConfig {
 }
 
 /// Lifecycle state of a tracked subscription inside [`WsSession`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, IsVariant)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(view = copy, is(attrs(inline)))]
 pub enum SubscriptionState {
   /// Subscribe frame queued or transmitted; waiting for server `subscriptionResponse`.
   PendingSubscribe,
@@ -180,9 +100,13 @@ pub enum SubscriptionState {
 }
 
 /// Classification of an outbound WebSocket JSON frame produced by [`WsSession::poll_transmit`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  view = copy,
+  is(attrs(inline)),
+  unwrap(attrs(inline)),
+  try_unwrap(attrs(inline))
+)]
 pub enum WsOutboundKind {
   /// `"method": "subscribe"` request.
   Subscribe,
@@ -195,9 +119,17 @@ pub enum WsOutboundKind {
 }
 
 /// Outbound UTF-8 JSON text frame ready to be written to the WebSocket transport.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 pub struct WsOutboundMessage {
+  /// The classification of this outbound frame.
   kind: WsOutboundKind,
+  /// The UTF-8 JSON text frame payload.
+  #[view(
+    get(rename = as_str),
+    get(name = as_bytes, type = &[u8], fn = String::as_bytes, attrs(inline)),
+    into(rename = into_string, attrs(inline))
+  )]
   payload: String,
 }
 
@@ -206,76 +138,35 @@ impl WsOutboundMessage {
   const fn new(kind: WsOutboundKind, payload: String) -> Self {
     Self { kind, payload }
   }
-
-  /// Returns the classification of this outbound frame.
-  #[inline(always)]
-  pub const fn kind(&self) -> WsOutboundKind {
-    self.kind
-  }
-
-  /// Returns the UTF-8 JSON text frame payload.
-  #[inline(always)]
-  pub fn as_str(&self) -> &str {
-    self.payload.as_str()
-  }
-
-  /// Returns the UTF-8 JSON text frame bytes.
-  #[inline(always)]
-  pub fn as_bytes(&self) -> &[u8] {
-    self.payload.as_bytes()
-  }
-
-  /// Consumes this message and returns the owned UTF-8 JSON string.
-  #[inline(always)]
-  pub fn into_string(self) -> String {
-    self.payload
-  }
 }
 
 /// Failure reason reported by [`WsPostFailure`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, IsVariant, Display)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(view = copy, as_str(attrs(inline)), display, is(attrs(inline)))]
 pub enum PostFailure {
   /// The WebSocket transport disconnected before a response arrived.
-  #[display("disconnected")]
+  #[view(str = "disconnected")]
   Disconnected,
   /// The request exceeded [`WsSessionConfig::post_timeout_ms`] without a response.
-  #[display("timed out")]
+  #[view(str = "timed out")]
   TimedOut,
 }
 
 /// Local failure details for an inflight `"method": "post"` request carried by
 /// [`WsEvent::PostFailed`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, thiserror::Error)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, thiserror::Error, View)]
+#[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 #[error("WebSocket post request {id} failed: {reason}")]
 pub struct WsPostFailure {
+  /// The client correlation ID of the failed `post` request.
   id: u64,
+  /// The local failure reason (`Disconnected` or `TimedOut`).
   reason: PostFailure,
 }
 
-impl WsPostFailure {
-  /// Creates a new [`WsPostFailure`].
-  #[inline(always)]
-  pub const fn new(id: u64, reason: PostFailure) -> Self {
-    Self { id, reason }
-  }
-
-  /// Returns the client correlation ID of the failed `post` request.
-  #[inline(always)]
-  pub const fn id(&self) -> u64 {
-    self.id
-  }
-
-  /// Returns the local failure reason (`Disconnected` or `TimedOut`).
-  #[inline(always)]
-  pub const fn reason(&self) -> PostFailure {
-    self.reason
-  }
-}
-
 /// Application-level event emitted by [`WsSession::poll_event`].
-#[derive(Debug, Clone, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Clone, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[non_exhaustive]
 pub enum WsEvent {
   /// Server acknowledged a subscription (`"method": "subscribe"`).
@@ -299,9 +190,8 @@ pub enum WsEvent {
 }
 
 /// Error returned by [`WsSession`] control and ingestion methods.
-#[derive(Debug, thiserror::Error, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, thiserror::Error, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[non_exhaustive]
 pub enum WsSessionError {
   /// Adding this subscription would exceed [`WsSessionConfig::max_subscriptions`].

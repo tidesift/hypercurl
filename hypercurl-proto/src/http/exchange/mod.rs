@@ -5,6 +5,7 @@ use core::{fmt, hash, marker::PhantomData};
 #[cfg(feature = "serde")]
 use hypercurl_types::exchange::ExchangeResponse;
 use hypercurl_types::exchange::{ExchangeAction, ExchangeRequest, ExchangeResponseData};
+use vitrina::View;
 
 #[cfg(feature = "serde")]
 use crate::{
@@ -25,9 +26,16 @@ pub const fn exchange_batch_weight(batch_len: usize) -> u32 {
 /// Generic over both the action type `A` (commonly [`ExchangeAction`]) and the expected
 /// [`hypercurl_types::exchange::ExchangeResponse`] success payload `D` (defaults
 /// to [`ExchangeResponseData`]).
+#[derive(View)]
+#[view(new(const, attrs(inline)), get(const, attrs(inline)))]
 pub struct ExchangeOp<A, D = ExchangeResponseData> {
+  /// The signed request envelope.
+  #[view(into(attrs(inline)))]
   request: ExchangeRequest<A>,
+  /// The REST rate-limit weight for this operation (e.g., via [`exchange_batch_weight`]).
+  #[view(new(init(value = 1)), skip(get), with(const, attrs(inline)))]
   weight: u32,
+  #[view(new(init(value = PhantomData)), skip(get))]
   _response: PhantomData<fn() -> D>,
 }
 
@@ -65,38 +73,6 @@ impl<A: hash::Hash, D> hash::Hash for ExchangeOp<A, D> {
   fn hash<H: hash::Hasher>(&self, state: &mut H) {
     self.request.hash(state);
     self.weight.hash(state);
-  }
-}
-
-impl<A, D> ExchangeOp<A, D> {
-  /// Creates a signed `POST /exchange` operation with base rate-limit weight `1`.
-  #[inline(always)]
-  pub const fn new(request: ExchangeRequest<A>) -> Self {
-    Self {
-      request,
-      weight: 1,
-      _response: PhantomData,
-    }
-  }
-
-  /// Overrides the REST rate-limit weight for this operation (e.g., via [`exchange_batch_weight`]).
-  #[must_use]
-  #[inline(always)]
-  pub const fn with_weight(mut self, weight: u32) -> Self {
-    self.weight = weight;
-    self
-  }
-
-  /// Returns a reference to the signed request envelope.
-  #[inline(always)]
-  pub const fn request(&self) -> &ExchangeRequest<A> {
-    &self.request
-  }
-
-  /// Consumes this operation and returns the inner signed request envelope.
-  #[inline(always)]
-  pub fn into_request(self) -> ExchangeRequest<A> {
-    self.request
   }
 }
 

@@ -1,7 +1,7 @@
 //! Error types produced by the `hypercurl` CLI.
 
-use derive_more::IsVariant;
 use smol_str::SmolStr;
+use vitrina::View;
 
 use crate::{
   http::{ClientError, ClientOptionsError},
@@ -24,12 +24,15 @@ pub(crate) fn truncate_for_diagnostic(input: &str) -> SmolStr {
 }
 
 /// Bounded error returned when parsing a friendly duration (e.g. `"5s"`, `"1500ms"`, `"1m 30s"`).
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, View)]
+#[view(get(attrs(inline)))]
 #[error(
   "invalid duration `{input}`: expected a friendly non-negative duration such as `5s`, `250ms`, or `1m 30s` ({reason})"
 )]
 pub struct ParseDurationError {
+  /// The safely truncated input that failed to parse.
   input: SmolStr,
+  /// The parser failure reason.
   reason: SmolStr,
 }
 
@@ -42,27 +45,19 @@ impl ParseDurationError {
       reason: reason.into(),
     }
   }
-
-  /// Returns the safely truncated input that failed to parse.
-  #[inline(always)]
-  pub fn input(&self) -> &str {
-    self.input.as_str()
-  }
-
-  /// Returns the parser failure reason.
-  #[inline(always)]
-  pub fn reason(&self) -> &str {
-    self.reason.as_str()
-  }
 }
 
 /// Structured error returned when an environment variable contains an invalid value.
 ///
 /// Intentionally omits the raw environment value so secrets are never echoed into diagnostics.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, View)]
+#[view(get(const, attrs(inline)))]
 #[error("invalid environment variable `{key}`: {reason}")]
 pub struct InvalidEnvVarError {
+  /// The offending environment variable name.
   key: &'static str,
+  /// The non-sensitive validation error description.
+  #[view(get(const = false))]
   reason: SmolStr,
 }
 
@@ -75,23 +70,12 @@ impl InvalidEnvVarError {
       reason: reason.into(),
     }
   }
-
-  /// Returns the offending environment variable name.
-  #[inline(always)]
-  pub const fn key(&self) -> &'static str {
-    self.key
-  }
-
-  /// Returns the non-sensitive validation error description.
-  #[inline(always)]
-  pub fn reason(&self) -> &str {
-    self.reason.as_str()
-  }
 }
 
 /// Error returned when parsing arguments, loading or merging options, signing actions,
 /// or executing Hyperliquid Core API requests via the CLI.
-#[derive(Debug, thiserror::Error, IsVariant)]
+#[derive(Debug, thiserror::Error, View)]
+#[view(is(attrs(inline)))]
 #[non_exhaustive]
 pub enum CliError {
   /// Resolving client or endpoint options failed.

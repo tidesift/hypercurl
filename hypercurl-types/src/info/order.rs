@@ -1,9 +1,10 @@
 use alloy_primitives::B128;
-use derive_more::{Display, From, IsVariant, TryUnwrap, Unwrap};
+use derive_more::{Display, From};
 use jiff::Timestamp;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
+use vitrina::View;
 
 use crate::{Decimal, ImmutableSlice, error::ParseOrderSideError, info::MarketIdentifier};
 
@@ -15,9 +16,13 @@ numeric_value!(
 
 /// Order identifier accepted by the `orderStatus` info endpoint: either a numeric
 /// exchange [`OrderId`] (`oid`) or a 16-byte client order identifier (`cloid`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, From, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, From, View)]
+#[view(
+  view = copy,
+  is(attrs(inline)),
+  unwrap(attrs(inline)),
+  try_unwrap(attrs(inline)),
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(untagged))]
 pub enum OrderLookupId {
@@ -35,28 +40,21 @@ impl From<u64> for OrderLookupId {
 }
 
 /// Direction of an order or fill on the order book (`"B"` for bid/buy, `"A"` for ask/sell).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, IsVariant, Display)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, View)]
+#[view(view = copy, as_str(attrs(inline)), display, is(attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[display("{}", self.as_str())]
 pub enum OrderSide {
   /// Bid / buy side (`"B"`).
+  #[view(str = "B")]
   #[cfg_attr(feature = "serde", serde(rename = "B"))]
   Bid,
   /// Ask / sell side (`"A"`).
+  #[view(str = "A")]
   #[cfg_attr(feature = "serde", serde(rename = "A"))]
   Ask,
 }
 
 impl OrderSide {
-  /// Returns the wire-format side string (`"B"` or `"A"`).
-  #[inline(always)]
-  pub const fn as_str(&self) -> &'static str {
-    match self {
-      Self::Bid => "B",
-      Self::Ask => "A",
-    }
-  }
-
   /// Returns `true` if this is the buy (`"B"`) side.
   #[inline(always)]
   pub const fn is_buy(&self) -> bool {
@@ -84,7 +82,8 @@ impl OrderSide {
 closed_str_enum_impls!(OrderSide, ParseOrderSideError);
 
 /// Human-readable order type reported by `frontendOpenOrders`, `historicalOrders`, and `orderStatus`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, Display)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Display, View)]
+#[view(is(attrs(inline)))]
 #[display("{}", self.as_str())]
 #[non_exhaustive]
 pub enum OrderType {
@@ -142,7 +141,8 @@ impl OrderType {
 open_str_enum_impls!(OrderType, "an order type string");
 
 /// Time-in-force policy reported on orders by `frontendOpenOrders`, `historicalOrders`, and `orderStatus`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, Display)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Display, View)]
+#[view(is(attrs(inline)))]
 #[display("{}", self.as_str())]
 #[non_exhaustive]
 pub enum TimeInForce {
@@ -192,7 +192,8 @@ impl TimeInForce {
 open_str_enum_impls!(TimeInForce, "a time-in-force string");
 
 /// Lifecycle status of an order reported by `historicalOrders` and `orderStatus`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, Display)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Display, View)]
+#[view(is(attrs(inline)))]
 #[display("{}", self.as_str())]
 #[non_exhaustive]
 pub enum OrderStatusKind {
@@ -342,31 +343,43 @@ impl OrderStatusKind {
 open_str_enum_impls!(OrderStatusKind, "an order status string");
 
 /// Basic resting open order returned by the `openOrders` info endpoint.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct BasicOpenOrder {
+  /// The market identifier for this order.
   coin: MarketIdentifier,
+  /// The order side (`"B"` or `"A"`).
   side: OrderSide,
+  /// The limit price of the order.
   limit_px: Decimal,
+  /// The remaining unfilled size of the order.
   sz: Decimal,
+  /// The exchange-assigned order ID.
   oid: OrderId,
+  /// The UTC creation timestamp of the order.
+  #[view(get(by = copy))]
   #[cfg_attr(
     feature = "serde",
     serde(with = "crate::utils::serde::timestamp_millis")
   )]
   timestamp: Timestamp,
+  /// The original order size at placement, if provided.
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   orig_sz: Option<Decimal>,
+  /// The client order ID, if supplied at placement.
+  #[view(get(by = as_ref))]
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   cloid: Option<B128>,
+  /// Whether the order is reduce-only, if provided.
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
@@ -374,218 +387,77 @@ pub struct BasicOpenOrder {
   reduce_only: Option<bool>,
 }
 
-impl BasicOpenOrder {
-  /// Returns the market identifier for this order.
-  #[inline(always)]
-  pub const fn coin(&self) -> &MarketIdentifier {
-    &self.coin
-  }
-
-  /// Returns the order side (`"B"` or `"A"`).
-  #[inline(always)]
-  pub const fn side(&self) -> OrderSide {
-    self.side
-  }
-
-  /// Returns the limit price of the order.
-  #[inline(always)]
-  pub const fn limit_px(&self) -> &Decimal {
-    &self.limit_px
-  }
-
-  /// Returns the remaining unfilled size of the order.
-  #[inline(always)]
-  pub const fn sz(&self) -> &Decimal {
-    &self.sz
-  }
-
-  /// Returns the exchange-assigned order ID.
-  #[inline(always)]
-  pub const fn oid(&self) -> OrderId {
-    self.oid
-  }
-
-  /// Returns the UTC creation timestamp of the order.
-  #[inline(always)]
-  pub const fn timestamp(&self) -> Timestamp {
-    self.timestamp
-  }
-
-  /// Returns the original order size at placement, if provided.
-  #[inline(always)]
-  pub const fn orig_sz(&self) -> Option<&Decimal> {
-    self.orig_sz.as_ref()
-  }
-
-  /// Returns the client order ID, if supplied at placement.
-  #[inline(always)]
-  pub const fn cloid(&self) -> Option<&B128> {
-    self.cloid.as_ref()
-  }
-
-  /// Returns whether the order is reduce-only, if provided.
-  #[inline(always)]
-  pub const fn reduce_only(&self) -> Option<bool> {
-    self.reduce_only
-  }
-}
-
 /// Detailed order representation returned by `frontendOpenOrders`, `historicalOrders`,
 /// and `orderStatus`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct FrontendOpenOrder {
+  /// The market identifier for this order.
   coin: MarketIdentifier,
+  /// The order side (`"B"` or `"A"`).
   side: OrderSide,
+  /// The limit price of the order.
   limit_px: Decimal,
+  /// The remaining unfilled size of the order.
   sz: Decimal,
+  /// The exchange-assigned order ID.
   oid: OrderId,
+  /// The UTC creation timestamp of the order.
+  #[view(get(by = copy))]
   #[cfg_attr(
     feature = "serde",
     serde(with = "crate::utils::serde::timestamp_millis")
   )]
   timestamp: Timestamp,
+  /// The human-readable trigger condition string (e.g., `"N/A"`, `"Price below 59157"`).
+  #[view(get(by = ref), get(name = trigger_condition_ref, attrs(inline)))]
   trigger_condition: SmolStr,
+  /// `true` if this is a conditional trigger order.
   is_trigger: bool,
+  /// The trigger price (`0.0` for non-trigger orders).
   trigger_px: Decimal,
+  /// Attached child orders (such as TP/SL bracket legs).
+  #[view(
+    get(by = ref),
+    get(name = children_ref, attrs(inline)),
+    take(attrs(inline)),
+  )]
   children: ImmutableSlice<FrontendOpenOrder>,
+  /// `true` if this order is a position-level take-profit or stop-loss order.
   is_position_tpsl: bool,
+  /// `true` if this order is reduce-only.
   reduce_only: bool,
+  /// The order type.
   order_type: OrderType,
+  /// The original order size at placement.
   orig_sz: Decimal,
+  /// The time-in-force policy, if applicable (`None` for trigger orders without TIF).
   #[cfg_attr(feature = "serde", serde(default))]
   tif: Option<TimeInForce>,
+  /// The client order ID, if one was supplied at placement.
+  #[view(get(by = as_ref))]
   #[cfg_attr(feature = "serde", serde(default))]
   cloid: Option<B128>,
 }
 
-impl FrontendOpenOrder {
-  /// Returns the market identifier for this order.
-  #[inline(always)]
-  pub const fn coin(&self) -> &MarketIdentifier {
-    &self.coin
-  }
-
-  /// Returns the order side (`"B"` or `"A"`).
-  #[inline(always)]
-  pub const fn side(&self) -> OrderSide {
-    self.side
-  }
-
-  /// Returns the limit price of the order.
-  #[inline(always)]
-  pub const fn limit_px(&self) -> &Decimal {
-    &self.limit_px
-  }
-
-  /// Returns the remaining unfilled size of the order.
-  #[inline(always)]
-  pub const fn sz(&self) -> &Decimal {
-    &self.sz
-  }
-
-  /// Returns the exchange-assigned order ID.
-  #[inline(always)]
-  pub const fn oid(&self) -> OrderId {
-    self.oid
-  }
-
-  /// Returns the UTC creation timestamp of the order.
-  #[inline(always)]
-  pub const fn timestamp(&self) -> Timestamp {
-    self.timestamp
-  }
-
-  /// Returns the human-readable trigger condition string (e.g., `"N/A"`, `"Price below 59157"`).
-  #[inline(always)]
-  pub const fn trigger_condition(&self) -> &SmolStr {
-    &self.trigger_condition
-  }
-
-  /// Returns the trigger condition as a string slice.
-  #[inline(always)]
-  pub fn trigger_condition_ref(&self) -> &str {
-    self.trigger_condition.as_str()
-  }
-
-  /// Returns `true` if this is a conditional trigger order.
-  #[inline(always)]
-  pub const fn is_trigger(&self) -> bool {
-    self.is_trigger
-  }
-
-  /// Returns the trigger price (`0.0` for non-trigger orders).
-  #[inline(always)]
-  pub const fn trigger_px(&self) -> &Decimal {
-    &self.trigger_px
-  }
-
-  /// Returns attached child orders (such as TP/SL bracket legs) as an [`ImmutableSlice`].
-  #[inline(always)]
-  pub const fn children(&self) -> &ImmutableSlice<FrontendOpenOrder> {
-    &self.children
-  }
-
-  /// Returns attached child orders as a slice.
-  #[inline(always)]
-  pub fn children_ref(&self) -> &[FrontendOpenOrder] {
-    self.children.as_ref()
-  }
-
-  /// Takes the attached child orders, replacing them with an empty slice.
-  #[inline(always)]
-  pub fn take_children(&mut self) -> ImmutableSlice<FrontendOpenOrder> {
-    self.children.take()
-  }
-
-  /// Returns `true` if this order is a position-level take-profit or stop-loss order.
-  #[inline(always)]
-  pub const fn is_position_tpsl(&self) -> bool {
-    self.is_position_tpsl
-  }
-
-  /// Returns `true` if this order is reduce-only.
-  #[inline(always)]
-  pub const fn reduce_only(&self) -> bool {
-    self.reduce_only
-  }
-
-  /// Returns the order type.
-  #[inline(always)]
-  pub const fn order_type(&self) -> &OrderType {
-    &self.order_type
-  }
-
-  /// Returns the original order size at placement.
-  #[inline(always)]
-  pub const fn orig_sz(&self) -> &Decimal {
-    &self.orig_sz
-  }
-
-  /// Returns the time-in-force policy, if applicable (`None` for trigger orders without TIF).
-  #[inline(always)]
-  pub const fn tif(&self) -> Option<&TimeInForce> {
-    self.tif.as_ref()
-  }
-
-  /// Returns the client order ID, if one was supplied at placement.
-  #[inline(always)]
-  pub const fn cloid(&self) -> Option<&B128> {
-    self.cloid.as_ref()
-  }
-}
-
 /// Historical or tracked order record pairing a [`FrontendOpenOrder`] with its lifecycle status
 /// and last status-change timestamp (returned by `historicalOrders` and inside `orderStatus`).
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct HistoricalOrder {
+  /// The underlying order details.
+  #[view(into(attrs(inline)))]
   order: FrontendOpenOrder,
+  /// The order's current or final lifecycle status.
   status: OrderStatusKind,
+  /// The UTC timestamp when `status` was recorded.
+  #[view(get(by = copy))]
   #[cfg_attr(
     feature = "serde",
     serde(with = "crate::utils::serde::timestamp_millis")
@@ -593,36 +465,9 @@ pub struct HistoricalOrder {
   status_timestamp: Timestamp,
 }
 
-impl HistoricalOrder {
-  /// Returns the underlying order details.
-  #[inline(always)]
-  pub const fn order(&self) -> &FrontendOpenOrder {
-    &self.order
-  }
-
-  /// Consumes the record and returns the underlying order details.
-  #[inline(always)]
-  pub fn into_order(self) -> FrontendOpenOrder {
-    self.order
-  }
-
-  /// Returns the order's current or final lifecycle status.
-  #[inline(always)]
-  pub const fn status(&self) -> &OrderStatusKind {
-    &self.status
-  }
-
-  /// Returns the UTC timestamp when `status` was recorded.
-  #[inline(always)]
-  pub const fn status_timestamp(&self) -> Timestamp {
-    self.status_timestamp
-  }
-}
-
 /// Response returned by the `orderStatus` info endpoint.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, From, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, From, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[non_exhaustive]
 pub enum OrderStatusResponse {
   /// The queried order was found (`{"status": "order", "order": {...}}`).

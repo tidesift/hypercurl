@@ -24,6 +24,7 @@ string_value!(
 
 use derive_more::{AsRef, Deref, From, Into};
 use smol_str::SmolStr;
+use vitrina::View;
 
 use crate::error::ParsePerpsMarketIdentifierError;
 
@@ -54,27 +55,20 @@ pub use super::pair_deploy_auction_status::PairDeployAuctionStatus;
 
 /// The index of a perpetual DEX within `allPerpMetas` (`0` for the native mainnet DEX,
 /// `1..` for builder-deployed HIP-3 DEXs matching `perpDexs[1..]`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into, View)]
+#[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 #[repr(transparent)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
-pub struct PerpDexIndex(u64);
+pub struct PerpDexIndex(
+  /// The raw perpetual DEX index.
+  #[view(rename = value, get(rename = index))]
+  u64,
+);
 
 impl PerpDexIndex {
   /// Index of the native mainnet perpetual DEX (`0`).
   pub const MAINNET: Self = Self(0);
-
-  /// Creates a new perpetual DEX index.
-  #[inline(always)]
-  pub const fn new(value: u64) -> Self {
-    Self(value)
-  }
-
-  /// Returns the raw perpetual DEX index.
-  #[inline(always)]
-  pub const fn index(&self) -> u64 {
-    self.0
-  }
 
   /// Returns `true` if this index refers to the native mainnet perpetual DEX (`0`).
   #[inline(always)]
@@ -92,25 +86,18 @@ impl PerpDexIndex {
 numeric_str_impls!(PerpDexIndex, u64);
 
 /// The raw index of a perpetual market within its DEX's `meta` universe.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into, View)]
+#[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 #[repr(transparent)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
-pub struct PerpsMarketIndex(u64);
+pub struct PerpsMarketIndex(
+  /// The raw index within the DEX's meta universe.
+  #[view(rename = value, get(rename = index))]
+  u64,
+);
 
 impl PerpsMarketIndex {
-  /// Creates a new perpetual market index.
-  #[inline(always)]
-  pub const fn new(value: u64) -> Self {
-    Self(value)
-  }
-
-  /// Returns the raw index within the DEX's meta universe.
-  #[inline(always)]
-  pub const fn index(&self) -> u64 {
-    self.0
-  }
-
   /// Calculates the order `asset` ID for the native mainnet DEX ([`PerpDexIndex::MAINNET`])
   /// or a builder-deployed HIP-3 DEX (`perp_dex_index.is_hip3()`).
   #[inline(always)]
@@ -127,10 +114,15 @@ numeric_str_impls!(PerpsMarketIndex, u64);
 
 /// The identifier of a perpetual market in the Hyperliquid Core API
 /// (e.g., `"BTC"` for mainnet or `"xyz:AAPL"` for HIP-3 DEXs).
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Into, AsRef, Deref)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Into, AsRef, Deref, View)]
+#[view(get(attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "SmolStr", into = "SmolStr"))]
-pub struct PerpsMarketIdentifier(SmolStr);
+pub struct PerpsMarketIdentifier(
+  /// The underlying string value.
+  #[view(get(rename = as_str))]
+  SmolStr,
+);
 
 impl core::fmt::Display for PerpsMarketIdentifier {
   #[inline]
@@ -182,12 +174,6 @@ impl PartialEq<PerpsMarketIdentifier> for &str {
 }
 
 impl PerpsMarketIdentifier {
-  /// Returns the underlying string slice.
-  #[inline(always)]
-  pub fn as_str(&self) -> &str {
-    &self.0
-  }
-
   /// Returns `true` if this market belongs to a builder-deployed HIP-3 DEX.
   #[inline(always)]
   pub fn is_hip3(&self) -> bool {

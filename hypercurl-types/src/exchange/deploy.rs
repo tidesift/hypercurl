@@ -1,10 +1,12 @@
 use alloy_primitives::Address;
-use derive_more::{IsVariant, TryUnwrap, Unwrap};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
+use vitrina::View;
 
 use crate::Decimal;
+
+use super::normalize_opt_decimal;
 
 /// Unit-like marker that serializes as JSON `null` (used by Hyperliquid's `jailSelf`/`unregister` payloads).
 #[derive(Debug, Copy, Clone, Default, PartialEq, Eq, Hash)]
@@ -55,9 +57,8 @@ const _: () = {
 // ── CSignerAction & CValidatorAction ──────────────────────────────────────────────────────────
 
 /// L1 consensus signer action (`"type": "CSignerAction"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 pub enum CSignerAction {
@@ -82,9 +83,8 @@ impl CSignerAction {
 }
 
 /// Validator node IP wrapper (`{"Ip": "192.0.2.1"}`).
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub enum ValidatorNodeIp {
   /// Plain IP address string.
@@ -153,9 +153,8 @@ pub struct RegisterValidator {
 }
 
 /// L1 consensus validator action (`"type": "CValidatorAction"`).
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 pub enum CValidatorAction {
@@ -170,145 +169,67 @@ pub enum CValidatorAction {
 // ── UserOutcome & FinalizeEvmContract ─────────────────────────────────────────────────────────
 
 /// Payload for [`UserOutcomeAction::MergeOutcome`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(view = copy, new(attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct MergeOutcome {
+  /// The outcome ID.
   outcome: u64,
+  /// The optional merge amount (`None` = full balance).
+  #[view(new(fn = normalize_opt_decimal), get(by = copy))]
   amount: Option<Decimal>,
-}
-
-impl MergeOutcome {
-  /// Creates a `mergeOutcome` payload.
-  #[inline]
-  pub fn new(outcome: u64, amount: Option<Decimal>) -> Self {
-    Self {
-      outcome,
-      amount: amount.map(Decimal::normalize),
-    }
-  }
-
-  /// Returns the outcome ID.
-  #[inline(always)]
-  pub const fn outcome(&self) -> u64 {
-    self.outcome
-  }
-
-  /// Returns the optional merge amount (`None` = full balance).
-  #[inline(always)]
-  pub const fn amount(&self) -> Option<Decimal> {
-    self.amount
-  }
 }
 
 /// Payload for [`UserOutcomeAction::MergeQuestion`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(view = copy, new(attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct MergeQuestion {
+  /// The question ID.
   question: u64,
+  /// The optional merge amount (`None` = full balance).
+  #[view(new(fn = normalize_opt_decimal), get(by = copy))]
   amount: Option<Decimal>,
 }
 
-impl MergeQuestion {
-  /// Creates a `mergeQuestion` payload.
-  #[inline]
-  pub fn new(question: u64, amount: Option<Decimal>) -> Self {
-    Self {
-      question,
-      amount: amount.map(Decimal::normalize),
-    }
-  }
-
-  /// Returns the question ID.
-  #[inline(always)]
-  pub const fn question(&self) -> u64 {
-    self.question
-  }
-
-  /// Returns the optional merge amount (`None` = full balance).
-  #[inline(always)]
-  pub const fn amount(&self) -> Option<Decimal> {
-    self.amount
-  }
-}
-
 /// Payload for [`UserOutcomeAction::NegateOutcome`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(view = copy, new(attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct NegateOutcome {
+  /// The question ID.
   question: u64,
+  /// The outcome ID.
   outcome: u64,
+  /// The negate amount.
+  #[view(new(fn = Decimal::normalize), get(by = copy))]
   amount: Decimal,
-}
-
-impl NegateOutcome {
-  /// Creates a `negateOutcome` payload.
-  #[inline]
-  pub fn new(question: u64, outcome: u64, amount: Decimal) -> Self {
-    Self {
-      question,
-      outcome,
-      amount: amount.normalize(),
-    }
-  }
-
-  /// Returns the question ID.
-  #[inline(always)]
-  pub const fn question(&self) -> u64 {
-    self.question
-  }
-
-  /// Returns the outcome ID.
-  #[inline(always)]
-  pub const fn outcome(&self) -> u64 {
-    self.outcome
-  }
-
-  /// Returns the negate amount.
-  #[inline(always)]
-  pub const fn amount(&self) -> Decimal {
-    self.amount
-  }
 }
 
 /// Payload for [`UserOutcomeAction::SplitOutcome`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(view = copy, new(attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct SplitOutcome {
+  /// The outcome ID.
   outcome: u64,
+  /// The split amount.
+  #[view(new(fn = Decimal::normalize), get(by = copy))]
   amount: Decimal,
 }
 
-impl SplitOutcome {
-  /// Creates a `splitOutcome` payload.
-  #[inline]
-  pub fn new(outcome: u64, amount: Decimal) -> Self {
-    Self {
-      outcome,
-      amount: amount.normalize(),
-    }
-  }
-
-  /// Returns the outcome ID.
-  #[inline(always)]
-  pub const fn outcome(&self) -> u64 {
-    self.outcome
-  }
-
-  /// Returns the split amount.
-  #[inline(always)]
-  pub const fn amount(&self) -> Decimal {
-    self.amount
-  }
-}
-
 /// L1 prediction/outcome user action (`"type": "userOutcome"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  view = copy,
+  is(attrs(inline)),
+  unwrap(attrs(inline)),
+  try_unwrap(attrs(inline)),
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 pub enum UserOutcomeAction {
@@ -323,31 +244,23 @@ pub enum UserOutcomeAction {
 }
 
 /// Nonce payload for [`FinalizeEvmContractInput::Create`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct CreateEvmContractNonce {
+  /// The deployer EVM nonce.
   nonce: u64,
 }
 
-impl CreateEvmContractNonce {
-  /// Creates a `create` finalization payload with deployment `nonce`.
-  #[inline(always)]
-  pub const fn new(nonce: u64) -> Self {
-    Self { nonce }
-  }
-
-  /// Returns the deployer EVM nonce.
-  #[inline(always)]
-  pub const fn nonce(&self) -> u64 {
-    self.nonce
-  }
-}
-
 /// Input mode for [`FinalizeEvmContractAction`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  view = copy,
+  is(attrs(inline)),
+  unwrap(attrs(inline)),
+  try_unwrap(attrs(inline)),
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 pub enum FinalizeEvmContractInput {
@@ -360,56 +273,27 @@ pub enum FinalizeEvmContractInput {
 }
 
 /// L1 action finalizing a HyperCore <-> HyperEVM token link (`"type": "finalizeEvmContract"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct FinalizeEvmContractAction {
+  /// The spot token index.
   token: u64,
+  /// The finalization input strategy.
   input: FinalizeEvmContractInput,
-}
-
-impl FinalizeEvmContractAction {
-  /// Creates a `finalizeEvmContract` action.
-  #[inline(always)]
-  pub const fn new(token: u64, input: FinalizeEvmContractInput) -> Self {
-    Self { token, input }
-  }
-
-  /// Returns the spot token index.
-  #[inline(always)]
-  pub const fn token(&self) -> u64 {
-    self.token
-  }
-
-  /// Returns the finalization input strategy.
-  #[inline(always)]
-  pub const fn input(&self) -> FinalizeEvmContractInput {
-    self.input
-  }
 }
 
 // ── SpotDeployAction (HIP-1 / HIP-2) ──────────────────────────────────────────────────────────
 
 /// Token-only payload shared by several [`SpotDeployAction`] variants.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct SpotDeployToken {
+  /// The spot token index.
   token: u64,
-}
-
-impl SpotDeployToken {
-  /// Creates a token selector payload.
-  #[inline(always)]
-  pub const fn new(token: u64) -> Self {
-    Self { token }
-  }
-
-  /// Returns the spot token index.
-  #[inline(always)]
-  pub const fn token(&self) -> u64 {
-    self.token
-  }
 }
 
 /// Payload for [`SpotDeployAction::FreezeUser`].
@@ -550,9 +434,8 @@ pub struct SpotDeployRequestEvmContract {
 }
 
 /// L1 spot deployer action (`"type": "spotDeploy"`).
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[non_exhaustive]
@@ -755,9 +638,8 @@ pub struct PerpDeploySetSubDeployers {
 }
 
 /// L1 HIP-3 perpetual DEX deployer action (`"type": "perpDeploy"`).
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[non_exhaustive]

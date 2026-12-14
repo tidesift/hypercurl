@@ -1,56 +1,35 @@
-use derive_more::{Display, IsVariant};
+use derive_more::Display;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
+use vitrina::View;
 
 use crate::{Decimal, ImmutableSlice, info::spot::TokenIndex};
 
 /// Principal basis and current accrued value for a borrow or supply leg inside [`BorrowLendTokenState`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct BorrowLendAmount {
+  /// The principal basis amount.
   basis: Decimal,
+  /// The current balance including accrued interest.
   value: Decimal,
 }
 
-impl BorrowLendAmount {
-  /// Returns the principal basis amount.
-  #[inline(always)]
-  pub const fn basis(&self) -> &Decimal {
-    &self.basis
-  }
-
-  /// Returns the current balance including accrued interest.
-  #[inline(always)]
-  pub const fn value(&self) -> &Decimal {
-    &self.value
-  }
-}
-
 /// Per-token borrow and supply legs inside [`BorrowLendUserState`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct BorrowLendTokenState {
+  /// The user's borrowed position for this token.
   borrow: BorrowLendAmount,
+  /// The user's supplied position for this token.
   supply: BorrowLendAmount,
-}
-
-impl BorrowLendTokenState {
-  /// Returns the user's borrowed position for this token.
-  #[inline(always)]
-  pub const fn borrow(&self) -> &BorrowLendAmount {
-    &self.borrow
-  }
-
-  /// Returns the user's supplied position for this token.
-  #[inline(always)]
-  pub const fn supply(&self) -> &BorrowLendAmount {
-    &self.supply
-  }
 }
 
 crate::utils::array_key_value_newtype!(
@@ -64,7 +43,8 @@ crate::utils::array_key_value_newtype!(
 );
 
 /// Overall borrow/lend margin health status reported inside [`BorrowLendUserState`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, Display)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Display, View)]
+#[view(is(attrs(inline)))]
 #[display("{}", self.as_str())]
 #[non_exhaustive]
 pub enum BorrowLendHealth {
@@ -118,108 +98,46 @@ impl BorrowLendHealth {
 open_str_enum_impls!(BorrowLendHealth, "a borrow/lend health status string");
 
 /// User borrow/lend positions and margin health returned by `borrowLendUserState`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct BorrowLendUserState {
+  /// The per-token borrow/lend positions.
+  #[view(get(by = ref), get(name = token_to_state_ref, attrs(inline)))]
   token_to_state: ImmutableSlice<BorrowLendTokenStateEntry>,
+  /// The overall borrow/lend margin health status.
   health: BorrowLendHealth,
+  /// The numeric health factor, or `None` when no borrows are open.
   #[cfg_attr(feature = "serde", serde(default))]
   health_factor: Option<Decimal>,
 }
 
-impl BorrowLendUserState {
-  /// Returns per-token borrow/lend positions as an [`ImmutableSlice`].
-  #[inline(always)]
-  pub const fn token_to_state(&self) -> &ImmutableSlice<BorrowLendTokenStateEntry> {
-    &self.token_to_state
-  }
-
-  /// Returns per-token borrow/lend positions as a slice.
-  #[inline(always)]
-  pub fn token_to_state_ref(&self) -> &[BorrowLendTokenStateEntry] {
-    self.token_to_state.as_ref()
-  }
-
-  /// Returns the overall borrow/lend margin health status.
-  #[inline(always)]
-  pub const fn health(&self) -> &BorrowLendHealth {
-    &self.health
-  }
-
-  /// Returns the numeric health factor, or `None` when no borrows are open.
-  #[inline(always)]
-  pub const fn health_factor(&self) -> Option<&Decimal> {
-    self.health_factor.as_ref()
-  }
-}
-
 /// Reserve metrics for a single borrow/lend token returned by `borrowLendReserveState`
 /// and `allBorrowLendReserveStates`.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct BorrowLendReserveState {
+  /// The annualized borrow interest rate.
   borrow_yearly_rate: Decimal,
+  /// The annualized supply interest rate.
   supply_yearly_rate: Decimal,
+  /// The available reserve token balance (supplied minus borrowed).
   balance: Decimal,
+  /// The reserve utilization ratio (`total_borrowed / total_supplied`).
   utilization: Decimal,
+  /// The oracle price of the reserve token in USD.
   oracle_px: Decimal,
+  /// The loan-to-value (LTV) collateral weight for this token.
   ltv: Decimal,
+  /// The total supplied token amount across all lenders.
   total_supplied: Decimal,
+  /// The total borrowed token amount across all borrowers.
   total_borrowed: Decimal,
-}
-
-impl BorrowLendReserveState {
-  /// Returns the annualized borrow interest rate.
-  #[inline(always)]
-  pub const fn borrow_yearly_rate(&self) -> &Decimal {
-    &self.borrow_yearly_rate
-  }
-
-  /// Returns the annualized supply interest rate.
-  #[inline(always)]
-  pub const fn supply_yearly_rate(&self) -> &Decimal {
-    &self.supply_yearly_rate
-  }
-
-  /// Returns the available reserve token balance (supplied minus borrowed).
-  #[inline(always)]
-  pub const fn balance(&self) -> &Decimal {
-    &self.balance
-  }
-
-  /// Returns the reserve utilization ratio (`total_borrowed / total_supplied`).
-  #[inline(always)]
-  pub const fn utilization(&self) -> &Decimal {
-    &self.utilization
-  }
-
-  /// Returns the oracle price of the reserve token in USD.
-  #[inline(always)]
-  pub const fn oracle_px(&self) -> &Decimal {
-    &self.oracle_px
-  }
-
-  /// Returns the loan-to-value (LTV) collateral weight for this token.
-  #[inline(always)]
-  pub const fn ltv(&self) -> &Decimal {
-    &self.ltv
-  }
-
-  /// Returns total supplied token amount across all lenders.
-  #[inline(always)]
-  pub const fn total_supplied(&self) -> &Decimal {
-    &self.total_supplied
-  }
-
-  /// Returns total borrowed token amount across all borrowers.
-  #[inline(always)]
-  pub const fn total_borrowed(&self) -> &Decimal {
-    &self.total_borrowed
-  }
 }
 
 crate::utils::array_key_value_newtype!(

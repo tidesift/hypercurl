@@ -16,6 +16,12 @@ request, and `release.yml` publishes the released section as the GitHub Release 
 - Re-export `ws` and the optional `deflate` feature from the `hypercurl` umbrella crate.
 - Add `hypercurl::ws` clients (`WsOptions`, `ResolvedWsOptions`, `ReconnectPolicy`, `WsError`, transport-agnostic `SyncWsTransport`/`AsyncWsTransport` traits, synchronous `ws::Client` under `tungstenite`, and asynchronous `ws::AsyncClient` / `AsyncClientHandle` / `WsEventStream` under `tokio-tungstenite`).
 
+### Changed
+
+- Adopt `vitrina` (`0.1`) across `hypercurl-types`, `hypercurl-proto`, and `hypercurl` to derive constructors, getters, builders, `as_str`/`Display`, and enum helpers (`is_*`, `unwrap_*`, `try_unwrap_*`), removing `derive_more` from `hypercurl` and dropping `is_variant`, `unwrap`, and `try_unwrap` from the workspace `derive_more` features.
+- `try_unwrap_*` enum helpers now return `Result<T, Self>` (`vitrina` convention) instead of `derive_more::TryUnwrapError<Self>`.
+- Digit-bearing enum variant helpers now use `heck` snake_case naming (for example `is_l2`, `unwrap_l2`, `unwrap_l2_book`, `unwrap_web_data3`, and `is_base64` instead of `is_l_2`, `unwrap_l_2`, `unwrap_l_2_book`, `unwrap_web_data_3`, and `is_base_64`).
+
 ### Fixed
 
 - Allow `null` responses from the `userStarState` info endpoint in `UserStarState`, `Client::user_star_state`, `AsyncClient::user_star_state`, and the live fixture catalog (`Option<info::UserStarState>`).

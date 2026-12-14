@@ -1,12 +1,11 @@
 use alloy_primitives::Address;
-use smol_str::SmolStr;
-
-use super::{DexName, PerpsMarketIdentifier, sub_deployer::SubDeployerPermission};
-
-use crate::{Decimal, ImmutableSlice, info::DeployerFeeScale};
-
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
+use smol_str::SmolStr;
+use vitrina::View;
+
+use super::{DexName, PerpsMarketIdentifier, sub_deployer::SubDeployerPermission};
+use crate::{Decimal, ImmutableSlice, info::DeployerFeeScale};
 
 crate::utils::array_key_value_newtype!(
   (
@@ -40,136 +39,61 @@ crate::utils::array_key_value_newtype!(
 );
 
 /// The data structure representing a perpetual DEX in the Hyperliquid Core API.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct Dex {
+  /// The short identifier of the perpetual DEX.
+  #[view(get(name = name_ref, type = &str, fn = DexName::as_str, attrs(inline)))]
   name: DexName,
+  /// The full name of the perpetual DEX.
+  #[view(get(by = ref))]
   full_name: SmolStr,
+  /// The deployer of the perpetual DEX.
+  #[view(get(by = ref))]
   deployer: Address,
+  /// The oracle updater of the perpetual DEX.
+  #[view(get(by = as_ref))]
   #[cfg_attr(
     feature = "serde",
     serde(skip_serializing_if = "Option::is_none", default)
   )]
   oracle_updater: Option<Address>,
+  /// The fee recipient of the perpetual DEX.
+  #[view(get(by = as_ref))]
   #[cfg_attr(
     feature = "serde",
     serde(skip_serializing_if = "Option::is_none", default)
   )]
   fee_recipient: Option<Address>,
+  /// The asset to streaming OI cap mapping of the perpetual DEX.
+  #[view(get(by = ref), get(name = asset_to_streaming_oi_cap_ref, attrs(inline)))]
   asset_to_streaming_oi_cap: ImmutableSlice<StreamingOiCap>,
+  /// The sub-deployer permissions of the perpetual DEX.
+  #[view(
+    rename = sub_deployer_permissions,
+    get(by = ref),
+    get(name = sub_deployer_permissions_ref, attrs(inline)),
+  )]
   sub_deployers: ImmutableSlice<SubDeployerPermission>,
+  /// The deployer fee scale of the perpetual DEX.
   #[cfg_attr(
     feature = "serde",
     serde(skip_serializing_if = "Option::is_none", default)
   )]
   deployer_fee_scale: Option<DeployerFeeScale>,
+  /// The asset to funding multiplier mapping of the perpetual DEX.
+  #[view(get(by = ref), get(name = asset_to_funding_multiplier_ref, attrs(inline)))]
   asset_to_funding_multiplier: ImmutableSlice<FundingMultiplier>,
+  /// The asset to funding interest rate mapping of the perpetual DEX.
+  #[view(
+    get(by = ref),
+    get(name = asset_to_funding_interest_rate_ref, attrs(inline)),
+  )]
   asset_to_funding_interest_rate: ImmutableSlice<FundingInterestRate>,
+  /// The asset to funding clamp mapping of the perpetual DEX.
+  #[view(get(by = ref), get(name = asset_to_funding_clamp_ref, attrs(inline)))]
   asset_to_funding_clamp: ImmutableSlice<FundingClamp>,
-}
-
-impl Dex {
-  /// Returns a reference to the short identifier of the perpetual DEX.
-  #[inline(always)]
-  pub const fn name(&self) -> &DexName {
-    &self.name
-  }
-
-  /// Returns the short identifier of the perpetual DEX as a string slice.
-  #[inline(always)]
-  pub fn name_ref(&self) -> &str {
-    self.name.as_str()
-  }
-
-  /// Returns a reference to the full name of the perpetual DEX.
-  #[inline(always)]
-  pub const fn full_name(&self) -> &SmolStr {
-    &self.full_name
-  }
-
-  /// Returns a reference to the deployer of the perpetual DEX.
-  #[inline(always)]
-  pub const fn deployer(&self) -> &Address {
-    &self.deployer
-  }
-
-  /// Returns a reference to the oracle updater of the perpetual DEX.
-  #[inline(always)]
-  pub const fn oracle_updater(&self) -> Option<&Address> {
-    self.oracle_updater.as_ref()
-  }
-
-  /// Returns a reference to the fee recipient of the perpetual DEX.
-  #[inline(always)]
-  pub const fn fee_recipient(&self) -> Option<&Address> {
-    self.fee_recipient.as_ref()
-  }
-
-  /// Returns a reference to the deployer fee scale of the perpetual DEX.
-  #[inline(always)]
-  pub const fn deployer_fee_scale(&self) -> Option<&DeployerFeeScale> {
-    self.deployer_fee_scale.as_ref()
-  }
-
-  /// Returns a reference to the asset to streaming OI cap mapping of the perpetual DEX.
-  #[inline(always)]
-  pub const fn asset_to_streaming_oi_cap(&self) -> &ImmutableSlice<StreamingOiCap> {
-    &self.asset_to_streaming_oi_cap
-  }
-
-  /// Returns the sub-deployer permissions of the perpetual DEX.
-  #[inline(always)]
-  pub const fn sub_deployer_permissions(&self) -> &ImmutableSlice<SubDeployerPermission> {
-    &self.sub_deployers
-  }
-
-  /// Returns a reference to the asset to funding multiplier mapping of the perpetual DEX.
-  #[inline(always)]
-  pub const fn asset_to_funding_multiplier(&self) -> &ImmutableSlice<FundingMultiplier> {
-    &self.asset_to_funding_multiplier
-  }
-
-  /// Returns a reference to the asset to funding interest rate mapping of the perpetual DEX.
-  #[inline(always)]
-  pub const fn asset_to_funding_interest_rate(&self) -> &ImmutableSlice<FundingInterestRate> {
-    &self.asset_to_funding_interest_rate
-  }
-
-  /// Returns a reference to the asset to funding clamp mapping of the perpetual DEX.
-  #[inline(always)]
-  pub const fn asset_to_funding_clamp(&self) -> &ImmutableSlice<FundingClamp> {
-    &self.asset_to_funding_clamp
-  }
-
-  /// Returns a reference to the asset to streaming OI cap mapping of the perpetual DEX.
-  #[inline(always)]
-  pub fn asset_to_streaming_oi_cap_ref(&self) -> &[StreamingOiCap] {
-    self.asset_to_streaming_oi_cap.as_ref()
-  }
-
-  /// Returns the sub-deployer permissions of the perpetual DEX.
-  #[inline(always)]
-  pub fn sub_deployer_permissions_ref(&self) -> &[SubDeployerPermission] {
-    self.sub_deployers.as_ref()
-  }
-
-  /// Returns a reference to the asset to funding multiplier mapping of the perpetual DEX.
-  #[inline(always)]
-  pub fn asset_to_funding_multiplier_ref(&self) -> &[FundingMultiplier] {
-    self.asset_to_funding_multiplier.as_ref()
-  }
-
-  /// Returns a reference to the asset to funding interest rate mapping of the perpetual DEX.
-  #[inline(always)]
-  pub fn asset_to_funding_interest_rate_ref(&self) -> &[FundingInterestRate] {
-    self.asset_to_funding_interest_rate.as_ref()
-  }
-
-  /// Returns a reference to the asset to funding clamp mapping of the perpetual DEX.
-  #[inline(always)]
-  pub fn asset_to_funding_clamp_ref(&self) -> &[FundingClamp] {
-    self.asset_to_funding_clamp.as_ref()
-  }
 }

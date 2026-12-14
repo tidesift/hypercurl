@@ -418,7 +418,7 @@ mod serde_tests {
     let live_diff_1 = r#"{"channel":"l2","data":{"c":"XZSxjh0xCEX/xbWFuGAwvDL5hXSrqdKmiJJ0q/33+K2e7GG7GZ0BwwHPe/vZHu3bj++tt3/tgZluPtkMGr39ao+3t/f2e30yLKcRt97+rjcnAbO2j34oNmXiVMadem4qxIwphcamTKI8rNB5ow6JUajfaPjQWeipGZTCX84dt1hXzSixuikICa6ZVx8vG0IQeAnFDmWakiiqfAl6hSpFJEpDdlflmSXUjiklHmHFo819LMgjLO9F2TG1yvtUcfXbeA+WlRpSOpontRB0SEk9T1lMKsKlo3k6UjJXFM1xbKwnZ6sUuyWhkCklc8imEJrBRUcsRS/PTMIqZa3iDF/JBFbGG7YzM2HEqFX5pkLDUPuN4wrEy1UZYdxdOWRUelyBYMGl5uR9LigDda8SmzKt+5rFRsqmz1iJ0m8eVyCsAZbrm8cVk9vIshtpO/MgDXmee129/Xn+PnjtGEaHdXjH7IiOvK6P/w=="}}"#;
     let live_diff_2 = r#"{"channel":"l2","data":{"c":"XZQ9bt1ADITvsrVAkLv8fWVyhXSGqrQpAtud4bubLrxLvkoQPg05HBL6GH/HY/z683tc4308yEJFDUXycY1/4/Hy8jH+5ycsYQI4rvGWb0TAbrjG53Uwb4yA0dkqbLnNJpwFkvjkRqlQ0yXeaLb68QTCTamxlQSEQVKVapsicKg1w6qbEkyiFU17kliw3J+0NYhFbl17oiBgl25q7rYCLoF9INpUYS1SbaZw0wlC01vIUsPgCLOqFd/aXK0hRhefNAxmLiEb31e5DN1yBGbCpjYrlHBhG9lOa8wtPdNjOys7cnY+J+e4K1MG4rNV9hMXQvjkdjk+tzZptu2Vz4YRRKntweu4rqq9bR2XXVfX1nGXO7WovI5LKN6OMrBYVpa+w6jjMnuPKubWEqhZMxVrQ8x7RmsDBRfKi70lFSepCVPxyfKJitI9PaURNav8w3yXvu9rvH7/ePLC7PL7/vwC"}}"#;
 
-    let snap_l2 = decode_l2(decode_raw_ws_message(live_snap).unwrap().unwrap_l_2()).unwrap();
+    let snap_l2 = decode_l2(decode_raw_ws_message(live_snap).unwrap().unwrap_l2()).unwrap();
     let mut book = L2BookState::from_snapshot(&snap_l2.unwrap_snapshot());
     assert_eq!(book.bids().len(), 20);
     assert_eq!(book.asks().len(), 20);
@@ -431,7 +431,7 @@ mod serde_tests {
       &"45982.0".parse::<Decimal>().unwrap()
     );
 
-    let diff1 = decode_l2(decode_raw_ws_message(live_diff_1).unwrap().unwrap_l_2())
+    let diff1 = decode_l2(decode_raw_ws_message(live_diff_1).unwrap().unwrap_l2())
       .unwrap()
       .unwrap_diff();
     book.apply_diff(&diff1).unwrap();
@@ -446,7 +446,7 @@ mod serde_tests {
       &"45976.0".parse::<Decimal>().unwrap()
     );
 
-    let diff2 = decode_l2(decode_raw_ws_message(live_diff_2).unwrap().unwrap_l_2())
+    let diff2 = decode_l2(decode_raw_ws_message(live_diff_2).unwrap().unwrap_l2())
       .unwrap()
       .unwrap_diff();
     book.apply_diff(&diff2).unwrap();

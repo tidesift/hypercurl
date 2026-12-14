@@ -10,10 +10,12 @@ mod transfer;
 use core::{fmt, str::FromStr};
 
 use alloy_primitives::{Address, B256};
-use derive_more::{Display, IsVariant, TryUnwrap, Unwrap};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
+use vitrina::View;
+
+use crate::Decimal;
 
 pub use deploy::*;
 pub use margin::*;
@@ -21,27 +23,21 @@ pub use order::*;
 pub use response::*;
 pub use transfer::*;
 
+#[inline]
+fn normalize_opt_decimal(value: Option<Decimal>) -> Option<Decimal> {
+  value.map(Decimal::normalize)
+}
+
 /// Target Hyperliquid chain string embedded in EIP-712 user-signed actions (`"Mainnet"` or `"Testnet"`).
-#[derive(Debug, Copy, Clone, Default, PartialEq, Eq, Hash, IsVariant, Display)]
+#[derive(Debug, Copy, Clone, Default, PartialEq, Eq, Hash, View)]
+#[view(view = copy, as_str(attrs(inline)), display, is(attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[display("{}", self.as_str())]
 pub enum HyperliquidChain {
   /// Hyperliquid production mainnet (`"Mainnet"`).
   #[default]
   Mainnet,
   /// Hyperliquid public testnet (`"Testnet"`).
   Testnet,
-}
-
-impl HyperliquidChain {
-  /// Returns the canonical Hyperliquid chain string (`"Mainnet"` or `"Testnet"`).
-  #[inline(always)]
-  pub const fn as_str(self) -> &'static str {
-    match self {
-      Self::Mainnet => "Mainnet",
-      Self::Testnet => "Testnet",
-    }
-  }
 }
 
 /// Error returned when parsing a [`SignatureChainId`] from a hexadecimal string.
@@ -51,9 +47,14 @@ pub struct ParseSignatureChainIdError(SmolStr);
 
 /// EVM chain ID encoded as a `0x`-prefixed lowercase hexadecimal string on the wire
 /// (e.g., `"0xa4b1"` for Arbitrum One or `"0x66eee"` for Arbitrum Sepolia).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, View)]
+#[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 #[repr(transparent)]
-pub struct SignatureChainId(u64);
+pub struct SignatureChainId(
+  /// The numeric EVM chain ID.
+  #[view(rename = chain_id, get(rename = get))]
+  u64,
+);
 
 impl SignatureChainId {
   /// Arbitrum One chain ID (`0xa4b1` = `42161`).
@@ -61,18 +62,6 @@ impl SignatureChainId {
 
   /// Arbitrum Sepolia chain ID (`0x66eee` = `421614`, default used by Hyperliquid's official SDK).
   pub const ARBITRUM_SEPOLIA: Self = Self(0x66eee);
-
-  /// Creates a [`SignatureChainId`] from a raw `u64` chain ID.
-  #[inline(always)]
-  pub const fn new(chain_id: u64) -> Self {
-    Self(chain_id)
-  }
-
-  /// Returns the numeric EVM chain ID.
-  #[inline(always)]
-  pub const fn get(self) -> u64 {
-    self.0
-  }
 }
 
 impl Default for SignatureChainId {
@@ -161,22 +150,22 @@ const _: () = {
 };
 
 /// Secp256k1 ECDSA signature in Hyperliquid's wire `(r, s, v)` format.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct Signature {
+  /// The 32-byte `r` scalar.
+  #[view(get(by = copy))]
   r: B256,
+  /// The 32-byte `s` scalar.
+  #[view(get(by = copy))]
   s: B256,
+  /// The Ethereum recovery ID (`27` or `28`).
   v: u8,
 }
 
 impl Signature {
-  /// Creates a signature from raw `(r, s, v)` components (`v` is `27` or `28`).
-  #[inline(always)]
-  pub const fn new(r: B256, s: B256, v: u8) -> Self {
-    Self { r, s, v }
-  }
-
   /// Builds a signature from a 65-byte `[r (32) || s (32) || v (1)]` array, normalizing
   /// recovery IDs `0`/`1` into Ethereum `27`/`28`.
   #[inline]
@@ -199,40 +188,30 @@ impl Signature {
     out[64] = self.v;
     out
   }
-
-  /// Returns the 32-byte `r` scalar.
-  #[inline(always)]
-  pub const fn r(&self) -> B256 {
-    self.r
-  }
-
-  /// Returns the 32-byte `s` scalar.
-  #[inline(always)]
-  pub const fn s(&self) -> B256 {
-    self.s
-  }
-
-  /// Returns the Ethereum recovery ID (`27` or `28`).
-  #[inline(always)]
-  pub const fn v(&self) -> u8 {
-    self.v
-  }
 }
 
 /// Complete signed `POST /exchange` request envelope.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(new(const, attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct ExchangeRequest<A> {
+  /// The action payload.
+  #[view(get(by = ref), into(attrs(inline)))]
   action: A,
+  /// The millisecond nonce.
   nonce: u64,
+  /// The cryptographic signature.
   signature: Signature,
+  /// The optional vault or sub-account address.
+  #[view(get(by = copy))]
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   vault_address: Option<Address>,
+  /// The optional expiration timestamp in milliseconds.
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
@@ -240,76 +219,27 @@ pub struct ExchangeRequest<A> {
   expires_after: Option<u64>,
 }
 
-impl<A> ExchangeRequest<A> {
-  /// Creates a signed `POST /exchange` request envelope.
-  #[inline(always)]
-  pub const fn new(
-    action: A,
-    nonce: u64,
-    signature: Signature,
-    vault_address: Option<Address>,
-    expires_after: Option<u64>,
-  ) -> Self {
-    Self {
-      action,
-      nonce,
-      signature,
-      vault_address,
-      expires_after,
-    }
-  }
-
-  /// Returns a reference to the action payload.
-  #[inline(always)]
-  pub const fn action(&self) -> &A {
-    &self.action
-  }
-
-  /// Returns the millisecond nonce.
-  #[inline(always)]
-  pub const fn nonce(&self) -> u64 {
-    self.nonce
-  }
-
-  /// Returns the cryptographic signature.
-  #[inline(always)]
-  pub const fn signature(&self) -> Signature {
-    self.signature
-  }
-
-  /// Returns the optional vault or sub-account address.
-  #[inline(always)]
-  pub const fn vault_address(&self) -> Option<Address> {
-    self.vault_address
-  }
-
-  /// Returns the optional expiration timestamp in milliseconds.
-  #[inline(always)]
-  pub const fn expires_after(&self) -> Option<u64> {
-    self.expires_after
-  }
-
-  /// Consumes the envelope and returns its action payload.
-  #[inline(always)]
-  pub fn into_action(self) -> A {
-    self.action
-  }
-}
-
 /// Unsigned `POST /exchange` request template (useful for offline inspection, dry-run CLI,
 /// external KMS/HSM signing flows, and unsigned request fixtures).
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(new(const, attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct UnsignedExchangeRequest<A> {
+  /// The action payload.
+  #[view(get(by = ref))]
   action: A,
+  /// The millisecond nonce.
   nonce: u64,
+  /// The optional vault or sub-account address.
+  #[view(get(by = copy))]
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   vault_address: Option<Address>,
+  /// The optional expiration timestamp in milliseconds.
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
@@ -318,46 +248,6 @@ pub struct UnsignedExchangeRequest<A> {
 }
 
 impl<A> UnsignedExchangeRequest<A> {
-  /// Creates an unsigned `/exchange` request template.
-  #[inline(always)]
-  pub const fn new(
-    action: A,
-    nonce: u64,
-    vault_address: Option<Address>,
-    expires_after: Option<u64>,
-  ) -> Self {
-    Self {
-      action,
-      nonce,
-      vault_address,
-      expires_after,
-    }
-  }
-
-  /// Returns a reference to the action payload.
-  #[inline(always)]
-  pub const fn action(&self) -> &A {
-    &self.action
-  }
-
-  /// Returns the millisecond nonce.
-  #[inline(always)]
-  pub const fn nonce(&self) -> u64 {
-    self.nonce
-  }
-
-  /// Returns the optional vault or sub-account address.
-  #[inline(always)]
-  pub const fn vault_address(&self) -> Option<Address> {
-    self.vault_address
-  }
-
-  /// Returns the optional expiration timestamp in milliseconds.
-  #[inline(always)]
-  pub const fn expires_after(&self) -> Option<u64> {
-    self.expires_after
-  }
-
   /// Attaches `signature` to produce a wire-ready [`ExchangeRequest`].
   #[inline(always)]
   pub fn into_signed(self, signature: Signature) -> ExchangeRequest<A> {
@@ -375,9 +265,8 @@ impl<A> UnsignedExchangeRequest<A> {
 ///
 /// Serializes with `"type": "<actionName>"` as the first map key, matching both Hyperliquid's
 /// JSON wire format and canonical MsgPack L1 action hashing.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(tag = "type", rename_all = "camelCase"))]
 #[non_exhaustive]

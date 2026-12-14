@@ -4,6 +4,7 @@ use core::{fmt, hash, marker::PhantomData};
 
 use alloy_primitives::{Address, B256};
 use hypercurl_types::explorer::{ActionTag, BlockHeight, ExplorerRequest};
+use vitrina::View;
 
 #[cfg(feature = "serde")]
 use crate::{
@@ -57,8 +58,13 @@ where
 ///
 /// Generic over the transaction action payload type `A` (defaults to [`ActionTag`];
 /// specify `serde_json::Value` or a custom action type via turbofish).
+#[derive(View)]
+#[view(new(attrs(inline)), get(const, attrs(inline)))]
 pub struct BlockDetails<A = ActionTag> {
+  /// The requested L1 block height.
+  #[view(new(into))]
   height: BlockHeight,
+  #[view(new(init(value = PhantomData)), skip(get))]
   _action: PhantomData<fn() -> A>,
 }
 
@@ -96,21 +102,6 @@ impl<A> hash::Hash for BlockDetails<A> {
 }
 
 impl<A> BlockDetails<A> {
-  /// Creates a `blockDetails` operation for the given block height.
-  #[inline(always)]
-  pub fn new(height: impl Into<BlockHeight>) -> Self {
-    Self {
-      height: height.into(),
-      _action: PhantomData,
-    }
-  }
-
-  /// Returns the requested L1 block height.
-  #[inline(always)]
-  pub const fn height(&self) -> BlockHeight {
-    self.height
-  }
-
   /// Returns the corresponding [`ExplorerRequest`] value.
   #[inline(always)]
   pub fn as_request(&self) -> ExplorerRequest {
@@ -155,8 +146,13 @@ where
 /// Typed `POST /explorer` operation for `txDetails`.
 ///
 /// Generic over the transaction action payload type `A` (defaults to [`ActionTag`]).
+#[derive(View)]
+#[view(new(const, attrs(inline)), get(const, attrs(inline)))]
 pub struct TxDetails<A = ActionTag> {
+  /// The requested transaction hash.
+  #[view(get(by = ref))]
   hash: B256,
+  #[view(new(init(value = PhantomData)), skip(get))]
   _action: PhantomData<fn() -> A>,
 }
 
@@ -194,21 +190,6 @@ impl<A> hash::Hash for TxDetails<A> {
 }
 
 impl<A> TxDetails<A> {
-  /// Creates a `txDetails` operation for the given 32-byte L1 transaction hash.
-  #[inline(always)]
-  pub const fn new(hash: B256) -> Self {
-    Self {
-      hash,
-      _action: PhantomData,
-    }
-  }
-
-  /// Returns the requested transaction hash.
-  #[inline(always)]
-  pub const fn hash(&self) -> &B256 {
-    &self.hash
-  }
-
   /// Returns the corresponding [`ExplorerRequest`] value.
   #[inline(always)]
   pub const fn as_request(&self) -> ExplorerRequest {
@@ -253,8 +234,13 @@ where
 /// Typed `POST /explorer` operation for `userDetails`.
 ///
 /// Generic over the transaction action payload type `A` (defaults to [`ActionTag`]).
+#[derive(View)]
+#[view(new(const, attrs(inline)), get(const, attrs(inline)))]
 pub struct UserDetails<A = ActionTag> {
+  /// The requested user wallet address.
+  #[view(get(by = ref))]
   user: Address,
+  #[view(new(init(value = PhantomData)), skip(get))]
   _action: PhantomData<fn() -> A>,
 }
 
@@ -292,21 +278,6 @@ impl<A> hash::Hash for UserDetails<A> {
 }
 
 impl<A> UserDetails<A> {
-  /// Creates a `userDetails` operation for the given user wallet address.
-  #[inline(always)]
-  pub const fn new(user: Address) -> Self {
-    Self {
-      user,
-      _action: PhantomData,
-    }
-  }
-
-  /// Returns the requested user wallet address.
-  #[inline(always)]
-  pub const fn user(&self) -> &Address {
-    &self.user
-  }
-
   /// Returns the corresponding [`ExplorerRequest`] value.
   #[inline(always)]
   pub const fn as_request(&self) -> ExplorerRequest {

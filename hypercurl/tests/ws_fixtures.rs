@@ -75,7 +75,7 @@ fn umbrella_reexports_drive_full_ws_session_flow() {
     r#"{"channel":"l2","data":{"s":{"coin":"BTC","time":1796567054599,"levels":[[{"px":"45981.0","sz":"0.002","n":1}],[{"px":"45982.0","sz":"15.97699","n":58}]]}}}"#,
   )
   .unwrap();
-  let book = L2BookState::from_snapshot(snap_msg.unwrap_l_2().unwrap_snapshot_ref());
+  let book = L2BookState::from_snapshot(snap_msg.unwrap_l2().unwrap_snapshot_ref());
   assert_eq!(book.bids().len(), 1);
   assert_eq!(book.asks().len(), 1);
 }

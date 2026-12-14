@@ -1,14 +1,13 @@
 use core::{future::Future, pin::Pin, time::Duration};
 
-use derive_more::{IsVariant, TryUnwrap, Unwrap};
+use vitrina::View;
 
 use super::ResolvedWsOptions;
 
 /// Transport-agnostic WebSocket frame exchanged between WebSocket clients and a backing transport
 /// (`tungstenite`, `tokio-tungstenite`, future `fulmar-ws`, `fastwebsockets`, or test mocks).
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 pub enum WsFrame {
   /// UTF-8 text message frame (used by all Hyperliquid WebSocket JSON messages).
   Text(String),

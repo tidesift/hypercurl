@@ -1,13 +1,12 @@
 use core::fmt;
 
-use derive_more::{IsVariant, TryUnwrap, Unwrap};
+use vitrina::View;
 
 /// Error returned while serializing or deserializing JSON payloads.
 #[cfg(feature = "serde")]
 #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
-#[derive(Debug, thiserror::Error, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, thiserror::Error, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[non_exhaustive]
 pub enum JsonError {
   /// Error reported by `serde_json`.
@@ -17,19 +16,28 @@ pub enum JsonError {
   /// Error reported by `sonic-rs`.
   #[cfg(feature = "sonic-rs")]
   #[cfg_attr(docsrs, doc(cfg(feature = "sonic-rs")))]
+  #[view(
+    is(attrs(cfg_attr(docsrs, doc(cfg(feature = "sonic-rs"))))),
+    unwrap(attrs(cfg_attr(docsrs, doc(cfg(feature = "sonic-rs"))))),
+    try_unwrap(attrs(cfg_attr(docsrs, doc(cfg(feature = "sonic-rs")))))
+  )]
   #[error(transparent)]
   Sonic(#[from] sonic_rs::Error),
 }
 
 /// Error returned while encoding a Hyperliquid protocol request payload.
-#[derive(Debug, thiserror::Error, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, thiserror::Error, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[non_exhaustive]
 pub enum EncodeError {
   /// JSON serialization failed.
   #[cfg(feature = "serde")]
   #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+  #[view(
+    is(attrs(cfg_attr(docsrs, doc(cfg(feature = "serde"))))),
+    unwrap(attrs(cfg_attr(docsrs, doc(cfg(feature = "serde"))))),
+    try_unwrap(attrs(cfg_attr(docsrs, doc(cfg(feature = "serde")))))
+  )]
   #[error("failed to serialize request body: {0}")]
   Json(#[from] JsonError),
 
@@ -55,52 +63,28 @@ impl From<sonic_rs::Error> for EncodeError {
 }
 
 /// Non-success HTTP status code and raw response body payload for [`DecodeError::HttpStatus`].
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, View)]
+#[view(new(attrs(inline)), get(const, attrs(inline)))]
 #[error("unexpected HTTP status {status}{}", HttpBodyPreview(body))]
 pub struct HttpStatusError {
+  /// The HTTP status code returned by the server.
   status: u16,
+  /// The raw response body bytes returned alongside the error status.
+  #[view(new(into), into(attrs(inline)))]
   body: Vec<u8>,
 }
 
 impl HttpStatusError {
-  /// Creates a new [`HttpStatusError`] from a status code and raw response body.
-  #[inline]
-  pub fn new(status: u16, body: impl Into<Vec<u8>>) -> Self {
-    Self {
-      status,
-      body: body.into(),
-    }
-  }
-
-  /// Returns the HTTP status code returned by the server.
-  #[inline]
-  pub const fn status(&self) -> u16 {
-    self.status
-  }
-
-  /// Returns the raw response body bytes returned alongside the error status.
-  #[inline]
-  pub fn body(&self) -> &[u8] {
-    self.body.as_slice()
-  }
-
   /// Returns the response body as UTF-8 text if it is valid UTF-8.
   #[inline]
   pub fn body_text(&self) -> Option<&str> {
     core::str::from_utf8(self.body.as_slice()).ok()
   }
-
-  /// Consumes the error and returns the owned response body bytes.
-  #[inline]
-  pub fn into_body(self) -> Vec<u8> {
-    self.body
-  }
 }
 
 /// Error returned while decoding a Hyperliquid HTTP response.
-#[derive(Debug, thiserror::Error, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, thiserror::Error, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[non_exhaustive]
 pub enum DecodeError {
   /// The server returned a non-success HTTP status code not accepted by the operation.
@@ -110,6 +94,11 @@ pub enum DecodeError {
   /// JSON deserialization of the response body failed.
   #[cfg(feature = "serde")]
   #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+  #[view(
+    is(attrs(cfg_attr(docsrs, doc(cfg(feature = "serde"))))),
+    unwrap(attrs(cfg_attr(docsrs, doc(cfg(feature = "serde"))))),
+    try_unwrap(attrs(cfg_attr(docsrs, doc(cfg(feature = "serde")))))
+  )]
   #[error("failed to deserialize response body: {0}")]
   Json(#[from] JsonError),
 

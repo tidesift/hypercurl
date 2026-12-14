@@ -1,11 +1,16 @@
 use core::net::SocketAddr;
 
 pub use hypercurl_proto::http::ResponseData;
+use vitrina::View;
 
 /// The HTTP response.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, View)]
+#[view(new(const, attrs(inline)), get(const, attrs(inline)))]
 pub struct Response<D> {
+  #[view(skip(get))]
   resp: ::http::Response<ResponseData<D>>,
+  /// The remote address of the HTTP response, if available.
+  #[view(new(init(value = None)), with(const, attrs(inline)))]
   remote_addr: Option<SocketAddr>,
 }
 
@@ -61,29 +66,6 @@ impl<D> AsMut<D> for Response<D> {
 }
 
 impl<D> Response<D> {
-  /// Creates a new `Response` from an [`::http::Response<ResponseData<D>>`].
-  #[inline(always)]
-  pub const fn new(resp: ::http::Response<ResponseData<D>>) -> Self {
-    Self {
-      remote_addr: None,
-      resp,
-    }
-  }
-
-  /// Returns the remote address of the HTTP response, if available.
-  #[inline(always)]
-  pub const fn remote_addr(&self) -> Option<SocketAddr> {
-    self.remote_addr
-  }
-
-  /// Sets the remote address on this response.
-  #[must_use]
-  #[inline(always)]
-  pub const fn with_remote_addr(mut self, remote_addr: Option<SocketAddr>) -> Self {
-    self.remote_addr = remote_addr;
-    self
-  }
-
   /// Consumes the response and returns the inner response body.
   #[inline(always)]
   pub fn into_data(self) -> ResponseData<D> {

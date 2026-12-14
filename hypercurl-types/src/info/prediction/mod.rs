@@ -1,5 +1,6 @@
-use derive_more::{From, Into, IsVariant, TryUnwrap, Unwrap};
+use derive_more::{From, Into};
 use smol_str::SmolStr;
+use vitrina::View;
 
 use crate::error::{ParseOutcomeIdentifierError, UnknownOutcomeSideValue};
 
@@ -11,32 +12,24 @@ pub use outcome::*;
 mod outcome;
 
 /// The ID of a parent question grouping multiple outcomes.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into, View)]
+#[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 #[repr(transparent)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
-pub struct QuestionId(u64);
-
-impl QuestionId {
-  /// Creates a new ID of a question with the specified value.
-  #[inline(always)]
-  pub const fn new(value: u64) -> Self {
-    Self(value)
-  }
-
-  /// Returns the value of the ID of a question.
-  #[inline(always)]
-  pub const fn id(&self) -> u64 {
-    self.0
-  }
-}
+pub struct QuestionId(
+  /// The value of the ID of a question.
+  #[view(rename = value, get(rename = id))]
+  u64,
+);
 
 numeric_str_impls!(QuestionId, u64);
 
 /// Binary side of an outcome (`0` for Yes/Primary, `1` for No/Secondary).
 ///
 /// This is used to distinguish between the two possible sides of a prediction outcome.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, IsVariant)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, View)]
+#[view(view = copy, is(attrs(inline)))]
 #[repr(u8)]
 #[non_exhaustive]
 pub enum OutcomeSide {
@@ -81,25 +74,18 @@ impl TryFrom<u8> for OutcomeSide {
 }
 
 /// The raw ID of an outcome in `outcomeMeta`.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into, View)]
+#[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 #[repr(transparent)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
-pub struct OutcomeId(u64);
+pub struct OutcomeId(
+  /// The raw value of the outcome ID.
+  #[view(rename = value, get(rename = id))]
+  u64,
+);
 
 impl OutcomeId {
-  /// Creates a new outcome ID with the specified value.
-  #[inline(always)]
-  pub const fn new(value: u64) -> Self {
-    Self(value)
-  }
-
-  /// Returns the raw value of the outcome ID.
-  #[inline(always)]
-  pub const fn id(&self) -> u64 {
-    self.0
-  }
-
   /// Computes `encoding = 10 * outcome + side`.
   #[inline(always)]
   pub const fn encoding(&self, side: OutcomeSide) -> u64 {
@@ -152,31 +138,16 @@ where
 }
 
 /// The market identifier of an outcome side (`#<encoding>`, e.g. `"#10"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, View)]
+#[view(new(const, attrs(inline)), get(const, attrs(inline)))]
 pub struct OutcomeMarketIdentifier {
+  /// The underlying outcome ID.
   outcome: OutcomeId,
+  /// The underlying outcome side.
   side: OutcomeSide,
 }
 
 impl OutcomeMarketIdentifier {
-  /// Creates a new outcome market identifier from an [`OutcomeId`] and [`OutcomeSide`].
-  #[inline(always)]
-  pub const fn new(outcome: OutcomeId, side: OutcomeSide) -> Self {
-    Self { outcome, side }
-  }
-
-  /// Returns the underlying outcome ID.
-  #[inline(always)]
-  pub const fn outcome(&self) -> OutcomeId {
-    self.outcome
-  }
-
-  /// Returns the underlying outcome side.
-  #[inline(always)]
-  pub const fn side(&self) -> OutcomeSide {
-    self.side
-  }
-
   /// Computes `encoding = 10 * outcome + side`.
   #[inline(always)]
   pub const fn encoding(&self) -> u64 {
@@ -221,31 +192,16 @@ impl From<OutcomeMarketIdentifier> for SmolStr {
 try_from_str_impls!(OutcomeMarketIdentifier, ParseOutcomeIdentifierError);
 
 /// The wallet balance token identifier of an outcome side (`+<encoding>`, e.g. `"+10"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, View)]
+#[view(new(const, attrs(inline)), get(const, attrs(inline)))]
 pub struct OutcomeTokenIdentifier {
+  /// The underlying outcome ID.
   outcome: OutcomeId,
+  /// The underlying outcome side.
   side: OutcomeSide,
 }
 
 impl OutcomeTokenIdentifier {
-  /// Creates a new outcome token identifier from an [`OutcomeId`] and [`OutcomeSide`].
-  #[inline(always)]
-  pub const fn new(outcome: OutcomeId, side: OutcomeSide) -> Self {
-    Self { outcome, side }
-  }
-
-  /// Returns the underlying outcome ID.
-  #[inline(always)]
-  pub const fn outcome(&self) -> OutcomeId {
-    self.outcome
-  }
-
-  /// Returns the underlying outcome side.
-  #[inline(always)]
-  pub const fn side(&self) -> OutcomeSide {
-    self.side
-  }
-
   /// Computes `encoding = 10 * outcome + side`.
   #[inline(always)]
   pub const fn encoding(&self) -> u64 {
@@ -294,11 +250,8 @@ try_from_str_impls!(OutcomeTokenIdentifier, ParseOutcomeIdentifierError);
 /// - `+<encoding>` ([`Self::Active`]): an active outcome side position, where
 ///   `encoding = 10 * outcome + side`.
 /// - `o<outcome>` ([`Self::Settled`]): a settled outcome position keyed by [`OutcomeId`].
-#[derive(
-  Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, IsVariant, TryUnwrap, Unwrap,
-)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 pub enum OutcomeBalanceIdentifier {
   /// Active outcome side balance (`+<encoding>`).
   Active(OutcomeTokenIdentifier),

@@ -1,6 +1,6 @@
-use derive_more::{Display, IsVariant};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
+use vitrina::View;
 
 /// Official Hyperliquid mainnet HTTP/WebSocket host authority.
 pub const MAINNET_HOST: &str = "api.hyperliquid.xyz";
@@ -51,10 +51,16 @@ pub const OFFICIAL_MAINNET_WS_URL: &str = "wss://api.hyperliquid.xyz/ws";
 pub const OFFICIAL_TESTNET_WS_URL: &str = "wss://api.hyperliquid-testnet.xyz/ws";
 
 /// Target Hyperliquid network.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, Default, Display)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, Default, View)]
+#[view(
+  view = copy,
+  as_str(attrs(inline)),
+  display,
+  rename_all = "lowercase",
+  is(attrs(inline))
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
-#[display("{}", self.as_str())]
 pub enum Network {
   /// Hyperliquid production mainnet (`api.hyperliquid.xyz`).
   #[default]
@@ -64,27 +70,6 @@ pub enum Network {
 }
 
 impl Network {
-  /// Returns the canonical lowercase network identifier (`"mainnet"` or `"testnet"`).
-  #[inline(always)]
-  pub const fn as_str(self) -> &'static str {
-    match self {
-      Self::Mainnet => "mainnet",
-      Self::Testnet => "testnet",
-    }
-  }
-
-  /// Returns `true` if this is [`Network::Mainnet`].
-  #[inline(always)]
-  pub const fn is_mainnet(self) -> bool {
-    matches!(self, Self::Mainnet)
-  }
-
-  /// Returns `true` if this is [`Network::Testnet`].
-  #[inline(always)]
-  pub const fn is_testnet(self) -> bool {
-    matches!(self, Self::Testnet)
-  }
-
   /// Returns the official host authority for this network.
   #[inline(always)]
   pub const fn host(self) -> &'static str {
@@ -187,7 +172,8 @@ impl From<hypercurl_types::exchange::HyperliquidChain> for Network {
 }
 
 /// Which Hyperliquid Core HTTP endpoint an operation targets.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, IsVariant)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(view = copy, is(attrs(inline)))]
 pub enum EndpointKind {
   /// Read-only `/info` endpoint.
   Info,

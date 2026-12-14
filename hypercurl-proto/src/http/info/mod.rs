@@ -5,6 +5,7 @@ use hypercurl_types::info::{
   self, CandleInterval, InfoRequest, OrderId, OrderLookupId, TimeRange, prediction::OutcomeId,
   spot::TokenIndex,
 };
+use vitrina::View;
 
 #[cfg(feature = "serde")]
 use crate::{
@@ -85,24 +86,14 @@ macro_rules! str_info_op {
     }
   ) => {
     $(#[$meta])*
-    #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+    #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, ::vitrina::View)]
+    #[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
     pub struct $name<'a> {
+      /// The target string parameter.
       $field: &'a str,
     }
 
     impl<'a> $name<'a> {
-      /// Creates a new operation instance.
-      #[inline(always)]
-      pub const fn new($field: &'a str) -> Self {
-        Self { $field }
-      }
-
-      /// Returns the target string parameter.
-      #[inline(always)]
-      pub const fn $field(&self) -> &'a str {
-        self.$field
-      }
-
       /// Returns the corresponding [`InfoRequest`] enum value.
       #[inline(always)]
       pub const fn as_request(&self) -> InfoRequest<'a> {
@@ -147,24 +138,15 @@ macro_rules! user_info_op {
     }
   ) => {
     $(#[$meta])*
-    #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+    #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, ::vitrina::View)]
+    #[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
     pub struct $name {
+      /// The target user address.
+      #[view(get(by = copy))]
       user: Address,
     }
 
     impl $name {
-      /// Creates a new operation targeting `user`.
-      #[inline(always)]
-      pub const fn new(user: Address) -> Self {
-        Self { user }
-      }
-
-      /// Returns the target user address.
-      #[inline(always)]
-      pub const fn user(&self) -> Address {
-        self.user
-      }
-
       /// Returns the corresponding [`InfoRequest`] enum value.
       #[inline(always)]
       pub const fn as_request(&self) -> InfoRequest<'static> {
@@ -364,24 +346,14 @@ static_info_op! {
 // ── Parameterized /info operations ───────────────────────────────────────────
 
 /// Retrieves perpetuals metadata scoped to a specific HIP-3 DEX (`{"type":"meta","dex":...}`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 pub struct MetaWithDex<'a> {
+  /// The target HIP-3 DEX name.
   dex: &'a str,
 }
 
 impl<'a> MetaWithDex<'a> {
-  /// Creates a new `meta` operation for the given HIP-3 `dex` name.
-  #[inline(always)]
-  pub const fn new(dex: &'a str) -> Self {
-    Self { dex }
-  }
-
-  /// Returns the target HIP-3 DEX name.
-  #[inline(always)]
-  pub const fn dex(&self) -> &'a str {
-    self.dex
-  }
-
   /// Returns the corresponding [`InfoRequest`] enum value.
   #[inline(always)]
   pub const fn as_request(&self) -> InfoRequest<'a> {
@@ -419,24 +391,14 @@ impl HttpOperation for MetaWithDex<'_> {
 ///
 /// Hyperliquid returns HTTP `500` with a JSON `null` body when queried with an unknown
 /// DEX name; this operation decodes both `(200, null)` and `(500, null)` as `Ok(None)`.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 pub struct MetaAndAssetCtxsWithDex<'a> {
+  /// The target HIP-3 DEX name.
   dex: &'a str,
 }
 
 impl<'a> MetaAndAssetCtxsWithDex<'a> {
-  /// Creates a new `metaAndAssetCtxs` operation for the given HIP-3 `dex` name.
-  #[inline(always)]
-  pub const fn new(dex: &'a str) -> Self {
-    Self { dex }
-  }
-
-  /// Returns the target HIP-3 DEX name.
-  #[inline(always)]
-  pub const fn dex(&self) -> &'a str {
-    self.dex
-  }
-
   /// Returns the corresponding [`InfoRequest`] enum value.
   #[inline(always)]
   pub const fn as_request(&self) -> InfoRequest<'a> {
@@ -515,24 +477,14 @@ str_info_op! {
 
 /// Retrieves perpetual coins currently at their open interest caps for a specific HIP-3 DEX
 /// (`{"type":"perpsAtOpenInterestCap","dex":...}`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 pub struct PerpsAtOpenInterestCapWithDex<'a> {
+  /// The target HIP-3 DEX name.
   dex: &'a str,
 }
 
 impl<'a> PerpsAtOpenInterestCapWithDex<'a> {
-  /// Creates a new `perpsAtOpenInterestCap` operation for the given HIP-3 `dex` name.
-  #[inline(always)]
-  pub const fn new(dex: &'a str) -> Self {
-    Self { dex }
-  }
-
-  /// Returns the target HIP-3 DEX name.
-  #[inline(always)]
-  pub const fn dex(&self) -> &'a str {
-    self.dex
-  }
-
   /// Returns the corresponding [`InfoRequest`] enum value.
   #[inline(always)]
   pub const fn as_request(&self) -> InfoRequest<'a> {
@@ -569,24 +521,14 @@ impl HttpOperation for PerpsAtOpenInterestCapWithDex<'_> {
 ///
 /// Passing an empty string `""` targets the native DEX; passing an unknown DEX name
 /// returns `Ok(None)`.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 pub struct AllMidsWithDex<'a> {
+  /// The target DEX name.
   dex: &'a str,
 }
 
 impl<'a> AllMidsWithDex<'a> {
-  /// Creates a new `allMids` operation for the given `dex` name.
-  #[inline(always)]
-  pub const fn new(dex: &'a str) -> Self {
-    Self { dex }
-  }
-
-  /// Returns the target DEX name.
-  #[inline(always)]
-  pub const fn dex(&self) -> &'a str {
-    self.dex
-  }
-
   /// Returns the corresponding [`InfoRequest`] enum value.
   #[inline(always)]
   pub const fn as_request(&self) -> InfoRequest<'a> {
@@ -620,8 +562,14 @@ impl HttpOperation for AllMidsWithDex<'_> {
 }
 
 /// Retrieves historical funding rates for a perpetual market (`"fundingHistory"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  new(name = from_request, const, attrs(inline)),
+  get(const, attrs(inline))
+)]
 pub struct FundingHistory<'a> {
+  /// The underlying request parameters.
+  #[view(get(rename = params))]
   inner: info::FundingHistoryRequest<'a>,
 }
 
@@ -632,18 +580,6 @@ impl<'a> FundingHistory<'a> {
     Self {
       inner: info::FundingHistoryRequest::new(coin, range),
     }
-  }
-
-  /// Creates a new `fundingHistory` operation from a [`info::FundingHistoryRequest`].
-  #[inline(always)]
-  pub const fn from_request(inner: info::FundingHistoryRequest<'a>) -> Self {
-    Self { inner }
-  }
-
-  /// Returns the underlying request parameters.
-  #[inline(always)]
-  pub const fn params(&self) -> &info::FundingHistoryRequest<'a> {
-    &self.inner
   }
 
   /// Returns the corresponding [`InfoRequest`] enum value.
@@ -686,8 +622,14 @@ impl HttpOperation for FundingHistory<'_> {
 }
 
 /// Retrieves a user's historical perpetual funding payments (`"userFunding"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  new(name = from_request, const, attrs(inline)),
+  get(const, attrs(inline))
+)]
 pub struct UserFunding {
+  /// The underlying request parameters.
+  #[view(get(rename = params))]
   inner: info::UserFundingRequest,
 }
 
@@ -698,18 +640,6 @@ impl UserFunding {
     Self {
       inner: info::UserFundingRequest::new(user, range),
     }
-  }
-
-  /// Creates a new `userFunding` operation from a [`info::UserFundingRequest`].
-  #[inline(always)]
-  pub const fn from_request(inner: info::UserFundingRequest) -> Self {
-    Self { inner }
-  }
-
-  /// Returns the underlying request parameters.
-  #[inline(always)]
-  pub const fn params(&self) -> &info::UserFundingRequest {
-    &self.inner
   }
 
   /// Returns the corresponding [`InfoRequest`] enum value.
@@ -752,8 +682,14 @@ impl HttpOperation for UserFunding {
 }
 
 /// Retrieves a user's non-funding ledger updates (`"userNonFundingLedgerUpdates"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  new(name = from_request, const, attrs(inline)),
+  get(const, attrs(inline))
+)]
 pub struct UserNonFundingLedgerUpdates {
+  /// The underlying request parameters.
+  #[view(get(rename = params))]
   inner: info::UserNonFundingLedgerUpdatesRequest,
 }
 
@@ -764,18 +700,6 @@ impl UserNonFundingLedgerUpdates {
     Self {
       inner: info::UserNonFundingLedgerUpdatesRequest::new(user, range),
     }
-  }
-
-  /// Creates a new `userNonFundingLedgerUpdates` operation from a [`info::UserNonFundingLedgerUpdatesRequest`].
-  #[inline(always)]
-  pub const fn from_request(inner: info::UserNonFundingLedgerUpdatesRequest) -> Self {
-    Self { inner }
-  }
-
-  /// Returns the underlying request parameters.
-  #[inline(always)]
-  pub const fn params(&self) -> &info::UserNonFundingLedgerUpdatesRequest {
-    &self.inner
   }
 
   /// Returns the corresponding [`InfoRequest`] enum value.
@@ -818,8 +742,14 @@ impl HttpOperation for UserNonFundingLedgerUpdates {
 }
 
 /// Retrieves a user's perpetual clearinghouse state (`"clearinghouseState"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  new(name = from_request, const, attrs(inline)),
+  get(const, attrs(inline))
+)]
 pub struct ClearinghouseState<'a> {
+  /// The underlying request parameters.
+  #[view(get(rename = params))]
   inner: info::ClearinghouseStateRequest<'a>,
 }
 
@@ -838,18 +768,6 @@ impl<'a> ClearinghouseState<'a> {
     Self {
       inner: info::ClearinghouseStateRequest::with_dex(user, dex),
     }
-  }
-
-  /// Creates a `clearinghouseState` operation from a [`info::ClearinghouseStateRequest`].
-  #[inline(always)]
-  pub const fn from_request(inner: info::ClearinghouseStateRequest<'a>) -> Self {
-    Self { inner }
-  }
-
-  /// Returns the underlying request parameters.
-  #[inline(always)]
-  pub const fn params(&self) -> &info::ClearinghouseStateRequest<'a> {
-    &self.inner
   }
 
   /// Returns the corresponding [`InfoRequest`] enum value.
@@ -892,24 +810,15 @@ impl HttpOperation for ClearinghouseState<'_> {
 }
 
 /// Retrieves the spot deploy state for a specific user (`"spotDeployState"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 pub struct SpotDeployState {
+  /// The target user address.
+  #[view(get(by = copy))]
   user: Address,
 }
 
 impl SpotDeployState {
-  /// Creates a new `spotDeployState` operation for `user`.
-  #[inline(always)]
-  pub const fn new(user: Address) -> Self {
-    Self { user }
-  }
-
-  /// Returns the target user address.
-  #[inline(always)]
-  pub const fn user(&self) -> Address {
-    self.user
-  }
-
   /// Returns the corresponding [`InfoRequest`] enum value.
   #[inline(always)]
   pub const fn as_request(&self) -> InfoRequest<'static> {
@@ -943,24 +852,15 @@ impl HttpOperation for SpotDeployState {
 }
 
 /// Retrieves a user's spot clearinghouse state (`"spotClearinghouseState"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 pub struct SpotClearinghouseState {
+  /// The target user address.
+  #[view(get(by = copy))]
   user: Address,
 }
 
 impl SpotClearinghouseState {
-  /// Creates a new `spotClearinghouseState` operation for `user`.
-  #[inline(always)]
-  pub const fn new(user: Address) -> Self {
-    Self { user }
-  }
-
-  /// Returns the target user address.
-  #[inline(always)]
-  pub const fn user(&self) -> Address {
-    self.user
-  }
-
   /// Returns the corresponding [`InfoRequest`] enum value.
   #[inline(always)]
   pub const fn as_request(&self) -> InfoRequest<'static> {
@@ -994,24 +894,14 @@ impl HttpOperation for SpotClearinghouseState {
 }
 
 /// Retrieves the settled outcome for a specific HIP-4 outcome ID (`"settledOutcome"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 pub struct SettledOutcome {
+  /// The target outcome identifier.
   outcome: OutcomeId,
 }
 
 impl SettledOutcome {
-  /// Creates a new `settledOutcome` operation for `outcome`.
-  #[inline(always)]
-  pub const fn new(outcome: OutcomeId) -> Self {
-    Self { outcome }
-  }
-
-  /// Returns the target outcome identifier.
-  #[inline(always)]
-  pub const fn outcome(&self) -> OutcomeId {
-    self.outcome
-  }
-
   /// Returns the corresponding [`InfoRequest`] enum value.
   #[inline(always)]
   pub const fn as_request(&self) -> InfoRequest<'static> {
@@ -1045,24 +935,15 @@ impl HttpOperation for SettledOutcome {
 }
 
 /// Retrieves the details of a specific spot token (`"tokenDetails"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 pub struct TokenDetails {
+  /// The target 16-byte token identifier.
+  #[view(get(by = copy))]
   token_id: B128,
 }
 
 impl TokenDetails {
-  /// Creates a new `tokenDetails` operation for `token_id`.
-  #[inline(always)]
-  pub const fn new(token_id: B128) -> Self {
-    Self { token_id }
-  }
-
-  /// Returns the target 16-byte token identifier.
-  #[inline(always)]
-  pub const fn token_id(&self) -> B128 {
-    self.token_id
-  }
-
   /// Returns the corresponding [`InfoRequest`] enum value.
   #[inline(always)]
   pub const fn as_request(&self) -> InfoRequest<'static> {
@@ -1096,24 +977,15 @@ impl HttpOperation for TokenDetails {
 }
 
 /// Checks whether a user address has VIP status (`"isVip"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 pub struct IsVip {
+  /// The target user address.
+  #[view(get(by = copy))]
   user: Address,
 }
 
 impl IsVip {
-  /// Creates a new `isVip` operation for `user`.
-  #[inline(always)]
-  pub const fn new(user: Address) -> Self {
-    Self { user }
-  }
-
-  /// Returns the target user address.
-  #[inline(always)]
-  pub const fn user(&self) -> Address {
-    self.user
-  }
-
   /// Returns the corresponding [`InfoRequest`] enum value.
   #[inline(always)]
   pub const fn as_request(&self) -> InfoRequest<'static> {
@@ -1147,8 +1019,14 @@ impl HttpOperation for IsVip {
 }
 
 /// Retrieves an aggregated L2 order book snapshot (`"l2Book"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  new(name = from_request, const, attrs(inline)),
+  get(const, attrs(inline))
+)]
 pub struct L2Book<'a> {
+  /// The underlying request parameters.
+  #[view(get(rename = params))]
   inner: info::L2BookRequest<'a>,
 }
 
@@ -1159,12 +1037,6 @@ impl<'a> L2Book<'a> {
     Self {
       inner: info::L2BookRequest::new(coin),
     }
-  }
-
-  /// Creates a new `l2Book` operation from an [`info::L2BookRequest`].
-  #[inline(always)]
-  pub const fn from_request(inner: info::L2BookRequest<'a>) -> Self {
-    Self { inner }
   }
 
   /// Sets the significant-figures aggregation level (`2`, `3`, `4`, or `5`).
@@ -1179,12 +1051,6 @@ impl<'a> L2Book<'a> {
   pub const fn with_mantissa(mut self, mantissa: u8) -> Self {
     self.inner = self.inner.with_mantissa(mantissa);
     self
-  }
-
-  /// Returns the underlying request parameters.
-  #[inline(always)]
-  pub const fn params(&self) -> &info::L2BookRequest<'a> {
-    &self.inner
   }
 
   /// Returns the corresponding [`InfoRequest`] enum value.
@@ -1227,8 +1093,14 @@ impl HttpOperation for L2Book<'_> {
 }
 
 /// Retrieves OHLCV candlestick bars for a coin and interval (`"candleSnapshot"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  new(name = from_request, const, attrs(inline)),
+  get(const, attrs(inline))
+)]
 pub struct CandleSnapshot<'a> {
+  /// The underlying request parameters.
+  #[view(get(rename = params))]
   inner: info::CandleSnapshotRequest<'a>,
 }
 
@@ -1239,18 +1111,6 @@ impl<'a> CandleSnapshot<'a> {
     Self {
       inner: info::CandleSnapshotRequest::new(coin, interval, range),
     }
-  }
-
-  /// Creates a new `candleSnapshot` operation from an [`info::CandleSnapshotRequest`].
-  #[inline(always)]
-  pub const fn from_request(inner: info::CandleSnapshotRequest<'a>) -> Self {
-    Self { inner }
-  }
-
-  /// Returns the underlying request parameters.
-  #[inline(always)]
-  pub const fn params(&self) -> &info::CandleSnapshotRequest<'a> {
-    &self.inner
   }
 
   /// Returns the corresponding [`InfoRequest`] enum value.
@@ -1293,8 +1153,14 @@ impl HttpOperation for CandleSnapshot<'_> {
 }
 
 /// Retrieves a user's resting open orders (`"openOrders"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  new(name = from_request, const, attrs(inline)),
+  get(const, attrs(inline))
+)]
 pub struct OpenOrders<'a> {
+  /// The underlying request parameters.
+  #[view(get(rename = params))]
   inner: info::OpenOrdersRequest<'a>,
 }
 
@@ -1313,18 +1179,6 @@ impl<'a> OpenOrders<'a> {
     Self {
       inner: info::OpenOrdersRequest::with_dex(user, dex),
     }
-  }
-
-  /// Creates an `openOrders` operation from an [`info::OpenOrdersRequest`].
-  #[inline(always)]
-  pub const fn from_request(inner: info::OpenOrdersRequest<'a>) -> Self {
-    Self { inner }
-  }
-
-  /// Returns the underlying request parameters.
-  #[inline(always)]
-  pub const fn params(&self) -> &info::OpenOrdersRequest<'a> {
-    &self.inner
   }
 
   /// Returns the corresponding [`InfoRequest`] enum value.
@@ -1367,8 +1221,14 @@ impl HttpOperation for OpenOrders<'_> {
 }
 
 /// Retrieves a user's resting open orders with extended frontend metadata (`"frontendOpenOrders"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  new(name = from_request, const, attrs(inline)),
+  get(const, attrs(inline))
+)]
 pub struct FrontendOpenOrders<'a> {
+  /// The underlying request parameters.
+  #[view(get(rename = params))]
   inner: info::FrontendOpenOrdersRequest<'a>,
 }
 
@@ -1387,18 +1247,6 @@ impl<'a> FrontendOpenOrders<'a> {
     Self {
       inner: info::FrontendOpenOrdersRequest::with_dex(user, dex),
     }
-  }
-
-  /// Creates a `frontendOpenOrders` operation from an [`info::FrontendOpenOrdersRequest`].
-  #[inline(always)]
-  pub const fn from_request(inner: info::FrontendOpenOrdersRequest<'a>) -> Self {
-    Self { inner }
-  }
-
-  /// Returns the underlying request parameters.
-  #[inline(always)]
-  pub const fn params(&self) -> &info::FrontendOpenOrdersRequest<'a> {
-    &self.inner
   }
 
   /// Returns the corresponding [`InfoRequest`] enum value.
@@ -1441,24 +1289,15 @@ impl HttpOperation for FrontendOpenOrders<'_> {
 }
 
 /// Retrieves a user's historical orders (`"historicalOrders"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 pub struct HistoricalOrders {
+  /// The target user address.
+  #[view(get(by = copy))]
   user: Address,
 }
 
 impl HistoricalOrders {
-  /// Creates a new `historicalOrders` operation for `user`.
-  #[inline(always)]
-  pub const fn new(user: Address) -> Self {
-    Self { user }
-  }
-
-  /// Returns the target user address.
-  #[inline(always)]
-  pub const fn user(&self) -> Address {
-    self.user
-  }
-
   /// Returns the corresponding [`InfoRequest`] enum value.
   #[inline(always)]
   pub const fn as_request(&self) -> InfoRequest<'static> {
@@ -1492,8 +1331,14 @@ impl HttpOperation for HistoricalOrders {
 }
 
 /// Queries the status of an individual order by `oid` or `cloid` (`"orderStatus"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  new(name = from_request, const, attrs(inline)),
+  get(const, attrs(inline))
+)]
 pub struct OrderStatus {
+  /// The underlying request parameters.
+  #[view(get(rename = params))]
   inner: info::OrderStatusRequest,
 }
 
@@ -1520,18 +1365,6 @@ impl OrderStatus {
     Self {
       inner: info::OrderStatusRequest::by_cloid(user, cloid),
     }
-  }
-
-  /// Creates a new `orderStatus` operation from an [`info::OrderStatusRequest`].
-  #[inline(always)]
-  pub const fn from_request(inner: info::OrderStatusRequest) -> Self {
-    Self { inner }
-  }
-
-  /// Returns the underlying request parameters.
-  #[inline(always)]
-  pub const fn params(&self) -> &info::OrderStatusRequest {
-    &self.inner
   }
 
   /// Returns the corresponding [`InfoRequest`] enum value.
@@ -1574,8 +1407,14 @@ impl HttpOperation for OrderStatus {
 }
 
 /// Retrieves a user's recent trade fills (`"userFills"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  new(name = from_request, const, attrs(inline)),
+  get(const, attrs(inline))
+)]
 pub struct UserFills {
+  /// The underlying request parameters.
+  #[view(get(rename = params))]
   inner: info::UserFillsRequest,
 }
 
@@ -1588,23 +1427,11 @@ impl UserFills {
     }
   }
 
-  /// Creates a new `userFills` operation from an [`info::UserFillsRequest`].
-  #[inline(always)]
-  pub const fn from_request(inner: info::UserFillsRequest) -> Self {
-    Self { inner }
-  }
-
   /// Controls whether partial fills occurring at the same timestamp are aggregated.
   #[inline(always)]
   pub const fn with_aggregate_by_time(mut self, aggregate_by_time: bool) -> Self {
     self.inner = self.inner.with_aggregate_by_time(aggregate_by_time);
     self
-  }
-
-  /// Returns the underlying request parameters.
-  #[inline(always)]
-  pub const fn params(&self) -> &info::UserFillsRequest {
-    &self.inner
   }
 
   /// Returns the corresponding [`InfoRequest`] enum value.
@@ -1647,8 +1474,14 @@ impl HttpOperation for UserFills {
 }
 
 /// Retrieves a user's trade fills within a time window (`"userFillsByTime"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  new(name = from_request, const, attrs(inline)),
+  get(const, attrs(inline))
+)]
 pub struct UserFillsByTime {
+  /// The underlying request parameters.
+  #[view(get(rename = params))]
   inner: info::UserFillsByTimeRequest,
 }
 
@@ -1659,12 +1492,6 @@ impl UserFillsByTime {
     Self {
       inner: info::UserFillsByTimeRequest::new(user, range),
     }
-  }
-
-  /// Creates a new `userFillsByTime` operation from an [`info::UserFillsByTimeRequest`].
-  #[inline(always)]
-  pub const fn from_request(inner: info::UserFillsByTimeRequest) -> Self {
-    Self { inner }
   }
 
   /// Controls whether partial fills occurring at the same timestamp are aggregated.
@@ -1679,12 +1506,6 @@ impl UserFillsByTime {
   pub const fn with_reversed(mut self, reversed: bool) -> Self {
     self.inner = self.inner.with_reversed(reversed);
     self
-  }
-
-  /// Returns the underlying request parameters.
-  #[inline(always)]
-  pub const fn params(&self) -> &info::UserFillsByTimeRequest {
-    &self.inner
   }
 
   /// Returns the corresponding [`InfoRequest`] enum value.
@@ -1727,24 +1548,15 @@ impl HttpOperation for UserFillsByTime {
 }
 
 /// Retrieves a user's individual TWAP slice fills (`"userTwapSliceFills"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 pub struct UserTwapSliceFills {
+  /// The target user address.
+  #[view(get(by = copy))]
   user: Address,
 }
 
 impl UserTwapSliceFills {
-  /// Creates a new `userTwapSliceFills` operation for `user`.
-  #[inline(always)]
-  pub const fn new(user: Address) -> Self {
-    Self { user }
-  }
-
-  /// Returns the target user address.
-  #[inline(always)]
-  pub const fn user(&self) -> Address {
-    self.user
-  }
-
   /// Returns the corresponding [`InfoRequest`] enum value.
   #[inline(always)]
   pub const fn as_request(&self) -> InfoRequest<'static> {
@@ -1778,8 +1590,14 @@ impl HttpOperation for UserTwapSliceFills {
 }
 
 /// Retrieves a user's active trading parameters for a perpetual market (`"activeAssetData"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  new(name = from_request, const, attrs(inline)),
+  get(const, attrs(inline))
+)]
 pub struct ActiveAssetData<'a> {
+  /// The underlying request parameters.
+  #[view(get(rename = params))]
   inner: info::ActiveAssetDataRequest<'a>,
 }
 
@@ -1790,18 +1608,6 @@ impl<'a> ActiveAssetData<'a> {
     Self {
       inner: info::ActiveAssetDataRequest::new(user, coin),
     }
-  }
-
-  /// Creates a new `activeAssetData` operation from an [`info::ActiveAssetDataRequest`].
-  #[inline(always)]
-  pub const fn from_request(inner: info::ActiveAssetDataRequest<'a>) -> Self {
-    Self { inner }
-  }
-
-  /// Returns the underlying request parameters.
-  #[inline(always)]
-  pub const fn params(&self) -> &info::ActiveAssetDataRequest<'a> {
-    &self.inner
   }
 
   /// Returns the corresponding [`InfoRequest`] enum value.
@@ -1903,8 +1709,14 @@ user_info_op! {
 }
 
 /// Queries the maximum builder fee approved by a user for a builder (`"maxBuilderFee"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  new(name = from_request, const, attrs(inline)),
+  get(const, attrs(inline))
+)]
 pub struct MaxBuilderFee {
+  /// The underlying request parameters.
+  #[view(get(rename = params))]
   inner: info::MaxBuilderFeeRequest,
 }
 
@@ -1915,18 +1727,6 @@ impl MaxBuilderFee {
     Self {
       inner: info::MaxBuilderFeeRequest::new(user, builder),
     }
-  }
-
-  /// Creates a new `maxBuilderFee` operation from an [`info::MaxBuilderFeeRequest`].
-  #[inline(always)]
-  pub const fn from_request(inner: info::MaxBuilderFeeRequest) -> Self {
-    Self { inner }
-  }
-
-  /// Returns the underlying request parameters.
-  #[inline(always)]
-  pub const fn params(&self) -> &info::MaxBuilderFeeRequest {
-    &self.inner
   }
 
   /// Returns the corresponding [`InfoRequest`] enum value.
@@ -2016,8 +1816,14 @@ user_info_op! {
 }
 
 /// Retrieves detailed metadata, performance history, and followers for a vault (`"vaultDetails"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  new(name = from_request, const, attrs(inline)),
+  get(const, attrs(inline))
+)]
 pub struct VaultDetails {
+  /// The underlying request parameters.
+  #[view(get(rename = params))]
   inner: info::VaultDetailsRequest,
 }
 
@@ -2036,18 +1842,6 @@ impl VaultDetails {
     Self {
       inner: info::VaultDetailsRequest::with_user(vault_address, user),
     }
-  }
-
-  /// Creates a new `vaultDetails` operation from an [`info::VaultDetailsRequest`].
-  #[inline(always)]
-  pub const fn from_request(inner: info::VaultDetailsRequest) -> Self {
-    Self { inner }
-  }
-
-  /// Returns the underlying request parameters.
-  #[inline(always)]
-  pub const fn params(&self) -> &info::VaultDetailsRequest {
-    &self.inner
   }
 
   /// Returns the corresponding [`InfoRequest`] enum value.
@@ -2139,24 +1933,14 @@ user_info_op! {
 }
 
 /// Queries the reserve state for a specific borrow/lend token (`"borrowLendReserveState"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 pub struct BorrowLendReserveState {
+  /// The target spot token index.
   token: TokenIndex,
 }
 
 impl BorrowLendReserveState {
-  /// Creates a new `borrowLendReserveState` operation for `token`.
-  #[inline(always)]
-  pub const fn new(token: TokenIndex) -> Self {
-    Self { token }
-  }
-
-  /// Returns the target spot token index.
-  #[inline(always)]
-  pub const fn token(&self) -> TokenIndex {
-    self.token
-  }
-
   /// Returns the corresponding [`InfoRequest`] enum value.
   #[inline(always)]
   pub const fn as_request(&self) -> InfoRequest<'static> {

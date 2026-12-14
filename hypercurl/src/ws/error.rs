@@ -1,17 +1,16 @@
-use derive_more::{IsVariant, TryUnwrap, Unwrap};
 #[cfg(feature = "signing")]
 use hypercurl_proto::signing::SigningError;
 #[cfg(feature = "deflate")]
 use hypercurl_proto::ws::WsDecompressError;
 #[cfg(feature = "serde")]
 use hypercurl_proto::ws::{WsPostDecodeError, WsPostFailure, WsSessionError};
+use vitrina::View;
 
 use super::WsOptionsError;
 
 /// Error returned by a WebSocket client or transport adapter.
-#[derive(Debug, thiserror::Error, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, thiserror::Error, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[non_exhaustive]
 pub enum WsError<T> {
   /// Client or endpoint configuration validation failed.
@@ -21,24 +20,44 @@ pub enum WsError<T> {
   /// Sans-I/O [`WsSession`](hypercurl_proto::ws::WsSession) state or wire error.
   #[cfg(feature = "serde")]
   #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+  #[view(
+    is(attrs(cfg_attr(docsrs, doc(cfg(feature = "serde"))))),
+    unwrap(attrs(cfg_attr(docsrs, doc(cfg(feature = "serde"))))),
+    try_unwrap(attrs(cfg_attr(docsrs, doc(cfg(feature = "serde")))))
+  )]
   #[error(transparent)]
   Session(#[from] WsSessionError),
 
   /// Decoding a correlated `"channel": "post"` response into an `HttpOperation::Output` failed.
   #[cfg(feature = "serde")]
   #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+  #[view(
+    is(attrs(cfg_attr(docsrs, doc(cfg(feature = "serde"))))),
+    unwrap(attrs(cfg_attr(docsrs, doc(cfg(feature = "serde"))))),
+    try_unwrap(attrs(cfg_attr(docsrs, doc(cfg(feature = "serde")))))
+  )]
   #[error(transparent)]
   PostDecode(#[from] WsPostDecodeError),
 
   /// Inflating or decoding a compressed WebSocket feed payload failed.
   #[cfg(feature = "deflate")]
   #[cfg_attr(docsrs, doc(cfg(feature = "deflate")))]
+  #[view(
+    is(attrs(cfg_attr(docsrs, doc(cfg(feature = "deflate"))))),
+    unwrap(attrs(cfg_attr(docsrs, doc(cfg(feature = "deflate"))))),
+    try_unwrap(attrs(cfg_attr(docsrs, doc(cfg(feature = "deflate")))))
+  )]
   #[error(transparent)]
   Decompress(#[from] WsDecompressError),
 
   /// Signing an `/exchange` action failed before transmission.
   #[cfg(feature = "signing")]
   #[cfg_attr(docsrs, doc(cfg(feature = "signing")))]
+  #[view(
+    is(attrs(cfg_attr(docsrs, doc(cfg(feature = "signing"))))),
+    unwrap(attrs(cfg_attr(docsrs, doc(cfg(feature = "signing"))))),
+    try_unwrap(attrs(cfg_attr(docsrs, doc(cfg(feature = "signing")))))
+  )]
   #[error(transparent)]
   Signing(#[from] SigningError),
 
@@ -57,6 +76,11 @@ pub enum WsError<T> {
   /// An inflight `"method": "post"` request failed due to timeout or disconnect.
   #[cfg(feature = "serde")]
   #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+  #[view(
+    is(attrs(cfg_attr(docsrs, doc(cfg(feature = "serde"))))),
+    unwrap(attrs(cfg_attr(docsrs, doc(cfg(feature = "serde"))))),
+    try_unwrap(attrs(cfg_attr(docsrs, doc(cfg(feature = "serde")))))
+  )]
   #[error(transparent)]
   PostFailed(#[from] WsPostFailure),
 }

@@ -1,8 +1,9 @@
 use alloy_primitives::Address;
-use derive_more::{AsRef, Deref, Display, From, Into, IsVariant, TryUnwrap, Unwrap};
+use derive_more::{AsRef, Deref, Display, From, Into};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
+use vitrina::View;
 
 use super::{super::TokenSymbol, OutcomeId, OutcomeSideTokenId, QuestionId, TemplateId, VenueName};
 
@@ -12,18 +13,17 @@ use crate::{Decimal, ImmutableSlice, error::ParseValueFormatError, info::Deploye
 ///
 /// May contain either a plain human-readable text or pipe-delimited `key:value` pairs
 /// when the associated `name` field is a `template:` directive.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, From, Into, AsRef, Deref)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, From, Into, AsRef, Deref, View)]
+#[view(get(attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
-pub struct DescriptionText(SmolStr);
+pub struct DescriptionText(
+  /// The description text as a string slice.
+  #[view(get(rename = as_str))]
+  SmolStr,
+);
 
 impl DescriptionText {
-  /// Returns the description text as a string slice.
-  #[inline(always)]
-  pub fn as_str(&self) -> &str {
-    &self.0
-  }
-
   /// Returns an iterator over the `key:value` pairs in a pipe-delimited description text.
   #[inline]
   pub fn pairs(&self) -> impl Iterator<Item = (&str, &str)> {
@@ -43,36 +43,29 @@ impl DescriptionText {
 string_newtype_impls!(DescriptionText);
 
 /// Outcome deployer limits for the Hyperliquid Core API.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct OutcomeDeployerLimits {
+  /// The number of daily outcomes remaining for the deployer.
   n_daily_outcomes_remaining: u64,
+  /// The number of active outcomes remaining for the deployer.
   n_active_outcomes_remaining: u64,
 }
 
-impl OutcomeDeployerLimits {
-  /// Returns the number of daily outcomes remaining for the deployer.
-  #[inline(always)]
-  pub const fn n_daily_outcomes_remaining(&self) -> u64 {
-    self.n_daily_outcomes_remaining
-  }
-
-  /// Returns the number of active outcomes remaining for the deployer.
-  #[inline(always)]
-  pub const fn n_active_outcomes_remaining(&self) -> u64 {
-    self.n_active_outcomes_remaining
-  }
-}
-
 /// Side specification for the Hyperliquid Core API.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(new(const, attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct SideSpecification {
+  /// The name of the side.
+  #[view(get(name = name_ref, type = &str, fn = TemplatedText::as_str, attrs(inline)))]
   name: TemplatedText,
+  /// The token ID associated with the side, if any.
   #[cfg_attr(
     feature = "serde",
     serde(skip_serializing_if = "Option::is_none", default)
@@ -80,53 +73,41 @@ pub struct SideSpecification {
   token: Option<OutcomeSideTokenId>,
 }
 
-impl SideSpecification {
-  /// Creates a new `SideSpecification`.
-  #[inline(always)]
-  pub const fn new(name: TemplatedText, token: Option<OutcomeSideTokenId>) -> Self {
-    Self { name, token }
-  }
-
-  /// Returns the name of the side.
-  #[inline(always)]
-  pub const fn name(&self) -> &TemplatedText {
-    &self.name
-  }
-
-  /// Returns the name of the side as a string slice.
-  #[inline(always)]
-  pub fn name_ref(&self) -> &str {
-    self.name.as_str()
-  }
-
-  /// Returns the token ID associated with the side, if any.
-  #[inline(always)]
-  pub const fn token(&self) -> Option<OutcomeSideTokenId> {
-    self.token
-  }
-}
-
 /// Outcome specification for the Hyperliquid Core API.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct Outcome {
+  /// The outcome ID.
   outcome: OutcomeId,
+  /// The name of the outcome.
+  #[view(get(name = name_ref, type = &str, fn = TemplatedText::as_str, attrs(inline)))]
   name: TemplatedText,
+  /// The description of the outcome.
+  #[view(get(name = description_ref, type = &str, fn = DescriptionText::as_str, attrs(inline)))]
   description: DescriptionText,
+  /// The side specifications for the outcome.
+  #[view(get(by = ref), get(name = side_specs_ref, attrs(inline)))]
   side_specs: ImmutableSlice<SideSpecification>,
+  /// The quote token for the outcome.
+  #[view(get(name = quote_token_ref, type = &str, fn = TokenSymbol::as_str, attrs(inline)))]
   quote_token: TokenSymbol,
+  /// The deployer address for the outcome, if any.
+  #[view(get(by = as_ref))]
   #[cfg_attr(
     feature = "serde",
     serde(skip_serializing_if = "Option::is_none", default)
   )]
   deployer: Option<Address>,
+  /// The venue for the outcome, if any.
   #[cfg_attr(
     feature = "serde",
     serde(skip_serializing_if = "Option::is_none", default)
   )]
   venue: Option<VenueName>,
+  /// The deployer fee scale for the outcome, if any.
   #[cfg_attr(
     feature = "serde",
     serde(skip_serializing_if = "Option::is_none", default)
@@ -135,123 +116,38 @@ pub struct Outcome {
 }
 
 impl Outcome {
-  /// Returns the outcome ID.
-  #[inline(always)]
-  pub const fn outcome(&self) -> OutcomeId {
-    self.outcome
-  }
-
-  /// Returns the name of the outcome.
-  #[inline(always)]
-  pub const fn name(&self) -> &TemplatedText {
-    &self.name
-  }
-
-  /// Returns the name of the outcome as a string slice.
-  #[inline(always)]
-  pub fn name_ref(&self) -> &str {
-    self.name.as_str()
-  }
-
-  /// Returns the description of the outcome.
-  #[inline(always)]
-  pub const fn description(&self) -> &DescriptionText {
-    &self.description
-  }
-
-  /// Returns the description text as a string slice.
-  #[inline(always)]
-  pub fn description_ref(&self) -> &str {
-    self.description.as_str()
-  }
-
-  /// Returns the side specifications for the outcome.
-  #[inline(always)]
-  pub const fn side_specs(&self) -> &ImmutableSlice<SideSpecification> {
-    &self.side_specs
-  }
-
-  /// Returns a reference to the side specifications as a slice.
-  #[inline(always)]
-  pub fn side_specs_ref(&self) -> &[SideSpecification] {
-    &self.side_specs
-  }
-
-  /// Returns the quote token for the outcome.
-  #[inline(always)]
-  pub const fn quote_token(&self) -> &TokenSymbol {
-    &self.quote_token
-  }
-
-  /// Returns the quote token for the outcome as a string slice.
-  #[inline(always)]
-  pub fn quote_token_ref(&self) -> &str {
-    self.quote_token.as_str()
-  }
-
-  /// Returns the deployer address for the outcome, if any.
-  #[inline(always)]
-  pub const fn deployer(&self) -> Option<&Address> {
-    self.deployer.as_ref()
-  }
-
-  /// Returns the venue for the outcome, if any.
-  #[inline(always)]
-  pub const fn venue(&self) -> Option<&VenueName> {
-    self.venue.as_ref()
-  }
-
   /// Returns the venue for the outcome as a string slice, if any.
   #[inline(always)]
   pub fn venue_ref(&self) -> Option<&str> {
     self.venue.as_ref().map(VenueName::as_str)
   }
-
-  /// Returns the deployer fee scale for the outcome, if any.
-  #[inline(always)]
-  pub const fn deployer_fee_scale(&self) -> Option<&DeployerFeeScale> {
-    self.deployer_fee_scale.as_ref()
-  }
 }
 
 /// Identifier for an active question in the Hyperliquid Core API.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct ActiveQuestionIdentifier {
+  /// The active question ID.
   active: QuestionId,
 }
 
-impl ActiveQuestionIdentifier {
-  /// Returns the active question ID.
-  #[inline(always)]
-  pub const fn active(&self) -> QuestionId {
-    self.active
-  }
-}
-
 /// Identifier for a settled question in the Hyperliquid Core API.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct SettledQuestionIdentifier {
+  /// The settled question ID.
   settled: QuestionId,
 }
 
-impl SettledQuestionIdentifier {
-  /// Returns the settled question ID.
-  #[inline(always)]
-  pub const fn settled(&self) -> QuestionId {
-    self.settled
-  }
-}
-
 /// Identifier for a question in the Hyperliquid Core API, which can be either active or settled.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, From, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, From, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 pub enum QuestionIdentifier {
   /// Active question identifier.
   /// Contains the ID of an active question.
@@ -273,57 +169,38 @@ impl QuestionIdentifier {
 }
 
 /// Summary of a parent question associated with a settled outcome.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct ParentQuestionSummary {
+  /// The parent question identifier (active or settled).
   question: QuestionIdentifier,
+  /// The name of the parent question.
+  #[view(get(name = name_ref, type = &str, fn = TemplatedText::as_str, attrs(inline)))]
   name: TemplatedText,
+  /// The description of the parent question.
+  #[view(get(name = description_ref, type = &str, fn = DescriptionText::as_str, attrs(inline)))]
   description: DescriptionText,
 }
 
-impl ParentQuestionSummary {
-  /// Returns the parent question identifier (active or settled).
-  #[inline(always)]
-  pub const fn question(&self) -> &QuestionIdentifier {
-    &self.question
-  }
-
-  /// Returns the name of the parent question.
-  #[inline(always)]
-  pub const fn name(&self) -> &TemplatedText {
-    &self.name
-  }
-
-  /// Returns the name of the parent question as a string slice.
-  #[inline(always)]
-  pub fn name_ref(&self) -> &str {
-    self.name.as_str()
-  }
-
-  /// Returns the description of the parent question.
-  #[inline(always)]
-  pub const fn description(&self) -> &DescriptionText {
-    &self.description
-  }
-
-  /// Returns the description text as a string slice.
-  #[inline(always)]
-  pub fn description_ref(&self) -> &str {
-    self.description.as_str()
-  }
-}
-
 /// Represents a settled outcome in the Hyperliquid Core API.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct SettledOutcome {
+  /// The outcome specification.
   spec: Outcome,
+  /// The settle fraction.
   settle_fraction: Decimal,
+  /// The details of the settled outcome.
+  #[view(get(name = details_ref, type = &str, fn = DescriptionText::as_str, attrs(inline)))]
   details: DescriptionText,
+  /// The associated question, if any.
+  #[view(get(rename = parent_question))]
   #[cfg_attr(
     feature = "serde",
     serde(skip_serializing_if = "Option::is_none", default)
@@ -331,59 +208,21 @@ pub struct SettledOutcome {
   question: Option<ParentQuestionSummary>,
 }
 
-impl SettledOutcome {
-  /// Returns the outcome specification.
-  #[inline(always)]
-  pub const fn spec(&self) -> &Outcome {
-    &self.spec
-  }
-
-  /// Returns the settle fraction.
-  #[inline(always)]
-  pub const fn settle_fraction(&self) -> &Decimal {
-    &self.settle_fraction
-  }
-
-  /// Returns the details of the settled outcome.
-  #[inline(always)]
-  pub const fn details(&self) -> &DescriptionText {
-    &self.details
-  }
-
-  /// Returns the details of the settled outcome as a string slice.
-  #[inline(always)]
-  pub fn details_ref(&self) -> &str {
-    self.details.as_str()
-  }
-
-  /// Returns the associated question, if any.
-  #[inline(always)]
-  pub const fn parent_question(&self) -> Option<&ParentQuestionSummary> {
-    self.question.as_ref()
-  }
-}
-
 /// Details for a standalone outcome template role.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct StandaloneOutcomeRole {
+  /// The side names of the standalone outcome.
+  #[view(get(type = &[SmolStr], fn = <[SmolStr; 2]>::as_slice))]
   side_names: [SmolStr; 2],
 }
 
-impl StandaloneOutcomeRole {
-  /// Returns the side names of the standalone outcome.
-  #[inline(always)]
-  pub const fn side_names(&self) -> &[SmolStr] {
-    self.side_names.as_slice()
-  }
-}
-
 /// Identifies the kind of market deployed from an outcome template.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, From, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, From, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[non_exhaustive]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
@@ -418,31 +257,28 @@ impl TemplateRole {
 }
 
 /// Details for a question outcome template role, including its parent template ID.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct QuestionOutcomeRole {
+  /// The parent question template ID.
+  #[view(
+    rename = parent_template_id,
+    get(name = parent_template_id_ref, type = &str, fn = TemplateId::as_str, attrs(inline))
+  )]
   parent: TemplateId,
 }
 
-impl QuestionOutcomeRole {
-  /// Returns the parent question template ID.
-  #[inline(always)]
-  pub const fn parent_template_id(&self) -> &TemplateId {
-    &self.parent
-  }
-
-  /// Returns the parent question template ID as a string slice.
-  #[inline(always)]
-  pub fn parent_template_id_ref(&self) -> &str {
-    self.parent.as_str()
-  }
-}
-
 /// Represents the value format of an outcome template in the Hyperliquid Core API.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, IsVariant, Display)]
-#[display("{}", self.as_str())]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  as_str(attrs(inline)),
+  display,
+  rename_all = "camelCase",
+  is(attrs(inline))
+)]
 #[non_exhaustive]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
@@ -464,20 +300,6 @@ pub enum ValueFormat {
 }
 
 impl ValueFormat {
-  /// Returns the string representation of the value format.
-  #[inline(always)]
-  pub const fn as_str(&self) -> &'static str {
-    match self {
-      Self::DateTime => "dateTime",
-      Self::Date => "date",
-      Self::String => "string",
-      Self::ShortString => "shortString",
-      Self::HlPerp => "hlPerp",
-      Self::UInt => "uInt",
-      Self::UDecimal => "uDecimal",
-    }
-  }
-
   fn from_str_inner<S>(src: S) -> Result<Self, ParseValueFormatError>
   where
     S: AsRef<str> + Into<SmolStr>,
@@ -498,49 +320,33 @@ impl ValueFormat {
 closed_str_enum_impls!(ValueFormat, ParseValueFormatError);
 
 /// Represents a keyword in the outcome template of the Hyperliquid Core API.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 pub struct Keyword {
+  /// The key of the keyword.
+  #[view(get(by = ref), get(name = key_ref, attrs(inline)))]
   key: SmolStr,
+  /// The value format of the keyword.
+  #[view(get(rename = format))]
   value: ValueFormat,
-}
-
-impl Keyword {
-  /// Returns the key of the keyword.
-  #[inline(always)]
-  pub const fn key(&self) -> &SmolStr {
-    &self.key
-  }
-
-  /// Returns the key of the keyword as a string slice.
-  #[inline(always)]
-  pub fn key_ref(&self) -> &str {
-    &self.key
-  }
-
-  /// Returns the value format of the keyword.
-  #[inline(always)]
-  pub const fn format(&self) -> &ValueFormat {
-    &self.value
-  }
 }
 
 /// Represents a text field in the Hyperliquid HIP-4 API that can either be
 /// a raw string or a structured template directive (prefixed with `"template:"`).
-#[derive(Debug, Clone, PartialEq, Eq, Hash, From, Into, Deref, AsRef)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, From, Into, Deref, AsRef, View)]
+#[view(get(attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
-pub struct TemplatedText(SmolStr);
+pub struct TemplatedText(
+  /// The underlying string slice.
+  #[view(get(rename = as_str))]
+  SmolStr,
+);
 
 string_newtype_impls!(TemplatedText);
 
 impl TemplatedText {
   const TEMPLATE_PREFIX: &str = "template:";
-
-  /// Returns the underlying string slice.
-  #[inline(always)]
-  pub fn as_str(&self) -> &str {
-    &self.0
-  }
 
   /// Returns `true` if this text represents a template directive.
   #[inline(always)]
@@ -557,152 +363,57 @@ impl TemplatedText {
 }
 
 /// Represents an outcome template in the Hyperliquid Core API.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct OutcomeTemplate {
+  /// The ID of the outcome template.
+  #[view(get(name = id_ref, type = &str, fn = TemplateId::as_str, attrs(inline)))]
   id: TemplateId,
+  /// The role of the outcome template.
   role: TemplateRole,
+  /// The name of the outcome template.
+  #[view(get(by = ref), get(name = name_ref, attrs(inline)))]
   name: SmolStr,
+  /// The description of the outcome template.
+  #[view(get(by = ref), get(name = description_ref, attrs(inline)))]
   description: SmolStr,
+  /// The keywords of the outcome template.
+  #[view(get(by = ref), get(name = keywords_ref, attrs(inline)))]
   keywords: ImmutableSlice<Keyword>,
 }
 
-impl OutcomeTemplate {
-  /// Returns the ID of the outcome template.
-  #[inline(always)]
-  pub const fn id(&self) -> &TemplateId {
-    &self.id
-  }
-
-  /// Returns the ID of the outcome template as a string slice.
-  #[inline(always)]
-  pub fn id_ref(&self) -> &str {
-    self.id.as_str()
-  }
-
-  /// Returns the role of the outcome template.
-  #[inline(always)]
-  pub const fn role(&self) -> &TemplateRole {
-    &self.role
-  }
-
-  /// Returns the name of the outcome template.
-  #[inline(always)]
-  pub const fn name(&self) -> &SmolStr {
-    &self.name
-  }
-
-  /// Returns the name of the outcome template as a string slice.
-  #[inline(always)]
-  pub fn name_ref(&self) -> &str {
-    &self.name
-  }
-
-  /// Returns the description of the outcome template.
-  #[inline(always)]
-  pub const fn description(&self) -> &SmolStr {
-    &self.description
-  }
-
-  /// Returns the description of the outcome template as a string slice.
-  #[inline(always)]
-  pub fn description_ref(&self) -> &str {
-    &self.description
-  }
-
-  /// Returns the keywords of the outcome template as a slice.
-  #[inline(always)]
-  pub fn keywords_ref(&self) -> &[Keyword] {
-    &self.keywords
-  }
-
-  /// Returns the keywords of the outcome template.
-  #[inline(always)]
-  pub const fn keywords(&self) -> &ImmutableSlice<Keyword> {
-    &self.keywords
-  }
-}
-
 /// Prediction market question in the Hyperliquid Core API.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct OutcomeQuestion {
+  /// The question ID of the prediction market question.
+  #[view(get(rename = question_id))]
   question: QuestionId,
+  /// The name of the prediction market question.
+  #[view(get(name = name_ref, type = &str, fn = TemplatedText::as_str, attrs(inline)))]
   name: TemplatedText,
+  /// The description of the prediction market question.
+  #[view(get(name = description_ref, type = &str, fn = DescriptionText::as_str, attrs(inline)))]
   description: DescriptionText,
+  /// The fallback outcome of the prediction market question.
   fallback_outcome: OutcomeId,
+  /// The named outcomes of the prediction market question.
+  #[view(get(by = ref), get(name = named_outcomes_ref, attrs(inline)))]
   named_outcomes: ImmutableSlice<OutcomeId>,
+  /// The settled named outcomes of the prediction market question.
+  #[view(get(by = ref), get(name = settled_named_outcomes_ref, attrs(inline)))]
   settled_named_outcomes: ImmutableSlice<OutcomeId>,
 }
 
-impl OutcomeQuestion {
-  /// Returns the question ID of the prediction market question.
-  #[inline(always)]
-  pub const fn question_id(&self) -> QuestionId {
-    self.question
-  }
-
-  /// Returns the name of the prediction market question.
-  #[inline(always)]
-  pub const fn name(&self) -> &TemplatedText {
-    &self.name
-  }
-
-  /// Returns the name of the prediction market question as a string slice.
-  #[inline(always)]
-  pub fn name_ref(&self) -> &str {
-    self.name.as_str()
-  }
-
-  /// Returns the description of the prediction market question.
-  #[inline(always)]
-  pub const fn description(&self) -> &DescriptionText {
-    &self.description
-  }
-
-  /// Returns the description of the prediction market question as a string slice.
-  #[inline(always)]
-  pub fn description_ref(&self) -> &str {
-    self.description.as_str()
-  }
-
-  /// Returns the fallback outcome of the prediction market question.
-  #[inline(always)]
-  pub const fn fallback_outcome(&self) -> OutcomeId {
-    self.fallback_outcome
-  }
-
-  /// Returns the named outcomes of the prediction market question.
-  #[inline(always)]
-  pub const fn named_outcomes(&self) -> &ImmutableSlice<OutcomeId> {
-    &self.named_outcomes
-  }
-
-  /// Returns the named outcomes of the prediction market question as a slice.
-  #[inline(always)]
-  pub fn named_outcomes_ref(&self) -> &[OutcomeId] {
-    &self.named_outcomes
-  }
-
-  /// Returns the settled named outcomes of the prediction market question.
-  #[inline(always)]
-  pub const fn settled_named_outcomes(&self) -> &ImmutableSlice<OutcomeId> {
-    &self.settled_named_outcomes
-  }
-
-  /// Returns the settled named outcomes of the prediction market question as a slice.
-  #[inline(always)]
-  pub fn settled_named_outcomes_ref(&self) -> &[OutcomeId] {
-    &self.settled_named_outcomes
-  }
-}
-
 /// Delegated HIP-4 outcome-deployer operation name.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, Display)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Display, View)]
+#[view(is(attrs(inline)))]
 #[display("{}", self.as_str())]
 #[non_exhaustive]
 pub enum OutcomeSubDeployerOperation {
@@ -759,135 +470,53 @@ open_str_enum_impls!(
 );
 
 /// A delegated outcome-deployer operation and its authorized addresses.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, View)]
+#[view(get(const, attrs(inline)))]
 pub struct OutcomeSubDeployerGrant {
+  /// The delegated operation.
+  #[view(get(name = operation_ref, type = &str, fn = OutcomeSubDeployerOperation::as_str, attrs(inline)))]
   operation: OutcomeSubDeployerOperation,
+  /// The authorized executor addresses.
+  #[view(get(by = ref), get(name = executors_ref, attrs(inline)))]
   executors: ImmutableSlice<Address>,
 }
 
-impl OutcomeSubDeployerGrant {
-  /// Returns the delegated operation.
-  #[inline(always)]
-  pub const fn operation(&self) -> &OutcomeSubDeployerOperation {
-    &self.operation
-  }
-
-  /// Returns the delegated operation name as a string slice.
-  #[inline(always)]
-  pub fn operation_ref(&self) -> &str {
-    self.operation.as_str()
-  }
-
-  /// Returns the authorized executor addresses.
-  #[inline(always)]
-  pub const fn executors(&self) -> &ImmutableSlice<Address> {
-    &self.executors
-  }
-
-  /// Returns the authorized executor addresses as a slice.
-  #[inline(always)]
-  pub fn executors_ref(&self) -> &[Address] {
-    &self.executors
-  }
-}
-
 /// An outcome deployer and the operations it has delegated.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct OutcomeDeployer {
+  /// The deployer address.
+  #[view(get(by = ref))]
   deployer: Address,
+  /// The deployer's venue.
+  #[view(get(name = venue_ref, type = &str, fn = VenueName::as_str, attrs(inline)))]
   venue: VenueName,
+  /// The delegated operations.
+  #[view(get(by = ref), get(name = sub_deployers_ref, attrs(inline)))]
   sub_deployers: ImmutableSlice<OutcomeSubDeployerGrant>,
 }
 
-impl OutcomeDeployer {
-  /// Returns the deployer address.
-  #[inline(always)]
-  pub const fn deployer(&self) -> &Address {
-    &self.deployer
-  }
-
-  /// Returns the deployer's venue.
-  #[inline(always)]
-  pub const fn venue(&self) -> &VenueName {
-    &self.venue
-  }
-
-  /// Returns the deployer's venue as a string slice.
-  #[inline(always)]
-  pub fn venue_ref(&self) -> &str {
-    self.venue.as_str()
-  }
-
-  /// Returns the delegated operations.
-  #[inline(always)]
-  pub const fn sub_deployers(&self) -> &ImmutableSlice<OutcomeSubDeployerGrant> {
-    &self.sub_deployers
-  }
-
-  /// Returns the delegated operations as a slice.
-  #[inline(always)]
-  pub fn sub_deployers_ref(&self) -> &[OutcomeSubDeployerGrant] {
-    &self.sub_deployers
-  }
-}
-
 /// Prediction market outcomes.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct OutcomeMeta {
+  /// The outcomes of the prediction market.
+  #[view(get(by = ref), get(name = outcomes_ref, attrs(inline)))]
   outcomes: ImmutableSlice<Outcome>,
+  /// The questions of the prediction market.
+  #[view(get(by = ref), get(name = questions_ref, attrs(inline)))]
   questions: ImmutableSlice<OutcomeQuestion>,
+  /// The outcome deployers.
+  #[view(get(by = ref), get(name = deployers_ref, attrs(inline)))]
   deployers: ImmutableSlice<OutcomeDeployer>,
+  /// The root outcome fee scale.
   fee_scale: Decimal,
-}
-
-impl OutcomeMeta {
-  /// Returns the outcomes of the prediction market.
-  #[inline(always)]
-  pub const fn outcomes(&self) -> &ImmutableSlice<Outcome> {
-    &self.outcomes
-  }
-
-  /// Returns the outcomes of the prediction market as a slice.
-  #[inline(always)]
-  pub fn outcomes_ref(&self) -> &[Outcome] {
-    &self.outcomes
-  }
-
-  /// Returns the questions of the prediction market.
-  #[inline(always)]
-  pub const fn questions(&self) -> &ImmutableSlice<OutcomeQuestion> {
-    &self.questions
-  }
-
-  /// Returns the questions of the prediction market as a slice.
-  #[inline(always)]
-  pub fn questions_ref(&self) -> &[OutcomeQuestion] {
-    &self.questions
-  }
-
-  /// Returns the outcome deployers.
-  #[inline(always)]
-  pub const fn deployers(&self) -> &ImmutableSlice<OutcomeDeployer> {
-    &self.deployers
-  }
-
-  /// Returns the outcome deployers as a slice.
-  #[inline(always)]
-  pub fn deployers_ref(&self) -> &[OutcomeDeployer] {
-    &self.deployers
-  }
-
-  /// Returns the root outcome fee scale.
-  #[inline(always)]
-  pub const fn fee_scale(&self) -> &Decimal {
-    &self.fee_scale
-  }
 }
 
 #[cfg(feature = "serde")]

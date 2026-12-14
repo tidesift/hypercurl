@@ -1,28 +1,16 @@
 use alloy_primitives::{Address, B256};
-use derive_more::{From, IsVariant, TryUnwrap, Unwrap};
+use derive_more::From;
+use vitrina::View;
 
 use super::BlockHeight;
 
 /// Request parameters for the `blockDetails` explorer endpoint.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, From)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, From, View)]
+#[view(view = copy, new(attrs(inline)), get(const, attrs(inline)))]
 pub struct BlockDetailsRequest {
+  /// The requested block height.
+  #[view(new(into))]
   height: BlockHeight,
-}
-
-impl BlockDetailsRequest {
-  /// Creates a `blockDetails` request for the given block height.
-  #[inline(always)]
-  pub fn new(height: impl Into<BlockHeight>) -> Self {
-    Self {
-      height: height.into(),
-    }
-  }
-
-  /// Returns the requested block height.
-  #[inline(always)]
-  pub const fn height(&self) -> BlockHeight {
-    self.height
-  }
 }
 
 impl From<u64> for BlockDetailsRequest {
@@ -35,49 +23,29 @@ impl From<u64> for BlockDetailsRequest {
 }
 
 /// Request parameters for the `txDetails` explorer endpoint.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, From)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, From, View)]
+#[view(new(const, attrs(inline)), get(const, by = ref, attrs(inline)))]
 pub struct TxDetailsRequest {
+  /// The requested transaction hash.
   hash: B256,
 }
 
-impl TxDetailsRequest {
-  /// Creates a `txDetails` request for the given 32-byte L1 transaction hash.
-  #[inline(always)]
-  pub const fn new(hash: B256) -> Self {
-    Self { hash }
-  }
-
-  /// Returns the requested transaction hash.
-  #[inline(always)]
-  pub const fn hash(&self) -> &B256 {
-    &self.hash
-  }
-}
-
 /// Request parameters for the `userDetails` explorer endpoint.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, From)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, From, View)]
+#[view(new(const, attrs(inline)), get(const, by = ref, attrs(inline)))]
 pub struct UserDetailsRequest {
+  /// The requested user wallet address.
   user: Address,
 }
 
-impl UserDetailsRequest {
-  /// Creates a `userDetails` request for the given user wallet address.
-  #[inline(always)]
-  pub const fn new(user: Address) -> Self {
-    Self { user }
-  }
-
-  /// Returns the requested user wallet address.
-  #[inline(always)]
-  pub const fn user(&self) -> &Address {
-    &self.user
-  }
-}
-
 /// Request payload for the Hyperliquid Core `/explorer` endpoint.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, From, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, From, View)]
+#[view(
+  view = copy,
+  is(attrs(inline)),
+  unwrap(attrs(inline)),
+  try_unwrap(attrs(inline))
+)]
 #[non_exhaustive]
 pub enum ExplorerRequest {
   /// Retrieves block metadata and execution-ordered transactions (`"blockDetails"`).

@@ -1,13 +1,15 @@
 use alloy_primitives::Address;
-use derive_more::{Display, From, IsVariant, TryUnwrap, Unwrap};
+use derive_more::{Display, From};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
+use vitrina::View;
 
 use crate::ImmutableSlice;
 
 /// Delegated HIP-3* sub-deployer grant operation.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, Display)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Display, View)]
+#[view(is(attrs(inline)))]
 #[display("{}", self.as_str())]
 #[non_exhaustive]
 pub enum SubDeployerGrantOperation {
@@ -72,7 +74,8 @@ open_str_enum_impls!(
 );
 
 /// Delegated HIP-3 `PerpDeployAction` function name.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, Display)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Display, View)]
+#[view(is(attrs(inline)))]
 #[display("{}", self.as_str())]
 #[non_exhaustive]
 pub enum SubDeployerFunction {
@@ -165,32 +168,27 @@ open_str_enum_impls!(
 );
 
 /// Represents a grant for a sub-deployer, specifying the HIP-3* operation it allows.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct SubDeployerGrant {
+  /// The HIP-3* operation associated with the grant.
+  #[view(
+    get(
+      name = hip3_star_ref,
+      type = &str,
+      fn = SubDeployerGrantOperation::as_str,
+      attrs(inline),
+    ),
+  )]
   hip3_star: SubDeployerGrantOperation,
 }
 
-impl SubDeployerGrant {
-  /// Returns the HIP-3* operation associated with the grant.
-  #[inline(always)]
-  pub const fn hip3_star(&self) -> &SubDeployerGrantOperation {
-    &self.hip3_star
-  }
-
-  /// Returns the HIP-3* operation name as a string slice.
-  #[inline(always)]
-  pub fn hip3_star_ref(&self) -> &str {
-    self.hip3_star.as_str()
-  }
-}
-
 /// The target of a delegated HIP-3 sub-deployer permission.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, From, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, From, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 pub enum SubDeployerTarget {
   /// A delegated `PerpDeployAction` function name.
   Function(SubDeployerFunction),
@@ -199,19 +197,17 @@ pub enum SubDeployerTarget {
 }
 
 /// A delegated sub-deployer permission target and its authorized executor addresses.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, View)]
+#[view(get(const, attrs(inline)))]
 pub struct SubDeployerPermission {
+  /// The delegated permission target.
   target: SubDeployerTarget,
+  /// The authorized executor addresses.
+  #[view(get(const = false), take(attrs(inline)))]
   executors: ImmutableSlice<Address>,
 }
 
 impl SubDeployerPermission {
-  /// Returns the delegated permission target.
-  #[inline(always)]
-  pub const fn target(&self) -> &SubDeployerTarget {
-    &self.target
-  }
-
   /// Returns the delegated function if this permission targets a `PerpDeployAction` function.
   #[inline(always)]
   pub const fn function(&self) -> Option<&SubDeployerFunction> {
@@ -234,18 +230,6 @@ impl SubDeployerPermission {
       SubDeployerTarget::Function(_) => None,
       SubDeployerTarget::Grant(grant) => Some(grant),
     }
-  }
-
-  /// Returns the authorized executor addresses.
-  #[inline(always)]
-  pub fn executors(&self) -> &[Address] {
-    self.executors.as_ref()
-  }
-
-  /// Takes the executors out of the `SubDeployerPermission`, leaving an empty slice in its place.
-  #[inline(always)]
-  pub fn take_executors(&mut self) -> ImmutableSlice<Address> {
-    self.executors.take()
   }
 }
 

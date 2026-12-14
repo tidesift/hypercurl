@@ -1,9 +1,10 @@
 use alloy_primitives::{Address, B256};
-use derive_more::{From, Into, IsVariant, TryUnwrap, Unwrap};
+use derive_more::{From, Into};
 use jiff::Timestamp;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
+use vitrina::View;
 
 use super::PatchField;
 use crate::{
@@ -17,103 +18,53 @@ use crate::{
 };
 
 /// Payload for `"channel": "allMids"` (`{"mids": { ... }}`).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, View)]
+#[view(
+  new(const, attrs(inline)),
+  get(const, attrs(inline)),
+  into(attrs(inline))
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct WsAllMids {
+  /// The collection of mid prices.
   mids: AllMids,
 }
 
-impl WsAllMids {
-  /// Creates a new [`WsAllMids`] wrapper.
-  #[inline(always)]
-  pub const fn new(mids: AllMids) -> Self {
-    Self { mids }
-  }
-
-  /// Returns the collection of mid prices.
-  #[inline(always)]
-  pub const fn mids(&self) -> &AllMids {
-    &self.mids
-  }
-
-  /// Consumes this payload and returns the inner [`AllMids`].
-  #[inline(always)]
-  pub fn into_mids(self) -> AllMids {
-    self.mids
-  }
-}
-
 /// Public trade execution delivered inside `"channel": "trades"`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct WsTrade {
+  /// The market identifier of the executed trade.
   coin: MarketIdentifier,
+  /// The aggressor side (`"B"` for buy, `"A"` for sell).
   side: OrderSide,
+  /// The execution price.
   px: Decimal,
+  /// The executed size.
   sz: Decimal,
+  /// The L1 transaction hash.
+  #[view(get(by = ref))]
   hash: B256,
+  /// The UTC block timestamp of the trade.
+  #[view(get(by = copy))]
   #[cfg_attr(
     feature = "serde",
     serde(with = "crate::utils::serde::timestamp_millis")
   )]
   time: Timestamp,
+  /// The trade ID (50-bit hash of buyer/seller order IDs).
   tid: TradeId,
+  /// `[buyer, seller]` addresses for this trade.
+  #[view(get(by = ref))]
   users: [Address; 2],
 }
 
 impl WsTrade {
-  /// Returns the market identifier of the executed trade.
-  #[inline(always)]
-  pub const fn coin(&self) -> &MarketIdentifier {
-    &self.coin
-  }
-
-  /// Returns the aggressor side (`"B"` for buy, `"A"` for sell).
-  #[inline(always)]
-  pub const fn side(&self) -> OrderSide {
-    self.side
-  }
-
-  /// Returns the execution price.
-  #[inline(always)]
-  pub const fn px(&self) -> &Decimal {
-    &self.px
-  }
-
-  /// Returns the executed size.
-  #[inline(always)]
-  pub const fn sz(&self) -> &Decimal {
-    &self.sz
-  }
-
-  /// Returns the L1 transaction hash.
-  #[inline(always)]
-  pub const fn hash(&self) -> &B256 {
-    &self.hash
-  }
-
-  /// Returns the UTC block timestamp of the trade.
-  #[inline(always)]
-  pub const fn time(&self) -> Timestamp {
-    self.time
-  }
-
-  /// Returns the trade ID (50-bit hash of buyer/seller order IDs).
-  #[inline(always)]
-  pub const fn tid(&self) -> TradeId {
-    self.tid
-  }
-
-  /// Returns `[buyer, seller]` addresses for this trade.
-  #[inline(always)]
-  pub const fn users(&self) -> &[Address; 2] {
-    &self.users
-  }
-
   /// Returns the buyer address (`users()[0]`).
   #[inline(always)]
   pub const fn buyer(&self) -> Address {
@@ -128,39 +79,27 @@ impl WsTrade {
 }
 
 /// Top-of-book (best bid / best offer) update delivered on `"channel": "bbo"`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct WsBbo {
+  /// The market identifier.
   coin: MarketIdentifier,
+  /// The UTC block timestamp.
+  #[view(get(by = copy))]
   #[cfg_attr(
     feature = "serde",
     serde(with = "crate::utils::serde::timestamp_millis")
   )]
   time: Timestamp,
+  /// The raw `[best_bid, best_ask]` pair.
+  #[view(get(by = ref))]
   bbo: [Option<L2Level>; 2],
 }
 
 impl WsBbo {
-  /// Returns the market identifier.
-  #[inline(always)]
-  pub const fn coin(&self) -> &MarketIdentifier {
-    &self.coin
-  }
-
-  /// Returns the UTC block timestamp.
-  #[inline(always)]
-  pub const fn time(&self) -> Timestamp {
-    self.time
-  }
-
-  /// Returns the raw `[best_bid, best_ask]` pair.
-  #[inline(always)]
-  pub const fn bbo(&self) -> &[Option<L2Level>; 2] {
-    &self.bbo
-  }
-
   /// Returns the best bid level, if the bid side is non-empty.
   #[inline(always)]
   pub const fn best_bid(&self) -> Option<&L2Level> {
@@ -175,74 +114,48 @@ impl WsBbo {
 }
 
 /// Added or modified price level inside an incremental [`WsL2Diff`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(new(const, attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct WsL2LevelUpdate {
+  /// The level price (wire field `"p"`).
   #[cfg_attr(feature = "serde", serde(rename = "p"))]
   px: Decimal,
+  /// The resting size at this price level (wire field `"s"`).
   #[cfg_attr(feature = "serde", serde(rename = "s"))]
   sz: Decimal,
 }
 
-impl WsL2LevelUpdate {
-  /// Creates a new [`WsL2LevelUpdate`].
-  #[inline(always)]
-  pub const fn new(px: Decimal, sz: Decimal) -> Self {
-    Self { px, sz }
-  }
-
-  /// Returns the level price (wire field `"p"`).
-  #[inline(always)]
-  pub const fn px(&self) -> &Decimal {
-    &self.px
-  }
-
-  /// Returns the resting size at this price level (wire field `"s"`).
-  #[inline(always)]
-  pub const fn sz(&self) -> &Decimal {
-    &self.sz
-  }
-}
-
 /// Incremental L2 order book diff delivered on `"channel": "l2"` (either uncompressed under
 /// `"u"` or decoded from base64 + raw DEFLATE under `"c"`).
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct WsL2Diff {
+  /// The market identifier (wire field `"c"`).
   #[cfg_attr(feature = "serde", serde(rename = "c"))]
   coin: MarketIdentifier,
+  /// The UTC block timestamp of this diff (wire field `"t"`).
+  #[view(get(by = copy))]
   #[cfg_attr(
     feature = "serde",
     serde(rename = "t", with = "crate::utils::serde::timestamp_millis")
   )]
   time: Timestamp,
+  /// The `[bids, asks]` levels added or updated by price (wire field `"l"`).
+  #[view(get(by = ref))]
   #[cfg_attr(feature = "serde", serde(rename = "l"))]
   levels: [ImmutableSlice<WsL2LevelUpdate>; 2],
+  /// `[bid_indices, ask_indices]` removed from the previous book before applying
+  /// [`levels`](Self::levels) (wire field `"r"`).
+  #[view(get(by = ref))]
   #[cfg_attr(feature = "serde", serde(rename = "r"))]
   removed: [ImmutableSlice<usize>; 2],
 }
 
 impl WsL2Diff {
-  /// Returns the market identifier (wire field `"c"`).
-  #[inline(always)]
-  pub const fn coin(&self) -> &MarketIdentifier {
-    &self.coin
-  }
-
-  /// Returns the UTC block timestamp of this diff (wire field `"t"`).
-  #[inline(always)]
-  pub const fn time(&self) -> Timestamp {
-    self.time
-  }
-
-  /// Returns the `[bids, asks]` levels added or updated by price (wire field `"l"`).
-  #[inline(always)]
-  pub const fn levels(&self) -> &[ImmutableSlice<WsL2LevelUpdate>; 2] {
-    &self.levels
-  }
-
   /// Returns added or updated bid levels (`levels()[0]`).
   #[inline(always)]
   pub fn bid_updates(&self) -> &[WsL2LevelUpdate] {
@@ -253,13 +166,6 @@ impl WsL2Diff {
   #[inline(always)]
   pub fn ask_updates(&self) -> &[WsL2LevelUpdate] {
     self.levels[1].as_ref()
-  }
-
-  /// Returns `[bid_indices, ask_indices]` removed from the previous book before applying
-  /// [`levels`](Self::levels) (wire field `"r"`).
-  #[inline(always)]
-  pub const fn removed(&self) -> &[ImmutableSlice<usize>; 2] {
-    &self.removed
   }
 
   /// Returns removed bid indices (`removed()[0]`).
@@ -277,9 +183,8 @@ impl WsL2Diff {
 
 /// Wire payload delivered on `"channel": "l2"`: an initial [`L2Book`] snapshot (`"s"`),
 /// an uncompressed [`WsL2Diff`] (`"u"`), or a base64 + raw-DEFLATE compressed diff (`"c"`).
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub enum WsL2 {
   /// Initial L2 book snapshot with up to 20 levels per side (wire key `"s"`).
@@ -294,51 +199,29 @@ pub enum WsL2 {
 }
 
 /// Real-time perpetual asset context delivered on `"channel": "activeAssetCtx"`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct WsActiveAssetCtx {
+  /// The perpetual market identifier.
   coin: PerpsMarketIdentifier,
+  /// The perpetual asset context.
   ctx: perps::AssetContext,
 }
 
-impl WsActiveAssetCtx {
-  /// Returns the perpetual market identifier.
-  #[inline(always)]
-  pub const fn coin(&self) -> &PerpsMarketIdentifier {
-    &self.coin
-  }
-
-  /// Returns the perpetual asset context.
-  #[inline(always)]
-  pub const fn ctx(&self) -> &perps::AssetContext {
-    &self.ctx
-  }
-}
-
 /// Real-time spot asset context delivered on `"channel": "activeSpotAssetCtx"`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct WsActiveSpotAssetCtx {
+  /// The spot market identifier.
   coin: MarketIdentifier,
+  /// The spot asset context.
   ctx: spot::AssetContext,
-}
-
-impl WsActiveSpotAssetCtx {
-  /// Returns the spot market identifier.
-  #[inline(always)]
-  pub const fn coin(&self) -> &MarketIdentifier {
-    &self.coin
-  }
-
-  /// Returns the spot asset context.
-  #[inline(always)]
-  pub const fn ctx(&self) -> &spot::AssetContext {
-    &self.ctx
-  }
 }
 
 crate::utils::array_key_value_newtype!(
@@ -352,33 +235,31 @@ crate::utils::array_key_value_newtype!(
 );
 
 /// Perpetual asset contexts across all DEXs delivered on `"channel": "allDexsAssetCtxs"`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct WsAllDexsAssetCtxs {
+  /// The `[dex, ctxs]` list across all perpetual DEXs.
   ctxs: ImmutableSlice<DexAssetContexts>,
 }
 
-impl WsAllDexsAssetCtxs {
-  /// Returns the `[dex, ctxs]` list across all perpetual DEXs.
-  #[inline(always)]
-  pub fn ctxs(&self) -> &[DexAssetContexts] {
-    self.ctxs.as_ref()
-  }
-}
-
 /// Incremental mark/mid price update for a single market inside decoded `fastAssetCtxs`.
-#[derive(Debug, Copy, Clone, Default, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, Default, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct FastAssetContext {
+  /// The updated mark price, if changed in this message.
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   mark_px: Option<Decimal>,
+  /// The tri-state mid price patch (`Unchanged`, `Clear` on `null`, or `Set(px)`).
+  #[view(get(by = copy))]
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "PatchField::is_unchanged")
@@ -386,59 +267,25 @@ pub struct FastAssetContext {
   mid_px: PatchField<Decimal>,
 }
 
-impl FastAssetContext {
-  /// Returns the updated mark price, if changed in this message.
-  #[inline(always)]
-  pub const fn mark_px(&self) -> Option<&Decimal> {
-    self.mark_px.as_ref()
-  }
-
-  /// Returns the tri-state mid price patch (`Unchanged`, `Clear` on `null`, or `Set(px)`).
-  #[inline(always)]
-  pub const fn mid_px(&self) -> PatchField<Decimal> {
-    self.mid_px
-  }
-}
-
 /// One `(coin, ctx)` entry inside [`WsFastAssetCtxs`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 pub struct FastAssetContextEntry {
+  /// The market identifier.
   coin: MarketIdentifier,
+  /// The mark/mid context patch.
   ctx: FastAssetContext,
 }
 
-impl FastAssetContextEntry {
-  /// Returns the market identifier.
-  #[inline(always)]
-  pub const fn coin(&self) -> &MarketIdentifier {
-    &self.coin
-  }
-
-  /// Returns the mark/mid context patch.
-  #[inline(always)]
-  pub const fn ctx(&self) -> &FastAssetContext {
-    &self.ctx
-  }
-}
-
 /// Decoded JSON body of `"channel": "fastAssetCtxs"` (`Record<MarketIdentifier, FastAssetContext>`).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, From, Into)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, From, Into, View)]
+#[view(get(attrs(inline)), into(attrs(inline)))]
 #[repr(transparent)]
-pub struct WsFastAssetCtxs(Vec<FastAssetContextEntry>);
-
-impl WsFastAssetCtxs {
-  /// Returns all entries as a slice.
-  #[inline(always)]
-  pub fn as_slice(&self) -> &[FastAssetContextEntry] {
-    &self.0
-  }
-
-  /// Consumes the collection and returns the underlying vector.
-  #[inline(always)]
-  pub fn into_vec(self) -> Vec<FastAssetContextEntry> {
-    self.0
-  }
-}
+pub struct WsFastAssetCtxs(
+  /// All entries as a slice.
+  #[view(get(rename = as_slice), into(rename = into_vec))]
+  Vec<FastAssetContextEntry>,
+);
 
 impl core::ops::Deref for WsFastAssetCtxs {
   type Target = [FastAssetContextEntry];
@@ -450,56 +297,70 @@ impl core::ops::Deref for WsFastAssetCtxs {
 }
 
 /// Partial perpetual asset context diff inside decoded `"channel": "pac"`.
-#[derive(Debug, Copy, Clone, Default, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, Default, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct PerpsAssetContextDiff {
+  /// The updated previous day's price, if changed.
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   prev_day_px: Option<Decimal>,
+  /// The updated 24h notional volume, if changed.
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   day_ntl_vlm: Option<Decimal>,
+  /// The updated mark price, if changed.
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   mark_px: Option<Decimal>,
+  /// The tri-state mid price patch.
+  #[view(get(by = copy))]
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "PatchField::is_unchanged")
   )]
   mid_px: PatchField<Decimal>,
+  /// The updated funding rate, if changed.
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   funding: Option<Decimal>,
+  /// The updated open interest, if changed.
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   open_interest: Option<Decimal>,
+  /// The tri-state premium patch.
+  #[view(get(by = copy))]
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "PatchField::is_unchanged")
   )]
   premium: PatchField<Decimal>,
+  /// The updated oracle price, if changed.
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   oracle_px: Option<Decimal>,
+  /// The tri-state impact prices patch.
+  #[view(get(by = copy))]
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "PatchField::is_unchanged")
   )]
   impact_pxs: PatchField<ImpactPrices>,
+  /// The updated 24h base volume, if changed.
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
@@ -522,66 +383,6 @@ impl PerpsAssetContextDiff {
       && self.impact_pxs.is_unchanged()
       && self.day_base_vlm.is_none()
   }
-
-  /// Returns the updated previous day's price, if changed.
-  #[inline(always)]
-  pub const fn prev_day_px(&self) -> Option<&Decimal> {
-    self.prev_day_px.as_ref()
-  }
-
-  /// Returns the updated 24h notional volume, if changed.
-  #[inline(always)]
-  pub const fn day_ntl_vlm(&self) -> Option<&Decimal> {
-    self.day_ntl_vlm.as_ref()
-  }
-
-  /// Returns the updated mark price, if changed.
-  #[inline(always)]
-  pub const fn mark_px(&self) -> Option<&Decimal> {
-    self.mark_px.as_ref()
-  }
-
-  /// Returns the tri-state mid price patch.
-  #[inline(always)]
-  pub const fn mid_px(&self) -> PatchField<Decimal> {
-    self.mid_px
-  }
-
-  /// Returns the updated funding rate, if changed.
-  #[inline(always)]
-  pub const fn funding(&self) -> Option<&Decimal> {
-    self.funding.as_ref()
-  }
-
-  /// Returns the updated open interest, if changed.
-  #[inline(always)]
-  pub const fn open_interest(&self) -> Option<&Decimal> {
-    self.open_interest.as_ref()
-  }
-
-  /// Returns the tri-state premium patch.
-  #[inline(always)]
-  pub const fn premium(&self) -> PatchField<Decimal> {
-    self.premium
-  }
-
-  /// Returns the updated oracle price, if changed.
-  #[inline(always)]
-  pub const fn oracle_px(&self) -> Option<&Decimal> {
-    self.oracle_px.as_ref()
-  }
-
-  /// Returns the tri-state impact prices patch.
-  #[inline(always)]
-  pub const fn impact_pxs(&self) -> PatchField<ImpactPrices> {
-    self.impact_pxs
-  }
-
-  /// Returns the updated 24h base volume, if changed.
-  #[inline(always)]
-  pub const fn day_base_vlm(&self) -> Option<&Decimal> {
-    self.day_base_vlm.as_ref()
-  }
 }
 
 crate::utils::array_key_value_newtype!(
@@ -595,25 +396,16 @@ crate::utils::array_key_value_newtype!(
 );
 
 /// Decoded JSON body of `"channel": "pac"` (`Array<[dex, Array<PerpsAssetContextDiff>]>`).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, From, Into)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, From, Into, View)]
+#[view(get(attrs(inline)), into(attrs(inline)))]
 #[repr(transparent)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
-pub struct WsPac(Vec<DexPerpsAssetContextDiffs>);
-
-impl WsPac {
-  /// Returns all DEX entries as a slice.
-  #[inline(always)]
-  pub fn as_slice(&self) -> &[DexPerpsAssetContextDiffs] {
-    &self.0
-  }
-
-  /// Consumes the collection and returns the underlying vector.
-  #[inline(always)]
-  pub fn into_vec(self) -> Vec<DexPerpsAssetContextDiffs> {
-    self.0
-  }
-}
+pub struct WsPac(
+  /// All DEX entries as a slice.
+  #[view(get(rename = as_slice), into(rename = into_vec))]
+  Vec<DexPerpsAssetContextDiffs>,
+);
 
 impl core::ops::Deref for WsPac {
   type Target = [DexPerpsAssetContextDiffs];
@@ -625,46 +417,56 @@ impl core::ops::Deref for WsPac {
 }
 
 /// Partial spot asset context diff inside decoded `"channel": "sac"`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct SpotAssetContextDiff {
+  /// The updated previous day's price, if changed.
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   prev_day_px: Option<Decimal>,
+  /// The updated 24h notional volume, if changed.
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   day_ntl_vlm: Option<Decimal>,
+  /// The updated mark price, if changed.
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   mark_px: Option<Decimal>,
+  /// The tri-state mid price patch.
+  #[view(get(by = copy))]
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "PatchField::is_unchanged")
   )]
   mid_px: PatchField<Decimal>,
+  /// The updated circulating supply, if changed.
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   circulating_supply: Option<Decimal>,
+  /// The spot market identifier, if present in the diff.
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   coin: Option<SpotMarketIdentifier>,
+  /// The updated total supply, if changed.
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   total_supply: Option<Decimal>,
+  /// The updated 24h base volume, if changed.
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
@@ -672,95 +474,25 @@ pub struct SpotAssetContextDiff {
   day_base_vlm: Option<Decimal>,
 }
 
-impl SpotAssetContextDiff {
-  /// Returns the updated previous day's price, if changed.
-  #[inline(always)]
-  pub const fn prev_day_px(&self) -> Option<&Decimal> {
-    self.prev_day_px.as_ref()
-  }
-
-  /// Returns the updated 24h notional volume, if changed.
-  #[inline(always)]
-  pub const fn day_ntl_vlm(&self) -> Option<&Decimal> {
-    self.day_ntl_vlm.as_ref()
-  }
-
-  /// Returns the updated mark price, if changed.
-  #[inline(always)]
-  pub const fn mark_px(&self) -> Option<&Decimal> {
-    self.mark_px.as_ref()
-  }
-
-  /// Returns the tri-state mid price patch.
-  #[inline(always)]
-  pub const fn mid_px(&self) -> PatchField<Decimal> {
-    self.mid_px
-  }
-
-  /// Returns the updated circulating supply, if changed.
-  #[inline(always)]
-  pub const fn circulating_supply(&self) -> Option<&Decimal> {
-    self.circulating_supply.as_ref()
-  }
-
-  /// Returns the spot market identifier, if present in the diff.
-  #[inline(always)]
-  pub const fn coin(&self) -> Option<&SpotMarketIdentifier> {
-    self.coin.as_ref()
-  }
-
-  /// Returns the updated total supply, if changed.
-  #[inline(always)]
-  pub const fn total_supply(&self) -> Option<&Decimal> {
-    self.total_supply.as_ref()
-  }
-
-  /// Returns the updated 24h base volume, if changed.
-  #[inline(always)]
-  pub const fn day_base_vlm(&self) -> Option<&Decimal> {
-    self.day_base_vlm.as_ref()
-  }
-}
-
 /// One `(coin, ctx)` entry inside [`WsSac`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 pub struct SpotAssetContextDiffEntry {
+  /// The market identifier key.
   coin: MarketIdentifier,
+  /// The spot asset context diff.
   ctx: SpotAssetContextDiff,
 }
 
-impl SpotAssetContextDiffEntry {
-  /// Returns the market identifier key.
-  #[inline(always)]
-  pub const fn coin(&self) -> &MarketIdentifier {
-    &self.coin
-  }
-
-  /// Returns the spot asset context diff.
-  #[inline(always)]
-  pub const fn ctx(&self) -> &SpotAssetContextDiff {
-    &self.ctx
-  }
-}
-
 /// Decoded JSON body of `"channel": "sac"` (`Record<MarketIdentifier, SpotAssetContextDiff>`).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, From, Into)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, From, Into, View)]
+#[view(get(attrs(inline)), into(attrs(inline)))]
 #[repr(transparent)]
-pub struct WsSac(Vec<SpotAssetContextDiffEntry>);
-
-impl WsSac {
-  /// Returns all entries as a slice.
-  #[inline(always)]
-  pub fn as_slice(&self) -> &[SpotAssetContextDiffEntry] {
-    &self.0
-  }
-
-  /// Consumes the collection and returns the underlying vector.
-  #[inline(always)]
-  pub fn into_vec(self) -> Vec<SpotAssetContextDiffEntry> {
-    self.0
-  }
-}
+pub struct WsSac(
+  /// All entries as a slice.
+  #[view(get(rename = as_slice), into(rename = into_vec))]
+  Vec<SpotAssetContextDiffEntry>,
+);
 
 impl core::ops::Deref for WsSac {
   type Target = [SpotAssetContextDiffEntry];
@@ -772,9 +504,8 @@ impl core::ops::Deref for WsSac {
 }
 
 /// Single event entry delivered inside `"channel": "outcomeMetaUpdates"`.
-#[derive(Debug, Clone, PartialEq, Eq, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Clone, PartialEq, Eq, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[non_exhaustive]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]

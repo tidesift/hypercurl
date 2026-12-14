@@ -1,5 +1,6 @@
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
+use vitrina::View;
 
 /// Default Hyperliquid Core REST IP rate-limit capacity (1,200 weight per minute).
 pub const DEFAULT_WEIGHT_LIMIT: u32 = 1_200;
@@ -8,7 +9,12 @@ pub const DEFAULT_WEIGHT_LIMIT: u32 = 1_200;
 pub const DEFAULT_WINDOW_MS: u64 = 60_000;
 
 /// Configuration for [`RateLimitBudget`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  view = copy,
+  new(const, attrs(inline)),
+  with(const, attrs(inline))
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
@@ -20,35 +26,10 @@ pub struct RateLimitConfig {
 }
 
 impl RateLimitConfig {
-  /// Creates a [`RateLimitConfig`] with explicit `max_weight` and `window_ms`.
-  #[inline(always)]
-  pub const fn new(max_weight: u32, window_ms: u64) -> Self {
-    Self {
-      max_weight,
-      window_ms,
-    }
-  }
-
   /// Creates the default Hyperliquid public IP rate-limit configuration (`1,200` weight / `60,000` ms).
   #[inline(always)]
   pub const fn public_default() -> Self {
     Self::new(DEFAULT_WEIGHT_LIMIT, DEFAULT_WINDOW_MS)
-  }
-
-  /// Returns a copy with `max_weight` updated.
-  #[must_use]
-  #[inline(always)]
-  pub const fn with_max_weight(mut self, max_weight: u32) -> Self {
-    self.max_weight = max_weight;
-    self
-  }
-
-  /// Returns a copy with `window_ms` updated.
-  #[must_use]
-  #[inline(always)]
-  pub const fn with_window_ms(mut self, window_ms: u64) -> Self {
-    self.window_ms = window_ms;
-    self
   }
 }
 
@@ -63,13 +44,18 @@ impl Default for RateLimitConfig {
 ///
 /// Tracks weight consumption across a rolling refill window and explicit server `Retry-After`
 /// cool-downs using caller-supplied monotonic millisecond timestamps (`now_ms`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, View)]
+#[view(get(const, attrs(inline)))]
 pub struct RateLimitBudget {
+  /// The normalized configuration.
   config: RateLimitConfig,
   /// Remaining weight scaled by `window_ms` so refills use exact integer arithmetic
   /// without floating-point drift.
+  #[view(skip)]
   scaled_available: u128,
+  #[view(skip)]
   last_refill_ms: u64,
+  #[view(skip)]
   blocked_until_ms: u64,
 }
 
@@ -104,12 +90,6 @@ impl RateLimitBudget {
       },
       now_ms,
     )
-  }
-
-  /// Returns the normalized configuration.
-  #[inline(always)]
-  pub const fn config(&self) -> RateLimitConfig {
-    self.config
   }
 
   /// Advances internal refill state to `now_ms` (saturating if `now_ms` precedes `last_refill_ms`).

@@ -1,39 +1,21 @@
 #[cfg(feature = "serde")]
 pub(crate) mod serde;
 
+use vitrina::View;
+
 /// A key-value pair serialized on the wire as a 2-element JSON array `[key, value]`.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, View)]
+#[view(
+  new(const, attrs(inline)),
+  get(const, by = ref, attrs(inline)),
+  into(attrs(inline)),
+)]
 pub(crate) struct ArrayKeyValue<K, V> {
   key: K,
   value: V,
 }
 
 impl<K, V> ArrayKeyValue<K, V> {
-  #[inline(always)]
-  pub(crate) const fn new(key: K, value: V) -> Self {
-    Self { key, value }
-  }
-
-  #[inline(always)]
-  pub(crate) const fn key(&self) -> &K {
-    &self.key
-  }
-
-  #[inline(always)]
-  pub(crate) const fn value(&self) -> &V {
-    &self.value
-  }
-
-  #[inline(always)]
-  pub(crate) fn into_key(self) -> K {
-    self.key
-  }
-
-  #[inline(always)]
-  pub(crate) fn into_value(self) -> V {
-    self.value
-  }
-
   #[inline(always)]
   pub(crate) fn into_parts(self) -> (K, V) {
     (self.key, self.value)
@@ -130,7 +112,8 @@ macro_rules! array_key_value_newtype {
     paste::paste! {
       $(
         $(#[$meta])*
-        #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+        #[derive(Debug, Clone, PartialEq, Eq, Hash, ::vitrina::View)]
+        #[view(skip)]
         #[repr(transparent)]
         #[cfg_attr(feature = "serde", derive(::serde::Serialize, ::serde::Deserialize))]
         #[cfg_attr(feature = "serde", serde(transparent))]

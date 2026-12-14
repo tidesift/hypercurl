@@ -1,8 +1,9 @@
 use alloy_primitives::Address;
-use derive_more::{Display, From, IsVariant, TryUnwrap, Unwrap};
+use derive_more::{Display, From};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
+use vitrina::View;
 
 use super::LedgerUpdate;
 use crate::{
@@ -18,9 +19,8 @@ use crate::{
 pub type UserNonFundingLedgerUpdate = LedgerUpdate<NonFundingLedgerDelta>;
 
 /// Account or DEX endpoint referenced by [`SendDelta`] (`sourceDex` / `destinationDex`).
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap, Display)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Display, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[display("{}", self.as_str())]
 #[non_exhaustive]
 pub enum TransferDex {
@@ -187,8 +187,8 @@ const _: () = {
 };
 
 /// Margin leverage mode reported on a [`LiquidationDelta`] (`"Cross"` or `"Isolated"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, IsVariant, Display)]
-#[display("{}", self.as_str())]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(view = copy, as_str(attrs(inline)), display, is(attrs(inline)))]
 #[non_exhaustive]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "PascalCase"))]
@@ -200,15 +200,6 @@ pub enum LiquidationLeverageType {
 }
 
 impl LiquidationLeverageType {
-  /// Returns the wire-format leverage type string.
-  #[inline(always)]
-  pub const fn as_str(&self) -> &'static str {
-    match self {
-      Self::Cross => "Cross",
-      Self::Isolated => "Isolated",
-    }
-  }
-
   fn from_str_inner<S>(src: S) -> Result<Self, ParseLiquidationLeverageTypeError>
   where
     S: AsRef<str> + Into<SmolStr>,
@@ -224,7 +215,8 @@ impl LiquidationLeverageType {
 closed_str_enum_impls!(LiquidationLeverageType, ParseLiquidationLeverageTypeError);
 
 /// Operation kind reported on a [`BorrowLendDelta`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, Display)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Display, View)]
+#[view(is(attrs(inline)))]
 #[display("{}", self.as_str())]
 #[non_exhaustive]
 pub enum BorrowLendOperation {
@@ -270,792 +262,365 @@ impl BorrowLendOperation {
 open_str_enum_impls!(BorrowLendOperation, "a borrow/lend operation name string");
 
 /// A single forcibly liquidated perpetual position within [`LiquidationDelta`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct LiquidatedPosition {
+  /// The liquidated perpetual market identifier.
+  #[view(get(name = coin_ref, type = &str, fn = PerpsMarketIdentifier::as_str, attrs(inline)))]
   coin: PerpsMarketIdentifier,
+  /// The signed size of the liquidated position.
   szi: Decimal,
 }
 
-impl LiquidatedPosition {
-  /// Returns the liquidated perpetual market identifier.
-  #[inline(always)]
-  pub const fn coin(&self) -> &PerpsMarketIdentifier {
-    &self.coin
-  }
-
-  /// Returns the liquidated perpetual market identifier as a string slice.
-  #[inline(always)]
-  pub fn coin_ref(&self) -> &str {
-    self.coin.as_str()
-  }
-
-  /// Returns the signed size of the liquidated position.
-  #[inline(always)]
-  pub const fn szi(&self) -> &Decimal {
-    &self.szi
-  }
-}
-
 /// Bridge deposit delta (`"deposit"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct DepositDelta {
+  /// The deposited USDC amount.
   usdc: Decimal,
 }
 
-impl DepositDelta {
-  /// Returns the deposited USDC amount.
-  #[inline(always)]
-  pub const fn usdc(&self) -> &Decimal {
-    &self.usdc
-  }
-}
-
 /// Bridge withdrawal delta (`"withdraw"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct WithdrawDelta {
+  /// The withdrawn USDC amount.
   usdc: Decimal,
+  /// The withdrawal nonce.
   nonce: u64,
+  /// The withdrawal fee in USDC.
   fee: Decimal,
 }
 
-impl WithdrawDelta {
-  /// Returns the withdrawn USDC amount.
-  #[inline(always)]
-  pub const fn usdc(&self) -> &Decimal {
-    &self.usdc
-  }
-
-  /// Returns the withdrawal nonce.
-  #[inline(always)]
-  pub const fn nonce(&self) -> u64 {
-    self.nonce
-  }
-
-  /// Returns the withdrawal fee in USDC.
-  #[inline(always)]
-  pub const fn fee(&self) -> &Decimal {
-    &self.fee
-  }
-}
-
 /// User-to-user USDC transfer delta (`"internalTransfer"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct InternalTransferDelta {
+  /// The transferred USDC amount.
   usdc: Decimal,
+  /// The sender address.
+  #[view(get(by = ref))]
   user: Address,
+  /// The recipient address.
+  #[view(get(by = ref))]
   destination: Address,
+  /// The transfer fee in USDC.
   fee: Decimal,
 }
 
-impl InternalTransferDelta {
-  /// Returns the transferred USDC amount.
-  #[inline(always)]
-  pub const fn usdc(&self) -> &Decimal {
-    &self.usdc
-  }
-
-  /// Returns the sender address.
-  #[inline(always)]
-  pub const fn user(&self) -> &Address {
-    &self.user
-  }
-
-  /// Returns the recipient address.
-  #[inline(always)]
-  pub const fn destination(&self) -> &Address {
-    &self.destination
-  }
-
-  /// Returns the transfer fee in USDC.
-  #[inline(always)]
-  pub const fn fee(&self) -> &Decimal {
-    &self.fee
-  }
-}
-
 /// Master/sub-account USDC transfer delta (`"subAccountTransfer"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct SubAccountTransferDelta {
+  /// The transferred USDC amount.
   usdc: Decimal,
+  /// The source account address.
+  #[view(get(by = ref))]
   user: Address,
+  /// The destination account address.
+  #[view(get(by = ref))]
   destination: Address,
 }
 
-impl SubAccountTransferDelta {
-  /// Returns the transferred USDC amount.
-  #[inline(always)]
-  pub const fn usdc(&self) -> &Decimal {
-    &self.usdc
-  }
-
-  /// Returns the source account address.
-  #[inline(always)]
-  pub const fn user(&self) -> &Address {
-    &self.user
-  }
-
-  /// Returns the destination account address.
-  #[inline(always)]
-  pub const fn destination(&self) -> &Address {
-    &self.destination
-  }
-}
-
 /// Spot-to-perp or perp-to-spot USDC transfer delta (`"accountClassTransfer"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct AccountClassTransferDelta {
+  /// The transferred USDC amount.
   usdc: Decimal,
+  /// `true` when transferring from spot to perp, or `false` from perp to spot.
   to_perp: bool,
 }
 
-impl AccountClassTransferDelta {
-  /// Returns the transferred USDC amount.
-  #[inline(always)]
-  pub const fn usdc(&self) -> &Decimal {
-    &self.usdc
-  }
-
-  /// Returns `true` when transferring from spot to perp, or `false` from perp to spot.
-  #[inline(always)]
-  pub const fn to_perp(&self) -> bool {
-    self.to_perp
-  }
-}
-
 /// Spot token transfer delta (`"spotTransfer"`).
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct SpotTransferDelta {
+  /// The transferred spot token symbol.
+  #[view(get(name = token_ref, type = &str, fn = TokenSymbol::as_str, attrs(inline)))]
   token: TokenSymbol,
+  /// The token amount transferred.
   amount: Decimal,
+  /// The USDC valuation of the transfer.
   usdc_value: Decimal,
+  /// The sender address.
+  #[view(get(by = ref))]
   user: Address,
+  /// The recipient address.
+  #[view(get(by = ref))]
   destination: Address,
+  /// The transfer fee.
   fee: Decimal,
+  /// The native token fee component.
   native_token_fee: Decimal,
+  /// The transfer nonce, if present.
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   nonce: Option<u64>,
+  /// The fee token symbol (empty string when no fee token applies).
+  #[view(get(by = ref), get(name = fee_token_ref, attrs(inline)))]
   fee_token: SmolStr,
 }
 
-impl SpotTransferDelta {
-  /// Returns the transferred spot token symbol.
-  #[inline(always)]
-  pub const fn token(&self) -> &TokenSymbol {
-    &self.token
-  }
-
-  /// Returns the transferred spot token symbol as a string slice.
-  #[inline(always)]
-  pub fn token_ref(&self) -> &str {
-    self.token.as_str()
-  }
-
-  /// Returns the token amount transferred.
-  #[inline(always)]
-  pub const fn amount(&self) -> &Decimal {
-    &self.amount
-  }
-
-  /// Returns the USDC valuation of the transfer.
-  #[inline(always)]
-  pub const fn usdc_value(&self) -> &Decimal {
-    &self.usdc_value
-  }
-
-  /// Returns the sender address.
-  #[inline(always)]
-  pub const fn user(&self) -> &Address {
-    &self.user
-  }
-
-  /// Returns the recipient address.
-  #[inline(always)]
-  pub const fn destination(&self) -> &Address {
-    &self.destination
-  }
-
-  /// Returns the transfer fee.
-  #[inline(always)]
-  pub const fn fee(&self) -> &Decimal {
-    &self.fee
-  }
-
-  /// Returns the native token fee component.
-  #[inline(always)]
-  pub const fn native_token_fee(&self) -> &Decimal {
-    &self.native_token_fee
-  }
-
-  /// Returns the transfer nonce, if present.
-  #[inline(always)]
-  pub const fn nonce(&self) -> Option<u64> {
-    self.nonce
-  }
-
-  /// Returns the fee token symbol (empty string when no fee token applies).
-  #[inline(always)]
-  pub const fn fee_token(&self) -> &SmolStr {
-    &self.fee_token
-  }
-
-  /// Returns the fee token symbol as a string slice.
-  #[inline(always)]
-  pub fn fee_token_ref(&self) -> &str {
-    self.fee_token.as_str()
-  }
-}
-
 /// Cross-account / cross-DEX asset send delta (`"send"`).
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct SendDelta {
+  /// The sender address.
+  #[view(get(by = ref))]
   user: Address,
+  /// The recipient address.
+  #[view(get(by = ref))]
   destination: Address,
+  /// The source account/DEX endpoint.
   source_dex: TransferDex,
+  /// The destination account/DEX endpoint.
   destination_dex: TransferDex,
+  /// The transferred token symbol.
+  #[view(get(name = token_ref, type = &str, fn = TokenSymbol::as_str, attrs(inline)))]
   token: TokenSymbol,
+  /// The token amount sent.
   amount: Decimal,
+  /// The USDC valuation of the transfer.
   usdc_value: Decimal,
+  /// The transfer fee.
   fee: Decimal,
+  /// The native token fee component.
   native_token_fee: Decimal,
+  /// The transfer nonce, if present.
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   nonce: Option<u64>,
+  /// The fee token symbol (empty string when no fee token applies).
+  #[view(get(by = ref), get(name = fee_token_ref, attrs(inline)))]
   fee_token: SmolStr,
 }
 
-impl SendDelta {
-  /// Returns the sender address.
-  #[inline(always)]
-  pub const fn user(&self) -> &Address {
-    &self.user
-  }
-
-  /// Returns the recipient address.
-  #[inline(always)]
-  pub const fn destination(&self) -> &Address {
-    &self.destination
-  }
-
-  /// Returns the source account/DEX endpoint.
-  #[inline(always)]
-  pub const fn source_dex(&self) -> &TransferDex {
-    &self.source_dex
-  }
-
-  /// Returns the destination account/DEX endpoint.
-  #[inline(always)]
-  pub const fn destination_dex(&self) -> &TransferDex {
-    &self.destination_dex
-  }
-
-  /// Returns the transferred token symbol.
-  #[inline(always)]
-  pub const fn token(&self) -> &TokenSymbol {
-    &self.token
-  }
-
-  /// Returns the transferred token symbol as a string slice.
-  #[inline(always)]
-  pub fn token_ref(&self) -> &str {
-    self.token.as_str()
-  }
-
-  /// Returns the token amount sent.
-  #[inline(always)]
-  pub const fn amount(&self) -> &Decimal {
-    &self.amount
-  }
-
-  /// Returns the USDC valuation of the transfer.
-  #[inline(always)]
-  pub const fn usdc_value(&self) -> &Decimal {
-    &self.usdc_value
-  }
-
-  /// Returns the transfer fee.
-  #[inline(always)]
-  pub const fn fee(&self) -> &Decimal {
-    &self.fee
-  }
-
-  /// Returns the native token fee component.
-  #[inline(always)]
-  pub const fn native_token_fee(&self) -> &Decimal {
-    &self.native_token_fee
-  }
-
-  /// Returns the transfer nonce, if present.
-  #[inline(always)]
-  pub const fn nonce(&self) -> Option<u64> {
-    self.nonce
-  }
-
-  /// Returns the fee token symbol (empty string when no fee token applies).
-  #[inline(always)]
-  pub const fn fee_token(&self) -> &SmolStr {
-    &self.fee_token
-  }
-
-  /// Returns the fee token symbol as a string slice.
-  #[inline(always)]
-  pub fn fee_token_ref(&self) -> &str {
-    self.fee_token.as_str()
-  }
-}
-
 /// Spot token genesis allocation delta (`"spotGenesis"`).
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct SpotGenesisDelta {
+  /// The allocated spot token symbol.
+  #[view(get(name = token_ref, type = &str, fn = TokenSymbol::as_str, attrs(inline)))]
   token: TokenSymbol,
+  /// The genesis token amount received.
   amount: Decimal,
 }
 
-impl SpotGenesisDelta {
-  /// Returns the allocated spot token symbol.
-  #[inline(always)]
-  pub const fn token(&self) -> &TokenSymbol {
-    &self.token
-  }
-
-  /// Returns the allocated spot token symbol as a string slice.
-  #[inline(always)]
-  pub fn token_ref(&self) -> &str {
-    self.token.as_str()
-  }
-
-  /// Returns the genesis token amount received.
-  #[inline(always)]
-  pub const fn amount(&self) -> &Decimal {
-    &self.amount
-  }
-}
-
 /// Consensus staking transfer delta (`"cStakingTransfer"`).
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct CStakingTransferDelta {
+  /// The staking token symbol.
+  #[view(get(name = token_ref, type = &str, fn = TokenSymbol::as_str, attrs(inline)))]
   token: TokenSymbol,
+  /// The transferred token amount.
   amount: Decimal,
+  /// `true` for a deposit into staking, or `false` for a withdrawal.
   is_deposit: bool,
 }
 
-impl CStakingTransferDelta {
-  /// Returns the staking token symbol.
-  #[inline(always)]
-  pub const fn token(&self) -> &TokenSymbol {
-    &self.token
-  }
-
-  /// Returns the staking token symbol as a string slice.
-  #[inline(always)]
-  pub fn token_ref(&self) -> &str {
-    self.token.as_str()
-  }
-
-  /// Returns the transferred token amount.
-  #[inline(always)]
-  pub const fn amount(&self) -> &Decimal {
-    &self.amount
-  }
-
-  /// Returns `true` for a deposit into staking, or `false` for a withdrawal.
-  #[inline(always)]
-  pub const fn is_deposit(&self) -> bool {
-    self.is_deposit
-  }
-}
-
 /// Deploy gas auction payment delta (`"deployGasAuction"`).
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct DeployGasAuctionDelta {
+  /// The token symbol spent on the deploy gas auction.
+  #[view(get(name = token_ref, type = &str, fn = TokenSymbol::as_str, attrs(inline)))]
   token: TokenSymbol,
+  /// The gas auction amount spent.
   amount: Decimal,
 }
 
-impl DeployGasAuctionDelta {
-  /// Returns the token symbol spent on the deploy gas auction.
-  #[inline(always)]
-  pub const fn token(&self) -> &TokenSymbol {
-    &self.token
-  }
-
-  /// Returns the token symbol as a string slice.
-  #[inline(always)]
-  pub fn token_ref(&self) -> &str {
-    self.token.as_str()
-  }
-
-  /// Returns the gas auction amount spent.
-  #[inline(always)]
-  pub const fn amount(&self) -> &Decimal {
-    &self.amount
-  }
-}
-
 /// Referral or builder rewards claim delta (`"rewardsClaim"`).
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct RewardsClaimDelta {
+  /// The claimed reward amount.
   amount: Decimal,
+  /// The reward token symbol (empty string denotes the default USDC settlement asset).
+  #[view(get(name = token_ref, type = &str, fn = TokenSymbol::as_str, attrs(inline)))]
   token: TokenSymbol,
 }
 
-impl RewardsClaimDelta {
-  /// Returns the claimed reward amount.
-  #[inline(always)]
-  pub const fn amount(&self) -> &Decimal {
-    &self.amount
-  }
-
-  /// Returns the reward token symbol (empty string denotes the default USDC settlement asset).
-  #[inline(always)]
-  pub const fn token(&self) -> &TokenSymbol {
-    &self.token
-  }
-
-  /// Returns the reward token symbol as a string slice.
-  #[inline(always)]
-  pub fn token_ref(&self) -> &str {
-    self.token.as_str()
-  }
-}
-
 /// Forced liquidation ledger delta (`"liquidation"`).
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct LiquidationDelta {
+  /// The total liquidated notional position value.
   liquidated_ntl_pos: Decimal,
+  /// The account equity value at liquidation.
   account_value: Decimal,
+  /// The margin leverage type (`Cross` or `Isolated`).
   leverage_type: LiquidationLeverageType,
+  /// The liquidated positions.
+  #[view(get(by = ref), get(name = liquidated_positions_ref, attrs(inline)))]
   liquidated_positions: ImmutableSlice<LiquidatedPosition>,
 }
 
-impl LiquidationDelta {
-  /// Returns the total liquidated notional position value.
-  #[inline(always)]
-  pub const fn liquidated_ntl_pos(&self) -> &Decimal {
-    &self.liquidated_ntl_pos
-  }
-
-  /// Returns the account equity value at liquidation.
-  #[inline(always)]
-  pub const fn account_value(&self) -> &Decimal {
-    &self.account_value
-  }
-
-  /// Returns the margin leverage type (`Cross` or `Isolated`).
-  #[inline(always)]
-  pub const fn leverage_type(&self) -> LiquidationLeverageType {
-    self.leverage_type
-  }
-
-  /// Returns the liquidated positions as an [`ImmutableSlice`].
-  #[inline(always)]
-  pub const fn liquidated_positions(&self) -> &ImmutableSlice<LiquidatedPosition> {
-    &self.liquidated_positions
-  }
-
-  /// Returns the liquidated positions as a slice.
-  #[inline(always)]
-  pub fn liquidated_positions_ref(&self) -> &[LiquidatedPosition] {
-    self.liquidated_positions.as_ref()
-  }
-}
-
 /// Vault creation delta (`"vaultCreate"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct VaultCreateDelta {
+  /// The created vault address.
+  #[view(get(by = ref))]
   vault: Address,
+  /// The initial USDC deposit into the vault.
   usdc: Decimal,
+  /// The vault creation fee in USDC.
   fee: Decimal,
 }
 
-impl VaultCreateDelta {
-  /// Returns the created vault address.
-  #[inline(always)]
-  pub const fn vault(&self) -> &Address {
-    &self.vault
-  }
-
-  /// Returns the initial USDC deposit into the vault.
-  #[inline(always)]
-  pub const fn usdc(&self) -> &Decimal {
-    &self.usdc
-  }
-
-  /// Returns the vault creation fee in USDC.
-  #[inline(always)]
-  pub const fn fee(&self) -> &Decimal {
-    &self.fee
-  }
-}
-
 /// Vault deposit delta (`"vaultDeposit"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct VaultDepositDelta {
+  /// The target vault address.
+  #[view(get(by = ref))]
   vault: Address,
+  /// The deposited USDC amount.
   usdc: Decimal,
 }
 
-impl VaultDepositDelta {
-  /// Returns the target vault address.
-  #[inline(always)]
-  pub const fn vault(&self) -> &Address {
-    &self.vault
-  }
-
-  /// Returns the deposited USDC amount.
-  #[inline(always)]
-  pub const fn usdc(&self) -> &Decimal {
-    &self.usdc
-  }
-}
-
 /// Vault distribution delta (`"vaultDistribution"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct VaultDistributionDelta {
+  /// The distributing vault address.
+  #[view(get(by = ref))]
   vault: Address,
+  /// The distributed USDC amount.
   usdc: Decimal,
 }
 
-impl VaultDistributionDelta {
-  /// Returns the distributing vault address.
-  #[inline(always)]
-  pub const fn vault(&self) -> &Address {
-    &self.vault
-  }
-
-  /// Returns the distributed USDC amount.
-  #[inline(always)]
-  pub const fn usdc(&self) -> &Decimal {
-    &self.usdc
-  }
-}
-
 /// Vault withdrawal delta (`"vaultWithdraw"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct VaultWithdrawDelta {
+  /// The vault address.
+  #[view(get(by = ref))]
   vault: Address,
+  /// The withdrawing user address.
+  #[view(get(by = ref))]
   user: Address,
+  /// The requested withdrawal amount in USD.
   requested_usd: Decimal,
+  /// The vault leader commission charged on the withdrawal.
   commission: Decimal,
+  /// The closing cost component applied to the withdrawal.
   closing_cost: Decimal,
+  /// The cost basis of the withdrawn vault share.
   basis: Decimal,
+  /// The net USD withdrawn after commission and closing costs.
   net_withdrawn_usd: Decimal,
 }
 
-impl VaultWithdrawDelta {
-  /// Returns the vault address.
-  #[inline(always)]
-  pub const fn vault(&self) -> &Address {
-    &self.vault
-  }
-
-  /// Returns the withdrawing user address.
-  #[inline(always)]
-  pub const fn user(&self) -> &Address {
-    &self.user
-  }
-
-  /// Returns the requested withdrawal amount in USD.
-  #[inline(always)]
-  pub const fn requested_usd(&self) -> &Decimal {
-    &self.requested_usd
-  }
-
-  /// Returns the vault leader commission charged on the withdrawal.
-  #[inline(always)]
-  pub const fn commission(&self) -> &Decimal {
-    &self.commission
-  }
-
-  /// Returns the closing cost component applied to the withdrawal.
-  #[inline(always)]
-  pub const fn closing_cost(&self) -> &Decimal {
-    &self.closing_cost
-  }
-
-  /// Returns the cost basis of the withdrawn vault share.
-  #[inline(always)]
-  pub const fn basis(&self) -> &Decimal {
-    &self.basis
-  }
-
-  /// Returns the net USD withdrawn after commission and closing costs.
-  #[inline(always)]
-  pub const fn net_withdrawn_usd(&self) -> &Decimal {
-    &self.net_withdrawn_usd
-  }
-}
-
 /// Vault leader commission payout delta (`"vaultLeaderCommission"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct VaultLeaderCommissionDelta {
+  /// The user address associated with the commission payout.
+  #[view(get(by = ref))]
   user: Address,
+  /// The commission amount in USDC.
   usdc: Decimal,
 }
 
-impl VaultLeaderCommissionDelta {
-  /// Returns the user address associated with the commission payout.
-  #[inline(always)]
-  pub const fn user(&self) -> &Address {
-    &self.user
-  }
-
-  /// Returns the commission amount in USDC.
-  #[inline(always)]
-  pub const fn usdc(&self) -> &Decimal {
-    &self.usdc
-  }
-}
-
 /// DEX abstraction activation delta (`"activateDexAbstraction"`).
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct ActivateDexAbstractionDelta {
+  /// The target DEX name.
+  #[view(get(name = dex_ref, type = &str, fn = DexName::as_str, attrs(inline)))]
   dex: DexName,
+  /// The collateral token symbol.
+  #[view(get(name = token_ref, type = &str, fn = TokenSymbol::as_str, attrs(inline)))]
   token: TokenSymbol,
+  /// The collateral amount allocated.
   amount: Decimal,
 }
 
-impl ActivateDexAbstractionDelta {
-  /// Returns the target DEX name.
-  #[inline(always)]
-  pub const fn dex(&self) -> &DexName {
-    &self.dex
-  }
-
-  /// Returns the target DEX name as a string slice.
-  #[inline(always)]
-  pub fn dex_ref(&self) -> &str {
-    self.dex.as_str()
-  }
-
-  /// Returns the collateral token symbol.
-  #[inline(always)]
-  pub const fn token(&self) -> &TokenSymbol {
-    &self.token
-  }
-
-  /// Returns the collateral token symbol as a string slice.
-  #[inline(always)]
-  pub fn token_ref(&self) -> &str {
-    self.token.as_str()
-  }
-
-  /// Returns the collateral amount allocated.
-  #[inline(always)]
-  pub const fn amount(&self) -> &Decimal {
-    &self.amount
-  }
-}
-
 /// Native borrow/lend protocol operation delta (`"borrowLend"`).
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct BorrowLendDelta {
+  /// The token symbol supplied, withdrawn, borrowed, or repaid.
+  #[view(get(name = token_ref, type = &str, fn = TokenSymbol::as_str, attrs(inline)))]
   token: TokenSymbol,
+  /// The borrow/lend operation kind.
   operation: BorrowLendOperation,
+  /// The principal amount for this operation.
   amount: Decimal,
+  /// The accrued interest amount applied during this operation.
   interest_amount: Decimal,
 }
 
-impl BorrowLendDelta {
-  /// Returns the token symbol supplied, withdrawn, borrowed, or repaid.
-  #[inline(always)]
-  pub const fn token(&self) -> &TokenSymbol {
-    &self.token
-  }
-
-  /// Returns the token symbol as a string slice.
-  #[inline(always)]
-  pub fn token_ref(&self) -> &str {
-    self.token.as_str()
-  }
-
-  /// Returns the borrow/lend operation kind.
-  #[inline(always)]
-  pub const fn operation(&self) -> &BorrowLendOperation {
-    &self.operation
-  }
-
-  /// Returns the principal amount for this operation.
-  #[inline(always)]
-  pub const fn amount(&self) -> &Decimal {
-    &self.amount
-  }
-
-  /// Returns the accrued interest amount applied during this operation.
-  #[inline(always)]
-  pub const fn interest_amount(&self) -> &Decimal {
-    &self.interest_amount
-  }
-}
-
 /// Non-funding ledger delta payload returned inside `userNonFundingLedgerUpdates`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, From, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, From, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[non_exhaustive]
 pub enum NonFundingLedgerDelta {
   /// Bridge deposit (`"deposit"`).
