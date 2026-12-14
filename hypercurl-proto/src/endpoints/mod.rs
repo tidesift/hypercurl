@@ -1,96 +1,65 @@
 //! Configurable and resolved endpoint URLs for official Hyperliquid networks,
 //! privately deployed HyperCore nodes, and third-party RPC gateways.
 
-use derive_more::{Display, IsVariant, TryUnwrap, Unwrap};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 use smol_str::{SmolStr, format_smolstr};
 pub use url::{ParseError as UrlParseError, Url};
+use vitrina::View;
 
 use crate::network::{EXCHANGE_PATH, EXPLORER_PATH, EndpointKind, INFO_PATH, Network, WS_PATH};
 
 /// Identifies which endpoint field in [`EndpointOptions`] failed validation.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, IsVariant, Display)]
-#[display("{}", self.as_str())]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(view = copy, as_str(attrs(inline)), display, is(attrs(inline)))]
 #[non_exhaustive]
 pub enum EndpointUrlField {
   /// Shared node base URL (`base_url`).
+  #[view(str = "baseUrl")]
   Base,
   /// Read-only `/info` endpoint URL (`info_url`).
+  #[view(str = "infoUrl")]
   Info,
   /// Signed `/exchange` endpoint URL (`exchange_url`).
+  #[view(str = "exchangeUrl")]
   Exchange,
   /// Read-only `/explorer` RPC endpoint URL (`explorer_url`).
+  #[view(str = "explorerUrl")]
   Explorer,
   /// WebSocket `/ws` endpoint URL (`ws_url`).
+  #[view(str = "wsUrl")]
   Ws,
-}
-
-impl EndpointUrlField {
-  /// Returns the canonical field name used in diagnostics and configuration files.
-  #[inline(always)]
-  pub const fn as_str(self) -> &'static str {
-    match self {
-      Self::Base => "baseUrl",
-      Self::Info => "infoUrl",
-      Self::Exchange => "exchangeUrl",
-      Self::Explorer => "explorerUrl",
-      Self::Ws => "wsUrl",
-    }
-  }
 }
 
 /// Payload for [`EndpointConfigError::InvalidUrl`].
 ///
 /// Intentionally omits the raw URL string so embedded gateway API keys or query tokens
 /// are never leaked into diagnostics or logs.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, thiserror::Error, View)]
+#[view(get(const, attrs(inline)))]
 #[error("invalid endpoint URL `{field}`: {source}")]
 pub struct InvalidEndpointUrl {
+  /// The configuration field whose URL failed to parse.
   field: EndpointUrlField,
+  /// The underlying [`url::ParseError`].
+  #[view(get(rename = source_error, by = copy))]
   #[source]
   source: url::ParseError,
 }
 
-impl InvalidEndpointUrl {
-  /// Returns the configuration field whose URL failed to parse.
-  #[inline(always)]
-  pub const fn field(&self) -> EndpointUrlField {
-    self.field
-  }
-
-  /// Returns the underlying [`url::ParseError`].
-  #[inline(always)]
-  pub const fn source_error(&self) -> url::ParseError {
-    self.source
-  }
-}
-
 /// Payload for [`EndpointConfigError::InvalidScheme`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 pub struct InvalidEndpointScheme {
+  /// The configuration field whose URL scheme was rejected.
   field: EndpointUrlField,
+  /// A short description of the expected URL schemes (e.g., `"http:// or https://"`).
   expected: &'static str,
 }
 
-impl InvalidEndpointScheme {
-  /// Returns the configuration field whose URL scheme was rejected.
-  #[inline(always)]
-  pub const fn field(&self) -> EndpointUrlField {
-    self.field
-  }
-
-  /// Returns a short description of the expected URL schemes (e.g., `"http:// or https://"`).
-  #[inline(always)]
-  pub const fn expected(&self) -> &'static str {
-    self.expected
-  }
-}
-
 /// Error returned when resolving [`EndpointOptions`] into validated [`Endpoints`] fails.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, thiserror::Error, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, thiserror::Error, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[non_exhaustive]
 pub enum EndpointConfigError {
   /// The configured URL for `0` was empty or whitespace-only.
@@ -123,33 +92,79 @@ pub enum EndpointConfigError {
 /// This allows common private-node topologies such as routing `/info` and `/explorer` to a
 /// local HyperCore node while keeping `/exchange` pointed at official mainnet (or vice versa),
 /// while still preserving [`Network`] metadata for chain-specific signing (`Mainnet` / `Testnet`).
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  new(name = for_network, const, attrs(inline)),
+  get(const, attrs(inline))
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct EndpointOptions {
+  /// The target Hyperliquid [`Network`].
+  #[view(set(const, attrs(inline)), with(const, attrs(inline)))]
   #[cfg_attr(feature = "serde", serde(default))]
   network: Network,
+  /// The configured custom base URL, if set.
+  #[view(
+    new(init(value = None)),
+    get(const = false),
+    option,
+    skip(ref, ref_mut),
+    clear(attrs(inline))
+  )]
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   base_url: Option<SmolStr>,
+  /// The explicit `/info` URL override, if set.
+  #[view(
+    new(init(value = None)),
+    get(const = false),
+    option,
+    skip(ref, ref_mut),
+    clear(attrs(inline))
+  )]
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   info_url: Option<SmolStr>,
+  /// The explicit `/exchange` URL override, if set.
+  #[view(
+    new(init(value = None)),
+    get(const = false),
+    option,
+    skip(ref, ref_mut),
+    clear(attrs(inline))
+  )]
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   exchange_url: Option<SmolStr>,
+  /// The explicit `/explorer` URL override, if set.
+  #[view(
+    new(init(value = None)),
+    get(const = false),
+    option,
+    skip(ref, ref_mut),
+    clear(attrs(inline))
+  )]
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   explorer_url: Option<SmolStr>,
+  /// The explicit WebSocket `/ws` URL override, if set.
+  #[view(
+    new(init(value = None)),
+    get(const = false),
+    option,
+    skip(ref, ref_mut),
+    clear(attrs(inline))
+  )]
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
@@ -183,67 +198,10 @@ impl EndpointOptions {
     Self::for_network(Network::Testnet)
   }
 
-  /// Creates options targeting the given [`Network`] with no custom URL overrides.
-  #[inline(always)]
-  pub const fn for_network(network: Network) -> Self {
-    Self {
-      network,
-      base_url: None,
-      info_url: None,
-      exchange_url: None,
-      explorer_url: None,
-      ws_url: None,
-    }
-  }
-
   /// Creates options targeting a privately deployed HyperCore node or RPC gateway under `base_url`.
   #[inline]
   pub fn private_node(network: Network, base_url: impl AsRef<str>) -> Self {
     Self::for_network(network).with_base_url(base_url)
-  }
-
-  /// Returns the target Hyperliquid [`Network`].
-  #[inline(always)]
-  pub const fn network(&self) -> Network {
-    self.network
-  }
-
-  /// Returns the configured custom base URL, if set.
-  #[inline(always)]
-  pub fn base_url(&self) -> Option<&str> {
-    self.base_url.as_deref()
-  }
-
-  /// Returns the explicit `/info` URL override, if set.
-  #[inline(always)]
-  pub fn info_url(&self) -> Option<&str> {
-    self.info_url.as_deref()
-  }
-
-  /// Returns the explicit `/exchange` URL override, if set.
-  #[inline(always)]
-  pub fn exchange_url(&self) -> Option<&str> {
-    self.exchange_url.as_deref()
-  }
-
-  /// Returns the explicit `/explorer` URL override, if set.
-  #[inline(always)]
-  pub fn explorer_url(&self) -> Option<&str> {
-    self.explorer_url.as_deref()
-  }
-
-  /// Returns the explicit WebSocket `/ws` URL override, if set.
-  #[inline(always)]
-  pub fn ws_url(&self) -> Option<&str> {
-    self.ws_url.as_deref()
-  }
-
-  /// Sets the target [`Network`] (used for default URLs and signing chain metadata).
-  #[must_use]
-  #[inline(always)]
-  pub const fn with_network(mut self, network: Network) -> Self {
-    self.network = network;
-    self
   }
 
   /// Sets a shared HTTP/HTTPS base URL for a private HyperCore node or RPC gateway
@@ -287,24 +245,10 @@ impl EndpointOptions {
     self
   }
 
-  /// Updates the target [`Network`] in place.
-  #[inline(always)]
-  pub fn set_network(&mut self, network: Network) -> &mut Self {
-    self.network = network;
-    self
-  }
-
   /// Updates the shared base URL override in place.
   #[inline]
   pub fn set_base_url(&mut self, url: impl AsRef<str>) -> &mut Self {
     self.base_url = Some(SmolStr::new(url.as_ref()));
-    self
-  }
-
-  /// Clears the shared base URL override.
-  #[inline]
-  pub fn clear_base_url(&mut self) -> &mut Self {
-    self.base_url = None;
     self
   }
 
@@ -315,24 +259,10 @@ impl EndpointOptions {
     self
   }
 
-  /// Clears the `/info` URL override.
-  #[inline]
-  pub fn clear_info_url(&mut self) -> &mut Self {
-    self.info_url = None;
-    self
-  }
-
   /// Updates the `/exchange` URL override in place.
   #[inline]
   pub fn set_exchange_url(&mut self, url: impl AsRef<str>) -> &mut Self {
     self.exchange_url = Some(SmolStr::new(url.as_ref()));
-    self
-  }
-
-  /// Clears the `/exchange` URL override.
-  #[inline]
-  pub fn clear_exchange_url(&mut self) -> &mut Self {
-    self.exchange_url = None;
     self
   }
 
@@ -343,24 +273,10 @@ impl EndpointOptions {
     self
   }
 
-  /// Clears the `/explorer` URL override.
-  #[inline]
-  pub fn clear_explorer_url(&mut self) -> &mut Self {
-    self.explorer_url = None;
-    self
-  }
-
   /// Updates the WebSocket `/ws` URL override in place.
   #[inline]
   pub fn set_ws_url(&mut self, url: impl AsRef<str>) -> &mut Self {
     self.ws_url = Some(SmolStr::new(url.as_ref()));
-    self
-  }
-
-  /// Clears the WebSocket `/ws` URL override.
-  #[inline]
-  pub fn clear_ws_url(&mut self) -> &mut Self {
-    self.ws_url = None;
     self
   }
 
@@ -415,12 +331,22 @@ impl EndpointOptions {
 }
 
 /// Validated, concrete Hyperliquid endpoint URLs produced by [`EndpointOptions::resolve`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 pub struct Endpoints {
+  /// The target Hyperliquid [`Network`].
   network: Network,
+  /// The resolved `/info` HTTP [`Url`].
+  #[view(get(by = ref))]
   info_url: Url,
+  /// The resolved `/exchange` HTTP [`Url`].
+  #[view(get(by = ref))]
   exchange_url: Url,
+  /// The resolved `/explorer` HTTP RPC [`Url`].
+  #[view(get(by = ref))]
   explorer_url: Url,
+  /// The resolved WebSocket `/ws` [`Url`].
+  #[view(get(by = ref))]
   ws_url: Url,
 }
 
@@ -454,36 +380,6 @@ impl Endpoints {
       explorer_url: parse_official_url(network.explorer_url()),
       ws_url: parse_official_url(network.ws_url()),
     }
-  }
-
-  /// Returns the target Hyperliquid [`Network`].
-  #[inline(always)]
-  pub const fn network(&self) -> Network {
-    self.network
-  }
-
-  /// Returns the resolved `/info` HTTP [`Url`].
-  #[inline(always)]
-  pub const fn info_url(&self) -> &Url {
-    &self.info_url
-  }
-
-  /// Returns the resolved `/exchange` HTTP [`Url`].
-  #[inline(always)]
-  pub const fn exchange_url(&self) -> &Url {
-    &self.exchange_url
-  }
-
-  /// Returns the resolved `/explorer` HTTP RPC [`Url`].
-  #[inline(always)]
-  pub const fn explorer_url(&self) -> &Url {
-    &self.explorer_url
-  }
-
-  /// Returns the resolved WebSocket `/ws` [`Url`].
-  #[inline(always)]
-  pub const fn ws_url(&self) -> &Url {
-    &self.ws_url
   }
 
   /// Returns the resolved HTTP [`Url`] for the given [`EndpointKind`].

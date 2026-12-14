@@ -1,3 +1,5 @@
+use vitrina::View;
+
 /// Deterministic, strictly monotonic millisecond nonce generator for Hyperliquid `/exchange` actions.
 ///
 /// Hyperliquid requires each signed `/exchange` request's `nonce` to be a unique,
@@ -5,8 +7,14 @@
 /// never reads the system clock directly, callers supply `now_ms` explicitly (supporting
 /// native `std::time::SystemTime`, browser `Date.now()`, Python `time.time_ns() // 1_000_000`,
 /// and deterministic test clocks).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, Default, View)]
+#[view(
+  view = copy,
+  new(name = with_last, const, attrs(inline)),
+  get(const, attrs(inline))
+)]
 pub struct NonceGenerator {
+  /// The most recently generated nonce (`0` if none has been emitted yet).
   last: u64,
 }
 
@@ -15,18 +23,6 @@ impl NonceGenerator {
   #[inline(always)]
   pub const fn new() -> Self {
     Self { last: 0 }
-  }
-
-  /// Creates a new generator seeded with the last previously emitted nonce.
-  #[inline(always)]
-  pub const fn with_last(last: u64) -> Self {
-    Self { last }
-  }
-
-  /// Returns the most recently generated nonce (`0` if none has been emitted yet).
-  #[inline(always)]
-  pub const fn last(&self) -> u64 {
-    self.last
   }
 
   /// Generates the next strictly increasing nonce given the current wall-clock time in milliseconds.

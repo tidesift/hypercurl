@@ -1,7 +1,8 @@
 use std::borrow::Cow;
 
-use derive_more::{AsMut, AsRef, Deref, DerefMut, From, IsVariant, TryUnwrap, Unwrap};
+use derive_more::{AsMut, AsRef, Deref, DerefMut, From};
 use smol_str::SmolStr;
+use vitrina::View;
 
 #[cfg(feature = "serde")]
 use hypercurl_types::{
@@ -13,9 +14,8 @@ use hypercurl_types::{
 ///
 /// Zero-parameter Hyperliquid `/info` requests use [`EncodedBody::Static`] to avoid
 /// heap allocation and JSON re-serialization on the hot path.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 pub enum EncodedBody {
   /// Static pre-encoded payload bytes (zero heap allocation).
   Static(&'static [u8]),
@@ -148,70 +148,74 @@ impl From<SmolStr> for EncodedBody {
 /// Marks a payload `T` to be serialized as JSON in HTTP requests or deserialized
 /// directly as JSON in [`ResponseData`].
 #[derive(
-  Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, AsRef, AsMut, Deref, DerefMut, From,
+  Debug,
+  Copy,
+  Clone,
+  PartialEq,
+  Eq,
+  PartialOrd,
+  Ord,
+  Hash,
+  AsRef,
+  AsMut,
+  Deref,
+  DerefMut,
+  From,
+  View,
+)]
+#[view(
+  new(const, attrs(inline)),
+  get(const, by = ref, attrs(inline)),
+  mut(const, by = ref, attrs(inline)),
+  into(attrs(inline))
 )]
 #[repr(transparent)]
-pub struct Json<T>(pub T);
-
-impl<T> Json<T> {
-  /// Creates a new JSON payload wrapper.
-  #[inline(always)]
-  pub const fn new(data: T) -> Self {
-    Self(data)
-  }
-
-  /// Consumes the wrapper and returns the inner value.
-  #[inline(always)]
-  pub fn into_inner(self) -> T {
-    self.0
-  }
-
-  /// Returns a reference to the inner value.
-  #[inline(always)]
-  pub const fn as_inner(&self) -> &T {
-    &self.0
-  }
-
-  /// Returns a mutable reference to the inner value.
-  #[inline(always)]
-  pub const fn as_inner_mut(&mut self) -> &mut T {
-    &mut self.0
-  }
-}
+pub struct Json<T>(
+  /// The inner value.
+  #[view(
+    rename = data,
+    get(rename = as_inner),
+    mut(rename = as_inner_mut),
+    into(rename = into_inner)
+  )]
+  pub T,
+);
 
 /// Marks a pre-encoded raw JSON payload (`&'static str`, `String`, `Vec<u8>`, etc.)
 /// to be sent as-is with `Content-Type: application/json` without re-serialization.
 #[derive(
-  Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, AsRef, AsMut, Deref, DerefMut, From,
+  Debug,
+  Copy,
+  Clone,
+  PartialEq,
+  Eq,
+  PartialOrd,
+  Ord,
+  Hash,
+  AsRef,
+  AsMut,
+  Deref,
+  DerefMut,
+  From,
+  View,
+)]
+#[view(
+  new(const, attrs(inline)),
+  get(const, by = ref, attrs(inline)),
+  mut(const, by = ref, attrs(inline)),
+  into(attrs(inline))
 )]
 #[repr(transparent)]
-pub struct RawJson<B>(pub B);
-
-impl<B> RawJson<B> {
-  /// Creates a new raw JSON payload wrapper.
-  #[inline(always)]
-  pub const fn new(body: B) -> Self {
-    Self(body)
-  }
-
-  /// Consumes the wrapper and returns the inner body.
-  #[inline(always)]
-  pub fn into_inner(self) -> B {
-    self.0
-  }
-
-  /// Returns a reference to the inner body.
-  #[inline(always)]
-  pub const fn as_inner(&self) -> &B {
-    &self.0
-  }
-
-  /// Returns a mutable reference to the inner body.
-  #[inline(always)]
-  pub const fn as_inner_mut(&mut self) -> &mut B {
-    &mut self.0
-  }
-}
+pub struct RawJson<B>(
+  /// The inner body.
+  #[view(
+    rename = body,
+    get(rename = as_inner),
+    mut(rename = as_inner_mut),
+    into(rename = into_inner)
+  )]
+  pub B,
+);
 
 /// The request data wrapper, symmetric to [`ResponseData`].
 #[derive(Debug, Clone, PartialEq, Eq, Hash, AsRef, AsMut, Deref, DerefMut)]

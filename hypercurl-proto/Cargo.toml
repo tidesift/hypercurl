@@ -33,6 +33,7 @@ jiff.workspace = true
 smol_str.workspace = true
 thiserror.workspace = true
 url.workspace = true
+vitrina.workspace = true
 
 base64 = { workspace = true, optional = true }
 k256 = { workspace = true, optional = true }

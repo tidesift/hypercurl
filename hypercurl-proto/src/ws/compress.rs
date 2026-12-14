@@ -2,12 +2,12 @@
 //! feeds (`fastAssetCtxs`, `l2`, `pac`, `sac`).
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use derive_more::{IsVariant, TryUnwrap, Unwrap};
 use hypercurl_types::{
   info::L2Book,
   ws::{WsFastAssetCtxs, WsL2, WsL2Diff, WsPac, WsSac},
 };
 use miniz_oxide::inflate::{TINFLStatus, decompress_to_vec_with_limit};
+use vitrina::View;
 
 use super::limits::DEFAULT_MAX_DECOMPRESSED_BYTES;
 use crate::{
@@ -17,9 +17,8 @@ use crate::{
 
 /// Error returned while base64-decoding, inflating, or JSON-parsing a compressed Hyperliquid
 /// WebSocket feed payload.
-#[derive(Debug, thiserror::Error, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, thiserror::Error, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[non_exhaustive]
 pub enum WsDecompressError {
   /// Base64 decoding failed.
@@ -40,9 +39,8 @@ pub enum WsDecompressError {
 }
 
 /// Decoded payload produced from a wire [`WsL2`] frame after inflating any compressed diff.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 pub enum DecodedWsL2 {
   /// Initial L2 book snapshot (`"s"`).
   Snapshot(L2Book),

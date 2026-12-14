@@ -1,6 +1,5 @@
 //! Sans-I/O JSON wire encoders and decoders for Hyperliquid Core's WebSocket API.
 
-use derive_more::{IsVariant, TryUnwrap, Unwrap};
 use hypercurl_types::ws::{
   PING_REQUEST_BODY, Subscription, WsMessage, WsPostInfoPayload, WsPostResponse,
   WsPostResponseBody, WsRequest,
@@ -8,6 +7,7 @@ use hypercurl_types::ws::{
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::value::RawValue;
 use smol_str::SmolStr;
+use vitrina::View;
 
 use crate::{
   error::{DecodeError, EncodeError},
@@ -23,38 +23,20 @@ pub type WsRawMessage = WsMessage<Box<RawValue>, Box<RawValue>>;
 pub type WsRawPostResponse = WsPostResponse<Box<RawValue>, Box<RawValue>>;
 
 /// Mismatch details carried by [`WsPostDecodeError::UnexpectedResponseKind`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, thiserror::Error)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, thiserror::Error, View)]
+#[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 #[error("unexpected WebSocket post response kind: expected `{expected}`, got `{actual}`")]
 pub struct UnexpectedPostResponseKind {
+  /// The expected post response kind (`"info"` or `"action"`).
   expected: &'static str,
+  /// The actual post response kind received from the server.
   actual: &'static str,
-}
-
-impl UnexpectedPostResponseKind {
-  /// Creates a new [`UnexpectedPostResponseKind`].
-  #[inline(always)]
-  pub const fn new(expected: &'static str, actual: &'static str) -> Self {
-    Self { expected, actual }
-  }
-
-  /// Returns the expected post response kind (`"info"` or `"action"`).
-  #[inline(always)]
-  pub const fn expected(&self) -> &'static str {
-    self.expected
-  }
-
-  /// Returns the actual post response kind received from the server.
-  #[inline(always)]
-  pub const fn actual(&self) -> &'static str {
-    self.actual
-  }
 }
 
 /// Error returned while decoding a correlated WebSocket `"channel": "post"` response into an
 /// [`HttpOperation::Output`].
-#[derive(Debug, thiserror::Error, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, thiserror::Error, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[non_exhaustive]
 pub enum WsPostDecodeError {
   /// The server returned a `"type": "error"` post response payload.

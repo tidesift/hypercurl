@@ -14,7 +14,6 @@
 use core::fmt;
 
 use alloy_primitives::{Address, B256, keccak256};
-use derive_more::{IsVariant, TryUnwrap, Unwrap};
 use hypercurl_types::exchange::{
   ApproveAgentAction, ApproveBuilderFeeAction, CDepositAction, CWithdrawAction,
   ConvertToMultiSigUserAction, ExchangeAction, ExchangeRequest, HyperliquidChain,
@@ -26,13 +25,13 @@ use hypercurl_types::exchange::{
 use k256::ecdsa::{RecoveryId, Signature as K256Signature, SigningKey, VerifyingKey};
 use serde::Serialize;
 use smol_str::format_smolstr;
+use vitrina::View;
 
 use crate::network::Network;
 
 /// Error returned while hashing, signing, or recovering Hyperliquid `/exchange` signatures.
-#[derive(Debug, thiserror::Error, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, thiserror::Error, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[non_exhaustive]
 pub enum SigningError {
   /// Canonical MessagePack encoding of an L1 action failed.
@@ -89,9 +88,13 @@ pub trait Signer {
 /// Pure-Rust local secp256k1 ECDSA signer backed by `k256` (RFC 6979 deterministic signatures).
 ///
 /// Redacts private key material in [`fmt::Debug`].
-#[derive(Clone)]
+#[derive(Clone, View)]
+#[view(get(const, attrs(inline)))]
 pub struct LocalSigner {
+  #[view(skip)]
   key: SigningKey,
+  /// The Ethereum address derived from this signer's public key.
+  #[view(get(by = copy))]
   address: Address,
 }
 
@@ -123,12 +126,6 @@ impl LocalSigner {
       .parse()
       .map_err(|_| SigningError::InvalidPrivateKey)?;
     Self::from_bytes(bytes.as_ref())
-  }
-
-  /// Returns the Ethereum address derived from this signer's public key.
-  #[inline(always)]
-  pub const fn address(&self) -> Address {
-    self.address
   }
 }
 
