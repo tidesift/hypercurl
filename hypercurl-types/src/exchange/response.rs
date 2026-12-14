@@ -1,8 +1,8 @@
 use alloy_primitives::{Address, B128};
-use derive_more::{IsVariant, TryUnwrap, Unwrap};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
+use vitrina::View;
 
 use crate::{Decimal, info::OrderId};
 
@@ -10,9 +10,8 @@ use crate::{Decimal, info::OrderId};
 ///
 /// Hyperliquid returns either `{"status":"ok","response":...}` or
 /// `{"status":"err","response":"<error message>"}`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 pub enum ExchangeResponse<D = ExchangeResponseData> {
   /// The exchange accepted and processed the signed action.
   Ok(D),
@@ -142,12 +141,16 @@ const _: () = {
 };
 
 /// Resting limit order confirmation inside [`OrderStatus::Resting`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct RestingOrderStatus {
+  /// The assigned exchange order ID.
   oid: OrderId,
+  /// The client order ID, if one was supplied.
+  #[view(get(by = copy))]
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
@@ -155,35 +158,23 @@ pub struct RestingOrderStatus {
   cloid: Option<B128>,
 }
 
-impl RestingOrderStatus {
-  /// Creates a resting order status.
-  #[inline(always)]
-  pub const fn new(oid: OrderId, cloid: Option<B128>) -> Self {
-    Self { oid, cloid }
-  }
-
-  /// Returns the assigned exchange order ID.
-  #[inline(always)]
-  pub const fn oid(&self) -> OrderId {
-    self.oid
-  }
-
-  /// Returns the client order ID, if one was supplied.
-  #[inline(always)]
-  pub const fn cloid(&self) -> Option<B128> {
-    self.cloid
-  }
-}
-
 /// Immediate fill confirmation inside [`OrderStatus::Filled`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct FilledOrderStatus {
+  /// The total filled size.
+  #[view(get(by = copy))]
   total_sz: Decimal,
+  /// The volume-weighted average fill price.
+  #[view(get(by = copy))]
   avg_px: Decimal,
+  /// The assigned exchange order ID.
   oid: OrderId,
+  /// The client order ID, if one was supplied.
+  #[view(get(by = copy))]
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
@@ -191,47 +182,9 @@ pub struct FilledOrderStatus {
   cloid: Option<B128>,
 }
 
-impl FilledOrderStatus {
-  /// Creates a filled order status.
-  #[inline(always)]
-  pub const fn new(total_sz: Decimal, avg_px: Decimal, oid: OrderId, cloid: Option<B128>) -> Self {
-    Self {
-      total_sz,
-      avg_px,
-      oid,
-      cloid,
-    }
-  }
-
-  /// Returns the total filled size.
-  #[inline(always)]
-  pub const fn total_sz(&self) -> Decimal {
-    self.total_sz
-  }
-
-  /// Returns the volume-weighted average fill price.
-  #[inline(always)]
-  pub const fn avg_px(&self) -> Decimal {
-    self.avg_px
-  }
-
-  /// Returns the assigned exchange order ID.
-  #[inline(always)]
-  pub const fn oid(&self) -> OrderId {
-    self.oid
-  }
-
-  /// Returns the client order ID, if one was supplied.
-  #[inline(always)]
-  pub const fn cloid(&self) -> Option<B128> {
-    self.cloid
-  }
-}
-
 /// Per-order result returned in `order` / `modify` / `batchModify` responses.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 pub enum OrderStatus {
@@ -248,37 +201,22 @@ pub enum OrderStatus {
 }
 
 /// Payload for [`ExchangeResponseData::Order`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  new(const, attrs(inline)),
+  get(const, attrs(inline)),
+  into(attrs(inline))
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct OrderStatuses {
+  /// The per-order statuses in request order.
   statuses: Vec<OrderStatus>,
 }
 
-impl OrderStatuses {
-  /// Creates a new [`OrderStatuses`] payload.
-  #[inline(always)]
-  pub const fn new(statuses: Vec<OrderStatus>) -> Self {
-    Self { statuses }
-  }
-
-  /// Returns the per-order statuses in request order.
-  #[inline(always)]
-  pub fn statuses(&self) -> &[OrderStatus] {
-    self.statuses.as_slice()
-  }
-
-  /// Consumes this wrapper and returns the inner status vector.
-  #[inline(always)]
-  pub fn into_statuses(self) -> Vec<OrderStatus> {
-    self.statuses
-  }
-}
-
 /// Per-cancel result returned in `cancel` / `cancelByCloid` responses.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 pub enum CancelStatus {
@@ -289,60 +227,33 @@ pub enum CancelStatus {
 }
 
 /// Payload for [`ExchangeResponseData::Cancel`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  new(const, attrs(inline)),
+  get(const, attrs(inline)),
+  into(attrs(inline))
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct CancelStatuses {
+  /// The per-cancel statuses in request order.
   statuses: Vec<CancelStatus>,
 }
 
-impl CancelStatuses {
-  /// Creates a new [`CancelStatuses`] payload.
-  #[inline(always)]
-  pub const fn new(statuses: Vec<CancelStatus>) -> Self {
-    Self { statuses }
-  }
-
-  /// Returns the per-cancel statuses in request order.
-  #[inline(always)]
-  pub fn statuses(&self) -> &[CancelStatus] {
-    self.statuses.as_slice()
-  }
-
-  /// Consumes this wrapper and returns the inner status vector.
-  #[inline(always)]
-  pub fn into_statuses(self) -> Vec<CancelStatus> {
-    self.statuses
-  }
-}
-
 /// Running TWAP confirmation inside [`TwapOrderStatus::Running`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct TwapRunningStatus {
+  /// The assigned TWAP identifier.
   twap_id: u64,
 }
 
-impl TwapRunningStatus {
-  /// Creates a running TWAP status with the assigned `twap_id`.
-  #[inline(always)]
-  pub const fn new(twap_id: u64) -> Self {
-    Self { twap_id }
-  }
-
-  /// Returns the assigned TWAP identifier.
-  #[inline(always)]
-  pub const fn twap_id(&self) -> u64 {
-    self.twap_id
-  }
-}
-
 /// Status returned inside a `twapOrder` exchange response.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 pub enum TwapOrderStatus {
@@ -353,31 +264,18 @@ pub enum TwapOrderStatus {
 }
 
 /// Payload for [`ExchangeResponseData::TwapOrder`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(new(const, attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct TwapOrderStatusData {
+  /// The TWAP order status.
   status: TwapOrderStatus,
 }
 
-impl TwapOrderStatusData {
-  /// Creates a new [`TwapOrderStatusData`].
-  #[inline(always)]
-  pub const fn new(status: TwapOrderStatus) -> Self {
-    Self { status }
-  }
-
-  /// Returns the TWAP order status.
-  #[inline(always)]
-  pub const fn status(&self) -> &TwapOrderStatus {
-    &self.status
-  }
-}
-
 /// Status returned inside a `twapCancel` exchange response.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 pub enum TwapCancelStatus {
@@ -388,31 +286,18 @@ pub enum TwapCancelStatus {
 }
 
 /// Payload for [`ExchangeResponseData::TwapCancel`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(new(const, attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct TwapCancelStatusData {
+  /// The TWAP cancel status.
   status: TwapCancelStatus,
 }
 
-impl TwapCancelStatusData {
-  /// Creates a new [`TwapCancelStatusData`].
-  #[inline(always)]
-  pub const fn new(status: TwapCancelStatus) -> Self {
-    Self { status }
-  }
-
-  /// Returns the TWAP cancel status.
-  #[inline(always)]
-  pub const fn status(&self) -> &TwapCancelStatus {
-    &self.status
-  }
-}
-
 /// Typed payload carried inside [`ExchangeResponse::Ok`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(
   feature = "serde",

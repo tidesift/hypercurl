@@ -1,16 +1,22 @@
 use alloy_primitives::Address;
-use derive_more::{Display, IsVariant, TryUnwrap, Unwrap};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
+use vitrina::View;
 
 use crate::info::{CandleInterval, MarketIdentifier, perps::PerpsMarketIdentifier};
 
 /// Subscription control method echoed inside [`SubscriptionResponse`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, IsVariant, Display)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  view = copy,
+  as_str(attrs(inline)),
+  display,
+  rename_all = "camelCase",
+  is(attrs(inline))
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
-#[display("{}", self.as_str())]
 pub enum SubscriptionMethod {
   /// Subscribe to a channel (`"subscribe"`).
   Subscribe,
@@ -18,32 +24,24 @@ pub enum SubscriptionMethod {
   Unsubscribe,
 }
 
-impl SubscriptionMethod {
-  /// Returns the wire-format method string (`"subscribe"` or `"unsubscribe"`).
-  #[inline(always)]
-  pub const fn as_str(&self) -> &'static str {
-    match self {
-      Self::Subscribe => "subscribe",
-      Self::Unsubscribe => "unsubscribe",
-    }
-  }
-}
-
 /// Parameters for user-scoped perpetual DEX subscriptions (`twapStates`, `clearinghouseState`,
 /// and `openOrders`).
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  new(const, attrs(inline)),
+  new(name = from_parts, const, attrs(inline)),
+  get(const, attrs(inline))
+)]
 pub struct UserDexSubscription {
+  /// The target user address.
+  #[view(get(by = ref))]
   user: Address,
+  /// The optional perpetual DEX name (`None` for the native DEX).
+  #[view(new(ctor = new, init(value = None)), get(const = false))]
   dex: Option<SmolStr>,
 }
 
 impl UserDexSubscription {
-  /// Creates a subscription scoped to `user` on the native perpetual DEX.
-  #[inline(always)]
-  pub const fn new(user: Address) -> Self {
-    Self { user, dex: None }
-  }
-
   /// Creates a subscription scoped to `user` and an explicit HIP-3 perpetual DEX name.
   #[inline]
   pub fn with_dex(user: Address, dex: impl Into<SmolStr>) -> Self {
@@ -52,291 +50,127 @@ impl UserDexSubscription {
       dex: Some(dex.into()),
     }
   }
-
-  /// Creates a subscription from explicit `(user, dex)` parts.
-  #[inline(always)]
-  pub const fn from_parts(user: Address, dex: Option<SmolStr>) -> Self {
-    Self { user, dex }
-  }
-
-  /// Returns the target user address.
-  #[inline(always)]
-  pub const fn user(&self) -> &Address {
-    &self.user
-  }
-
-  /// Returns the optional perpetual DEX name (`None` for the native DEX).
-  #[inline(always)]
-  pub fn dex(&self) -> Option<&str> {
-    self.dex.as_deref()
-  }
 }
 
 /// Parameters for [`Subscription::Candle`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(new(attrs(inline)), get(const, attrs(inline)))]
 pub struct CandleSubscription {
+  /// The target market identifier.
+  #[view(new(into))]
   coin: MarketIdentifier,
+  /// The candle interval.
   interval: CandleInterval,
 }
 
-impl CandleSubscription {
-  /// Creates a candlestick subscription for `coin` and `interval`.
-  #[inline]
-  pub fn new(coin: impl Into<MarketIdentifier>, interval: CandleInterval) -> Self {
-    Self {
-      coin: coin.into(),
-      interval,
-    }
-  }
-
-  /// Returns the target market identifier.
-  #[inline(always)]
-  pub const fn coin(&self) -> &MarketIdentifier {
-    &self.coin
-  }
-
-  /// Returns the candle interval.
-  #[inline(always)]
-  pub const fn interval(&self) -> CandleInterval {
-    self.interval
-  }
-}
-
 /// Parameters for [`Subscription::L2Book`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(new(attrs(inline)), get(const, attrs(inline)))]
 pub struct L2BookSubscription {
+  /// The target market identifier.
+  #[view(new(into))]
   coin: MarketIdentifier,
+  /// The optional significant figures aggregation (`2..=5`).
+  #[view(
+    new(init(value = None)),
+    option,
+    skip(ref, ref_mut),
+    with(const, attrs(inline))
+  )]
   n_sig_figs: Option<u32>,
+  /// The optional mantissa aggregation (`2` or `5`, valid when `n_sig_figs == Some(5)`).
+  #[view(
+    new(init(value = None)),
+    option,
+    skip(ref, ref_mut),
+    with(const, attrs(inline))
+  )]
   mantissa: Option<u64>,
+  /// The optional fast-mode flag.
+  #[view(
+    new(init(value = None)),
+    option,
+    skip(ref, ref_mut),
+    with(const, attrs(inline))
+  )]
   fast: Option<bool>,
 }
 
-impl L2BookSubscription {
-  /// Creates an L2 order book snapshot subscription for `coin` with default aggregation.
-  #[inline]
-  pub fn new(coin: impl Into<MarketIdentifier>) -> Self {
-    Self {
-      coin: coin.into(),
-      n_sig_figs: None,
-      mantissa: None,
-      fast: None,
-    }
-  }
-
-  /// Configures significant figures price aggregation (`2..=5`).
-  #[must_use]
-  #[inline(always)]
-  pub const fn with_n_sig_figs(mut self, n_sig_figs: u32) -> Self {
-    self.n_sig_figs = Some(n_sig_figs);
-    self
-  }
-
-  /// Configures mantissa aggregation (`2` or `5`, valid when `n_sig_figs == Some(5)`).
-  #[must_use]
-  #[inline(always)]
-  pub const fn with_mantissa(mut self, mantissa: u64) -> Self {
-    self.mantissa = Some(mantissa);
-    self
-  }
-
-  /// Configures the fast-mode flag.
-  #[must_use]
-  #[inline(always)]
-  pub const fn with_fast(mut self, fast: bool) -> Self {
-    self.fast = Some(fast);
-    self
-  }
-
-  /// Returns the target market identifier.
-  #[inline(always)]
-  pub const fn coin(&self) -> &MarketIdentifier {
-    &self.coin
-  }
-
-  /// Returns the optional significant figures aggregation (`2..=5`).
-  #[inline(always)]
-  pub const fn n_sig_figs(&self) -> Option<u32> {
-    self.n_sig_figs
-  }
-
-  /// Returns the optional mantissa aggregation (`2` or `5`).
-  #[inline(always)]
-  pub const fn mantissa(&self) -> Option<u64> {
-    self.mantissa
-  }
-
-  /// Returns the optional fast-mode flag.
-  #[inline(always)]
-  pub const fn fast(&self) -> Option<bool> {
-    self.fast
-  }
-}
-
 /// Parameters for [`Subscription::UserFills`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(new(const, attrs(inline)), get(const, attrs(inline)))]
 pub struct UserFillsSubscription {
+  /// The target user address.
+  #[view(get(by = ref))]
   user: Address,
+  /// The optional time-aggregation flag.
+  #[view(
+    new(init(value = None)),
+    option,
+    skip(ref, ref_mut),
+    with(const, attrs(inline))
+  )]
   aggregate_by_time: Option<bool>,
 }
 
-impl UserFillsSubscription {
-  /// Creates a user fills subscription without time aggregation.
-  #[inline(always)]
-  pub const fn new(user: Address) -> Self {
-    Self {
-      user,
-      aggregate_by_time: None,
-    }
-  }
-
-  /// Configures whether partial fills crossing in the same block are aggregated.
-  #[must_use]
-  #[inline(always)]
-  pub const fn with_aggregate_by_time(mut self, aggregate_by_time: bool) -> Self {
-    self.aggregate_by_time = Some(aggregate_by_time);
-    self
-  }
-
-  /// Returns the target user address.
-  #[inline(always)]
-  pub const fn user(&self) -> &Address {
-    &self.user
-  }
-
-  /// Returns the optional time-aggregation flag.
-  #[inline(always)]
-  pub const fn aggregate_by_time(&self) -> Option<bool> {
-    self.aggregate_by_time
-  }
-}
-
 /// Parameters for [`Subscription::ActiveAssetData`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(new(attrs(inline)), get(const, attrs(inline)))]
 pub struct ActiveAssetDataSubscription {
+  /// The target user address.
+  #[view(get(by = ref))]
   user: Address,
+  /// The target perpetual market identifier.
+  #[view(new(into))]
   coin: PerpsMarketIdentifier,
 }
 
-impl ActiveAssetDataSubscription {
-  /// Creates an `activeAssetData` subscription for `user` and perpetual market `coin`.
-  #[inline]
-  pub fn new(user: Address, coin: impl Into<PerpsMarketIdentifier>) -> Self {
-    Self {
-      user,
-      coin: coin.into(),
-    }
-  }
-
-  /// Returns the target user address.
-  #[inline(always)]
-  pub const fn user(&self) -> &Address {
-    &self.user
-  }
-
-  /// Returns the target perpetual market identifier.
-  #[inline(always)]
-  pub const fn coin(&self) -> &PerpsMarketIdentifier {
-    &self.coin
-  }
-}
-
 /// Parameters for [`Subscription::SpotState`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(new(const, attrs(inline)), get(const, attrs(inline)))]
 pub struct SpotStateSubscription {
+  /// The target user address.
+  #[view(get(by = ref))]
   user: Address,
+  /// The optional portfolio-margin exclusion flag (`ignorePortfolioMargin`).
+  #[view(
+    new(init(value = None)),
+    option,
+    skip(ref, ref_mut),
+    with(const, attrs(inline))
+  )]
   ignore_portfolio_margin: Option<bool>,
 }
 
-impl SpotStateSubscription {
-  /// Creates a `spotState` subscription for `user`.
-  #[inline(always)]
-  pub const fn new(user: Address) -> Self {
-    Self {
-      user,
-      ignore_portfolio_margin: None,
-    }
-  }
-
-  /// Configures the portfolio-margin exclusion flag (`ignorePortfolioMargin`).
-  #[must_use]
-  #[inline(always)]
-  pub const fn with_ignore_portfolio_margin(mut self, ignore_portfolio_margin: bool) -> Self {
-    self.ignore_portfolio_margin = Some(ignore_portfolio_margin);
-    self
-  }
-
-  /// Returns the target user address.
-  #[inline(always)]
-  pub const fn user(&self) -> &Address {
-    &self.user
-  }
-
-  /// Returns the optional portfolio-margin exclusion flag.
-  #[inline(always)]
-  pub const fn ignore_portfolio_margin(&self) -> Option<bool> {
-    self.ignore_portfolio_margin
-  }
-}
-
 /// Parameters for [`Subscription::L2`] (incremental snapshot + diff order book feed).
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(new(attrs(inline)), get(const, attrs(inline)))]
 pub struct L2Subscription {
+  /// The target market identifier (wire field `"c"`).
+  #[view(new(into))]
   coin: MarketIdentifier,
+  /// The optional significant figures aggregation (wire field `"s"`).
+  #[view(
+    new(init(value = None)),
+    option,
+    skip(ref, ref_mut),
+    with(const, attrs(inline))
+  )]
   n_sig_figs: Option<u32>,
+  /// The optional mantissa aggregation (wire field `"m"`).
+  #[view(
+    new(init(value = None)),
+    option,
+    skip(ref, ref_mut),
+    with(const, attrs(inline))
+  )]
   mantissa: Option<u64>,
-}
-
-impl L2Subscription {
-  /// Creates an incremental `l2` order book subscription for `coin` with default aggregation.
-  #[inline]
-  pub fn new(coin: impl Into<MarketIdentifier>) -> Self {
-    Self {
-      coin: coin.into(),
-      n_sig_figs: None,
-      mantissa: None,
-    }
-  }
-
-  /// Configures significant figures aggregation (wire field `"s"`).
-  #[must_use]
-  #[inline(always)]
-  pub const fn with_n_sig_figs(mut self, n_sig_figs: u32) -> Self {
-    self.n_sig_figs = Some(n_sig_figs);
-    self
-  }
-
-  /// Configures mantissa aggregation (wire field `"m"`).
-  #[must_use]
-  #[inline(always)]
-  pub const fn with_mantissa(mut self, mantissa: u64) -> Self {
-    self.mantissa = Some(mantissa);
-    self
-  }
-
-  /// Returns the target market identifier (wire field `"c"`).
-  #[inline(always)]
-  pub const fn coin(&self) -> &MarketIdentifier {
-    &self.coin
-  }
-
-  /// Returns the optional significant figures aggregation (wire field `"s"`).
-  #[inline(always)]
-  pub const fn n_sig_figs(&self) -> Option<u32> {
-    self.n_sig_figs
-  }
-
-  /// Returns the optional mantissa aggregation (wire field `"m"`).
-  #[inline(always)]
-  pub const fn mantissa(&self) -> Option<u64> {
-    self.mantissa
-  }
 }
 
 /// Hyperliquid WebSocket subscription descriptor sent in `subscribe` / `unsubscribe` requests
 /// and echoed back inside `subscriptionResponse`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[non_exhaustive]
 pub enum Subscription {
   /// User notification messages (`"notification"`).
@@ -993,37 +827,19 @@ mod serde_impls {
 }
 
 /// Server acknowledgment returned on `"channel": "subscriptionResponse"`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(new(const, attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct SubscriptionResponse {
+  /// Whether this acknowledges a subscribe or unsubscribe request.
   method: SubscriptionMethod,
+  /// The normalized subscription echoed by the server.
   subscription: Subscription,
 }
 
 impl SubscriptionResponse {
-  /// Creates a new [`SubscriptionResponse`].
-  #[inline(always)]
-  pub const fn new(method: SubscriptionMethod, subscription: Subscription) -> Self {
-    Self {
-      method,
-      subscription,
-    }
-  }
-
-  /// Returns whether this acknowledges a subscribe or unsubscribe request.
-  #[inline(always)]
-  pub const fn method(&self) -> SubscriptionMethod {
-    self.method
-  }
-
-  /// Returns the normalized subscription echoed by the server.
-  #[inline(always)]
-  pub const fn subscription(&self) -> &Subscription {
-    &self.subscription
-  }
-
   /// Consumes the response and returns its `(method, subscription)` parts.
   #[inline(always)]
   pub fn into_parts(self) -> (SubscriptionMethod, Subscription) {

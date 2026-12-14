@@ -1,21 +1,26 @@
 use core::time::Duration;
 
-use derive_more::{Display, From, Into, IsVariant};
+use derive_more::{Display, From, Into};
+use jiff::Timestamp;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
-
-use jiff::Timestamp;
+use vitrina::View;
 
 use super::PerpsMarketIdentifier;
 use crate::{Decimal, ImmutableSlice};
 
 /// Funding settlement interval in hours reported by `predictedFundings` (e.g., `1`, `4`, `8`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into, View)]
+#[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 #[repr(transparent)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
-pub struct FundingIntervalHours(u8);
+pub struct FundingIntervalHours(
+  /// The funding settlement interval in hours.
+  #[view(rename = hours)]
+  u8,
+);
 
 impl FundingIntervalHours {
   /// One-hour funding settlement interval (`1`).
@@ -27,18 +32,6 @@ impl FundingIntervalHours {
   /// Eight-hour funding settlement interval (`8`).
   pub const EIGHT_HOURS: Self = Self(8);
 
-  /// Creates a funding interval from a number of hours.
-  #[inline(always)]
-  pub const fn new(hours: u8) -> Self {
-    Self(hours)
-  }
-
-  /// Returns the funding settlement interval in hours.
-  #[inline(always)]
-  pub const fn hours(&self) -> u8 {
-    self.0
-  }
-
   /// Returns the funding settlement interval as a [`Duration`].
   #[inline(always)]
   pub const fn as_duration(&self) -> Duration {
@@ -49,7 +42,8 @@ impl FundingIntervalHours {
 numeric_str_impls!(FundingIntervalHours, u8);
 
 /// Derivatives exchange venue reported by `predictedFundings`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, Display)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Display, View)]
+#[view(is(attrs(inline)))]
 #[display("{}", self.as_str())]
 #[non_exhaustive]
 pub enum FundingVenue {
@@ -91,14 +85,21 @@ impl FundingVenue {
 open_str_enum_impls!(FundingVenue, "a funding venue name string");
 
 /// A historical funding rate record returned by `fundingHistory`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct FundingHistory {
+  /// The perpetual market identifier.
+  #[view(get(name = coin_ref, type = &str, fn = PerpsMarketIdentifier::as_str, attrs(inline)))]
   coin: PerpsMarketIdentifier,
+  /// The applied funding rate for this settlement period.
   funding_rate: Decimal,
+  /// The market premium component used to compute the funding rate.
   premium: Decimal,
+  /// The UTC settlement timestamp.
+  #[view(get(by = copy))]
   #[cfg_attr(
     feature = "serde",
     serde(with = "crate::utils::serde::timestamp_millis")
@@ -106,75 +107,28 @@ pub struct FundingHistory {
   time: Timestamp,
 }
 
-impl FundingHistory {
-  /// Returns the perpetual market identifier.
-  #[inline(always)]
-  pub const fn coin(&self) -> &PerpsMarketIdentifier {
-    &self.coin
-  }
-
-  /// Returns the perpetual market identifier as a string slice.
-  #[inline(always)]
-  pub fn coin_ref(&self) -> &str {
-    self.coin.as_str()
-  }
-
-  /// Returns the applied funding rate for this settlement period.
-  #[inline(always)]
-  pub const fn funding_rate(&self) -> &Decimal {
-    &self.funding_rate
-  }
-
-  /// Returns the market premium component used to compute the funding rate.
-  #[inline(always)]
-  pub const fn premium(&self) -> &Decimal {
-    &self.premium
-  }
-
-  /// Returns the UTC settlement timestamp.
-  #[inline(always)]
-  pub const fn time(&self) -> Timestamp {
-    self.time
-  }
-}
-
 /// Predicted funding rate details for a perpetual market on a single venue.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct PredictedFunding {
+  /// The predicted funding rate.
   funding_rate: Decimal,
+  /// The UTC timestamp of the next funding settlement.
+  #[view(get(by = copy))]
   #[cfg_attr(
     feature = "serde",
     serde(with = "crate::utils::serde::timestamp_millis")
   )]
   next_funding_time: Timestamp,
+  /// The venue's funding settlement interval in hours, when reported.
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   funding_interval_hours: Option<FundingIntervalHours>,
-}
-
-impl PredictedFunding {
-  /// Returns the predicted funding rate.
-  #[inline(always)]
-  pub const fn funding_rate(&self) -> &Decimal {
-    &self.funding_rate
-  }
-
-  /// Returns the UTC timestamp of the next funding settlement.
-  #[inline(always)]
-  pub const fn next_funding_time(&self) -> Timestamp {
-    self.next_funding_time
-  }
-
-  /// Returns the venue's funding settlement interval in hours, when reported.
-  #[inline(always)]
-  pub const fn funding_interval_hours(&self) -> Option<FundingIntervalHours> {
-    self.funding_interval_hours
-  }
 }
 
 crate::utils::array_key_value_newtype!(
@@ -216,51 +170,20 @@ impl CoinPredictedFundings {
 pub type UserFundingUpdate = crate::info::LedgerUpdate<FundingDelta>;
 
 /// Funding payment delta payload inside a `userFunding` ledger update.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 pub struct FundingDelta {
+  /// The perpetual market identifier.
+  #[view(get(name = coin_ref, type = &str, fn = PerpsMarketIdentifier::as_str, attrs(inline)))]
   coin: PerpsMarketIdentifier,
+  /// The net funding payment in USDC (positive for received, negative for paid).
   usdc: Decimal,
+  /// The signed position size at the time of the funding payment.
   szi: Decimal,
+  /// The applied funding rate for this settlement period.
   funding_rate: Decimal,
+  /// The number of aggregated hourly funding samples for historical folded entries, if present.
   n_samples: Option<u64>,
-}
-
-impl FundingDelta {
-  /// Returns the perpetual market identifier.
-  #[inline(always)]
-  pub const fn coin(&self) -> &PerpsMarketIdentifier {
-    &self.coin
-  }
-
-  /// Returns the perpetual market identifier as a string slice.
-  #[inline(always)]
-  pub fn coin_ref(&self) -> &str {
-    self.coin.as_str()
-  }
-
-  /// Returns the net funding payment in USDC (positive for received, negative for paid).
-  #[inline(always)]
-  pub const fn usdc(&self) -> &Decimal {
-    &self.usdc
-  }
-
-  /// Returns the signed position size at the time of the funding payment.
-  #[inline(always)]
-  pub const fn szi(&self) -> &Decimal {
-    &self.szi
-  }
-
-  /// Returns the applied funding rate for this settlement period.
-  #[inline(always)]
-  pub const fn funding_rate(&self) -> &Decimal {
-    &self.funding_rate
-  }
-
-  /// Returns the number of aggregated hourly funding samples for historical folded entries, if present.
-  #[inline(always)]
-  pub const fn n_samples(&self) -> Option<u64> {
-    self.n_samples
-  }
 }
 
 #[cfg(feature = "serde")]

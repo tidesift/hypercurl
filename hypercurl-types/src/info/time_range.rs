@@ -1,21 +1,26 @@
 use core::ops::{RangeFrom, RangeInclusive};
 
 use jiff::Timestamp;
-
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
+use vitrina::View;
 
 /// Inclusive millisecond time window (`[startTime, endTime]`) for time-ranged Hyperliquid `/info` queries.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct TimeRange {
+  /// The inclusive start timestamp.
+  #[view(get(by = copy))]
   #[cfg_attr(
     feature = "serde",
     serde(with = "crate::utils::serde::timestamp_millis")
   )]
   start_time: Timestamp,
+  /// The optional inclusive end timestamp.
+  #[view(get(by = copy))]
   #[cfg_attr(
     feature = "serde",
     serde(
@@ -28,15 +33,6 @@ pub struct TimeRange {
 }
 
 impl TimeRange {
-  /// Creates a time range from a required inclusive start timestamp and an optional inclusive end timestamp.
-  #[inline(always)]
-  pub const fn new(start_time: Timestamp, end_time: Option<Timestamp>) -> Self {
-    Self {
-      start_time,
-      end_time,
-    }
-  }
-
   /// Creates an open-ended time range starting at `start_time` (inclusive) up to the server's current time.
   #[inline(always)]
   pub const fn since(start_time: Timestamp) -> Self {
@@ -53,18 +49,6 @@ impl TimeRange {
       start_time,
       end_time: Some(end_time),
     }
-  }
-
-  /// Returns the inclusive start timestamp.
-  #[inline(always)]
-  pub const fn start_time(&self) -> Timestamp {
-    self.start_time
-  }
-
-  /// Returns the optional inclusive end timestamp.
-  #[inline(always)]
-  pub const fn end_time(&self) -> Option<Timestamp> {
-    self.end_time
   }
 }
 

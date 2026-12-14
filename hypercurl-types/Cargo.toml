@@ -33,6 +33,7 @@ rust_decimal.workspace = true
 smol_str.workspace = true
 thiserror.workspace = true
 triomphe.workspace = true
+vitrina.workspace = true
 
 serde = { workspace = true, optional = true }
 

@@ -259,7 +259,7 @@ fn control_and_post_messages_roundtrip() {
   );
   let ack = sub_ack.unwrap_subscription_response();
   assert_eq!(ack.method(), SubscriptionMethod::Subscribe);
-  assert!(ack.subscription().is_l_2());
+  assert!(ack.subscription().is_l2());
 
   let unsub_ack = roundtrip_ws_message(
     r#"{"channel":"subscriptionResponse","data":{"method":"unsubscribe","subscription":{"type":"bbo","coin":"ETH"}}}"#,
@@ -319,22 +319,22 @@ fn market_data_channels_roundtrip() {
   let l2_book = roundtrip_ws_message(
     r#"{"channel":"l2Book","data":{"coin":"BTC","time":1796566881978,"levels":[[{"px":"46039.0","sz":"19.1","n":5}],[{"px":"46040.0","sz":"1.0","n":1}]]}}"#,
   );
-  assert_eq!(l2_book.unwrap_l_2_book().bids().len(), 1);
+  assert_eq!(l2_book.unwrap_l2_book().bids().len(), 1);
 
   let l2_snap = roundtrip_ws_message(
     r#"{"channel":"l2","data":{"s":{"coin":"BTC","time":1796567054599,"levels":[[{"px":"45981.0","sz":"0.002","n":1}],[{"px":"45982.0","sz":"15.97699","n":58}]]}}}"#,
   );
-  assert!(l2_snap.unwrap_l_2().is_snapshot());
+  assert!(l2_snap.unwrap_l2().is_snapshot());
 
   let l2_u = roundtrip_ws_message(
     r#"{"channel":"l2","data":{"u":{"c":"BTC","t":1796567055000,"l":[[{"p":"45980.0","s":"1.5"}],[]],"r":[[0],[]]}}}"#,
   );
-  let diff = l2_u.unwrap_l_2().unwrap_uncompressed_diff();
+  let diff = l2_u.unwrap_l2().unwrap_uncompressed_diff();
   assert_eq!(diff.bid_updates().len(), 1);
   assert_eq!(diff.removed_bids(), &[0]);
 
   let l2_c = roundtrip_ws_message(r#"{"channel":"l2","data":{"c":"eJztwQEBAAAAgiD/r25IQAE="}}"#);
-  assert!(l2_c.unwrap_l_2().is_compressed_diff());
+  assert!(l2_c.unwrap_l2().is_compressed_diff());
 
   let trades = roundtrip_ws_message(
     r#"{"channel":"trades","data":[{"coin":"BTC","side":"B","px":"46040.0","sz":"0.1","hash":"0x5029a68a9d7bdbd151a3044a5f224802055f0070387efaa3f3f251dd5c7fb5bb","time":1796566881978,"tid":3315633771949,"users":["0x010461c14e146ac35fe42271bdc1134ee31c703a","0xdfc24b077bc1425ad1dea75bcb6f8158e10df303"]}]}"#,
@@ -421,7 +421,7 @@ fn user_channels_roundtrip() {
   let web3 = roundtrip_ws_message(
     r#"{"channel":"webData3","data":{"userState":{"agentAddress":null,"agentValidUntil":null,"cumLedger":"3683591.74","serverTime":1796566882586,"isVault":true,"user":"0xdfc24b077bc1425ad1dea75bcb6f8158e10df303"},"perpDexStates":[{"totalVaultEquity":"139583887.63","perpsAtOpenInterestCap":["CANTO"],"leadingVaults":[{"address":"0x010461c14e146ac35fe42271bdc1134ee31c703a","name":"HLP Strategy A"}]},{"totalVaultEquity":"0.0"}]}}"#,
   );
-  let web3 = web3.unwrap_web_data_3();
+  let web3 = web3.unwrap_web_data3();
   assert!(web3.user_state().is_vault());
   assert_eq!(web3.perp_dex_states().len(), 2);
 

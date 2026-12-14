@@ -1,5 +1,6 @@
 use alloy_primitives::{Address, B128};
 use smol_str::SmolStr;
+use vitrina::View;
 
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
@@ -16,90 +17,72 @@ use crate::{
 };
 
 /// The metadata for a spot trading pair in the Hyperliquid Core API.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct PairMeta {
+  /// The tokens associated with the spot pair.
+  #[view(get(by = ref))]
   tokens: [TokenIndex; 2],
+  /// The name of the spot pair.
   name: SpotPairIdentifier,
+  /// The index of the spot pair.
   index: SpotPairIndex,
+  /// Whether the spot pair is canonical.
   is_canonical: bool,
 }
 
-impl PairMeta {
-  /// Returns the tokens associated with the spot pair.
-  #[inline(always)]
-  pub const fn tokens(&self) -> &[TokenIndex; 2] {
-    &self.tokens
-  }
-
-  /// Returns the name of the spot pair.
-  #[inline(always)]
-  pub const fn name(&self) -> &SpotPairIdentifier {
-    &self.name
-  }
-
-  /// Returns the index of the spot pair.
-  #[inline(always)]
-  pub const fn index(&self) -> SpotPairIndex {
-    self.index
-  }
-
-  /// Returns whether the spot pair is canonical.
-  #[inline(always)]
-  pub const fn is_canonical(&self) -> bool {
-    self.is_canonical
-  }
-}
-
 /// Evm contract information.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct EvmContract {
+  /// The address of the EVM contract.
+  #[view(get(by = copy))]
   address: Address,
+  /// The extra wei decimals of the EVM contract.
   #[cfg_attr(feature = "serde", serde(rename = "evm_extra_wei_decimals"))]
   extra_wei_decimals: EvmExtraWeiDecimals,
 }
 
-impl EvmContract {
-  /// Returns the address of the EVM contract.
-  #[inline(always)]
-  pub const fn address(&self) -> Address {
-    self.address
-  }
-
-  /// Returns the extra wei decimals of the EVM contract.
-  #[inline(always)]
-  pub const fn extra_wei_decimals(&self) -> EvmExtraWeiDecimals {
-    self.extra_wei_decimals
-  }
-}
-
 /// The token information for a spot.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct TokenInfo {
+  #[view(skip)]
   #[cfg_attr(feature = "serde", serde(flatten))]
   meta: TokenSpecification,
+  /// The index of the token.
   index: TokenIndex,
+  /// The token ID.
+  #[view(get(by = copy))]
   token_id: B128,
+  /// Whether the token is canonical.
   is_canonical: bool,
+  /// The EVM contract associated with the token, if any.
   #[cfg_attr(
     feature = "serde",
     serde(skip_serializing_if = "Option::is_none", default)
   )]
   evm_contract: Option<EvmContract>,
+  /// The full name of the token, if any.
+  #[view(get(by = as_ref))]
   #[cfg_attr(
     feature = "serde",
     serde(skip_serializing_if = "Option::is_none", default)
   )]
   full_name: Option<SmolStr>,
+  /// The deployer trading fee share associated with the token.
   deployer_trading_fee_share: DeployerTradingFeeShare,
+  /// The deployer label associated with the token, if any.
+  #[view(get(by = as_ref))]
   #[cfg_attr(
     feature = "serde",
     serde(skip_serializing_if = "Option::is_none", default)
@@ -131,57 +114,20 @@ impl TokenInfo {
   pub const fn wei_decimals(&self) -> WeiDecimals {
     self.meta.wei_decimals()
   }
-
-  /// Returns the index of the token.
-  #[inline(always)]
-  pub const fn index(&self) -> TokenIndex {
-    self.index
-  }
-
-  /// Returns the token ID.
-  #[inline(always)]
-  pub const fn token_id(&self) -> B128 {
-    self.token_id
-  }
-
-  /// Returns whether the token is canonical.
-  #[inline(always)]
-  pub const fn is_canonical(&self) -> bool {
-    self.is_canonical
-  }
-
-  /// Returns the EVM contract associated with the token, if any.
-  #[inline(always)]
-  pub const fn evm_contract(&self) -> Option<&EvmContract> {
-    self.evm_contract.as_ref()
-  }
-
-  /// Returns the full name of the token, if any.
-  #[inline(always)]
-  pub const fn full_name(&self) -> Option<&SmolStr> {
-    self.full_name.as_ref()
-  }
-
-  /// Returns the deployer trading fee share associated with the token.
-  #[inline(always)]
-  pub const fn deployer_trading_fee_share(&self) -> &DeployerTradingFeeShare {
-    &self.deployer_trading_fee_share
-  }
-
-  /// Returns the deployer label associated with the token, if any.
-  #[inline(always)]
-  pub const fn deployer_label(&self) -> Option<&SmolStr> {
-    self.deployer_label.as_ref()
-  }
 }
 
 /// The metadata associated with a spot.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, View)]
+#[view(get(const, attrs(inline)), take(attrs(inline)), into(attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct Meta {
+  /// The universe of spot pair metadata.
+  #[view(get(by = ref), get(name = universe_ref, attrs(inline)))]
   universe: ImmutableSlice<PairMeta>,
+  /// The spot's base asset metadata.
+  #[view(get(by = ref), get(name = tokens_ref, attrs(inline)))]
   tokens: ImmutableSlice<TokenInfo>,
 }
 
@@ -207,54 +153,6 @@ impl From<Meta> for (ImmutableSlice<PairMeta>, ImmutableSlice<TokenInfo>) {
 }
 
 impl Meta {
-  /// Returns the universe of spot pair metadata.
-  #[inline(always)]
-  pub fn universe_ref(&self) -> &[PairMeta] {
-    self.universe.as_ref()
-  }
-
-  /// Returns the universe of spot pair metadata as an [`ImmutableSlice`].
-  #[inline(always)]
-  pub const fn universe(&self) -> &ImmutableSlice<PairMeta> {
-    &self.universe
-  }
-
-  /// Returns the spot's base asset metadata.
-  #[inline(always)]
-  pub const fn tokens(&self) -> &ImmutableSlice<TokenInfo> {
-    &self.tokens
-  }
-
-  /// Returns the spot's base asset metadata as a slice.
-  #[inline(always)]
-  pub fn tokens_ref(&self) -> &[TokenInfo] {
-    self.tokens.as_ref()
-  }
-
-  /// Takes the spot's base asset metadata, leaving an empty slice in its place.
-  #[inline(always)]
-  pub fn take_tokens(&mut self) -> ImmutableSlice<TokenInfo> {
-    self.tokens.take()
-  }
-
-  /// Takes the universe of spot pair metadata, leaving an empty slice in its place.
-  #[inline(always)]
-  pub fn take_universe(&mut self) -> ImmutableSlice<PairMeta> {
-    self.universe.take()
-  }
-
-  /// Consumes the `Meta` instance and returns the spot's base asset metadata.
-  #[inline(always)]
-  pub fn into_tokens(self) -> ImmutableSlice<TokenInfo> {
-    self.into()
-  }
-
-  /// Consumes the `Meta` instance and returns the universe of spot pair metadata.
-  #[inline(always)]
-  pub fn into_universe(self) -> ImmutableSlice<PairMeta> {
-    self.into()
-  }
-
   /// Consumes the `Meta` instance and returns both the universe and the spot's base asset metadata.
   #[inline(always)]
   pub fn into_parts(self) -> (ImmutableSlice<PairMeta>, ImmutableSlice<TokenInfo>) {
@@ -263,81 +161,47 @@ impl Meta {
 }
 
 /// The asset context for a spot asset.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct AssetContext {
+  /// The previous day's price.
   prev_day_px: Decimal,
+  /// The day notional volume.
   day_ntl_vlm: Decimal,
+  /// The mark price.
   mark_px: Decimal,
+  /// The mid price, if available.
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   mid_px: Option<Decimal>,
+  /// The circulating supply.
   circulating_supply: Decimal,
+  /// The spot or outcome market identifier.
   coin: SpotMarketIdentifier,
+  /// The total supply.
   total_supply: Decimal,
+  /// The day base volume.
   day_base_vlm: Decimal,
 }
 
-impl AssetContext {
-  /// Returns the day notional volume.
-  #[inline(always)]
-  pub const fn day_ntl_vlm(&self) -> &Decimal {
-    &self.day_ntl_vlm
-  }
-
-  /// Returns the mark price.
-  #[inline(always)]
-  pub const fn mark_px(&self) -> &Decimal {
-    &self.mark_px
-  }
-
-  /// Returns the mid price, if available.
-  #[inline(always)]
-  pub const fn mid_px(&self) -> Option<&Decimal> {
-    self.mid_px.as_ref()
-  }
-
-  /// Returns the previous day's price.
-  #[inline(always)]
-  pub const fn prev_day_px(&self) -> &Decimal {
-    &self.prev_day_px
-  }
-
-  /// Returns the circulating supply.
-  #[inline(always)]
-  pub const fn circulating_supply(&self) -> &Decimal {
-    &self.circulating_supply
-  }
-
-  /// Returns the spot or outcome market identifier.
-  #[inline(always)]
-  pub const fn coin(&self) -> &SpotMarketIdentifier {
-    &self.coin
-  }
-
-  /// Returns the total supply.
-  #[inline(always)]
-  pub const fn total_supply(&self) -> &Decimal {
-    &self.total_supply
-  }
-
-  /// Returns the day base volume.
-  #[inline(always)]
-  pub const fn day_base_vlm(&self) -> &Decimal {
-    &self.day_base_vlm
-  }
-}
-
 /// Represents the metadata and asset contexts for spot markets.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, View)]
+#[view(get(const, attrs(inline)), into(attrs(inline)))]
 pub struct MetaAndAssetContexts {
   /// Represents spot metadata.
+  #[view(mut(attrs(inline)))]
   meta: Meta,
   /// Represents spot asset contexts.
+  #[view(
+    get(by = ref),
+    get(name = contexts_ref, attrs(inline)),
+    take(attrs(inline))
+  )]
   contexts: ImmutableSlice<AssetContext>,
 }
 
@@ -363,48 +227,6 @@ impl From<MetaAndAssetContexts> for (Meta, ImmutableSlice<AssetContext>) {
 }
 
 impl MetaAndAssetContexts {
-  /// Returns a reference to the meta field.
-  #[inline(always)]
-  pub const fn meta(&self) -> &Meta {
-    &self.meta
-  }
-
-  /// Returns a mutable reference to the meta field.
-  #[inline(always)]
-  pub fn meta_mut(&mut self) -> &mut Meta {
-    &mut self.meta
-  }
-
-  /// Returns a reference to the contexts field.
-  #[inline(always)]
-  pub fn contexts_ref(&self) -> &[AssetContext] {
-    self.contexts.as_ref()
-  }
-
-  /// Returns a reference to the contexts field.
-  #[inline(always)]
-  pub const fn contexts(&self) -> &ImmutableSlice<AssetContext> {
-    &self.contexts
-  }
-
-  /// Takes the asset contexts out of the `MetaAndAssetContexts` instance, leaving an empty slice in its place.
-  #[inline(always)]
-  pub fn take_contexts(&mut self) -> ImmutableSlice<AssetContext> {
-    self.contexts.take()
-  }
-
-  /// Consumes the `MetaAndAssetContexts` instance and returns the contained `Meta`.
-  #[inline(always)]
-  pub fn into_meta(self) -> Meta {
-    self.into()
-  }
-
-  /// Consumes the `MetaAndAssetContexts` instance and returns the contained asset contexts.
-  #[inline(always)]
-  pub fn into_contexts(self) -> ImmutableSlice<AssetContext> {
-    self.into()
-  }
-
   /// Consumes the `MetaAndAssetContexts` instance and returns both the contained `Meta` and asset contexts.
   #[inline(always)]
   pub fn into_parts(self) -> (Meta, ImmutableSlice<AssetContext>) {

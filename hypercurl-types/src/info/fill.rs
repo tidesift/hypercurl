@@ -1,9 +1,10 @@
 use alloy_primitives::{Address, B128, B256};
-use derive_more::{Display, IsVariant};
+use derive_more::Display;
 use jiff::Timestamp;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
+use vitrina::View;
 
 use crate::{
   Decimal,
@@ -23,7 +24,8 @@ numeric_value!(
 );
 
 /// Position/trade direction label reported on a [`UserFill`] (`dir`).
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, Display)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Display, View)]
+#[view(is(attrs(inline)))]
 #[display("{}", self.as_str())]
 #[non_exhaustive]
 pub enum FillDirection {
@@ -109,7 +111,8 @@ impl FillDirection {
 open_str_enum_impls!(FillDirection, "a fill direction string");
 
 /// Liquidation execution mechanism reported inside [`FillLiquidation`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, Display)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Display, View)]
+#[view(is(attrs(inline)))]
 #[display("{}", self.as_str())]
 #[non_exhaustive]
 pub enum FillLiquidationMethod {
@@ -147,72 +150,80 @@ impl FillLiquidationMethod {
 open_str_enum_impls!(FillLiquidationMethod, "a fill liquidation method string");
 
 /// Liquidation metadata attached to a [`UserFill`] produced by a liquidation event.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct FillLiquidation {
+  /// The address of the liquidated user.
+  #[view(get(by = ref))]
   liquidated_user: Address,
+  /// The mark price at the time of liquidation.
   mark_px: Decimal,
+  /// The liquidation execution mechanism (`"market"` or `"backstop"`).
   method: FillLiquidationMethod,
 }
 
-impl FillLiquidation {
-  /// Returns the address of the liquidated user.
-  #[inline(always)]
-  pub const fn liquidated_user(&self) -> &Address {
-    &self.liquidated_user
-  }
-
-  /// Returns the mark price at the time of liquidation.
-  #[inline(always)]
-  pub const fn mark_px(&self) -> &Decimal {
-    &self.mark_px
-  }
-
-  /// Returns the liquidation execution mechanism (`"market"` or `"backstop"`).
-  #[inline(always)]
-  pub const fn method(&self) -> &FillLiquidationMethod {
-    &self.method
-  }
-}
-
 /// Trade execution record returned by `userFills`, `userFillsByTime`, and inside `userTwapSliceFills`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct UserFill {
+  /// The market identifier of the fill.
   coin: MarketIdentifier,
+  /// The execution price.
   px: Decimal,
+  /// The executed size.
   sz: Decimal,
+  /// The execution side (`"B"` or `"A"`).
   side: OrderSide,
+  /// The UTC execution timestamp.
+  #[view(get(by = copy))]
   #[cfg_attr(
     feature = "serde",
     serde(with = "crate::utils::serde::timestamp_millis")
   )]
   time: Timestamp,
+  /// The signed position size immediately before this fill.
   start_position: Decimal,
+  /// The trade/position direction label.
   dir: FillDirection,
+  /// The realized PnL from this fill.
   closed_pnl: Decimal,
+  /// The transaction hash associated with this fill.
+  #[view(get(by = ref))]
   hash: B256,
+  /// The order ID that produced this fill.
   oid: OrderId,
+  /// `true` if the fill crossed the spread (taker); `false` if resting (maker).
   crossed: bool,
+  /// The trading fee paid (or rebate if negative) denominated in [`fee_token`](Self::fee_token).
   fee: Decimal,
+  /// The builder fee paid on this fill, if any.
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   builder_fee: Option<Decimal>,
+  /// The unique trade ID for this fill.
   tid: TradeId,
+  /// The client order ID of the order that produced this fill, if supplied.
+  #[view(get(by = as_ref))]
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   cloid: Option<B128>,
+  /// The token symbol in which [`fee`](Self::fee) is denominated.
+  #[view(get(name = fee_token_ref, type = &str, fn = TokenSymbol::as_str, attrs(inline)))]
   fee_token: TokenSymbol,
+  /// The parent TWAP order ID if this fill came from a TWAP order.
   #[cfg_attr(feature = "serde", serde(default))]
   twap_id: Option<TwapId>,
+  /// The liquidation metadata if this fill resulted from a liquidation.
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
@@ -220,151 +231,21 @@ pub struct UserFill {
   liquidation: Option<FillLiquidation>,
 }
 
-impl UserFill {
-  /// Returns the market identifier of the fill.
-  #[inline(always)]
-  pub const fn coin(&self) -> &MarketIdentifier {
-    &self.coin
-  }
-
-  /// Returns the execution price.
-  #[inline(always)]
-  pub const fn px(&self) -> &Decimal {
-    &self.px
-  }
-
-  /// Returns the executed size.
-  #[inline(always)]
-  pub const fn sz(&self) -> &Decimal {
-    &self.sz
-  }
-
-  /// Returns the execution side (`"B"` or `"A"`).
-  #[inline(always)]
-  pub const fn side(&self) -> OrderSide {
-    self.side
-  }
-
-  /// Returns the UTC execution timestamp.
-  #[inline(always)]
-  pub const fn time(&self) -> Timestamp {
-    self.time
-  }
-
-  /// Returns the signed position size immediately before this fill.
-  #[inline(always)]
-  pub const fn start_position(&self) -> &Decimal {
-    &self.start_position
-  }
-
-  /// Returns the trade/position direction label.
-  #[inline(always)]
-  pub const fn dir(&self) -> &FillDirection {
-    &self.dir
-  }
-
-  /// Returns the realized PnL from this fill.
-  #[inline(always)]
-  pub const fn closed_pnl(&self) -> &Decimal {
-    &self.closed_pnl
-  }
-
-  /// Returns the transaction hash associated with this fill.
-  #[inline(always)]
-  pub const fn hash(&self) -> &B256 {
-    &self.hash
-  }
-
-  /// Returns the order ID that produced this fill.
-  #[inline(always)]
-  pub const fn oid(&self) -> OrderId {
-    self.oid
-  }
-
-  /// Returns `true` if the fill crossed the spread (taker); `false` if resting (maker).
-  #[inline(always)]
-  pub const fn crossed(&self) -> bool {
-    self.crossed
-  }
-
-  /// Returns the trading fee paid (or rebate if negative) denominated in [`fee_token`](Self::fee_token).
-  #[inline(always)]
-  pub const fn fee(&self) -> &Decimal {
-    &self.fee
-  }
-
-  /// Returns the builder fee paid on this fill, if any.
-  #[inline(always)]
-  pub const fn builder_fee(&self) -> Option<&Decimal> {
-    self.builder_fee.as_ref()
-  }
-
-  /// Returns the unique trade ID for this fill.
-  #[inline(always)]
-  pub const fn tid(&self) -> TradeId {
-    self.tid
-  }
-
-  /// Returns the client order ID of the order that produced this fill, if supplied.
-  #[inline(always)]
-  pub const fn cloid(&self) -> Option<&B128> {
-    self.cloid.as_ref()
-  }
-
-  /// Returns the token symbol in which [`fee`](Self::fee) is denominated.
-  #[inline(always)]
-  pub const fn fee_token(&self) -> &TokenSymbol {
-    &self.fee_token
-  }
-
-  /// Returns the fee token symbol as a string slice.
-  #[inline(always)]
-  pub fn fee_token_ref(&self) -> &str {
-    self.fee_token.as_str()
-  }
-
-  /// Returns the parent TWAP order ID if this fill came from a TWAP order.
-  #[inline(always)]
-  pub const fn twap_id(&self) -> Option<TwapId> {
-    self.twap_id
-  }
-
-  /// Returns liquidation metadata if this fill resulted from a liquidation.
-  #[inline(always)]
-  pub const fn liquidation(&self) -> Option<&FillLiquidation> {
-    self.liquidation.as_ref()
-  }
-}
-
 /// Individual TWAP slice fill returned by the `userTwapSliceFills` info endpoint.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct TwapSliceFill {
+  /// The underlying fill details.
+  #[view(into(attrs(inline)))]
   fill: UserFill,
+  /// The parent TWAP order identifier.
   twap_id: TwapId,
 }
 
 impl TwapSliceFill {
-  /// Returns the underlying fill details.
-  #[inline(always)]
-  pub const fn fill(&self) -> &UserFill {
-    &self.fill
-  }
-
-  /// Returns the parent TWAP order identifier.
-  #[inline(always)]
-  pub const fn twap_id(&self) -> TwapId {
-    self.twap_id
-  }
-
-  /// Consumes the entry and returns the underlying [`UserFill`].
-  #[inline(always)]
-  pub fn into_fill(self) -> UserFill {
-    self.fill
-  }
-
   /// Consumes the entry and returns `(fill, twap_id)`.
   #[inline(always)]
   pub fn into_parts(self) -> (UserFill, TwapId) {

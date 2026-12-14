@@ -1,6 +1,7 @@
 use alloy_primitives::Address;
-use derive_more::{AsRef, Deref, From, Into, IsVariant, TryUnwrap, Unwrap};
+use derive_more::{AsRef, Deref, From, Into};
 use smol_str::{SmolStr, format_smolstr};
+use vitrina::View;
 
 use crate::{
   Decimal,
@@ -29,25 +30,16 @@ pub const DEFAULT_ENDPOINT: &str = "https://api.hyperliquid.xyz/info";
 /// The numeric index used to reference a spot token in balances and pairs.
 ///
 /// This is distinct from the 16-byte [`TokenInfo::token_id`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into, View)]
+#[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 #[repr(transparent)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
-pub struct TokenIndex(u64);
-
-impl TokenIndex {
-  /// Creates a new index of a spot token with the specified value.
-  #[inline(always)]
-  pub const fn new(value: u64) -> Self {
-    Self(value)
-  }
-
-  /// Returns the value of the index of a spot token.
-  #[inline(always)]
-  pub const fn value(&self) -> u64 {
-    self.0
-  }
-}
+pub struct TokenIndex(
+  /// The value of the index of a spot token.
+  #[view(rename = value)]
+  u64,
+);
 
 numeric_str_impls!(TokenIndex, u64);
 
@@ -56,27 +48,20 @@ numeric_str_impls!(TokenIndex, u64);
 /// The [asset ID used for orders] is derived from this index and is a different value.
 ///
 /// [asset ID used for orders]: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/asset-ids
-#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into, View)]
+#[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 #[repr(transparent)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
-pub struct SpotPairIndex(u64);
+pub struct SpotPairIndex(
+  /// The value of the index of a spot trading pair.
+  #[view(rename = value, get(rename = index))]
+  u64,
+);
 
 impl SpotPairIndex {
   /// The `PURR/USDC` pair index.
   pub const PURR_USDC: Self = Self(0);
-
-  /// Creates a new index of a spot trading pair with the specified value.
-  #[inline(always)]
-  pub const fn new(value: u64) -> Self {
-    Self(value)
-  }
-
-  /// Returns the value of the index of a spot trading pair.
-  #[inline(always)]
-  pub const fn index(&self) -> u64 {
-    self.0
-  }
 
   /// Returns the identifier of the spot pair corresponding to this index.
   #[inline(always)]
@@ -103,9 +88,14 @@ impl From<SpotPairIdentifier> for SpotPairIndex {
 
 /// The identifier of a spot pair within the Hyperliquid Core API
 /// (`"PURR/USDC"` for index `0`, or `"@<index>"` for index `> 0`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, View)]
+#[view(new(name = from_index, const, attrs(inline)), get(const, attrs(inline)))]
 #[repr(transparent)]
-pub struct SpotPairIdentifier(SpotPairIndex);
+pub struct SpotPairIdentifier(
+  /// The index of the spot trading pair corresponding to this identifier.
+  #[view(rename = index, get(rename = id))]
+  SpotPairIndex,
+);
 
 impl core::fmt::Display for SpotPairIdentifier {
   fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
@@ -138,18 +128,6 @@ impl SpotPairIdentifier {
   /// The spot pair identifier for the `PURR/USDC` trading pair.
   pub const PURR_USDC: Self = Self(SpotPairIndex::PURR_USDC);
 
-  /// Creates a spot pair identifier from its [`SpotPairIndex`].
-  #[inline(always)]
-  pub const fn from_index(index: SpotPairIndex) -> Self {
-    Self(index)
-  }
-
-  /// Returns the index of the spot trading pair corresponding to this identifier.
-  #[inline(always)]
-  pub const fn id(&self) -> SpotPairIndex {
-    self.0
-  }
-
   pub(crate) fn from_str_inner<S>(src: S) -> Result<Self, ParseSpotPairIdentifierError>
   where
     S: AsRef<str> + Into<SmolStr>,
@@ -171,11 +149,8 @@ impl SpotPairIdentifier {
 ///
 /// Covers standard spot pairs (`"PURR/USDC"`, `"@<index>"`) and HIP-4
 /// prediction outcome markets (`"#<encoding>"`).
-#[derive(
-  Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, IsVariant, TryUnwrap, Unwrap,
-)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 pub enum SpotMarketIdentifier {
   /// Spot trading pair (`"PURR/USDC"` or `"@<index>"`).
   Spot(SpotPairIdentifier),
@@ -234,10 +209,17 @@ numeric_value!(
 );
 
 /// Share of spot trading fees retained by a HIP-1 token deployer (valid range: `0` to `1`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into, Deref, AsRef)]
+#[derive(
+  Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into, Deref, AsRef, View,
+)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
-pub struct DeployerTradingFeeShare(Decimal);
+pub struct DeployerTradingFeeShare(
+  /// The underlying `Decimal` share.
+  #[view(get(rename = value, by = copy))]
+  Decimal,
+);
 
 impl core::fmt::Display for DeployerTradingFeeShare {
   #[inline]
@@ -283,12 +265,6 @@ impl TryFrom<String> for DeployerTradingFeeShare {
 }
 
 impl DeployerTradingFeeShare {
-  /// Returns the underlying `Decimal` share.
-  #[inline(always)]
-  pub const fn value(&self) -> Decimal {
-    self.0
-  }
-
   /// Checks whether the fee share is within the protocol-allowed `[0, 1]` range.
   #[inline]
   pub fn is_valid(&self) -> bool {
@@ -297,82 +273,40 @@ impl DeployerTradingFeeShare {
 }
 
 /// The metadata for a token in the Hyperliquid Core API.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct TokenSpecification {
+  /// The symbol of the token.
+  #[view(get(name = name_ref, type = &str, fn = TokenSymbol::as_str, attrs(inline)))]
   name: TokenSymbol,
+  /// The maximum number of decimal places allowed in an order quantity.
   sz_decimals: SizeDecimals,
+  /// The number of wei decimals for the token.
   wei_decimals: WeiDecimals,
 }
 
-impl TokenSpecification {
-  /// Returns the symbol of the token.
-  #[inline(always)]
-  pub const fn name(&self) -> &TokenSymbol {
-    &self.name
-  }
-
-  /// Returns the symbol of the token as a string slice.
-  #[inline(always)]
-  pub fn name_ref(&self) -> &str {
-    self.name.as_str()
-  }
-
-  /// Returns the maximum number of decimal places allowed in an order quantity.
-  #[inline(always)]
-  pub const fn sz_decimals(&self) -> SizeDecimals {
-    self.sz_decimals
-  }
-
-  /// Returns the number of wei decimals for the token.
-  #[inline(always)]
-  pub const fn wei_decimals(&self) -> WeiDecimals {
-    self.wei_decimals
-  }
-}
-
 /// User genesis balances for the token.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 pub struct UserBalance {
+  /// The address of the user.
+  #[view(get(by = ref))]
   address: Address,
+  /// The balance of the user.
   balance: Decimal,
-}
-
-impl UserBalance {
-  /// Returns the address of the user.
-  #[inline(always)]
-  pub const fn address(&self) -> &Address {
-    &self.address
-  }
-
-  /// Returns the balance of the user.
-  #[inline(always)]
-  pub const fn balance(&self) -> &Decimal {
-    &self.balance
-  }
 }
 
 /// Token genesis balances for the token.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 pub struct TokenBalance {
+  /// The token identifier.
   token: TokenIndex,
+  /// The balance of the token.
   balance: Decimal,
-}
-
-impl TokenBalance {
-  /// Returns the token identifier.
-  #[inline(always)]
-  pub const fn token(&self) -> TokenIndex {
-    self.token
-  }
-
-  /// Returns the balance of the token.
-  #[inline(always)]
-  pub const fn balance(&self) -> &Decimal {
-    &self.balance
-  }
 }
 
 #[cfg(feature = "serde")]

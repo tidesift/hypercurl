@@ -1,85 +1,78 @@
 use core::time::Duration;
 
-use derive_more::{Display, IsVariant};
 use jiff::Timestamp;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
+use vitrina::View;
 
 use crate::{Decimal, error::ParseCandleIntervalError, info::MarketIdentifier};
 
 /// Supported candlestick timeframe intervals for the `candleSnapshot` info endpoint.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, IsVariant, Display)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, View)]
+#[view(view = copy, as_str(attrs(inline)), display, is(attrs(inline)))]
 #[non_exhaustive]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[display("{}", self.as_str())]
 pub enum CandleInterval {
   /// 1-minute interval (`"1m"`).
+  #[view(str = "1m")]
   #[cfg_attr(feature = "serde", serde(rename = "1m"))]
   OneMinute,
   /// 3-minute interval (`"3m"`).
+  #[view(str = "3m")]
   #[cfg_attr(feature = "serde", serde(rename = "3m"))]
   ThreeMinutes,
   /// 5-minute interval (`"5m"`).
+  #[view(str = "5m")]
   #[cfg_attr(feature = "serde", serde(rename = "5m"))]
   FiveMinutes,
   /// 15-minute interval (`"15m"`).
+  #[view(str = "15m")]
   #[cfg_attr(feature = "serde", serde(rename = "15m"))]
   FifteenMinutes,
   /// 30-minute interval (`"30m"`).
+  #[view(str = "30m")]
   #[cfg_attr(feature = "serde", serde(rename = "30m"))]
   ThirtyMinutes,
   /// 1-hour interval (`"1h"`).
+  #[view(str = "1h")]
   #[cfg_attr(feature = "serde", serde(rename = "1h"))]
   OneHour,
   /// 2-hour interval (`"2h"`).
+  #[view(str = "2h")]
   #[cfg_attr(feature = "serde", serde(rename = "2h"))]
   TwoHours,
   /// 4-hour interval (`"4h"`).
+  #[view(str = "4h")]
   #[cfg_attr(feature = "serde", serde(rename = "4h"))]
   FourHours,
   /// 8-hour interval (`"8h"`).
+  #[view(str = "8h")]
   #[cfg_attr(feature = "serde", serde(rename = "8h"))]
   EightHours,
   /// 12-hour interval (`"12h"`).
+  #[view(str = "12h")]
   #[cfg_attr(feature = "serde", serde(rename = "12h"))]
   TwelveHours,
   /// 1-day interval (`"1d"`).
+  #[view(str = "1d")]
   #[cfg_attr(feature = "serde", serde(rename = "1d"))]
   OneDay,
   /// 3-day interval (`"3d"`).
+  #[view(str = "3d")]
   #[cfg_attr(feature = "serde", serde(rename = "3d"))]
   ThreeDays,
   /// 1-week interval (`"1w"`).
+  #[view(str = "1w")]
   #[cfg_attr(feature = "serde", serde(rename = "1w"))]
   OneWeek,
   /// 1-month calendar interval (`"1M"`).
+  #[view(str = "1M")]
   #[cfg_attr(feature = "serde", serde(rename = "1M"))]
   OneMonth,
 }
 
 impl CandleInterval {
-  /// Returns the wire-format interval string (e.g., `"1m"`, `"4h"`, `"1M"`).
-  #[inline(always)]
-  pub const fn as_str(&self) -> &'static str {
-    match self {
-      Self::OneMinute => "1m",
-      Self::ThreeMinutes => "3m",
-      Self::FiveMinutes => "5m",
-      Self::FifteenMinutes => "15m",
-      Self::ThirtyMinutes => "30m",
-      Self::OneHour => "1h",
-      Self::TwoHours => "2h",
-      Self::FourHours => "4h",
-      Self::EightHours => "8h",
-      Self::TwelveHours => "12h",
-      Self::OneDay => "1d",
-      Self::ThreeDays => "3d",
-      Self::OneWeek => "1w",
-      Self::OneMonth => "1M",
-    }
-  }
-
   /// Returns the fixed [`Duration`] for this interval, or `None` for calendar-length
   /// [`CandleInterval::OneMonth`].
   #[inline(always)]
@@ -130,96 +123,47 @@ impl CandleInterval {
 closed_str_enum_impls!(CandleInterval, ParseCandleIntervalError);
 
 /// A single OHLCV candlestick bar returned by the `candleSnapshot` info endpoint.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct Candle {
+  /// The UTC open timestamp of the candle (wire field `"t"`).
+  #[view(get(by = copy))]
   #[cfg_attr(
     feature = "serde",
     serde(rename = "t", with = "crate::utils::serde::timestamp_millis")
   )]
   open_time: Timestamp,
+  /// The UTC close timestamp of the candle (wire field `"T"`).
+  #[view(get(by = copy))]
   #[cfg_attr(
     feature = "serde",
     serde(rename = "T", with = "crate::utils::serde::timestamp_millis")
   )]
   close_time: Timestamp,
+  /// The market identifier for this candle (wire field `"s"`).
   #[cfg_attr(feature = "serde", serde(rename = "s"))]
   coin: MarketIdentifier,
+  /// The candle timeframe interval (wire field `"i"`).
   #[cfg_attr(feature = "serde", serde(rename = "i"))]
   interval: CandleInterval,
+  /// The opening price (wire field `"o"`).
   #[cfg_attr(feature = "serde", serde(rename = "o"))]
   open: Decimal,
+  /// The closing price (wire field `"c"`).
   #[cfg_attr(feature = "serde", serde(rename = "c"))]
   close: Decimal,
+  /// The highest trade price during the interval (wire field `"h"`).
   #[cfg_attr(feature = "serde", serde(rename = "h"))]
   high: Decimal,
+  /// The lowest trade price during the interval (wire field `"l"`).
   #[cfg_attr(feature = "serde", serde(rename = "l"))]
   low: Decimal,
+  /// The traded base asset volume during the interval (wire field `"v"`).
   #[cfg_attr(feature = "serde", serde(rename = "v"))]
   volume: Decimal,
+  /// The number of trades executed during the interval (wire field `"n"`).
   #[cfg_attr(feature = "serde", serde(rename = "n"))]
   num_trades: u64,
-}
-
-impl Candle {
-  /// Returns the UTC open timestamp of the candle (wire field `"t"`).
-  #[inline(always)]
-  pub const fn open_time(&self) -> Timestamp {
-    self.open_time
-  }
-
-  /// Returns the UTC close timestamp of the candle (wire field `"T"`).
-  #[inline(always)]
-  pub const fn close_time(&self) -> Timestamp {
-    self.close_time
-  }
-
-  /// Returns the market identifier for this candle (wire field `"s"`).
-  #[inline(always)]
-  pub const fn coin(&self) -> &MarketIdentifier {
-    &self.coin
-  }
-
-  /// Returns the candle timeframe interval (wire field `"i"`).
-  #[inline(always)]
-  pub const fn interval(&self) -> CandleInterval {
-    self.interval
-  }
-
-  /// Returns the opening price (wire field `"o"`).
-  #[inline(always)]
-  pub const fn open(&self) -> &Decimal {
-    &self.open
-  }
-
-  /// Returns the closing price (wire field `"c"`).
-  #[inline(always)]
-  pub const fn close(&self) -> &Decimal {
-    &self.close
-  }
-
-  /// Returns the highest trade price during the interval (wire field `"h"`).
-  #[inline(always)]
-  pub const fn high(&self) -> &Decimal {
-    &self.high
-  }
-
-  /// Returns the lowest trade price during the interval (wire field `"l"`).
-  #[inline(always)]
-  pub const fn low(&self) -> &Decimal {
-    &self.low
-  }
-
-  /// Returns the traded base asset volume during the interval (wire field `"v"`).
-  #[inline(always)]
-  pub const fn volume(&self) -> &Decimal {
-    &self.volume
-  }
-
-  /// Returns the number of trades executed during the interval (wire field `"n"`).
-  #[inline(always)]
-  pub const fn num_trades(&self) -> u64 {
-    self.num_trades
-  }
 }

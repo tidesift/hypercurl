@@ -1,7 +1,7 @@
-use derive_more::{IsVariant, TryUnwrap, Unwrap};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
+use vitrina::View;
 
 use super::{
   SubscriptionResponse, WsActiveAssetCtx, WsActiveSpotAssetCtx, WsAllDexsAssetCtxs,
@@ -16,48 +16,23 @@ use crate::{
 };
 
 /// Payload of a successful `"type": "info"` WebSocket `post` response (`{"type": "...", "data": ...}`).
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(new(attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct WsPostInfoPayload<I> {
+  /// The echoed info response type tag (e.g. `"allMids"`, `"l2Book"`).
+  #[view(new(into), get(const = false))]
   #[cfg_attr(feature = "serde", serde(rename = "type"))]
   kind: SmolStr,
+  /// The inner info data payload.
+  #[view(get(by = ref), into(attrs(inline)))]
   data: I,
 }
 
-impl<I> WsPostInfoPayload<I> {
-  /// Creates a new [`WsPostInfoPayload`].
-  #[inline(always)]
-  pub fn new(kind: impl Into<SmolStr>, data: I) -> Self {
-    Self {
-      kind: kind.into(),
-      data,
-    }
-  }
-
-  /// Returns the echoed info response type tag (e.g. `"allMids"`, `"l2Book"`).
-  #[inline(always)]
-  pub fn kind(&self) -> &str {
-    self.kind.as_str()
-  }
-
-  /// Returns a reference to the inner info data payload.
-  #[inline(always)]
-  pub const fn data(&self) -> &I {
-    &self.data
-  }
-
-  /// Consumes this wrapper and returns the inner info data payload.
-  #[inline(always)]
-  pub fn into_data(self) -> I {
-    self.data
-  }
-}
-
 /// Discriminated `response` object inside [`WsPostResponse`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(
   feature = "serde",
@@ -73,34 +48,19 @@ pub enum WsPostResponseBody<I, A> {
 }
 
 /// Response envelope delivered on `"channel": "post"`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(new(const, attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct WsPostResponse<I, A> {
+  /// The correlated client request ID.
   id: u64,
+  /// The response body (`info`, `action`, or `error`).
   response: WsPostResponseBody<I, A>,
 }
 
 impl<I, A> WsPostResponse<I, A> {
-  /// Creates a new [`WsPostResponse`].
-  #[inline(always)]
-  pub const fn new(id: u64, response: WsPostResponseBody<I, A>) -> Self {
-    Self { id, response }
-  }
-
-  /// Returns the correlated client request ID.
-  #[inline(always)]
-  pub const fn id(&self) -> u64 {
-    self.id
-  }
-
-  /// Returns the response body (`info`, `action`, or `error`).
-  #[inline(always)]
-  pub const fn response(&self) -> &WsPostResponseBody<I, A> {
-    &self.response
-  }
-
   /// Consumes the envelope and returns `(id, response)`.
   #[inline(always)]
   pub fn into_parts(self) -> (u64, WsPostResponseBody<I, A>) {
@@ -113,9 +73,8 @@ impl<I, A> WsPostResponse<I, A> {
 /// Generic over the `post` RPC payload types `(I, A)` so `hypercurl-types` stays free of
 /// `serde_json` while `hypercurl-proto` can instantiate `WsMessage<Box<RawValue>, Box<RawValue>>`
 /// for zero-reparse `HttpOperation` / `ExchangeResponse` decoding.
-#[derive(Debug, Clone, PartialEq, Eq, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Clone, PartialEq, Eq, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[non_exhaustive]
 pub enum WsMessage<I, A> {
   /// Acknowledgment of a `subscribe` or `unsubscribe` request (`"subscriptionResponse"`).

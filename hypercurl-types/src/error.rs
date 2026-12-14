@@ -1,7 +1,8 @@
 //! Error types returned by parsing and conversion APIs.
 
-use derive_more::{Into, IsVariant, TryUnwrap, Unwrap};
+use derive_more::Into;
 use smol_str::SmolStr;
+use vitrina::View;
 
 /// Error returned when parsing a [`Decimal`](crate::Decimal) fails.
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
@@ -14,9 +15,8 @@ pub struct ParseDecimalError(pub(crate) rust_decimal::Error);
 pub struct ParseSpotPairIdentifierError(pub(crate) SmolStr);
 
 /// Error returned when parsing a [`SpotMarketIdentifier`](crate::info::spot::SpotMarketIdentifier) fails.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 pub enum ParseSpotMarketIdentifierError {
   /// Error returned when parsing a spot pair identifier fails.
   #[error(transparent)]
@@ -83,9 +83,8 @@ pub struct ParseOrderSideError(pub(crate) SmolStr);
 pub struct ParseVaultFollowerUserError(pub(crate) SmolStr);
 
 /// Error returned when parsing a [`MarketIdentifier`](crate::info::MarketIdentifier) fails.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 pub enum ParseMarketIdentifierError {
   /// Error returned when parsing a spot market identifier fails.
   #[error(transparent)]

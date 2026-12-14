@@ -338,6 +338,15 @@ impl<T> FromIterator<T> for ImmutableSlice<T> {
   }
 }
 
+vitrina::viewable! {
+  const_mut impl [T] ImmutableSlice<T> {
+    view<'a>(slice) -> &'a [T] { slice.as_slice() }
+    view_ref<'a>(slice) -> &'a ImmutableSlice<T> { slice }
+    view_mut<'a>(slice) -> &'a mut ImmutableSlice<T> { slice }
+    view_ref_mut<'a>(slice) -> &'a mut ImmutableSlice<T> { slice }
+  }
+}
+
 #[cfg(feature = "serde")]
 const _: () = {
   use serde::{Deserialize, Deserializer, Serialize, Serializer};

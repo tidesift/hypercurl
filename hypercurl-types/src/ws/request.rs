@@ -1,6 +1,6 @@
-use derive_more::{IsVariant, TryUnwrap, Unwrap};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
+use vitrina::View;
 
 use super::Subscription;
 use crate::{
@@ -12,9 +12,8 @@ use crate::{
 pub const PING_REQUEST_BODY: &str = r#"{"method":"ping"}"#;
 
 /// Inner `request` object carried inside a WebSocket `"method": "post"` message.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(
   feature = "serde",
@@ -28,31 +27,16 @@ pub enum WsPostRequest<I = InfoRequest<'static>, A = ExchangeRequest<ExchangeAct
 }
 
 /// Correlated payload carried inside [`WsRequest::Post`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(new(const, attrs(inline)), get(const, attrs(inline)))]
 pub struct WsPostPayload<I = InfoRequest<'static>, A = ExchangeRequest<ExchangeAction>> {
+  /// The client-assigned correlation ID echoed in `"channel": "post"`.
   id: u64,
+  /// The wrapped info or signed action request.
   request: WsPostRequest<I, A>,
 }
 
 impl<I, A> WsPostPayload<I, A> {
-  /// Creates a new [`WsPostPayload`] with client correlation `id` and inner `request`.
-  #[inline(always)]
-  pub const fn new(id: u64, request: WsPostRequest<I, A>) -> Self {
-    Self { id, request }
-  }
-
-  /// Returns the client-assigned correlation ID echoed in `"channel": "post"`.
-  #[inline(always)]
-  pub const fn id(&self) -> u64 {
-    self.id
-  }
-
-  /// Returns a reference to the wrapped info or signed action request.
-  #[inline(always)]
-  pub const fn request(&self) -> &WsPostRequest<I, A> {
-    &self.request
-  }
-
   /// Consumes this payload and returns `(id, request)`.
   #[inline(always)]
   pub fn into_parts(self) -> (u64, WsPostRequest<I, A>) {
@@ -61,9 +45,8 @@ impl<I, A> WsPostPayload<I, A> {
 }
 
 /// Outbound client-to-server WebSocket JSON message.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 pub enum WsRequest<I = InfoRequest<'static>, A = ExchangeRequest<ExchangeAction>> {
   /// Subscribe to a real-time data stream (`"method": "subscribe"`).
   Subscribe(Subscription),

@@ -1,5 +1,5 @@
 use alloy_primitives::{Address, B128};
-use derive_more::{IsVariant, TryUnwrap, Unwrap};
+use vitrina::View;
 
 use crate::info::{
   CandleInterval, OrderId, OrderLookupId, TimeRange, prediction::OutcomeId, spot::TokenIndex,
@@ -42,19 +42,22 @@ pub const ALL_BORROW_LEND_RESERVE_STATES_REQUEST_BODY: &str =
   r#"{"type":"allBorrowLendReserveStates"}"#;
 
 /// Parameters for the `clearinghouseState` info request.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  new(const, attrs(inline)),
+  new(name = from_parts, const, attrs(inline)),
+  get(const, attrs(inline)),
+)]
 pub struct ClearinghouseStateRequest<'a> {
+  /// The requested user address.
+  #[view(get(by = ref))]
   user: Address,
+  /// The optional HIP-3 DEX name.
+  #[view(new(ctor = new, init(value = None)), get(by = copy))]
   dex: Option<&'a str>,
 }
 
 impl<'a> ClearinghouseStateRequest<'a> {
-  /// Creates a new `clearinghouseState` request for `user` on the native perpetual DEX.
-  #[inline(always)]
-  pub const fn new(user: Address) -> Self {
-    Self { user, dex: None }
-  }
-
   /// Creates a new `clearinghouseState` request for `user` scoped to a HIP-3 DEX name.
   #[inline(always)]
   pub const fn with_dex(user: Address, dex: &'a str) -> Self {
@@ -63,258 +66,120 @@ impl<'a> ClearinghouseStateRequest<'a> {
       dex: Some(dex),
     }
   }
-
-  /// Creates a new `clearinghouseState` request with an optional HIP-3 DEX name.
-  #[inline(always)]
-  pub const fn from_parts(user: Address, dex: Option<&'a str>) -> Self {
-    Self { user, dex }
-  }
-
-  /// Returns the requested user address.
-  #[inline(always)]
-  pub const fn user(&self) -> &Address {
-    &self.user
-  }
-
-  /// Returns the optional HIP-3 DEX name.
-  #[inline(always)]
-  pub const fn dex(&self) -> Option<&'a str> {
-    self.dex
-  }
 }
 
 /// Parameters for the `fundingHistory` info request.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  new(attrs(inline)),
+  new(name = from_range, const, attrs(inline)),
+  get(const, attrs(inline)),
+)]
 pub struct FundingHistoryRequest<'a> {
+  /// The requested perpetual market identifier.
+  #[view(get(by = copy))]
   coin: &'a str,
+  /// The requested time window.
+  #[view(new(ctor = new, into))]
   range: TimeRange,
-}
-
-impl<'a> FundingHistoryRequest<'a> {
-  /// Creates a new `fundingHistory` request for `coin` over `range`.
-  #[inline(always)]
-  pub fn new(coin: &'a str, range: impl Into<TimeRange>) -> Self {
-    Self {
-      coin,
-      range: range.into(),
-    }
-  }
-
-  /// Creates a new `fundingHistory` request from a `const`-compatible [`TimeRange`].
-  #[inline(always)]
-  pub const fn from_range(coin: &'a str, range: TimeRange) -> Self {
-    Self { coin, range }
-  }
-
-  /// Returns the requested perpetual market identifier.
-  #[inline(always)]
-  pub const fn coin(&self) -> &'a str {
-    self.coin
-  }
-
-  /// Returns the requested time window.
-  #[inline(always)]
-  pub const fn range(&self) -> TimeRange {
-    self.range
-  }
 }
 
 /// Parameters for the `userFunding` info request.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  new(attrs(inline)),
+  new(name = from_range, const, attrs(inline)),
+  get(const, attrs(inline)),
+)]
 pub struct UserFundingRequest {
+  /// The requested user address.
+  #[view(get(by = ref))]
   user: Address,
+  /// The requested time window.
+  #[view(new(ctor = new, into))]
   range: TimeRange,
-}
-
-impl UserFundingRequest {
-  /// Creates a new `userFunding` request for `user` over `range`.
-  #[inline(always)]
-  pub fn new(user: Address, range: impl Into<TimeRange>) -> Self {
-    Self {
-      user,
-      range: range.into(),
-    }
-  }
-
-  /// Creates a new `userFunding` request from a `const`-compatible [`TimeRange`].
-  #[inline(always)]
-  pub const fn from_range(user: Address, range: TimeRange) -> Self {
-    Self { user, range }
-  }
-
-  /// Returns the requested user address.
-  #[inline(always)]
-  pub const fn user(&self) -> &Address {
-    &self.user
-  }
-
-  /// Returns the requested time window.
-  #[inline(always)]
-  pub const fn range(&self) -> TimeRange {
-    self.range
-  }
 }
 
 /// Parameters for the `userNonFundingLedgerUpdates` info request.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  new(attrs(inline)),
+  new(name = from_range, const, attrs(inline)),
+  get(const, attrs(inline)),
+)]
 pub struct UserNonFundingLedgerUpdatesRequest {
+  /// The requested user address.
+  #[view(get(by = ref))]
   user: Address,
+  /// The requested time window.
+  #[view(new(ctor = new, into))]
   range: TimeRange,
-}
-
-impl UserNonFundingLedgerUpdatesRequest {
-  /// Creates a new `userNonFundingLedgerUpdates` request for `user` over `range`.
-  #[inline(always)]
-  pub fn new(user: Address, range: impl Into<TimeRange>) -> Self {
-    Self {
-      user,
-      range: range.into(),
-    }
-  }
-
-  /// Creates a new `userNonFundingLedgerUpdates` request from a `const`-compatible [`TimeRange`].
-  #[inline(always)]
-  pub const fn from_range(user: Address, range: TimeRange) -> Self {
-    Self { user, range }
-  }
-
-  /// Returns the requested user address.
-  #[inline(always)]
-  pub const fn user(&self) -> &Address {
-    &self.user
-  }
-
-  /// Returns the requested time window.
-  #[inline(always)]
-  pub const fn range(&self) -> TimeRange {
-    self.range
-  }
 }
 
 /// Parameters for the `l2Book` info request.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  new(const, attrs(inline)),
+  new(name = from_parts, const, attrs(inline)),
+  get(const, attrs(inline)),
+)]
 pub struct L2BookRequest<'a> {
+  /// The requested market identifier.
+  #[view(get(by = copy))]
   coin: &'a str,
+  /// The optional significant-figures aggregation level (`2`, `3`, `4`, or `5`).
+  #[view(
+    option,
+    skip(ref, ref_mut),
+    new(ctor = new, init(value = None)),
+    with(const, attrs(inline)),
+  )]
   n_sig_figs: Option<u8>,
+  /// The optional mantissa aggregation factor (`1`, `2`, or `5`; valid when `n_sig_figs == 5`).
+  #[view(
+    option,
+    skip(ref, ref_mut),
+    new(ctor = new, init(value = None)),
+    with(const, attrs(inline)),
+  )]
   mantissa: Option<u8>,
 }
 
-impl<'a> L2BookRequest<'a> {
-  /// Creates a new `l2Book` request for `coin` at full precision.
-  #[inline(always)]
-  pub const fn new(coin: &'a str) -> Self {
-    Self {
-      coin,
-      n_sig_figs: None,
-      mantissa: None,
-    }
-  }
-
-  /// Creates a new `l2Book` request with explicit aggregation parts.
-  #[inline(always)]
-  pub const fn from_parts(coin: &'a str, n_sig_figs: Option<u8>, mantissa: Option<u8>) -> Self {
-    Self {
-      coin,
-      n_sig_figs,
-      mantissa,
-    }
-  }
-
-  /// Sets the significant-figures aggregation level (`2`, `3`, `4`, or `5`).
-  #[inline(always)]
-  pub const fn with_n_sig_figs(mut self, n_sig_figs: u8) -> Self {
-    self.n_sig_figs = Some(n_sig_figs);
-    self
-  }
-
-  /// Sets the mantissa aggregation factor (`1`, `2`, or `5`; valid when `n_sig_figs == 5`).
-  #[inline(always)]
-  pub const fn with_mantissa(mut self, mantissa: u8) -> Self {
-    self.mantissa = Some(mantissa);
-    self
-  }
-
-  /// Returns the requested market identifier.
-  #[inline(always)]
-  pub const fn coin(&self) -> &'a str {
-    self.coin
-  }
-
-  /// Returns the optional significant-figures aggregation level.
-  #[inline(always)]
-  pub const fn n_sig_figs(&self) -> Option<u8> {
-    self.n_sig_figs
-  }
-
-  /// Returns the optional mantissa aggregation factor.
-  #[inline(always)]
-  pub const fn mantissa(&self) -> Option<u8> {
-    self.mantissa
-  }
-}
-
 /// Parameters for the `candleSnapshot` info request.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  new(attrs(inline)),
+  new(name = from_range, const, attrs(inline)),
+  get(const, attrs(inline)),
+)]
 pub struct CandleSnapshotRequest<'a> {
+  /// The requested market identifier.
+  #[view(get(by = copy))]
   coin: &'a str,
+  /// The requested candlestick interval.
   interval: CandleInterval,
+  /// The requested time window.
+  #[view(new(ctor = new, into))]
   range: TimeRange,
 }
 
-impl<'a> CandleSnapshotRequest<'a> {
-  /// Creates a new `candleSnapshot` request for `coin` and `interval` over `range`.
-  #[inline(always)]
-  pub fn new(coin: &'a str, interval: CandleInterval, range: impl Into<TimeRange>) -> Self {
-    Self {
-      coin,
-      interval,
-      range: range.into(),
-    }
-  }
-
-  /// Creates a new `candleSnapshot` request from a `const`-compatible [`TimeRange`].
-  #[inline(always)]
-  pub const fn from_range(coin: &'a str, interval: CandleInterval, range: TimeRange) -> Self {
-    Self {
-      coin,
-      interval,
-      range,
-    }
-  }
-
-  /// Returns the requested market identifier.
-  #[inline(always)]
-  pub const fn coin(&self) -> &'a str {
-    self.coin
-  }
-
-  /// Returns the requested candlestick interval.
-  #[inline(always)]
-  pub const fn interval(&self) -> CandleInterval {
-    self.interval
-  }
-
-  /// Returns the requested time window.
-  #[inline(always)]
-  pub const fn range(&self) -> TimeRange {
-    self.range
-  }
-}
-
 /// Parameters for the `openOrders` info request.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  new(const, attrs(inline)),
+  new(name = from_parts, const, attrs(inline)),
+  get(const, attrs(inline)),
+)]
 pub struct OpenOrdersRequest<'a> {
+  /// The requested user address.
+  #[view(get(by = ref))]
   user: Address,
+  /// The optional HIP-3 DEX name.
+  #[view(new(ctor = new, init(value = None)), get(by = copy))]
   dex: Option<&'a str>,
 }
 
 impl<'a> OpenOrdersRequest<'a> {
-  /// Creates a new `openOrders` request for `user` on the default DEX (including spot).
-  #[inline(always)]
-  pub const fn new(user: Address) -> Self {
-    Self { user, dex: None }
-  }
-
   /// Creates a new `openOrders` request for `user` scoped to a HIP-3 DEX name.
   #[inline(always)]
   pub const fn with_dex(user: Address, dex: &'a str) -> Self {
@@ -323,40 +188,25 @@ impl<'a> OpenOrdersRequest<'a> {
       dex: Some(dex),
     }
   }
-
-  /// Creates a new `openOrders` request with an optional HIP-3 DEX name.
-  #[inline(always)]
-  pub const fn from_parts(user: Address, dex: Option<&'a str>) -> Self {
-    Self { user, dex }
-  }
-
-  /// Returns the requested user address.
-  #[inline(always)]
-  pub const fn user(&self) -> &Address {
-    &self.user
-  }
-
-  /// Returns the optional HIP-3 DEX name.
-  #[inline(always)]
-  pub const fn dex(&self) -> Option<&'a str> {
-    self.dex
-  }
 }
 
 /// Parameters for the `frontendOpenOrders` info request.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  new(const, attrs(inline)),
+  new(name = from_parts, const, attrs(inline)),
+  get(const, attrs(inline)),
+)]
 pub struct FrontendOpenOrdersRequest<'a> {
+  /// The requested user address.
+  #[view(get(by = ref))]
   user: Address,
+  /// The optional HIP-3 DEX name.
+  #[view(new(ctor = new, init(value = None)), get(by = copy))]
   dex: Option<&'a str>,
 }
 
 impl<'a> FrontendOpenOrdersRequest<'a> {
-  /// Creates a new `frontendOpenOrders` request for `user` on the default DEX (including spot).
-  #[inline(always)]
-  pub const fn new(user: Address) -> Self {
-    Self { user, dex: None }
-  }
-
   /// Creates a new `frontendOpenOrders` request for `user` scoped to a HIP-3 DEX name.
   #[inline(always)]
   pub const fn with_dex(user: Address, dex: &'a str) -> Self {
@@ -365,43 +215,21 @@ impl<'a> FrontendOpenOrdersRequest<'a> {
       dex: Some(dex),
     }
   }
-
-  /// Creates a new `frontendOpenOrders` request with an optional HIP-3 DEX name.
-  #[inline(always)]
-  pub const fn from_parts(user: Address, dex: Option<&'a str>) -> Self {
-    Self { user, dex }
-  }
-
-  /// Returns the requested user address.
-  #[inline(always)]
-  pub const fn user(&self) -> &Address {
-    &self.user
-  }
-
-  /// Returns the optional HIP-3 DEX name.
-  #[inline(always)]
-  pub const fn dex(&self) -> Option<&'a str> {
-    self.dex
-  }
 }
 
 /// Parameters for the `orderStatus` info request.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(new(attrs(inline)), get(const, attrs(inline)))]
 pub struct OrderStatusRequest {
+  /// The requested user address.
+  #[view(get(by = ref))]
   user: Address,
+  /// The target order identifier (`oid` or `cloid`).
+  #[view(new(into))]
   oid: OrderLookupId,
 }
 
 impl OrderStatusRequest {
-  /// Creates a new `orderStatus` request for `user` and an [`OrderLookupId`] (`oid` or `cloid`).
-  #[inline(always)]
-  pub fn new(user: Address, oid: impl Into<OrderLookupId>) -> Self {
-    Self {
-      user,
-      oid: oid.into(),
-    }
-  }
-
   /// Creates a new `orderStatus` request querying by exchange-assigned numeric [`OrderId`].
   #[inline(always)]
   pub const fn by_oid(user: Address, oid: OrderId) -> Self {
@@ -419,208 +247,102 @@ impl OrderStatusRequest {
       oid: OrderLookupId::Cloid(cloid),
     }
   }
-
-  /// Returns the requested user address.
-  #[inline(always)]
-  pub const fn user(&self) -> &Address {
-    &self.user
-  }
-
-  /// Returns the target order identifier (`oid` or `cloid`).
-  #[inline(always)]
-  pub const fn oid(&self) -> OrderLookupId {
-    self.oid
-  }
 }
 
 /// Parameters for the `userFills` info request.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  new(const, attrs(inline)),
+  new(name = from_parts, const, attrs(inline)),
+  get(const, attrs(inline)),
+)]
 pub struct UserFillsRequest {
+  /// The requested user address.
+  #[view(get(by = ref))]
   user: Address,
+  /// The optional `aggregateByTime` flag.
+  #[view(
+    option,
+    skip(ref, ref_mut),
+    new(ctor = new, init(value = None)),
+    with(const, attrs(inline)),
+  )]
   aggregate_by_time: Option<bool>,
-}
-
-impl UserFillsRequest {
-  /// Creates a new `userFills` request for `user` without time aggregation override.
-  #[inline(always)]
-  pub const fn new(user: Address) -> Self {
-    Self {
-      user,
-      aggregate_by_time: None,
-    }
-  }
-
-  /// Creates a new `userFills` request with explicit parts.
-  #[inline(always)]
-  pub const fn from_parts(user: Address, aggregate_by_time: Option<bool>) -> Self {
-    Self {
-      user,
-      aggregate_by_time,
-    }
-  }
-
-  /// Controls whether partial fills occurring at the same timestamp are aggregated.
-  #[inline(always)]
-  pub const fn with_aggregate_by_time(mut self, aggregate_by_time: bool) -> Self {
-    self.aggregate_by_time = Some(aggregate_by_time);
-    self
-  }
-
-  /// Returns the requested user address.
-  #[inline(always)]
-  pub const fn user(&self) -> &Address {
-    &self.user
-  }
-
-  /// Returns the optional `aggregateByTime` flag.
-  #[inline(always)]
-  pub const fn aggregate_by_time(&self) -> Option<bool> {
-    self.aggregate_by_time
-  }
 }
 
 /// Parameters for the `userFillsByTime` info request.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  new(attrs(inline)),
+  new(name = from_range, const, attrs(inline)),
+  get(const, attrs(inline)),
+)]
 pub struct UserFillsByTimeRequest {
+  /// The requested user address.
+  #[view(get(by = ref))]
   user: Address,
+  /// The requested time window.
+  #[view(new(ctor = new, into))]
   range: TimeRange,
+  /// The optional `aggregateByTime` flag.
+  #[view(
+    option,
+    skip(ref, ref_mut),
+    new(init(value = None)),
+    with(const, attrs(inline)),
+  )]
   aggregate_by_time: Option<bool>,
+  /// The optional `reversed` flag.
+  #[view(
+    option,
+    skip(ref, ref_mut),
+    new(init(value = None)),
+    with(const, attrs(inline)),
+  )]
   reversed: Option<bool>,
 }
 
-impl UserFillsByTimeRequest {
-  /// Creates a new `userFillsByTime` request for `user` over `range`.
-  #[inline(always)]
-  pub fn new(user: Address, range: impl Into<TimeRange>) -> Self {
-    Self {
-      user,
-      range: range.into(),
-      aggregate_by_time: None,
-      reversed: None,
-    }
-  }
-
-  /// Creates a new `userFillsByTime` request from a `const`-compatible [`TimeRange`].
-  #[inline(always)]
-  pub const fn from_range(user: Address, range: TimeRange) -> Self {
-    Self {
-      user,
-      range,
-      aggregate_by_time: None,
-      reversed: None,
-    }
-  }
-
-  /// Controls whether partial fills occurring at the same timestamp are aggregated.
-  #[inline(always)]
-  pub const fn with_aggregate_by_time(mut self, aggregate_by_time: bool) -> Self {
-    self.aggregate_by_time = Some(aggregate_by_time);
-    self
-  }
-
-  /// Controls whether fills are returned in reverse chronological order.
-  #[inline(always)]
-  pub const fn with_reversed(mut self, reversed: bool) -> Self {
-    self.reversed = Some(reversed);
-    self
-  }
-
-  /// Returns the requested user address.
-  #[inline(always)]
-  pub const fn user(&self) -> &Address {
-    &self.user
-  }
-
-  /// Returns the requested time window.
-  #[inline(always)]
-  pub const fn range(&self) -> TimeRange {
-    self.range
-  }
-
-  /// Returns the optional `aggregateByTime` flag.
-  #[inline(always)]
-  pub const fn aggregate_by_time(&self) -> Option<bool> {
-    self.aggregate_by_time
-  }
-
-  /// Returns the optional `reversed` flag.
-  #[inline(always)]
-  pub const fn reversed(&self) -> Option<bool> {
-    self.reversed
-  }
-}
-
 /// Parameters for the `activeAssetData` info request.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(new(const, attrs(inline)), get(const, attrs(inline)))]
 pub struct ActiveAssetDataRequest<'a> {
+  /// The requested user address.
+  #[view(get(by = ref))]
   user: Address,
+  /// The requested perpetual market identifier.
+  #[view(get(by = copy))]
   coin: &'a str,
 }
 
-impl<'a> ActiveAssetDataRequest<'a> {
-  /// Creates a new `activeAssetData` request for `user` and perpetual market `coin`.
-  #[inline(always)]
-  pub const fn new(user: Address, coin: &'a str) -> Self {
-    Self { user, coin }
-  }
-
-  /// Returns the requested user address.
-  #[inline(always)]
-  pub const fn user(&self) -> &Address {
-    &self.user
-  }
-
-  /// Returns the requested perpetual market identifier.
-  #[inline(always)]
-  pub const fn coin(&self) -> &'a str {
-    self.coin
-  }
-}
-
 /// Parameters for the `maxBuilderFee` info request.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(new(const, attrs(inline)), get(const, attrs(inline)))]
 pub struct MaxBuilderFeeRequest {
+  /// The queried user address.
+  #[view(get(by = ref))]
   user: Address,
+  /// The queried builder address.
+  #[view(get(by = ref))]
   builder: Address,
 }
 
-impl MaxBuilderFeeRequest {
-  /// Creates a new `maxBuilderFee` request for `user` and `builder`.
-  #[inline(always)]
-  pub const fn new(user: Address, builder: Address) -> Self {
-    Self { user, builder }
-  }
-
-  /// Returns the queried user address.
-  #[inline(always)]
-  pub const fn user(&self) -> &Address {
-    &self.user
-  }
-
-  /// Returns the queried builder address.
-  #[inline(always)]
-  pub const fn builder(&self) -> &Address {
-    &self.builder
-  }
-}
-
 /// Parameters for the `vaultDetails` info request.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(
+  new(const, attrs(inline)),
+  new(name = from_parts, const, attrs(inline)),
+  get(const, attrs(inline)),
+)]
 pub struct VaultDetailsRequest {
+  /// The queried vault address.
+  #[view(get(by = ref))]
   vault_address: Address,
+  /// The optional user address whose follower state should be included.
+  #[view(new(ctor = new, init(value = None)), get(by = as_ref))]
   user: Option<Address>,
 }
 
 impl VaultDetailsRequest {
-  /// Creates a new `vaultDetails` request for `vault_address` without a user filter.
-  #[inline(always)]
-  pub const fn new(vault_address: Address) -> Self {
-    Self {
-      vault_address,
-      user: None,
-    }
-  }
-
   /// Creates a new `vaultDetails` request for `vault_address` including `user`'s follower state.
   #[inline(always)]
   pub const fn with_user(vault_address: Address, user: Address) -> Self {
@@ -629,33 +351,11 @@ impl VaultDetailsRequest {
       user: Some(user),
     }
   }
-
-  /// Creates a new `vaultDetails` request with explicit parts.
-  #[inline(always)]
-  pub const fn from_parts(vault_address: Address, user: Option<Address>) -> Self {
-    Self {
-      vault_address,
-      user,
-    }
-  }
-
-  /// Returns the queried vault address.
-  #[inline(always)]
-  pub const fn vault_address(&self) -> &Address {
-    &self.vault_address
-  }
-
-  /// Returns the optional user address whose follower state should be included.
-  #[inline(always)]
-  pub const fn user(&self) -> Option<&Address> {
-    self.user.as_ref()
-  }
 }
 
 /// Request payload for the Hyperliquid Core `/info` endpoint.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[non_exhaustive]
 pub enum InfoRequest<'a> {
   /// Retrieves perpetuals metadata (`"meta"`), optionally scoped to a HIP-3 DEX name.

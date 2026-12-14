@@ -1,7 +1,7 @@
-use smol_str::SmolStr;
-
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
+use smol_str::SmolStr;
+use vitrina::View;
 
 use super::PerpsMarketIdentifier;
 use crate::ImmutableSlice;
@@ -29,17 +29,24 @@ crate::utils::array_key_value_newtype!(
 );
 
 /// Concise annotation metadata for a perpetual market in the Hyperliquid Core API.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct ConciseAnnotation {
+  /// The category of the perpetual market.
+  #[view(get(name = category_ref, type = &str, fn = Category::as_str, attrs(inline)))]
   category: Category,
+  /// The display name of the perpetual market, if configured.
+  #[view(get(by = as_ref), get(name = display_name_ref, attrs(inline)))]
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   display_name: Option<SmolStr>,
+  /// The search keywords, if present.
+  #[view(get(by = as_ref))]
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
@@ -48,36 +55,6 @@ pub struct ConciseAnnotation {
 }
 
 impl ConciseAnnotation {
-  /// Returns the category of the perpetual market.
-  #[inline(always)]
-  pub const fn category(&self) -> &Category {
-    &self.category
-  }
-
-  /// Returns the category of the perpetual market as a string slice.
-  #[inline(always)]
-  pub fn category_ref(&self) -> &str {
-    self.category.as_str()
-  }
-
-  /// Returns the display name of the perpetual market, if configured.
-  #[inline(always)]
-  pub const fn display_name(&self) -> Option<&SmolStr> {
-    self.display_name.as_ref()
-  }
-
-  /// Returns the display name of the perpetual market as a string slice, if configured.
-  #[inline(always)]
-  pub fn display_name_ref(&self) -> Option<&str> {
-    self.display_name.as_deref()
-  }
-
-  /// Returns the search keywords as an [`ImmutableSlice`], if present.
-  #[inline(always)]
-  pub const fn keywords(&self) -> Option<&ImmutableSlice<SmolStr>> {
-    self.keywords.as_ref()
-  }
-
   /// Returns the search keywords as a slice, or an empty slice when omitted.
   #[inline(always)]
   pub fn keywords_ref(&self) -> &[SmolStr] {
@@ -97,18 +74,27 @@ impl From<Annotation> for ConciseAnnotation {
 }
 
 /// Detailed annotation metadata for a perpetual market in the Hyperliquid Core API.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct Annotation {
+  /// The category of the perpetual market.
+  #[view(get(name = category_ref, type = &str, fn = Category::as_str, attrs(inline)))]
   category: Category,
+  /// The description of the perpetual market.
+  #[view(get(by = ref), get(name = description_ref, attrs(inline)))]
   description: SmolStr,
+  /// The display name of the perpetual market, if configured.
+  #[view(get(by = as_ref), get(name = display_name_ref, attrs(inline)))]
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   display_name: Option<SmolStr>,
+  /// The search keywords, if present.
+  #[view(get(by = as_ref))]
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
@@ -117,48 +103,6 @@ pub struct Annotation {
 }
 
 impl Annotation {
-  /// Returns the category of the perpetual market.
-  #[inline(always)]
-  pub const fn category(&self) -> &Category {
-    &self.category
-  }
-
-  /// Returns the category of the perpetual market as a string slice.
-  #[inline(always)]
-  pub fn category_ref(&self) -> &str {
-    self.category.as_str()
-  }
-
-  /// Returns the description of the perpetual market.
-  #[inline(always)]
-  pub const fn description(&self) -> &SmolStr {
-    &self.description
-  }
-
-  /// Returns the description of the perpetual market as a string slice.
-  #[inline(always)]
-  pub fn description_ref(&self) -> &str {
-    self.description.as_str()
-  }
-
-  /// Returns the display name of the perpetual market, if configured.
-  #[inline(always)]
-  pub const fn display_name(&self) -> Option<&SmolStr> {
-    self.display_name.as_ref()
-  }
-
-  /// Returns the display name of the perpetual market as a string slice, if configured.
-  #[inline(always)]
-  pub fn display_name_ref(&self) -> Option<&str> {
-    self.display_name.as_deref()
-  }
-
-  /// Returns the search keywords as an [`ImmutableSlice`], if present.
-  #[inline(always)]
-  pub const fn keywords(&self) -> Option<&ImmutableSlice<SmolStr>> {
-    self.keywords.as_ref()
-  }
-
   /// Returns the search keywords as a slice, or an empty slice when omitted.
   #[inline(always)]
   pub fn keywords_ref(&self) -> &[SmolStr] {

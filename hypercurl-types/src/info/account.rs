@@ -1,9 +1,10 @@
 use alloy_primitives::Address;
-use derive_more::{Display, From, IsVariant, TryUnwrap, Unwrap};
+use derive_more::{Display, From};
 use jiff::{Timestamp, civil::Date};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
+use vitrina::View;
 
 use crate::{
   Decimal, ImmutableSlice,
@@ -25,93 +26,49 @@ impl BuilderFeeRate {
 }
 
 /// API rate-limit budget and usage summary returned by the `userRateLimit` info endpoint.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct UserRateLimit {
+  /// The cumulative trading volume used to determine the request cap.
   cum_vlm: Decimal,
+  /// The number of requests used in the current tracking window.
   n_requests_used: u64,
+  /// The maximum number of requests allowed before rate limiting applies.
   n_requests_cap: u64,
+  /// Any surplus request allowance carried over for this user.
   n_requests_surplus: u64,
 }
 
-impl UserRateLimit {
-  /// Returns the cumulative trading volume used to determine the request cap.
-  #[inline(always)]
-  pub const fn cum_vlm(&self) -> &Decimal {
-    &self.cum_vlm
-  }
-
-  /// Returns the number of requests used in the current tracking window.
-  #[inline(always)]
-  pub const fn n_requests_used(&self) -> u64 {
-    self.n_requests_used
-  }
-
-  /// Returns the maximum number of requests allowed before rate limiting applies.
-  #[inline(always)]
-  pub const fn n_requests_cap(&self) -> u64 {
-    self.n_requests_cap
-  }
-
-  /// Returns any surplus request allowance carried over for this user.
-  #[inline(always)]
-  pub const fn n_requests_surplus(&self) -> u64 {
-    self.n_requests_surplus
-  }
-}
-
 /// Payload for [`UserRole::Agent`] identifying the principal user account.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(new(const, attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct AgentRole {
+  /// The principal user account address represented by this agent wallet.
+  #[view(get(by = ref))]
   user: Address,
 }
 
-impl AgentRole {
-  /// Creates a new [`AgentRole`] for the given principal user address.
-  #[inline(always)]
-  pub const fn new(user: Address) -> Self {
-    Self { user }
-  }
-
-  /// Returns the principal user account address represented by this agent wallet.
-  #[inline(always)]
-  pub const fn user(&self) -> &Address {
-    &self.user
-  }
-}
-
 /// Payload for [`UserRole::SubAccount`] identifying the controlling master account.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(new(const, attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct SubAccountRole {
+  /// The controlling master account address.
+  #[view(get(by = ref))]
   master: Address,
 }
 
-impl SubAccountRole {
-  /// Creates a new [`SubAccountRole`] for the given controlling master account address.
-  #[inline(always)]
-  pub const fn new(master: Address) -> Self {
-    Self { master }
-  }
-
-  /// Returns the controlling master account address.
-  #[inline(always)]
-  pub const fn master(&self) -> &Address {
-    &self.master
-  }
-}
-
 /// Account classification returned by the `userRole` info endpoint.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, From, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, From, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[non_exhaustive]
 pub enum UserRole {
   /// Unrecognized address with no active ledger state (`{"role": "missing"}`).
@@ -161,7 +118,8 @@ impl UserRole {
 }
 
 /// Account abstraction / margin mode returned by the `userAbstraction` info endpoint.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, IsVariant, Display)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Display, View)]
+#[view(is(attrs(inline)))]
 #[display("{}", self.as_str())]
 #[non_exhaustive]
 pub enum UserAbstraction {
@@ -211,293 +169,134 @@ impl UserAbstraction {
 open_str_enum_impls!(UserAbstraction, "a user abstraction mode string");
 
 /// Daily trading volume entry inside [`UserFees`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct DailyUserVolume {
+  /// The UTC calendar date (`YYYY-MM-DD`).
+  #[view(get(by = copy))]
   date: Date,
+  /// The user's taker (crossing) volume for the day.
   user_cross: Decimal,
+  /// The user's maker (adding) volume for the day.
   user_add: Decimal,
+  /// The total exchange-wide volume for the day.
   exchange: Decimal,
 }
 
-impl DailyUserVolume {
-  /// Returns the UTC calendar date (`YYYY-MM-DD`).
-  #[inline(always)]
-  pub const fn date(&self) -> Date {
-    self.date
-  }
-
-  /// Returns the user's taker (crossing) volume for the day.
-  #[inline(always)]
-  pub const fn user_cross(&self) -> &Decimal {
-    &self.user_cross
-  }
-
-  /// Returns the user's maker (adding) volume for the day.
-  #[inline(always)]
-  pub const fn user_add(&self) -> &Decimal {
-    &self.user_add
-  }
-
-  /// Returns total exchange-wide volume for the day.
-  #[inline(always)]
-  pub const fn exchange(&self) -> &Decimal {
-    &self.exchange
-  }
-}
-
 /// VIP volume-based fee tier entry inside [`FeeTiers`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct VipFeeTier {
+  /// The 14-day notional volume cutoff required for this tier.
   ntl_cutoff: Decimal,
+  /// The perpetual taker fee rate for this tier.
   cross: Decimal,
+  /// The perpetual maker fee rate for this tier.
   add: Decimal,
+  /// The spot taker fee rate for this tier.
   spot_cross: Decimal,
+  /// The spot maker fee rate for this tier.
   spot_add: Decimal,
 }
 
-impl VipFeeTier {
-  /// Returns the 14-day notional volume cutoff required for this tier.
-  #[inline(always)]
-  pub const fn ntl_cutoff(&self) -> &Decimal {
-    &self.ntl_cutoff
-  }
-
-  /// Returns the perpetual taker fee rate for this tier.
-  #[inline(always)]
-  pub const fn cross(&self) -> &Decimal {
-    &self.cross
-  }
-
-  /// Returns the perpetual maker fee rate for this tier.
-  #[inline(always)]
-  pub const fn add(&self) -> &Decimal {
-    &self.add
-  }
-
-  /// Returns the spot taker fee rate for this tier.
-  #[inline(always)]
-  pub const fn spot_cross(&self) -> &Decimal {
-    &self.spot_cross
-  }
-
-  /// Returns the spot maker fee rate for this tier.
-  #[inline(always)]
-  pub const fn spot_add(&self) -> &Decimal {
-    &self.spot_add
-  }
-}
-
 /// Market-maker rebate tier entry inside [`FeeTiers`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct MakerFeeTier {
+  /// The minimum fraction of exchange maker volume required for this tier.
   maker_fraction_cutoff: Decimal,
+  /// The maker fee rate (negative values denote rebates).
   add: Decimal,
 }
 
-impl MakerFeeTier {
-  /// Returns the minimum fraction of exchange maker volume required for this tier.
-  #[inline(always)]
-  pub const fn maker_fraction_cutoff(&self) -> &Decimal {
-    &self.maker_fraction_cutoff
-  }
-
-  /// Returns the maker fee rate (negative values denote rebates).
-  #[inline(always)]
-  pub const fn add(&self) -> &Decimal {
-    &self.add
-  }
-}
-
 /// VIP and market-maker fee tier tables inside [`FeeSchedule`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct FeeTiers {
+  /// The VIP volume tiers.
+  #[view(get(by = ref), get(name = vip_ref, attrs(inline)))]
   vip: ImmutableSlice<VipFeeTier>,
+  /// The market-maker tiers.
+  #[view(get(by = ref), get(name = mm_ref, attrs(inline)))]
   mm: ImmutableSlice<MakerFeeTier>,
 }
 
-impl FeeTiers {
-  /// Returns the VIP volume tiers as an [`ImmutableSlice`].
-  #[inline(always)]
-  pub const fn vip(&self) -> &ImmutableSlice<VipFeeTier> {
-    &self.vip
-  }
-
-  /// Returns the VIP volume tiers as a slice.
-  #[inline(always)]
-  pub fn vip_ref(&self) -> &[VipFeeTier] {
-    self.vip.as_ref()
-  }
-
-  /// Returns the market-maker tiers as an [`ImmutableSlice`].
-  #[inline(always)]
-  pub const fn mm(&self) -> &ImmutableSlice<MakerFeeTier> {
-    &self.mm
-  }
-
-  /// Returns the market-maker tiers as a slice.
-  #[inline(always)]
-  pub fn mm_ref(&self) -> &[MakerFeeTier] {
-    self.mm.as_ref()
-  }
-}
-
 /// HYPE staking fee-discount tier entry.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct StakingDiscountTier {
+  /// The staked HYPE threshold in basis points of max supply.
   bps_of_max_supply: Decimal,
+  /// The fractional fee discount granted at this tier (e.g., `0.3` = 30%).
   discount: Decimal,
 }
 
-impl StakingDiscountTier {
-  /// Returns the staked HYPE threshold in basis points of max supply.
-  #[inline(always)]
-  pub const fn bps_of_max_supply(&self) -> &Decimal {
-    &self.bps_of_max_supply
-  }
-
-  /// Returns the fractional fee discount granted at this tier (e.g., `0.3` = 30%).
-  #[inline(always)]
-  pub const fn discount(&self) -> &Decimal {
-    &self.discount
-  }
-}
-
 /// Protocol-wide base fee schedule and tier tables inside [`UserFees`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct FeeSchedule {
+  /// The base perpetual taker fee rate.
   cross: Decimal,
+  /// The base perpetual maker fee rate.
   add: Decimal,
+  /// The base spot taker fee rate.
   spot_cross: Decimal,
+  /// The base spot maker fee rate.
   spot_add: Decimal,
+  /// The VIP and market-maker tier tables.
   tiers: FeeTiers,
+  /// The standard referral fee discount rate.
   referral_discount: Decimal,
+  /// The staking discount tiers.
+  #[view(get(by = ref), get(name = staking_discount_tiers_ref, attrs(inline)))]
   staking_discount_tiers: ImmutableSlice<StakingDiscountTier>,
 }
 
-impl FeeSchedule {
-  /// Returns the base perpetual taker fee rate.
-  #[inline(always)]
-  pub const fn cross(&self) -> &Decimal {
-    &self.cross
-  }
-
-  /// Returns the base perpetual maker fee rate.
-  #[inline(always)]
-  pub const fn add(&self) -> &Decimal {
-    &self.add
-  }
-
-  /// Returns the base spot taker fee rate.
-  #[inline(always)]
-  pub const fn spot_cross(&self) -> &Decimal {
-    &self.spot_cross
-  }
-
-  /// Returns the base spot maker fee rate.
-  #[inline(always)]
-  pub const fn spot_add(&self) -> &Decimal {
-    &self.spot_add
-  }
-
-  /// Returns the VIP and market-maker tier tables.
-  #[inline(always)]
-  pub const fn tiers(&self) -> &FeeTiers {
-    &self.tiers
-  }
-
-  /// Returns the standard referral fee discount rate.
-  #[inline(always)]
-  pub const fn referral_discount(&self) -> &Decimal {
-    &self.referral_discount
-  }
-
-  /// Returns the staking discount tiers as an [`ImmutableSlice`].
-  #[inline(always)]
-  pub const fn staking_discount_tiers(&self) -> &ImmutableSlice<StakingDiscountTier> {
-    &self.staking_discount_tiers
-  }
-
-  /// Returns the staking discount tiers as a slice.
-  #[inline(always)]
-  pub fn staking_discount_tiers_ref(&self) -> &[StakingDiscountTier] {
-    self.staking_discount_tiers.as_ref()
-  }
-}
-
 /// Payload for [`StakingLink::TradingUser`] identifying the linked staking account.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(new(const, attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct TradingUserLink {
+  /// The linked staking account address.
+  #[view(get(by = ref))]
   staking_user: Address,
 }
 
-impl TradingUserLink {
-  /// Creates a new [`TradingUserLink`] referencing the linked staking account.
-  #[inline(always)]
-  pub const fn new(staking_user: Address) -> Self {
-    Self { staking_user }
-  }
-
-  /// Returns the linked staking account address.
-  #[inline(always)]
-  pub const fn staking_user(&self) -> &Address {
-    &self.staking_user
-  }
-}
-
 /// Payload for [`StakingLink::StakingUser`] listing the linked trading accounts.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(new(const, attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct StakingUserLink {
+  /// The linked trading account addresses.
+  #[view(get(by = ref), get(name = trading_users_ref, attrs(inline)))]
   trading_users: ImmutableSlice<Address>,
 }
 
-impl StakingUserLink {
-  /// Creates a new [`StakingUserLink`] referencing the linked trading accounts.
-  #[inline(always)]
-  pub const fn new(trading_users: ImmutableSlice<Address>) -> Self {
-    Self { trading_users }
-  }
-
-  /// Returns the linked trading account addresses as an [`ImmutableSlice`].
-  #[inline(always)]
-  pub const fn trading_users(&self) -> &ImmutableSlice<Address> {
-    &self.trading_users
-  }
-
-  /// Returns the linked trading account addresses as a slice.
-  #[inline(always)]
-  pub fn trading_users_ref(&self) -> &[Address] {
-    self.trading_users.as_ref()
-  }
-}
-
 /// Staking-to-trading account link reported inside [`UserFees`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash, From, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, From, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[non_exhaustive]
 pub enum StakingLink {
   /// This address is a trading account linked to a staking account
@@ -509,29 +308,46 @@ pub enum StakingLink {
 }
 
 /// Complete user fee rates, volume history, schedule, and discounts returned by `userFees`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct UserFees {
+  /// The daily trading volume entries.
+  #[view(get(by = ref), get(name = daily_user_vlm_ref, attrs(inline)))]
   daily_user_vlm: ImmutableSlice<DailyUserVolume>,
+  /// The protocol fee schedule and tier tables.
   fee_schedule: FeeSchedule,
+  /// The user's effective perpetual taker fee rate.
   user_cross_rate: Decimal,
+  /// The user's effective perpetual maker fee rate.
   user_add_rate: Decimal,
+  /// The user's effective spot taker fee rate.
   user_spot_cross_rate: Decimal,
+  /// The user's effective spot maker fee rate.
   user_spot_add_rate: Decimal,
+  /// The user's currently active referral discount fraction.
   active_referral_discount: Decimal,
+  /// The active fee trial identifier, if any.
+  #[view(get(by = as_ref))]
   #[cfg_attr(feature = "serde", serde(default))]
   trial: Option<SmolStr>,
+  /// The escrowed fee trial credit balance.
   fee_trial_escrow: Decimal,
+  /// The next UTC timestamp when a fee trial becomes available, if any.
+  #[view(get(by = copy))]
   #[cfg_attr(
     feature = "serde",
     serde(default, with = "crate::utils::serde::optional_timestamp_millis")
   )]
   next_trial_available_timestamp: Option<Timestamp>,
+  /// The linked staking/trading account relationship, if any.
   #[cfg_attr(feature = "serde", serde(default))]
   staking_link: Option<StakingLink>,
+  /// The user's currently active staking discount tier.
   active_staking_discount: StakingDiscountTier,
+  /// The accrued fee trial rewards, if reported.
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
@@ -539,114 +355,17 @@ pub struct UserFees {
   fee_trial_reward: Option<Decimal>,
 }
 
-impl UserFees {
-  /// Returns daily trading volume entries as an [`ImmutableSlice`].
-  #[inline(always)]
-  pub const fn daily_user_vlm(&self) -> &ImmutableSlice<DailyUserVolume> {
-    &self.daily_user_vlm
-  }
-
-  /// Returns daily trading volume entries as a slice.
-  #[inline(always)]
-  pub fn daily_user_vlm_ref(&self) -> &[DailyUserVolume] {
-    self.daily_user_vlm.as_ref()
-  }
-
-  /// Returns the protocol fee schedule and tier tables.
-  #[inline(always)]
-  pub const fn fee_schedule(&self) -> &FeeSchedule {
-    &self.fee_schedule
-  }
-
-  /// Returns the user's effective perpetual taker fee rate.
-  #[inline(always)]
-  pub const fn user_cross_rate(&self) -> &Decimal {
-    &self.user_cross_rate
-  }
-
-  /// Returns the user's effective perpetual maker fee rate.
-  #[inline(always)]
-  pub const fn user_add_rate(&self) -> &Decimal {
-    &self.user_add_rate
-  }
-
-  /// Returns the user's effective spot taker fee rate.
-  #[inline(always)]
-  pub const fn user_spot_cross_rate(&self) -> &Decimal {
-    &self.user_spot_cross_rate
-  }
-
-  /// Returns the user's effective spot maker fee rate.
-  #[inline(always)]
-  pub const fn user_spot_add_rate(&self) -> &Decimal {
-    &self.user_spot_add_rate
-  }
-
-  /// Returns the user's currently active referral discount fraction.
-  #[inline(always)]
-  pub const fn active_referral_discount(&self) -> &Decimal {
-    &self.active_referral_discount
-  }
-
-  /// Returns the active fee trial identifier, if any.
-  #[inline(always)]
-  pub const fn trial(&self) -> Option<&SmolStr> {
-    self.trial.as_ref()
-  }
-
-  /// Returns the escrowed fee trial credit balance.
-  #[inline(always)]
-  pub const fn fee_trial_escrow(&self) -> &Decimal {
-    &self.fee_trial_escrow
-  }
-
-  /// Returns the next UTC timestamp when a fee trial becomes available, if any.
-  #[inline(always)]
-  pub const fn next_trial_available_timestamp(&self) -> Option<Timestamp> {
-    self.next_trial_available_timestamp
-  }
-
-  /// Returns the linked staking/trading account relationship, if any.
-  #[inline(always)]
-  pub const fn staking_link(&self) -> Option<&StakingLink> {
-    self.staking_link.as_ref()
-  }
-
-  /// Returns the user's currently active staking discount tier.
-  #[inline(always)]
-  pub const fn active_staking_discount(&self) -> &StakingDiscountTier {
-    &self.active_staking_discount
-  }
-
-  /// Returns accrued fee trial rewards, if reported.
-  #[inline(always)]
-  pub const fn fee_trial_reward(&self) -> Option<&Decimal> {
-    self.fee_trial_reward.as_ref()
-  }
-}
-
 /// Per-venue approval flags inside [`UserStarState`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct DexStarPermissions {
+  /// `true` if the user is restricted to reduce-only trading on this HIP-3* venue.
   is_reduce_only: bool,
+  /// `true` if the user is allowed to deposit/withdraw with the venue's backstop liquidator.
   is_backstop_liquidator_deposit_allowed: bool,
-}
-
-impl DexStarPermissions {
-  /// Returns `true` if the user is restricted to reduce-only trading on this HIP-3* venue.
-  #[inline(always)]
-  pub const fn is_reduce_only(&self) -> bool {
-    self.is_reduce_only
-  }
-
-  /// Returns `true` if the user is allowed to deposit/withdraw with the venue's backstop liquidator.
-  #[inline(always)]
-  pub const fn is_backstop_liquidator_deposit_allowed(&self) -> bool {
-    self.is_backstop_liquidator_deposit_allowed
-  }
 }
 
 crate::utils::array_key_value_newtype!(
@@ -660,221 +379,108 @@ crate::utils::array_key_value_newtype!(
 );
 
 /// User approval state across HIP-3* venues returned by `userStarState`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct UserStarState {
+  /// The per-DEX approval states.
+  #[view(get(by = ref), get(name = dex_to_state_ref, attrs(inline)))]
   dex_to_state: ImmutableSlice<DexStarStateEntry>,
 }
 
-impl UserStarState {
-  /// Returns the per-DEX approval states as an [`ImmutableSlice`].
-  #[inline(always)]
-  pub const fn dex_to_state(&self) -> &ImmutableSlice<DexStarStateEntry> {
-    &self.dex_to_state
-  }
-
-  /// Returns the per-DEX approval states as a slice.
-  #[inline(always)]
-  pub fn dex_to_state_ref(&self) -> &[DexStarStateEntry] {
-    self.dex_to_state.as_ref()
-  }
-}
-
 /// Sub-account summary and clearinghouse states returned by `subAccounts`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct SubAccount {
+  /// The sub-account display name.
+  #[view(get(by = ref), get(name = name_ref, attrs(inline)))]
   name: SmolStr,
+  /// The sub-account's L1 address.
+  #[view(get(by = ref))]
   sub_account_user: Address,
+  /// The controlling master account address.
+  #[view(get(by = ref))]
   master: Address,
+  /// The sub-account's perpetual clearinghouse state.
   clearinghouse_state: perps::ClearinghouseState,
+  /// The sub-account's spot clearinghouse state.
   spot_state: spot::ClearinghouseState,
 }
 
-impl SubAccount {
-  /// Returns the sub-account display name.
-  #[inline(always)]
-  pub const fn name(&self) -> &SmolStr {
-    &self.name
-  }
-
-  /// Returns the sub-account display name as a string slice.
-  #[inline(always)]
-  pub fn name_ref(&self) -> &str {
-    self.name.as_str()
-  }
-
-  /// Returns the sub-account's L1 address.
-  #[inline(always)]
-  pub const fn sub_account_user(&self) -> &Address {
-    &self.sub_account_user
-  }
-
-  /// Returns the controlling master account address.
-  #[inline(always)]
-  pub const fn master(&self) -> &Address {
-    &self.master
-  }
-
-  /// Returns the sub-account's perpetual clearinghouse state.
-  #[inline(always)]
-  pub const fn clearinghouse_state(&self) -> &perps::ClearinghouseState {
-    &self.clearinghouse_state
-  }
-
-  /// Returns the sub-account's spot clearinghouse state.
-  #[inline(always)]
-  pub const fn spot_state(&self) -> &spot::ClearinghouseState {
-    &self.spot_state
-  }
-}
-
 /// Referrer attribution details inside [`ReferralInfo::referred_by`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct ReferredBy {
+  /// The referrer's wallet address.
+  #[view(get(by = ref))]
   referrer: Address,
+  /// The referral code used.
+  #[view(get(by = ref), get(name = code_ref, attrs(inline)))]
   code: SmolStr,
 }
 
-impl ReferredBy {
-  /// Returns the referrer's wallet address.
-  #[inline(always)]
-  pub const fn referrer(&self) -> &Address {
-    &self.referrer
-  }
-
-  /// Returns the referral code used.
-  #[inline(always)]
-  pub const fn code(&self) -> &SmolStr {
-    &self.code
-  }
-
-  /// Returns the referral code as a string slice.
-  #[inline(always)]
-  pub fn code_ref(&self) -> &str {
-    self.code.as_str()
-  }
-}
-
 /// Per-referee performance summary inside [`ReferrerState::Ready`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct ReferredUserState {
+  /// The referred user's cumulative volume.
   cum_vlm: Decimal,
+  /// The cumulative fees generated by the referred user eligible for rewards.
   cum_rewarded_fees_since_referred: Decimal,
+  /// The cumulative fees rewarded to the referrer from this user.
   cum_fees_rewarded_to_referrer: Decimal,
+  /// The UTC timestamp when the user joined via the referral code.
+  #[view(get(by = copy))]
   #[cfg_attr(
     feature = "serde",
     serde(with = "crate::utils::serde::timestamp_millis")
   )]
   time_joined: Timestamp,
+  /// The referred user's address.
+  #[view(get(by = ref))]
   user: Address,
 }
 
-impl ReferredUserState {
-  /// Returns the referred user's cumulative volume.
-  #[inline(always)]
-  pub const fn cum_vlm(&self) -> &Decimal {
-    &self.cum_vlm
-  }
-
-  /// Returns cumulative fees generated by the referred user eligible for rewards.
-  #[inline(always)]
-  pub const fn cum_rewarded_fees_since_referred(&self) -> &Decimal {
-    &self.cum_rewarded_fees_since_referred
-  }
-
-  /// Returns cumulative fees rewarded to the referrer from this user.
-  #[inline(always)]
-  pub const fn cum_fees_rewarded_to_referrer(&self) -> &Decimal {
-    &self.cum_fees_rewarded_to_referrer
-  }
-
-  /// Returns the UTC timestamp when the user joined via the referral code.
-  #[inline(always)]
-  pub const fn time_joined(&self) -> Timestamp {
-    self.time_joined
-  }
-
-  /// Returns the referred user's address.
-  #[inline(always)]
-  pub const fn user(&self) -> &Address {
-    &self.user
-  }
-}
-
 /// Payload for [`ReferrerState::Ready`] carrying the user's referral code and referee states.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct ReadyReferrerState {
+  /// The user's referral code.
+  #[view(get(by = ref), get(name = code_ref, attrs(inline)))]
   code: SmolStr,
+  /// The per-referee statistics.
+  #[view(get(by = ref), get(name = referral_states_ref, attrs(inline)))]
   referral_states: ImmutableSlice<ReferredUserState>,
 }
 
-impl ReadyReferrerState {
-  /// Returns the user's referral code.
-  #[inline(always)]
-  pub const fn code(&self) -> &SmolStr {
-    &self.code
-  }
-
-  /// Returns the user's referral code as a string slice.
-  #[inline(always)]
-  pub fn code_ref(&self) -> &str {
-    self.code.as_str()
-  }
-
-  /// Returns per-referee statistics as an [`ImmutableSlice`].
-  #[inline(always)]
-  pub const fn referral_states(&self) -> &ImmutableSlice<ReferredUserState> {
-    &self.referral_states
-  }
-
-  /// Returns per-referee statistics as a slice.
-  #[inline(always)]
-  pub fn referral_states_ref(&self) -> &[ReferredUserState] {
-    self.referral_states.as_ref()
-  }
-}
-
 /// Payload for [`ReferrerState::NeedToTrade`] carrying the remaining volume requirement.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(new(const, attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct NeedToTradeReferrerState {
+  /// The required cumulative trading volume remaining.
   required: Decimal,
 }
 
-impl NeedToTradeReferrerState {
-  /// Creates a new [`NeedToTradeReferrerState`] with the required remaining volume.
-  #[inline(always)]
-  pub const fn new(required: Decimal) -> Self {
-    Self { required }
-  }
-
-  /// Returns the required cumulative trading volume remaining.
-  #[inline(always)]
-  pub const fn required(&self) -> &Decimal {
-    &self.required
-  }
-}
-
 /// Referrer eligibility and code state inside [`ReferralInfo`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash, From, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, From, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[non_exhaustive]
 pub enum ReferrerState {
   /// The user has an active referral code (`{"stage": "ready", "data": {...}}`).
@@ -889,14 +495,20 @@ pub enum ReferrerState {
 }
 
 /// Historical referral reward entry inside [`ReferralInfo::reward_history`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct ReferralRewardHistoryEntry {
+  /// The reward amount earned.
   earned: Decimal,
+  /// The user's trading volume for the period.
   vlm: Decimal,
+  /// The referral trading volume for the period.
   referral_vlm: Decimal,
+  /// The UTC timestamp of the reward entry.
+  #[view(get(by = copy))]
   #[cfg_attr(
     feature = "serde",
     serde(with = "crate::utils::serde::timestamp_millis")
@@ -904,68 +516,21 @@ pub struct ReferralRewardHistoryEntry {
   time: Timestamp,
 }
 
-impl ReferralRewardHistoryEntry {
-  /// Returns the reward amount earned.
-  #[inline(always)]
-  pub const fn earned(&self) -> &Decimal {
-    &self.earned
-  }
-
-  /// Returns the user's trading volume for the period.
-  #[inline(always)]
-  pub const fn vlm(&self) -> &Decimal {
-    &self.vlm
-  }
-
-  /// Returns the referral trading volume for the period.
-  #[inline(always)]
-  pub const fn referral_vlm(&self) -> &Decimal {
-    &self.referral_vlm
-  }
-
-  /// Returns the UTC timestamp of the reward entry.
-  #[inline(always)]
-  pub const fn time(&self) -> Timestamp {
-    self.time
-  }
-}
-
 /// Per-token referral and builder reward state inside [`ReferralInfo::token_to_state`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct ReferralTokenState {
+  /// The cumulative trading volume denominated in this token.
   cum_vlm: Decimal,
+  /// The unclaimed referral/builder rewards for this token.
   unclaimed_rewards: Decimal,
+  /// The previously claimed rewards for this token.
   claimed_rewards: Decimal,
+  /// The builder rewards accrued for this token.
   builder_rewards: Decimal,
-}
-
-impl ReferralTokenState {
-  /// Returns cumulative trading volume denominated in this token.
-  #[inline(always)]
-  pub const fn cum_vlm(&self) -> &Decimal {
-    &self.cum_vlm
-  }
-
-  /// Returns unclaimed referral/builder rewards for this token.
-  #[inline(always)]
-  pub const fn unclaimed_rewards(&self) -> &Decimal {
-    &self.unclaimed_rewards
-  }
-
-  /// Returns previously claimed rewards for this token.
-  #[inline(always)]
-  pub const fn claimed_rewards(&self) -> &Decimal {
-    &self.claimed_rewards
-  }
-
-  /// Returns builder rewards accrued for this token.
-  #[inline(always)]
-  pub const fn builder_rewards(&self) -> &Decimal {
-    &self.builder_rewards
-  }
 }
 
 crate::utils::array_key_value_newtype!(
@@ -979,83 +544,32 @@ crate::utils::array_key_value_newtype!(
 );
 
 /// User referral and builder reward summary returned by the `referral` info endpoint.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct ReferralInfo {
+  /// The referrer attribution if the user was referred.
   #[cfg_attr(feature = "serde", serde(default))]
   referred_by: Option<ReferredBy>,
+  /// The user's cumulative trading volume.
   cum_vlm: Decimal,
+  /// The unclaimed referral/builder rewards.
   unclaimed_rewards: Decimal,
+  /// The previously claimed referral/builder rewards.
   claimed_rewards: Decimal,
+  /// The accrued builder rewards.
   builder_rewards: Decimal,
+  /// The user's referrer eligibility and code state.
   referrer_state: ReferrerState,
+  /// The historical referral reward entries.
+  #[view(get(by = ref), get(name = reward_history_ref, attrs(inline)))]
   reward_history: ImmutableSlice<ReferralRewardHistoryEntry>,
+  /// The per-token referral/builder reward states.
+  #[view(get(by = ref), get(name = token_to_state_ref, attrs(inline)))]
   #[cfg_attr(feature = "serde", serde(default))]
   token_to_state: ImmutableSlice<ReferralTokenStateEntry>,
-}
-
-impl ReferralInfo {
-  /// Returns the referrer attribution if the user was referred.
-  #[inline(always)]
-  pub const fn referred_by(&self) -> Option<&ReferredBy> {
-    self.referred_by.as_ref()
-  }
-
-  /// Returns the user's cumulative trading volume.
-  #[inline(always)]
-  pub const fn cum_vlm(&self) -> &Decimal {
-    &self.cum_vlm
-  }
-
-  /// Returns unclaimed referral/builder rewards.
-  #[inline(always)]
-  pub const fn unclaimed_rewards(&self) -> &Decimal {
-    &self.unclaimed_rewards
-  }
-
-  /// Returns previously claimed referral/builder rewards.
-  #[inline(always)]
-  pub const fn claimed_rewards(&self) -> &Decimal {
-    &self.claimed_rewards
-  }
-
-  /// Returns accrued builder rewards.
-  #[inline(always)]
-  pub const fn builder_rewards(&self) -> &Decimal {
-    &self.builder_rewards
-  }
-
-  /// Returns the user's referrer eligibility and code state.
-  #[inline(always)]
-  pub const fn referrer_state(&self) -> &ReferrerState {
-    &self.referrer_state
-  }
-
-  /// Returns historical referral reward entries as an [`ImmutableSlice`].
-  #[inline(always)]
-  pub const fn reward_history(&self) -> &ImmutableSlice<ReferralRewardHistoryEntry> {
-    &self.reward_history
-  }
-
-  /// Returns historical referral reward entries as a slice.
-  #[inline(always)]
-  pub fn reward_history_ref(&self) -> &[ReferralRewardHistoryEntry] {
-    self.reward_history.as_ref()
-  }
-
-  /// Returns per-token referral/builder reward states as an [`ImmutableSlice`].
-  #[inline(always)]
-  pub const fn token_to_state(&self) -> &ImmutableSlice<ReferralTokenStateEntry> {
-    &self.token_to_state
-  }
-
-  /// Returns per-token referral/builder reward states as a slice.
-  #[inline(always)]
-  pub fn token_to_state_ref(&self) -> &[ReferralTokenStateEntry] {
-    self.token_to_state.as_ref()
-  }
 }
 
 #[cfg(feature = "serde")]

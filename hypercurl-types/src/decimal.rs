@@ -5,6 +5,7 @@ use core::{
 };
 
 use smol_str::SmolStr;
+use vitrina::View;
 
 use crate::error::ParseDecimalError;
 
@@ -14,7 +15,8 @@ use crate::error::ParseDecimalError;
 /// independent of the decimal backend, and enforces strict string-only serde
 /// encoding and decoding while preserving trailing fractional zeros for
 /// lossless wire round-trips.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Default, View)]
+#[view(skip)]
 #[repr(transparent)]
 pub struct Decimal(rust_decimal::Decimal);
 
