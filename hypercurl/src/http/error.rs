@@ -1,13 +1,12 @@
-use derive_more::{IsVariant, TryUnwrap, Unwrap};
 #[cfg(feature = "signing")]
 use hypercurl_proto::signing::SigningError;
 use hypercurl_proto::{DecodeError, EncodeError};
+use vitrina::View;
 
 /// Error returned by an HTTP transport adapter executing an
 /// [`HttpOperation`](super::HttpOperation).
-#[derive(Debug, thiserror::Error, IsVariant, TryUnwrap, Unwrap)]
-#[unwrap(ref, ref_mut)]
-#[try_unwrap(ref, ref_mut)]
+#[derive(Debug, thiserror::Error, View)]
+#[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[non_exhaustive]
 pub enum Error<T> {
   /// Encoding the protocol request body failed before any I/O occurred.
@@ -17,6 +16,11 @@ pub enum Error<T> {
   /// Signing an `/exchange` action failed before any I/O occurred.
   #[cfg(feature = "signing")]
   #[cfg_attr(docsrs, doc(cfg(feature = "signing")))]
+  #[view(
+    is(attrs(cfg_attr(docsrs, doc(cfg(feature = "signing"))))),
+    unwrap(attrs(cfg_attr(docsrs, doc(cfg(feature = "signing"))))),
+    try_unwrap(attrs(cfg_attr(docsrs, doc(cfg(feature = "signing")))))
+  )]
   #[error(transparent)]
   Signing(#[from] SigningError),
 

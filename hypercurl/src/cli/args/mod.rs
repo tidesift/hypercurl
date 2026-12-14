@@ -5,8 +5,8 @@ use std::{fs, path::PathBuf};
 
 use alloy_primitives::{Address, B128, B256};
 use clap::{Args, Parser, Subcommand, ValueEnum};
-use derive_more::IsVariant;
 use smol_str::SmolStr;
+use vitrina::View;
 
 use crate::{
   Decimal,
@@ -20,7 +20,8 @@ use crate::{
 };
 
 /// Command-line interface for Hyperliquid Core's `/info`, `/exchange`, and `/explorer` APIs.
-#[derive(Debug, Clone, Parser)]
+#[derive(Debug, Clone, Parser, View)]
+#[view(get(const, attrs(inline)))]
 #[command(
   name = "hypercurl",
   version,
@@ -32,23 +33,12 @@ pub struct Cli {
   global: GlobalArgs,
 
   /// Endpoint group or utility subcommand to execute.
+  #[view(get(rename = command_ref))]
   #[command(subcommand)]
   command: Command,
 }
 
 impl Cli {
-  /// Returns the parsed global CLI arguments.
-  #[inline(always)]
-  pub const fn global(&self) -> &GlobalArgs {
-    &self.global
-  }
-
-  /// Returns the parsed top-level subcommand.
-  #[inline(always)]
-  pub const fn command_ref(&self) -> &Command {
-    &self.command
-  }
-
   /// Converts parsed CLI flags (including `exchange` signing flags when present) into a
   /// [`CliOptions`] overlay preserving explicit presence semantics.
   pub fn to_cli_options(&self) -> Result<CliOptions, CliError> {
@@ -61,7 +51,8 @@ impl Cli {
 }
 
 /// Target Hyperliquid network selectable from CLI flags.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, ValueEnum, IsVariant)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, ValueEnum, View)]
+#[view(view = copy, is(attrs(inline)))]
 pub enum NetworkArg {
   /// Hyperliquid production mainnet.
   Mainnet,
@@ -86,14 +77,27 @@ impl From<NetworkArg> for Network {
 /// default`) remains explicit and testable without mutating process-global state.
 ///
 /// Redacts `bearer_token` in [`fmt::Debug`].
-#[derive(Clone, Default, Args)]
+#[derive(Clone, Default, Args, View)]
+#[view(skip(get))]
 pub struct GlobalArgs {
-  /// Optional JSON configuration file path [env: HYPERCURL_CONFIG].
-  #[arg(long, value_name = "PATH", global = true)]
+  /// Optional JSON configuration file path (env: `HYPERCURL_CONFIG`).
+  #[view(get(rename = config_path, attrs(inline)))]
+  #[arg(
+    long,
+    value_name = "PATH",
+    global = true,
+    help = "Optional JSON configuration file path [env: HYPERCURL_CONFIG]."
+  )]
   config: Option<PathBuf>,
 
-  /// Target Hyperliquid network (`mainnet` or `testnet`) [env: HYPERCURL_NETWORK].
-  #[arg(long, value_enum, global = true)]
+  /// Target Hyperliquid network (`mainnet` or `testnet`, env: `HYPERCURL_NETWORK`).
+  #[view(get(const, attrs(inline)))]
+  #[arg(
+    long,
+    value_enum,
+    global = true,
+    help = "Target Hyperliquid network (`mainnet` or `testnet`) [env: HYPERCURL_NETWORK]."
+  )]
   network: Option<NetworkArg>,
 
   /// Base URL of a privately deployed HyperCore node or gateway [env: HYPERCURL_BASE_URL].
@@ -124,12 +128,24 @@ pub struct GlobalArgs {
   #[arg(long, value_name = "TOKEN", global = true)]
   bearer_token: Option<String>,
 
-  /// End-to-end request timeout in friendly duration format (e.g. `5s`, `1500ms`, `1m 30s`) [env: HYPERCURL_TIMEOUT].
-  #[arg(long, value_name = "DURATION", global = true)]
+  /// End-to-end request timeout in friendly duration format (e.g. `5s`, `1500ms`, `1m 30s`; env: `HYPERCURL_TIMEOUT`).
+  #[view(get(const, attrs(inline)))]
+  #[arg(
+    long,
+    value_name = "DURATION",
+    global = true,
+    help = "End-to-end request timeout in friendly duration format (e.g. `5s`, `1500ms`, `1m 30s`) [env: HYPERCURL_TIMEOUT]."
+  )]
   timeout: Option<FriendlyDuration>,
 
-  /// TCP/TLS connection timeout in friendly duration format (e.g. `2s`, `500ms`) [env: HYPERCURL_CONNECT_TIMEOUT].
-  #[arg(long, value_name = "DURATION", global = true)]
+  /// TCP/TLS connection timeout in friendly duration format (e.g. `2s`, `500ms`; env: `HYPERCURL_CONNECT_TIMEOUT`).
+  #[view(get(const, attrs(inline)))]
+  #[arg(
+    long,
+    value_name = "DURATION",
+    global = true,
+    help = "TCP/TLS connection timeout in friendly duration format (e.g. `2s`, `500ms`) [env: HYPERCURL_CONNECT_TIMEOUT]."
+  )]
   connect_timeout: Option<FriendlyDuration>,
 
   /// Custom `User-Agent` header value [env: HYPERCURL_USER_AGENT].
@@ -170,30 +186,6 @@ impl fmt::Debug for GlobalArgs {
 }
 
 impl GlobalArgs {
-  /// Returns the explicit `--config` path, if provided on the command line.
-  #[inline(always)]
-  pub fn config_path(&self) -> Option<&std::path::Path> {
-    self.config.as_deref()
-  }
-
-  /// Returns the explicit `--network` argument, if provided on the command line.
-  #[inline(always)]
-  pub const fn network(&self) -> Option<NetworkArg> {
-    self.network
-  }
-
-  /// Returns the explicit `--timeout` duration, if provided on the command line.
-  #[inline(always)]
-  pub const fn timeout(&self) -> Option<FriendlyDuration> {
-    self.timeout
-  }
-
-  /// Returns the explicit `--connect-timeout` duration, if provided on the command line.
-  #[inline(always)]
-  pub const fn connect_timeout(&self) -> Option<FriendlyDuration> {
-    self.connect_timeout
-  }
-
   /// Returns the explicit output format override, if `--output` or `--compact` was set.
   #[inline(always)]
   pub const fn output_override(&self) -> Option<OutputFormat> {
@@ -249,7 +241,8 @@ impl GlobalArgs {
 }
 
 /// Top-level `hypercurl` subcommands.
-#[derive(Debug, Clone, Subcommand, IsVariant)]
+#[derive(Debug, Clone, Subcommand, View)]
+#[view(is(attrs(inline)))]
 pub enum Command {
   /// Inspect resolved `/info`, `/exchange`, `/explorer`, and `/ws` URLs without network I/O.
   Endpoints,
@@ -275,7 +268,8 @@ pub struct InfoCommand {
 }
 
 /// Supported `POST /info` CLI subcommands.
-#[derive(Debug, Clone, Subcommand, IsVariant)]
+#[derive(Debug, Clone, Subcommand, View)]
+#[view(is(attrs(inline)))]
 pub enum InfoSubcommand {
   /// Perpetuals metadata (`meta`).
   Meta(DexArg),
@@ -354,9 +348,11 @@ pub struct L2BookArgs {
 }
 
 /// Bounded error returned when parsing an [`OrderLookupArg`] from a CLI string.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, View)]
+#[view(get(attrs(inline)))]
 #[error("invalid order ID `{input}`: expected numeric `u64` OID or `0x`-prefixed 16-byte CLOID")]
 pub struct ParseOrderLookupError {
+  /// The safely truncated input that failed to parse.
   input: SmolStr,
 }
 
@@ -367,25 +363,16 @@ impl ParseOrderLookupError {
       input: truncate_for_diagnostic(raw),
     }
   }
-
-  /// Returns the safely truncated input that failed to parse.
-  #[inline(always)]
-  pub fn input(&self) -> &str {
-    self.input.as_str()
-  }
 }
 
 /// CLI wrapper parsing either a numeric `u64` OID or a `0x`-prefixed 16-byte `B128` CLOID.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
-pub struct OrderLookupArg(OrderLookupId);
-
-impl OrderLookupArg {
-  /// Returns the parsed [`OrderLookupId`].
-  #[inline(always)]
-  pub const fn into_inner(self) -> OrderLookupId {
-    self.0
-  }
-}
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(view = copy, skip(get), into(const, attrs(inline)))]
+pub struct OrderLookupArg(
+  /// The parsed [`OrderLookupId`].
+  #[view(into(rename = into_inner))]
+  OrderLookupId,
+);
 
 impl FromStr for OrderLookupArg {
   type Err = ParseOrderLookupError;
@@ -451,7 +438,8 @@ pub struct ExplorerCommand {
 }
 
 /// Supported `POST /explorer` CLI subcommands.
-#[derive(Debug, Copy, Clone, Subcommand, IsVariant)]
+#[derive(Debug, Copy, Clone, Subcommand, View)]
+#[view(view = copy, is(attrs(inline)))]
 pub enum ExplorerSubcommand {
   /// Query block metadata and transactions by block height (`blockDetails`).
   Block(BlockArgs),
@@ -496,9 +484,11 @@ pub struct ExplorerUserArgs {
 /// Signing credentials and execution envelope CLI flags for `POST /exchange`.
 ///
 /// Redacts `private_key` in [`fmt::Debug`].
-#[derive(Clone, Default, Args)]
+#[derive(Clone, Default, Args, View)]
+#[view(get(const, attrs(inline)))]
 pub struct SigningArgs {
   /// Hex-encoded 32-byte secp256k1 private key (with or without `0x`) [env: HYPERCURL_PRIVATE_KEY].
+  #[view(skip)]
   #[arg(long, value_name = "HEX", global = true)]
   private_key: Option<String>,
 
@@ -506,8 +496,14 @@ pub struct SigningArgs {
   #[arg(long, value_name = "NONCE", global = true)]
   nonce: Option<u64>,
 
-  /// Optional vault or sub-account address (`vaultAddress` on L1 actions) [env: HYPERCURL_VAULT_ADDRESS].
-  #[arg(long, value_name = "ADDRESS", global = true)]
+  /// Optional vault or sub-account address (`vaultAddress` on L1 actions, env: `HYPERCURL_VAULT_ADDRESS`).
+  #[view(get(by = copy))]
+  #[arg(
+    long,
+    value_name = "ADDRESS",
+    global = true,
+    help = "Optional vault or sub-account address (`vaultAddress` on L1 actions) [env: HYPERCURL_VAULT_ADDRESS]."
+  )]
   vault_address: Option<Address>,
 
   /// Explicit Unix millisecond expiration timestamp (`expiresAfter` on L1 actions).
@@ -519,16 +515,18 @@ pub struct SigningArgs {
   )]
   expires_after: Option<u64>,
 
-  /// Relative expiration duration in friendly format (e.g. `30s`, `2m`) [env: HYPERCURL_EXPIRES_IN].
+  /// Relative expiration duration in friendly format (e.g. `30s`, `2m`; env: `HYPERCURL_EXPIRES_IN`).
   #[arg(
     long,
     value_name = "DURATION",
     conflicts_with = "expires_after",
-    global = true
+    global = true,
+    help = "Relative expiration duration in friendly format (e.g. `30s`, `2m`) [env: HYPERCURL_EXPIRES_IN]."
   )]
   expires_in: Option<FriendlyDuration>,
 
   /// Sign locally and print the signed request envelope + EIP-712 digest without sending HTTP.
+  #[view(get(rename = is_dry_run))]
   #[arg(long, global = true)]
   dry_run: bool,
 }
@@ -550,36 +548,6 @@ impl fmt::Debug for SigningArgs {
 }
 
 impl SigningArgs {
-  /// Returns the explicit `--nonce` argument, if provided.
-  #[inline(always)]
-  pub const fn nonce(&self) -> Option<u64> {
-    self.nonce
-  }
-
-  /// Returns the explicit `--vault-address` argument, if provided.
-  #[inline(always)]
-  pub const fn vault_address(&self) -> Option<Address> {
-    self.vault_address
-  }
-
-  /// Returns the explicit `--expires-after` timestamp, if provided.
-  #[inline(always)]
-  pub const fn expires_after(&self) -> Option<u64> {
-    self.expires_after
-  }
-
-  /// Returns the explicit `--expires-in` duration, if provided.
-  #[inline(always)]
-  pub const fn expires_in(&self) -> Option<FriendlyDuration> {
-    self.expires_in
-  }
-
-  /// Returns `true` if `--dry-run` was passed on the command line.
-  #[inline(always)]
-  pub const fn is_dry_run(&self) -> bool {
-    self.dry_run
-  }
-
   /// Converts parsed CLI signing flags into a [`SigningOptions`] overlay preserving presence.
   pub fn to_signing_options(&self) -> SigningOptions {
     let mut opts = SigningOptions::new();
@@ -606,7 +574,8 @@ impl SigningArgs {
 }
 
 /// Wrapper for `hypercurl exchange [SIGNING_OPTIONS] <SUBCOMMAND>`.
-#[derive(Debug, Clone, Args)]
+#[derive(Debug, Clone, Args, View)]
+#[view(get(const, attrs(inline)))]
 pub struct ExchangeCommand {
   /// Private key, nonce, vault, expiration, and dry-run controls.
   #[command(flatten)]
@@ -617,22 +586,9 @@ pub struct ExchangeCommand {
   action: ExchangeSubcommand,
 }
 
-impl ExchangeCommand {
-  /// Returns the parsed signing flags.
-  #[inline(always)]
-  pub const fn signing(&self) -> &SigningArgs {
-    &self.signing
-  }
-
-  /// Returns the parsed exchange subcommand.
-  #[inline(always)]
-  pub const fn action(&self) -> &ExchangeSubcommand {
-    &self.action
-  }
-}
-
 /// Supported `POST /exchange` CLI subcommands.
-#[derive(Debug, Clone, Subcommand, IsVariant)]
+#[derive(Debug, Clone, Subcommand, View)]
+#[view(is(attrs(inline)))]
 pub enum ExchangeSubcommand {
   /// Derive and print the Ethereum address for `--private-key` offline.
   Address,
@@ -671,7 +627,8 @@ pub enum ExchangeSubcommand {
 }
 
 /// Order side (`buy` or `sell`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, ValueEnum, IsVariant)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, ValueEnum, View)]
+#[view(view = copy, is(attrs(inline)))]
 pub enum SideArg {
   /// Buy / long side.
   Buy,
@@ -688,7 +645,8 @@ impl SideArg {
 }
 
 /// Time-in-force flag for limit orders.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, ValueEnum, IsVariant)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, ValueEnum, View)]
+#[view(view = copy, is(attrs(inline)))]
 pub enum TifArg {
   /// Good-til-canceled (`Gtc`).
   Gtc,
@@ -713,7 +671,8 @@ impl From<TifArg> for Tif {
 }
 
 /// Trigger TP/SL classification for trigger orders.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, ValueEnum, IsVariant)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, ValueEnum, View)]
+#[view(view = copy, is(attrs(inline)))]
 pub enum TpslArg {
   /// Take-profit (`tp`).
   Tp,
@@ -732,7 +691,8 @@ impl From<TpslArg> for Tpsl {
 }
 
 /// Batch order grouping mode.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, ValueEnum, IsVariant)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, ValueEnum, View)]
+#[view(view = copy, is(attrs(inline)))]
 pub enum GroupingArg {
   /// Independent order (`na`).
   Na,

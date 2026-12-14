@@ -7,10 +7,10 @@ use std::{collections::BTreeMap, fs, path::Path};
 
 use alloy_primitives::Address;
 use clap::ValueEnum;
-use derive_more::{Display, IsVariant};
 use jiff::fmt::friendly::{Designator, SpanParser, SpanPrinter};
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
+use vitrina::View;
 
 use crate::{
   cli::error::{CliError, InvalidEnvVarError, ParseDurationError},
@@ -70,29 +70,19 @@ pub const ALL_ENV_KEYS: &[&str] = &[
 
 /// Non-negative [`Duration`] parsed and formatted using [`jiff::fmt::friendly`] (e.g. `5s`,
 /// `250ms`, `1m 30s`, `1.5s`), eliminating raw `-ms` flag and config suffixes.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, View)]
+#[view(
+  view = copy,
+  new(const, attrs(inline)),
+  get(const, attrs(inline)),
+  into(const, attrs(inline))
+)]
 #[repr(transparent)]
-pub struct FriendlyDuration(Duration);
-
-impl FriendlyDuration {
-  /// Wraps a [`Duration`] in a [`FriendlyDuration`].
-  #[inline(always)]
-  pub const fn new(duration: Duration) -> Self {
-    Self(duration)
-  }
-
-  /// Returns the inner [`Duration`].
-  #[inline(always)]
-  pub const fn as_duration(&self) -> Duration {
-    self.0
-  }
-
-  /// Consumes this wrapper and returns the inner [`Duration`].
-  #[inline(always)]
-  pub const fn into_duration(self) -> Duration {
-    self.0
-  }
-}
+pub struct FriendlyDuration(
+  /// The inner [`Duration`].
+  #[view(rename = duration, get(rename = as_duration), into(rename = into_duration))]
+  Duration,
+);
 
 impl From<Duration> for FriendlyDuration {
   #[inline(always)]
@@ -133,38 +123,22 @@ impl FromStr for FriendlyDuration {
 
 /// Output JSON formatting mode shared across CLI flags, environment variables, and config files.
 #[derive(
-  Debug,
-  Copy,
-  Clone,
-  Default,
-  PartialEq,
-  Eq,
-  Hash,
-  ValueEnum,
-  IsVariant,
-  Display,
-  Serialize,
-  Deserialize,
+  Debug, Copy, Clone, Default, PartialEq, Eq, Hash, ValueEnum, Serialize, Deserialize, View,
+)]
+#[view(
+  view = copy,
+  as_str(attrs(inline)),
+  display,
+  rename_all = "lowercase",
+  is(attrs(inline))
 )]
 #[serde(rename_all = "camelCase")]
-#[display("{}", self.as_str())]
 pub enum OutputFormat {
   /// Indented human-readable JSON (deterministic default).
   #[default]
   Pretty,
   /// Single-line compact JSON suitable for piping to `jq` or scripts.
   Compact,
-}
-
-impl OutputFormat {
-  /// Returns the canonical lowercase string (`"pretty"` or `"compact"`).
-  #[inline(always)]
-  pub const fn as_str(self) -> &'static str {
-    match self {
-      Self::Pretty => "pretty",
-      Self::Compact => "compact",
-    }
-  }
 }
 
 impl FromStr for OutputFormat {
@@ -207,42 +181,63 @@ fn parse_network_str(raw: &str) -> Result<Network, &'static str> {
 /// Every field preserves explicit presence via `Option<T>` so omitted keys fall through to lower
 /// layers rather than silently overwriting defaults. Durations (`timeout`, `connectTimeout`,
 /// `expiresIn`) use `jiff::fmt::friendly` compact formatting (e.g., `"5s"`, `"1500ms"`, `"1m 30s"`).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, View)]
+#[view(get(const, attrs(inline)))]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct CliFileOptions {
+  /// The configured network override, if present in the file.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   network: Option<Network>,
+  /// The configured shared private-node base URL, if present.
+  #[view(get(const = false))]
   #[serde(default, skip_serializing_if = "Option::is_none")]
   base_url: Option<SmolStr>,
+  /// The configured `/info` endpoint URL override, if present.
+  #[view(get(const = false))]
   #[serde(default, skip_serializing_if = "Option::is_none")]
   info_url: Option<SmolStr>,
+  /// The configured `/exchange` endpoint URL override, if present.
+  #[view(get(const = false))]
   #[serde(default, skip_serializing_if = "Option::is_none")]
   exchange_url: Option<SmolStr>,
+  /// The configured `/explorer` endpoint URL override, if present.
+  #[view(get(const = false))]
   #[serde(default, skip_serializing_if = "Option::is_none")]
   explorer_url: Option<SmolStr>,
+  /// The configured `/ws` endpoint URL override, if present.
+  #[view(get(const = false))]
   #[serde(default, skip_serializing_if = "Option::is_none")]
   ws_url: Option<SmolStr>,
+  /// The configured custom headers map.
   #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
   headers: BTreeMap<SmolStr, SmolStr>,
+  /// The configured per-request timeout, if present.
   #[serde(
     default,
     with = "jiff::fmt::serde::unsigned_duration::friendly::compact::optional",
     skip_serializing_if = "Option::is_none"
   )]
   timeout: Option<Duration>,
+  /// The configured connection timeout, if present.
   #[serde(
     default,
     with = "jiff::fmt::serde::unsigned_duration::friendly::compact::optional",
     skip_serializing_if = "Option::is_none"
   )]
   connect_timeout: Option<Duration>,
+  /// The configured `User-Agent`, if present.
+  #[view(get(const = false))]
   #[serde(default, skip_serializing_if = "Option::is_none")]
   user_agent: Option<SmolStr>,
+  /// The configured output format, if present.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   output: Option<OutputFormat>,
+  /// The configured default vault address, if present.
+  #[view(get(by = copy))]
   #[serde(default, skip_serializing_if = "Option::is_none")]
   vault_address: Option<Address>,
+  /// The configured relative expiration duration, if present.
   #[serde(
     default,
     with = "jiff::fmt::serde::unsigned_duration::friendly::compact::optional",
@@ -267,84 +262,6 @@ impl CliFileOptions {
   /// Parses [`CliFileOptions`] from a JSON string.
   pub fn from_json_str(json: &str) -> Result<Self, CliError> {
     Ok(serde_json::from_str(json)?)
-  }
-
-  /// Returns the configured network override, if present in the file.
-  #[inline(always)]
-  pub const fn network(&self) -> Option<Network> {
-    self.network
-  }
-
-  /// Returns the configured shared private-node base URL, if present.
-  #[inline(always)]
-  pub fn base_url(&self) -> Option<&str> {
-    self.base_url.as_deref()
-  }
-
-  /// Returns the configured `/info` endpoint URL override, if present.
-  #[inline(always)]
-  pub fn info_url(&self) -> Option<&str> {
-    self.info_url.as_deref()
-  }
-
-  /// Returns the configured `/exchange` endpoint URL override, if present.
-  #[inline(always)]
-  pub fn exchange_url(&self) -> Option<&str> {
-    self.exchange_url.as_deref()
-  }
-
-  /// Returns the configured `/explorer` endpoint URL override, if present.
-  #[inline(always)]
-  pub fn explorer_url(&self) -> Option<&str> {
-    self.explorer_url.as_deref()
-  }
-
-  /// Returns the configured `/ws` endpoint URL override, if present.
-  #[inline(always)]
-  pub fn ws_url(&self) -> Option<&str> {
-    self.ws_url.as_deref()
-  }
-
-  /// Returns the configured custom headers map.
-  #[inline(always)]
-  pub const fn headers(&self) -> &BTreeMap<SmolStr, SmolStr> {
-    &self.headers
-  }
-
-  /// Returns the configured per-request timeout, if present.
-  #[inline(always)]
-  pub const fn timeout(&self) -> Option<Duration> {
-    self.timeout
-  }
-
-  /// Returns the configured connection timeout, if present.
-  #[inline(always)]
-  pub const fn connect_timeout(&self) -> Option<Duration> {
-    self.connect_timeout
-  }
-
-  /// Returns the configured `User-Agent`, if present.
-  #[inline(always)]
-  pub fn user_agent(&self) -> Option<&str> {
-    self.user_agent.as_deref()
-  }
-
-  /// Returns the configured output format, if present.
-  #[inline(always)]
-  pub const fn output(&self) -> Option<OutputFormat> {
-    self.output
-  }
-
-  /// Returns the configured default vault address, if present.
-  #[inline(always)]
-  pub const fn vault_address(&self) -> Option<Address> {
-    self.vault_address
-  }
-
-  /// Returns the configured relative expiration duration, if present.
-  #[inline(always)]
-  pub const fn expires_in(&self) -> Option<Duration> {
-    self.expires_in
   }
 
   /// Converts this raw config-file layer into a [`CliOptions`] overlay.
@@ -379,8 +296,11 @@ impl CliFileOptions {
 /// Built through [`from_lookup`](Self::from_lookup) so parallel unit tests can exercise every
 /// environment override without mutating process-global state. Redacts sensitive tokens and
 /// private keys in [`fmt::Debug`].
-#[derive(Clone, Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq, View)]
+#[view(skip(get))]
 pub struct CliEnvOptions {
+  /// The config file path specified via `HYPERCURL_CONFIG`, if present.
+  #[view(get(attrs(inline)))]
   config_path: Option<SmolStr>,
   network: Option<Network>,
   base_url: Option<SmolStr>,
@@ -519,12 +439,6 @@ impl CliEnvOptions {
     })
   }
 
-  /// Returns the config file path specified via `HYPERCURL_CONFIG`, if present.
-  #[inline(always)]
-  pub fn config_path(&self) -> Option<&str> {
-    self.config_path.as_deref()
-  }
-
   /// Converts this raw environment layer into a [`CliOptions`] overlay.
   pub fn into_options(self) -> CliOptions {
     CliOptions {
@@ -555,13 +469,26 @@ impl CliEnvOptions {
 /// Composable signing options (merged across file, environment, and CLI layers).
 ///
 /// Redacts `private_key` in [`fmt::Debug`].
-#[derive(Clone, Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq, View)]
+#[view(get(const, attrs(inline)))]
 pub struct SigningOptions {
+  /// The hex-encoded secp256k1 private key.
+  #[view(skip(get), option, skip(ref, ref_mut), with(into, attrs(inline)))]
   private_key: Option<SmolStr>,
+  /// The explicit millisecond nonce, if set.
+  #[view(option, skip(ref, ref_mut), with(const, attrs(inline)))]
   nonce: Option<u64>,
+  /// The configured vault address, if set.
+  #[view(get(by = copy), option, skip(ref, ref_mut), with(const, attrs(inline)))]
   vault_address: Option<Address>,
+  /// The explicit expiration timestamp, if set.
+  #[view(option, skip(ref, ref_mut), with(const, attrs(inline)))]
   expires_after: Option<u64>,
+  /// The relative expiration duration, if set.
+  #[view(option, skip(ref, ref_mut), with(const, attrs(inline)))]
   expires_in: Option<Duration>,
+  /// Whether dry-run mode was explicitly set.
+  #[view(option, skip(ref, ref_mut), with(const, attrs(inline)))]
   dry_run: Option<bool>,
 }
 
@@ -588,88 +515,10 @@ impl SigningOptions {
     Self::default()
   }
 
-  /// Sets the hex-encoded secp256k1 private key.
-  #[must_use]
-  #[inline]
-  pub fn with_private_key(mut self, key: impl Into<SmolStr>) -> Self {
-    self.private_key = Some(key.into());
-    self
-  }
-
-  /// Sets an explicit millisecond nonce.
-  #[must_use]
-  #[inline(always)]
-  pub const fn with_nonce(mut self, nonce: u64) -> Self {
-    self.nonce = Some(nonce);
-    self
-  }
-
-  /// Sets the optional vault/sub-account address for L1 actions.
-  #[must_use]
-  #[inline(always)]
-  pub const fn with_vault_address(mut self, addr: Address) -> Self {
-    self.vault_address = Some(addr);
-    self
-  }
-
-  /// Sets an explicit Unix millisecond expiration timestamp (`expiresAfter`).
-  #[must_use]
-  #[inline(always)]
-  pub const fn with_expires_after(mut self, timestamp_ms: u64) -> Self {
-    self.expires_after = Some(timestamp_ms);
-    self
-  }
-
-  /// Sets a relative expiration duration resolved against the runtime clock.
-  #[must_use]
-  #[inline(always)]
-  pub const fn with_expires_in(mut self, duration: Duration) -> Self {
-    self.expires_in = Some(duration);
-    self
-  }
-
-  /// Sets whether to dry-run locally instead of submitting HTTP requests.
-  #[must_use]
-  #[inline(always)]
-  pub const fn with_dry_run(mut self, dry_run: bool) -> Self {
-    self.dry_run = Some(dry_run);
-    self
-  }
-
   /// Returns `true` if a private key is configured (without exposing the key itself).
   #[inline(always)]
   pub const fn has_private_key(&self) -> bool {
     self.private_key.is_some()
-  }
-
-  /// Returns the explicit nonce, if set.
-  #[inline(always)]
-  pub const fn nonce(&self) -> Option<u64> {
-    self.nonce
-  }
-
-  /// Returns the configured vault address, if set.
-  #[inline(always)]
-  pub const fn vault_address(&self) -> Option<Address> {
-    self.vault_address
-  }
-
-  /// Returns the explicit expiration timestamp, if set.
-  #[inline(always)]
-  pub const fn expires_after(&self) -> Option<u64> {
-    self.expires_after
-  }
-
-  /// Returns the relative expiration duration, if set.
-  #[inline(always)]
-  pub const fn expires_in(&self) -> Option<Duration> {
-    self.expires_in
-  }
-
-  /// Returns whether dry-run mode was explicitly set.
-  #[inline(always)]
-  pub const fn dry_run(&self) -> Option<bool> {
-    self.dry_run
   }
 
   /// Merges `overlay` onto `self`, letting explicitly present fields in `overlay` win.
@@ -701,20 +550,45 @@ impl SigningOptions {
 /// `CLI > environment > config file > deterministic default`.
 ///
 /// Redacts `bearer_token` and nested signing `private_key` in [`fmt::Debug`].
-#[derive(Clone, Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq, View)]
+#[view(skip(get))]
 pub struct CliOptions {
+  /// The target [`Network`].
+  #[view(option, skip(ref, ref_mut), with(const, attrs(inline)))]
   network: Option<Network>,
+  /// The shared private-node base URL.
+  #[view(option, skip(ref, ref_mut), with(into, attrs(inline)))]
   base_url: Option<SmolStr>,
+  /// The explicit `/info` URL override.
+  #[view(option, skip(ref, ref_mut), with(into, attrs(inline)))]
   info_url: Option<SmolStr>,
+  /// The explicit `/exchange` URL override.
+  #[view(option, skip(ref, ref_mut), with(into, attrs(inline)))]
   exchange_url: Option<SmolStr>,
+  /// The explicit `/explorer` URL override.
+  #[view(option, skip(ref, ref_mut), with(into, attrs(inline)))]
   explorer_url: Option<SmolStr>,
+  /// The explicit `/ws` URL override.
+  #[view(option, skip(ref, ref_mut), with(into, attrs(inline)))]
   ws_url: Option<SmolStr>,
   headers: BTreeMap<SmolStr, SmolStr>,
+  /// The `Authorization: Bearer <token>` credential.
+  #[view(option, skip(ref, ref_mut), with(into, attrs(inline)))]
   bearer_token: Option<SmolStr>,
+  /// The per-request timeout.
+  #[view(option, skip(ref, ref_mut), with(const, attrs(inline)))]
   timeout: Option<Duration>,
+  /// The connection timeout.
+  #[view(option, skip(ref, ref_mut), with(const, attrs(inline)))]
   connect_timeout: Option<Duration>,
+  /// The custom `User-Agent` header value.
+  #[view(option, skip(ref, ref_mut), with(into, attrs(inline)))]
   user_agent: Option<SmolStr>,
+  /// The output JSON formatting mode.
+  #[view(option, skip(ref, ref_mut), with(const, attrs(inline)))]
   output: Option<OutputFormat>,
+  /// The merged [`SigningOptions`].
+  #[view(get(const, attrs(inline)), with(attrs(inline)))]
   signing: SigningOptions,
 }
 
@@ -796,54 +670,6 @@ impl CliOptions {
     }
   }
 
-  /// Sets the target [`Network`].
-  #[must_use]
-  #[inline(always)]
-  pub const fn with_network(mut self, network: Network) -> Self {
-    self.network = Some(network);
-    self
-  }
-
-  /// Sets a shared private-node base URL.
-  #[must_use]
-  #[inline]
-  pub fn with_base_url(mut self, url: impl Into<SmolStr>) -> Self {
-    self.base_url = Some(url.into());
-    self
-  }
-
-  /// Sets an explicit `/info` URL override.
-  #[must_use]
-  #[inline]
-  pub fn with_info_url(mut self, url: impl Into<SmolStr>) -> Self {
-    self.info_url = Some(url.into());
-    self
-  }
-
-  /// Sets an explicit `/exchange` URL override.
-  #[must_use]
-  #[inline]
-  pub fn with_exchange_url(mut self, url: impl Into<SmolStr>) -> Self {
-    self.exchange_url = Some(url.into());
-    self
-  }
-
-  /// Sets an explicit `/explorer` URL override.
-  #[must_use]
-  #[inline]
-  pub fn with_explorer_url(mut self, url: impl Into<SmolStr>) -> Self {
-    self.explorer_url = Some(url.into());
-    self
-  }
-
-  /// Sets an explicit `/ws` URL override.
-  #[must_use]
-  #[inline]
-  pub fn with_ws_url(mut self, url: impl Into<SmolStr>) -> Self {
-    self.ws_url = Some(url.into());
-    self
-  }
-
   /// Inserts a default HTTP header entry.
   #[must_use]
   #[inline]
@@ -859,60 +685,6 @@ impl CliOptions {
     }
     self.headers.insert(name, value.into());
     self
-  }
-
-  /// Sets the `Authorization: Bearer <token>` credential.
-  #[must_use]
-  #[inline]
-  pub fn with_bearer_token(mut self, token: impl Into<SmolStr>) -> Self {
-    self.bearer_token = Some(token.into());
-    self
-  }
-
-  /// Sets the per-request timeout.
-  #[must_use]
-  #[inline(always)]
-  pub const fn with_timeout(mut self, timeout: Duration) -> Self {
-    self.timeout = Some(timeout);
-    self
-  }
-
-  /// Sets the connection timeout.
-  #[must_use]
-  #[inline(always)]
-  pub const fn with_connect_timeout(mut self, timeout: Duration) -> Self {
-    self.connect_timeout = Some(timeout);
-    self
-  }
-
-  /// Sets a custom `User-Agent` header value.
-  #[must_use]
-  #[inline]
-  pub fn with_user_agent(mut self, user_agent: impl Into<SmolStr>) -> Self {
-    self.user_agent = Some(user_agent.into());
-    self
-  }
-
-  /// Sets the output JSON formatting mode.
-  #[must_use]
-  #[inline(always)]
-  pub const fn with_output(mut self, output: OutputFormat) -> Self {
-    self.output = Some(output);
-    self
-  }
-
-  /// Sets the nested [`SigningOptions`].
-  #[must_use]
-  #[inline]
-  pub fn with_signing(mut self, signing: SigningOptions) -> Self {
-    self.signing = signing;
-    self
-  }
-
-  /// Returns the merged signing options.
-  #[inline(always)]
-  pub const fn signing(&self) -> &SigningOptions {
-    &self.signing
   }
 
   /// Converts merged options into raw [`ClientOptions`].
@@ -971,32 +743,18 @@ impl CliOptions {
 }
 
 /// Stage 3: Validated CLI configuration produced by [`CliOptions::resolve`].
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, View)]
+#[view(get(const, attrs(inline)))]
 pub struct ResolvedCliOptions {
+  /// The validated [`ResolvedClientOptions`].
   client: ResolvedClientOptions,
+  /// The resolved JSON [`OutputFormat`].
   output: OutputFormat,
+  /// The validated [`SigningOptions`].
   signing: SigningOptions,
 }
 
 impl ResolvedCliOptions {
-  /// Returns the validated [`ResolvedClientOptions`].
-  #[inline(always)]
-  pub const fn client(&self) -> &ResolvedClientOptions {
-    &self.client
-  }
-
-  /// Returns the resolved JSON [`OutputFormat`].
-  #[inline(always)]
-  pub const fn output(&self) -> OutputFormat {
-    self.output
-  }
-
-  /// Returns the validated [`SigningOptions`].
-  #[inline(always)]
-  pub const fn signing(&self) -> &SigningOptions {
-    &self.signing
-  }
-
   /// Stage 4: Builds a synchronous HTTP [`Client`] from this resolved configuration.
   #[inline]
   pub fn build_client(&self) -> Client<(), crate::http::Url> {
@@ -1041,45 +799,21 @@ impl ResolvedCliOptions {
 }
 
 /// Stage 3B / 4: Runtime-resolved signing context ready to sign `/exchange` actions.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, View)]
+#[view(get(const, attrs(inline)))]
 pub struct ResolvedSigningContext {
+  /// The resolved [`LocalSigner`].
   signer: LocalSigner,
+  /// The resolved millisecond nonce.
   nonce: u64,
+  /// The optional vault/sub-account address.
+  #[view(get(by = copy))]
   vault_address: Option<Address>,
+  /// The resolved expiration timestamp in Unix milliseconds, if configured.
   expires_after: Option<u64>,
+  /// Whether `--dry-run` is active.
+  #[view(get(rename = is_dry_run))]
   dry_run: bool,
-}
-
-impl ResolvedSigningContext {
-  /// Returns the resolved [`LocalSigner`].
-  #[inline(always)]
-  pub const fn signer(&self) -> &LocalSigner {
-    &self.signer
-  }
-
-  /// Returns the resolved millisecond nonce.
-  #[inline(always)]
-  pub const fn nonce(&self) -> u64 {
-    self.nonce
-  }
-
-  /// Returns the optional vault/sub-account address.
-  #[inline(always)]
-  pub const fn vault_address(&self) -> Option<Address> {
-    self.vault_address
-  }
-
-  /// Returns the resolved expiration timestamp in Unix milliseconds, if configured.
-  #[inline(always)]
-  pub const fn expires_after(&self) -> Option<u64> {
-    self.expires_after
-  }
-
-  /// Returns `true` if `--dry-run` is active.
-  #[inline(always)]
-  pub const fn is_dry_run(&self) -> bool {
-    self.dry_run
-  }
 }
 
 #[cfg(test)]
