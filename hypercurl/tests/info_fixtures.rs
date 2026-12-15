@@ -567,7 +567,8 @@ fn fills_twap_and_active_asset_data_mainnet_fixtures_round_trip() {
   assert!(fills.iter().all(|f| !f.dir().is_other()));
   assert!(fills.iter().all(|f| f.dir() == &FillDirection::Settlement));
   assert_eq!(fills[0].coin().to_string(), "xyz:SNDK");
-  assert_eq!(fills[0].fee_token(), &TokenSymbol::USDC);
+  let usdc = TokenSymbol::USDC;
+  assert_eq!(fills[0].fee_token(), &usdc);
   assert_eq!(serde_json::to_value(&fills).unwrap(), raw_fills);
 
   // userFillsByTime empty & active (8 real fills with builderFee & cloid)

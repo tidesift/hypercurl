@@ -472,6 +472,8 @@ pub struct TokenSymbol(
 
 impl TokenSymbol {
   /// Constant for the primary USDC quote token.
+  // `packvec::Utf8Bytes` is immutable; its internal `UnsafeCell` is layout-only.
+  #[allow(clippy::declare_interior_mutable_const)]
   pub const USDC: Self = Self(Utf8Bytes::from_static("USDC"));
 }
 

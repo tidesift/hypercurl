@@ -2,6 +2,9 @@
 //! with explicit `CLI > environment > file > deterministic default` precedence and
 //! `jiff::fmt::friendly` duration support.
 
+// `packvec::Utf8Bytes` has immutable `Eq`/`Ord`/`Hash`; its internal `UnsafeCell` is layout-only.
+#![allow(clippy::mutable_key_type)]
+
 use core::{fmt, str::FromStr, time::Duration};
 use std::{collections::BTreeMap, fs, path::Path};
 

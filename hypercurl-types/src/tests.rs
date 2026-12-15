@@ -19,7 +19,8 @@ fn utf8_bytes_constructors_views_and_conversions() {
   let static_val = Utf8Bytes::from_static("USDC");
   assert_eq!(static_val.as_str(), "USDC");
   assert_eq!(static_val, "USDC");
-  assert_eq!(TokenSymbol::USDC.as_str(), "USDC");
+  let usdc = TokenSymbol::USDC;
+  assert_eq!(usdc.as_str(), "USDC");
 
   let copied = Utf8Bytes::copy_from_str("xyz:AAPL");
   assert_eq!(copied, "xyz:AAPL");

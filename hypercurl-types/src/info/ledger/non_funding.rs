@@ -840,7 +840,7 @@ const _: () = {
   #[derive(Deserialize)]
   #[serde(untagged)]
   enum WireDelta {
-    Known(KnownDelta),
+    Known(Box<KnownDelta>),
     Unknown(UnknownDelta),
   }
 
@@ -856,7 +856,7 @@ const _: () = {
       #[cfg(not(feature = "strict-serde"))]
       {
         match WireDelta::deserialize(deserializer)? {
-          WireDelta::Known(known) => Ok(Self::from(known)),
+          WireDelta::Known(known) => Ok(Self::from(*known)),
           WireDelta::Unknown(unknown) => Ok(Self::Other(unknown.kind.0)),
         }
       }

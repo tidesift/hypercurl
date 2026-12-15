@@ -1,5 +1,8 @@
 //! Deterministic, transport-blind Sans-I/O WebSocket session state machine for Hyperliquid Core.
 
+// `packvec::Utf8Bytes` has immutable `Eq`/`Ord`/`Hash`; its internal `UnsafeCell` is layout-only.
+#![allow(clippy::mutable_key_type)]
+
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 use alloy_primitives::Address;

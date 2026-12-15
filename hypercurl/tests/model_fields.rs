@@ -1,4 +1,6 @@
 #![cfg(feature = "serde")]
+// `packvec::Utf8Bytes` has immutable `Eq`/`Ord`/`Hash`; its internal `UnsafeCell` is layout-only.
+#![allow(clippy::mutable_key_type)]
 
 use alloy_primitives::{Address, B128, B256};
 use hypercurl::{
@@ -2613,8 +2615,9 @@ fn spot_models_and_outcome_question_reuse_token_symbol_and_description_text() {
     "deployerTradingFeeShare": "0"
   }))
   .unwrap();
+  let usdc = TokenSymbol::USDC;
   let symbol: &TokenSymbol = token_info.name();
-  assert_eq!(symbol, &TokenSymbol::USDC);
+  assert_eq!(symbol, &usdc);
   assert_eq!(token_info.name_ref(), "USDC");
 
   let spec: spot::TokenSpecification = serde_json::from_value(json!({
@@ -2643,7 +2646,7 @@ fn spot_models_and_outcome_question_reuse_token_symbol_and_description_text() {
   }))
   .unwrap();
   let details_symbol: &TokenSymbol = details.name();
-  assert_eq!(details_symbol, &TokenSymbol::USDC);
+  assert_eq!(details_symbol, &usdc);
   assert_eq!(details.name_ref(), "USDC");
 
   let state: spot::ClearinghouseState = serde_json::from_value(json!({
@@ -2665,7 +2668,7 @@ fn spot_models_and_outcome_question_reuse_token_symbol_and_description_text() {
     .try_unwrap_asset_ref()
     .unwrap()
     .coin();
-  assert_eq!(asset_coin, &TokenSymbol::USDC);
+  assert_eq!(asset_coin, &usdc);
   let escrow_coin: &TokenSymbol = state.evm_escrows_ref()[0].coin();
   assert_eq!(escrow_coin, "HYPE");
 
