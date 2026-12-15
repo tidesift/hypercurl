@@ -5,11 +5,10 @@ use std::{fs, path::PathBuf};
 
 use alloy_primitives::{Address, B128, B256};
 use clap::{Args, Parser, Subcommand, ValueEnum};
-use smol_str::SmolStr;
 use vitrina::View;
 
 use crate::{
-  Decimal,
+  Decimal, Utf8Bytes,
   cli::{
     error::{CliError, truncate_for_diagnostic},
     options::{CliOptions, FriendlyDuration, OutputFormat, SigningOptions, parse_header_pair},
@@ -203,26 +202,29 @@ impl GlobalArgs {
       opts = opts.with_network(Network::from(network));
     }
     if let Some(base) = &self.base_url {
-      opts = opts.with_base_url(base.as_str());
+      opts = opts.with_base_url(Utf8Bytes::copy_from_str(base.as_str()));
     }
     if let Some(info_url) = &self.info_url {
-      opts = opts.with_info_url(info_url.as_str());
+      opts = opts.with_info_url(Utf8Bytes::copy_from_str(info_url.as_str()));
     }
     if let Some(exchange_url) = &self.exchange_url {
-      opts = opts.with_exchange_url(exchange_url.as_str());
+      opts = opts.with_exchange_url(Utf8Bytes::copy_from_str(exchange_url.as_str()));
     }
     if let Some(explorer_url) = &self.explorer_url {
-      opts = opts.with_explorer_url(explorer_url.as_str());
+      opts = opts.with_explorer_url(Utf8Bytes::copy_from_str(explorer_url.as_str()));
     }
     if let Some(ws_url) = &self.ws_url {
-      opts = opts.with_ws_url(ws_url.as_str());
+      opts = opts.with_ws_url(Utf8Bytes::copy_from_str(ws_url.as_str()));
     }
     if let Some(token) = &self.bearer_token {
-      opts = opts.with_bearer_token(token.as_str());
+      opts = opts.with_bearer_token(Utf8Bytes::copy_from_str(token.as_str()));
     }
     for raw in &self.headers {
       let (name, value) = parse_header_pair(raw)?;
-      opts = opts.with_header(name, value);
+      opts = opts.with_header(
+        Utf8Bytes::copy_from_str(name),
+        Utf8Bytes::copy_from_str(value),
+      );
     }
     if let Some(timeout) = self.timeout {
       opts = opts.with_timeout(timeout.into_duration());
@@ -231,7 +233,7 @@ impl GlobalArgs {
       opts = opts.with_connect_timeout(connect_timeout.into_duration());
     }
     if let Some(ua) = &self.user_agent {
-      opts = opts.with_user_agent(ua.as_str());
+      opts = opts.with_user_agent(Utf8Bytes::copy_from_str(ua.as_str()));
     }
     if let Some(output) = self.output_override() {
       opts = opts.with_output(output);
@@ -353,7 +355,7 @@ pub struct L2BookArgs {
 #[error("invalid order ID `{input}`: expected numeric `u64` OID or `0x`-prefixed 16-byte CLOID")]
 pub struct ParseOrderLookupError {
   /// The safely truncated input that failed to parse.
-  input: SmolStr,
+  input: Utf8Bytes,
 }
 
 impl ParseOrderLookupError {
@@ -552,7 +554,7 @@ impl SigningArgs {
   pub fn to_signing_options(&self) -> SigningOptions {
     let mut opts = SigningOptions::new();
     if let Some(key) = &self.private_key {
-      opts = opts.with_private_key(key.as_str());
+      opts = opts.with_private_key(Utf8Bytes::copy_from_str(key.as_str()));
     }
     if let Some(nonce) = self.nonce {
       opts = opts.with_nonce(nonce);

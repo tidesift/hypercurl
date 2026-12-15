@@ -1,10 +1,9 @@
 use alloy_primitives::Address;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
-use smol_str::SmolStr;
 use vitrina::View;
 
-use crate::Decimal;
+use crate::{Decimal, Utf8Bytes};
 
 use super::normalize_opt_decimal;
 
@@ -88,7 +87,7 @@ impl CSignerAction {
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub enum ValidatorNodeIp {
   /// Plain IP address string.
-  Ip(SmolStr),
+  Ip(Utf8Bytes),
 }
 
 /// Profile payload for [`CValidatorAction::ChangeProfile`].
@@ -105,12 +104,12 @@ pub struct ChangeValidatorProfile {
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
-  name: Option<SmolStr>,
+  name: Option<Utf8Bytes>,
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
-  description: Option<SmolStr>,
+  description: Option<Utf8Bytes>,
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
@@ -135,8 +134,8 @@ pub struct ChangeValidatorProfile {
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct ValidatorProfile {
   node_ip: ValidatorNodeIp,
-  name: SmolStr,
-  description: SmolStr,
+  name: Utf8Bytes,
+  description: Utf8Bytes,
   delegations_disabled: bool,
   commission_bps: u32,
   signer: Address,
@@ -348,7 +347,7 @@ pub struct SpotDeployRegisterSpot {
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct SpotTokenSpec {
-  name: SmolStr,
+  name: Utf8Bytes,
   sz_decimals: u8,
   wei_decimals: u8,
 }
@@ -365,7 +364,7 @@ pub struct SpotDeployRegisterToken2 {
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
-  full_name: Option<SmolStr>,
+  full_name: Option<Utf8Bytes>,
 }
 
 /// Payload for [`SpotDeployAction::SetDeployerLabel`].
@@ -373,7 +372,7 @@ pub struct SpotDeployRegisterToken2 {
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct SpotDeploySetLabel {
-  label: SmolStr,
+  label: Utf8Bytes,
 }
 
 /// Payload for [`SpotDeployAction::SetDeployerTradingFeeShare`].
@@ -382,7 +381,7 @@ pub struct SpotDeploySetLabel {
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct SpotDeployFeeShare {
   token: u64,
-  share: SmolStr,
+  share: Utf8Bytes,
 }
 
 /// Token annotation metadata nested inside [`SpotDeploySetTokenAnnotation`].
@@ -391,10 +390,10 @@ pub struct SpotDeployFeeShare {
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct SpotTokenAnnotation {
-  category: SmolStr,
-  description: SmolStr,
-  display_name: Option<SmolStr>,
-  keywords: Vec<SmolStr>,
+  category: Utf8Bytes,
+  description: Utf8Bytes,
+  display_name: Option<Utf8Bytes>,
+  keywords: Vec<Utf8Bytes>,
 }
 
 /// Payload for [`SpotDeployAction::SetTokenAnnotation`].
@@ -482,7 +481,7 @@ pub enum SpotDeployAction {
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct PerpDeployHaltTrading {
-  coin: SmolStr,
+  coin: Utf8Bytes,
   is_halted: bool,
 }
 
@@ -502,7 +501,7 @@ pub struct PerpDeployMarginTier {
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct PerpDeployMarginTableSpec {
-  description: SmolStr,
+  description: Utf8Bytes,
   margin_tiers: Vec<PerpDeployMarginTier>,
 }
 
@@ -512,7 +511,7 @@ pub struct PerpDeployMarginTableSpec {
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct PerpDeployInsertMarginTable {
-  dex: SmolStr,
+  dex: Utf8Bytes,
   margin_table: PerpDeployMarginTableSpec,
 }
 
@@ -522,7 +521,7 @@ pub struct PerpDeployInsertMarginTable {
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct PerpDeployAssetRequest {
-  coin: SmolStr,
+  coin: Utf8Bytes,
   sz_decimals: u8,
   oracle_px: Decimal,
   margin_table_id: u32,
@@ -535,7 +534,7 @@ pub struct PerpDeployAssetRequest {
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct PerpDeployRegisterAsset {
-  dex: SmolStr,
+  dex: Utf8Bytes,
   asset_request: PerpDeployAssetRequest,
   #[cfg_attr(
     feature = "serde",
@@ -550,11 +549,11 @@ pub struct PerpDeployRegisterAsset {
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct PerpDeployAssetRequest2 {
-  coin: SmolStr,
+  coin: Utf8Bytes,
   sz_decimals: u8,
   oracle_px: Decimal,
   margin_table_id: u32,
-  margin_mode: SmolStr,
+  margin_mode: Utf8Bytes,
 }
 
 /// Payload for [`PerpDeployAction::RegisterAsset2`].
@@ -563,7 +562,7 @@ pub struct PerpDeployAssetRequest2 {
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct PerpDeployRegisterAsset2 {
-  dex: SmolStr,
+  dex: Utf8Bytes,
   asset_request: PerpDeployAssetRequest2,
   #[cfg_attr(
     feature = "serde",
@@ -588,7 +587,7 @@ pub struct PerpDeployFeeSpec {
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct PerpDeploySetFeeRecipient {
-  dex: SmolStr,
+  dex: Utf8Bytes,
   fee_recipient: Address,
 }
 
@@ -598,10 +597,10 @@ pub struct PerpDeploySetFeeRecipient {
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct PerpDeploySetOracle {
-  dex: SmolStr,
-  oracle_pxs: Vec<(SmolStr, Decimal)>,
-  mark_pxs: Vec<Vec<(SmolStr, Decimal)>>,
-  external_perp_pxs: Vec<(SmolStr, Decimal)>,
+  dex: Utf8Bytes,
+  oracle_pxs: Vec<(Utf8Bytes, Decimal)>,
+  mark_pxs: Vec<Vec<(Utf8Bytes, Decimal)>>,
+  external_perp_pxs: Vec<(Utf8Bytes, Decimal)>,
 }
 
 /// Payload for [`PerpDeployAction::SetPerpAnnotation`].
@@ -610,11 +609,11 @@ pub struct PerpDeploySetOracle {
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct PerpDeploySetAnnotation {
-  coin: SmolStr,
-  category: SmolStr,
-  description: SmolStr,
-  display_name: Option<SmolStr>,
-  keywords: Vec<SmolStr>,
+  coin: Utf8Bytes,
+  category: Utf8Bytes,
+  description: Utf8Bytes,
+  display_name: Option<Utf8Bytes>,
+  keywords: Vec<Utf8Bytes>,
 }
 
 /// Sub-deployer permission grant entry inside [`PerpDeploySetSubDeployers`].
@@ -622,7 +621,7 @@ pub struct PerpDeploySetAnnotation {
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct PerpSubDeployerUpdate {
-  variant: SmolStr,
+  variant: Utf8Bytes,
   user: Address,
   allowed: bool,
 }
@@ -633,7 +632,7 @@ pub struct PerpSubDeployerUpdate {
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct PerpDeploySetSubDeployers {
-  dex: SmolStr,
+  dex: Utf8Bytes,
   sub_deployers: Vec<PerpSubDeployerUpdate>,
 }
 
@@ -645,7 +644,7 @@ pub struct PerpDeploySetSubDeployers {
 #[non_exhaustive]
 pub enum PerpDeployAction {
   /// Disables a builder-deployed perpetual DEX.
-  DisableDex(SmolStr),
+  DisableDex(Utf8Bytes),
   /// Halts or resumes trading for a market.
   HaltTrading(PerpDeployHaltTrading),
   /// Inserts a new margin table into a DEX.
@@ -655,21 +654,21 @@ pub enum PerpDeployAction {
   /// Registers a perpetual asset with explicit margin mode (v2).
   RegisterAsset2(PerpDeployRegisterAsset2),
   /// Sets deployer fee scale and growth mode per coin.
-  SetDeployerFees(Vec<(SmolStr, PerpDeployFeeSpec)>),
+  SetDeployerFees(Vec<(Utf8Bytes, PerpDeployFeeSpec)>),
   /// Sets the fee recipient address for a DEX.
   SetFeeRecipient(PerpDeploySetFeeRecipient),
   /// Sets funding rate clamps per coin.
-  SetFundingClamps(Vec<(SmolStr, Decimal)>),
+  SetFundingClamps(Vec<(Utf8Bytes, Decimal)>),
   /// Sets funding interest rates per coin.
-  SetFundingInterestRates(Vec<(SmolStr, Decimal)>),
+  SetFundingInterestRates(Vec<(Utf8Bytes, Decimal)>),
   /// Sets funding rate multipliers per coin.
-  SetFundingMultipliers(Vec<(SmolStr, Decimal)>),
+  SetFundingMultipliers(Vec<(Utf8Bytes, Decimal)>),
   /// Sets margin modes per coin.
-  SetMarginModes(Vec<(SmolStr, SmolStr)>),
+  SetMarginModes(Vec<(Utf8Bytes, Utf8Bytes)>),
   /// Sets margin table IDs per coin.
-  SetMarginTableIds(Vec<(SmolStr, u32)>),
+  SetMarginTableIds(Vec<(Utf8Bytes, u32)>),
   /// Sets open interest caps per coin.
-  SetOpenInterestCaps(Vec<(SmolStr, u64)>),
+  SetOpenInterestCaps(Vec<(Utf8Bytes, u64)>),
   /// Updates oracle, mark, and external perp prices for a DEX.
   SetOracle(PerpDeploySetOracle),
   /// Updates coin annotation metadata.

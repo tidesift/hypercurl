@@ -33,6 +33,7 @@ shared domain crates, analytics pipelines, WebAssembly frontends, or custom clie
   `/exchange` formatting.
 - `ImmutableSlice`: compact reference-counted slice wrapper for cheap cloning of read-only wire
   collections.
+- `Utf8Bytes`: re-export of `packvec::Utf8Bytes` for compact inline/shared UTF-8 wire strings.
 - `info`: models for `/info` requests and responses — native perpetuals, HIP-3 builder-deployed
   perpetual DEXs (`<dex>:<coin>` market identifiers), spot markets and tokens, prediction markets
   (HIP-4 outcomes), L2 order books, candles, fills, open/historical orders, ledgers, staking,

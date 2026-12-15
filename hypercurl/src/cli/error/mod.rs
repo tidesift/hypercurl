@@ -1,9 +1,9 @@
 //! Error types produced by the `hypercurl` CLI.
 
-use smol_str::SmolStr;
 use vitrina::View;
 
 use crate::{
+  Utf8Bytes,
   http::{ClientError, ClientOptionsError},
   signing::SigningError,
 };
@@ -12,14 +12,14 @@ use crate::{
 pub(crate) const MAX_DIAGNOSTIC_CHARS: usize = 64;
 
 /// Safely truncates untrusted input for bounded parse error diagnostics.
-pub(crate) fn truncate_for_diagnostic(input: &str) -> SmolStr {
+pub(crate) fn truncate_for_diagnostic(input: &str) -> Utf8Bytes {
   let trimmed = input.trim();
   let mut chars = trimmed.chars();
   let prefix: String = chars.by_ref().take(MAX_DIAGNOSTIC_CHARS).collect();
   if chars.next().is_some() {
-    SmolStr::new(format!("{prefix}..."))
+    packvec::format_utf8bytes!("{prefix}...")
   } else {
-    SmolStr::new(prefix)
+    crate::cli::utf8_from_string(prefix)
   }
 }
 
@@ -31,15 +31,15 @@ pub(crate) fn truncate_for_diagnostic(input: &str) -> SmolStr {
 )]
 pub struct ParseDurationError {
   /// The safely truncated input that failed to parse.
-  input: SmolStr,
+  input: Utf8Bytes,
   /// The parser failure reason.
-  reason: SmolStr,
+  reason: Utf8Bytes,
 }
 
 impl ParseDurationError {
   /// Creates a bounded duration parse error.
   #[inline]
-  pub(crate) fn new(raw: &str, reason: impl Into<SmolStr>) -> Self {
+  pub(crate) fn new(raw: &str, reason: impl Into<Utf8Bytes>) -> Self {
     Self {
       input: truncate_for_diagnostic(raw),
       reason: reason.into(),
@@ -58,13 +58,13 @@ pub struct InvalidEnvVarError {
   key: &'static str,
   /// The non-sensitive validation error description.
   #[view(get(const = false))]
-  reason: SmolStr,
+  reason: Utf8Bytes,
 }
 
 impl InvalidEnvVarError {
   /// Creates a new environment variable validation error without retaining the raw value.
   #[inline]
-  pub(crate) fn new(key: &'static str, reason: impl Into<SmolStr>) -> Self {
+  pub(crate) fn new(key: &'static str, reason: impl Into<Utf8Bytes>) -> Self {
     Self {
       key,
       reason: reason.into(),
@@ -116,7 +116,7 @@ pub enum CliError {
 
   /// A CLI flag combination was invalid or incomplete.
   #[error("{0}")]
-  InvalidArgument(SmolStr),
+  InvalidArgument(Utf8Bytes),
 
   /// Reading a config/payload file or writing CLI output failed.
   #[error(transparent)]

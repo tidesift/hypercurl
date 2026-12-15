@@ -2,12 +2,11 @@ use alloy_primitives::Address;
 use derive_more::{Display, From};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
-use smol_str::SmolStr;
 use vitrina::View;
 
 use super::LedgerUpdate;
 use crate::{
-  Decimal, ImmutableSlice,
+  Decimal, ImmutableSlice, IntoUtf8Bytes, Utf8Bytes,
   error::ParseLiquidationLeverageTypeError,
   info::{
     TokenSymbol,
@@ -54,12 +53,12 @@ impl TransferDex {
 
   fn from_str_inner<S>(src: S) -> Self
   where
-    S: AsRef<str> + Into<SmolStr>,
+    S: IntoUtf8Bytes,
   {
     match src.as_ref() {
       "" => Self::MainPerp,
       "spot" => Self::Spot,
-      _ => Self::Hip3(DexName::new(src.into())),
+      _ => Self::Hip3(DexName::new(src.into_utf8_bytes())),
     }
   }
 }
@@ -78,9 +77,9 @@ impl From<&str> for TransferDex {
   }
 }
 
-impl From<SmolStr> for TransferDex {
+impl From<Utf8Bytes> for TransferDex {
   #[inline(always)]
-  fn from(s: SmolStr) -> Self {
+  fn from(s: Utf8Bytes) -> Self {
     Self::from_str_inner(s)
   }
 }
@@ -95,7 +94,7 @@ impl From<String> for TransferDex {
 impl From<DexName> for TransferDex {
   #[inline(always)]
   fn from(dex: DexName) -> Self {
-    Self::from_str_inner(SmolStr::from(dex))
+    Self::from_str_inner(Utf8Bytes::from(dex))
   }
 }
 
@@ -202,12 +201,12 @@ pub enum LiquidationLeverageType {
 impl LiquidationLeverageType {
   fn from_str_inner<S>(src: S) -> Result<Self, ParseLiquidationLeverageTypeError>
   where
-    S: AsRef<str> + Into<SmolStr>,
+    S: IntoUtf8Bytes,
   {
     match src.as_ref() {
       "Cross" => Ok(Self::Cross),
       "Isolated" => Ok(Self::Isolated),
-      _ => Err(ParseLiquidationLeverageTypeError(src.into())),
+      _ => Err(ParseLiquidationLeverageTypeError(src.into_utf8_bytes())),
     }
   }
 }
@@ -229,7 +228,7 @@ pub enum BorrowLendOperation {
   /// Repay a borrowed asset (`"repay"`).
   Repay,
   /// A borrow/lend operation not recognized by this version of the crate.
-  Other(SmolStr),
+  Other(Utf8Bytes),
 }
 
 impl BorrowLendOperation {
@@ -247,14 +246,14 @@ impl BorrowLendOperation {
 
   fn from_str_inner<S>(src: S) -> Self
   where
-    S: AsRef<str> + Into<SmolStr>,
+    S: IntoUtf8Bytes,
   {
     match src.as_ref() {
       "supply" => Self::Supply,
       "withdraw" => Self::Withdraw,
       "borrow" => Self::Borrow,
       "repay" => Self::Repay,
-      _ => Self::Other(src.into()),
+      _ => Self::Other(src.into_utf8_bytes()),
     }
   }
 }
@@ -382,7 +381,7 @@ pub struct SpotTransferDelta {
   nonce: Option<u64>,
   /// The fee token symbol (empty string when no fee token applies).
   #[view(get(by = ref), get(name = fee_token_ref, attrs(inline)))]
-  fee_token: SmolStr,
+  fee_token: Utf8Bytes,
 }
 
 /// Cross-account / cross-DEX asset send delta (`"send"`).
@@ -421,7 +420,7 @@ pub struct SendDelta {
   nonce: Option<u64>,
   /// The fee token symbol (empty string when no fee token applies).
   #[view(get(by = ref), get(name = fee_token_ref, attrs(inline)))]
-  fee_token: SmolStr,
+  fee_token: Utf8Bytes,
 }
 
 /// Spot token genesis allocation delta (`"spotGenesis"`).
@@ -662,7 +661,7 @@ pub enum NonFundingLedgerDelta {
   /// Native borrow/lend operation (`"borrowLend"`).
   BorrowLend(BorrowLendDelta),
   /// A ledger delta `"type"` not recognized by this version of the crate.
-  Other(SmolStr),
+  Other(Utf8Bytes),
 }
 
 impl NonFundingLedgerDelta {
@@ -790,7 +789,7 @@ const _: () = {
   );
 
   #[cfg(not(feature = "strict-serde"))]
-  struct UnknownKind(SmolStr);
+  struct UnknownKind(Utf8Bytes);
 
   #[cfg(not(feature = "strict-serde"))]
   impl<'de> Deserialize<'de> for UnknownKind {
@@ -813,7 +812,7 @@ const _: () = {
           if KNOWN_DELTA_TYPES.contains(&value) {
             Err(Error::custom("known ledger delta type failed to parse"))
           } else {
-            Ok(UnknownKind(SmolStr::new(value)))
+            Ok(UnknownKind(Utf8Bytes::copy_from_str(value)))
           }
         }
 
@@ -821,7 +820,7 @@ const _: () = {
           if KNOWN_DELTA_TYPES.contains(&value.as_str()) {
             Err(Error::custom("known ledger delta type failed to parse"))
           } else {
-            Ok(UnknownKind(SmolStr::from(value)))
+            Ok(UnknownKind(crate::utf8_from_string(value)))
           }
         }
       }

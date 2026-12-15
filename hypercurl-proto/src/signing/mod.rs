@@ -23,8 +23,8 @@ use hypercurl_types::exchange::{
   Withdraw3Action,
 };
 use k256::ecdsa::{RecoveryId, Signature as K256Signature, SigningKey, VerifyingKey};
+use packvec::format_utf8bytes;
 use serde::Serialize;
-use smol_str::format_smolstr;
 use vitrina::View;
 
 use crate::network::Network;
@@ -287,8 +287,8 @@ pub fn multi_sig_l1_signing_hash<A: Serialize>(
   vault_address: Option<Address>,
   expires_after: Option<u64>,
 ) -> Result<B256, SigningError> {
-  let user_str = format_smolstr!("{multi_sig_user:#x}");
-  let outer_str = format_smolstr!("{outer_signer:#x}");
+  let user_str = format_utf8bytes!("{multi_sig_user:#x}");
+  let outer_str = format_utf8bytes!("{outer_signer:#x}");
   let envelope = (user_str.as_str(), outer_str.as_str(), action);
   l1_action_signing_hash(&envelope, network, nonce, vault_address, expires_after)
 }
@@ -327,8 +327,8 @@ impl UserSignedAction for UsdSendAction {
     let type_hash = keccak256(
       b"HyperliquidTransaction:UsdSend(string hyperliquidChain,string destination,string amount,uint64 time)",
     );
-    let dest = format_smolstr!("{:#x}", self.destination());
-    let amt = format_smolstr!("{}", self.amount());
+    let dest = format_utf8bytes!("{:#x}", self.destination());
+    let amt = format_utf8bytes!("{}", self.amount());
     hash_eip712_words(&[
       type_hash,
       encode_str(self.hyperliquid_chain().as_str()),
@@ -349,8 +349,8 @@ impl UserSignedAction for SpotSendAction {
     let type_hash = keccak256(
       b"HyperliquidTransaction:SpotSend(string hyperliquidChain,string destination,string token,string amount,uint64 time)",
     );
-    let dest = format_smolstr!("{:#x}", self.destination());
-    let amt = format_smolstr!("{}", self.amount());
+    let dest = format_utf8bytes!("{:#x}", self.destination());
+    let amt = format_utf8bytes!("{}", self.amount());
     hash_eip712_words(&[
       type_hash,
       encode_str(self.hyperliquid_chain().as_str()),
@@ -372,8 +372,8 @@ impl UserSignedAction for Withdraw3Action {
     let type_hash = keccak256(
       b"HyperliquidTransaction:Withdraw(string hyperliquidChain,string destination,string amount,uint64 time)",
     );
-    let dest = format_smolstr!("{:#x}", self.destination());
-    let amt = format_smolstr!("{}", self.amount());
+    let dest = format_utf8bytes!("{:#x}", self.destination());
+    let amt = format_utf8bytes!("{}", self.amount());
     hash_eip712_words(&[
       type_hash,
       encode_str(self.hyperliquid_chain().as_str()),
@@ -414,8 +414,8 @@ impl UserSignedAction for SendAssetAction {
     let type_hash = keccak256(
       b"HyperliquidTransaction:SendAsset(string hyperliquidChain,string destination,string sourceDex,string destinationDex,string token,string amount,string fromSubAccount,uint64 nonce)",
     );
-    let dest = format_smolstr!("{:#x}", self.destination());
-    let amt = format_smolstr!("{}", self.amount());
+    let dest = format_utf8bytes!("{:#x}", self.destination());
+    let amt = format_utf8bytes!("{}", self.amount());
     hash_eip712_words(&[
       type_hash,
       encode_str(self.hyperliquid_chain().as_str()),
@@ -440,7 +440,7 @@ impl UserSignedAction for SendToEvmWithDataAction {
     let type_hash = keccak256(
       b"HyperliquidTransaction:SendToEvmWithData(string hyperliquidChain,string token,string amount,string sourceDex,string destinationRecipient,string addressEncoding,uint32 destinationChainId,uint64 gasLimit,bytes data,uint64 nonce)",
     );
-    let amt = format_smolstr!("{}", self.amount());
+    let amt = format_utf8bytes!("{}", self.amount());
     hash_eip712_words(&[
       type_hash,
       encode_str(self.hyperliquid_chain().as_str()),

@@ -1,12 +1,11 @@
 use alloy_primitives::{Address, B128};
-use smol_str::SmolStr;
 use vitrina::View;
 
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
 use crate::{
-  Decimal, ImmutableSlice,
+  Decimal, ImmutableSlice, Utf8Bytes,
   info::{
     SizeDecimals, TokenSymbol,
     spot::{
@@ -78,7 +77,7 @@ pub struct TokenInfo {
     feature = "serde",
     serde(skip_serializing_if = "Option::is_none", default)
   )]
-  full_name: Option<SmolStr>,
+  full_name: Option<Utf8Bytes>,
   /// The deployer trading fee share associated with the token.
   deployer_trading_fee_share: DeployerTradingFeeShare,
   /// The deployer label associated with the token, if any.
@@ -87,7 +86,7 @@ pub struct TokenInfo {
     feature = "serde",
     serde(skip_serializing_if = "Option::is_none", default)
   )]
-  deployer_label: Option<SmolStr>,
+  deployer_label: Option<Utf8Bytes>,
 }
 
 impl TokenInfo {

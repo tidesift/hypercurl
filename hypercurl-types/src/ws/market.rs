@@ -3,12 +3,11 @@ use derive_more::{From, Into};
 use jiff::Timestamp;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
-use smol_str::SmolStr;
 use vitrina::View;
 
 use super::PatchField;
 use crate::{
-  Decimal, ImmutableSlice,
+  Decimal, ImmutableSlice, Utf8Bytes,
   info::{
     AllMids, L2Book, L2Level, MarketIdentifier, OrderSide, TradeId,
     perps::{self, ImpactPrices, PerpsMarketIdentifier},
@@ -228,7 +227,7 @@ crate::utils::array_key_value_newtype!(
   (
     /// A `[dex, ctxs]` tuple entry inside [`WsAllDexsAssetCtxs`].
     DexAssetContexts {
-      dex: SmolStr => "perpetual DEX name (empty string for the native DEX)",
+      dex: Utf8Bytes => "perpetual DEX name (empty string for the native DEX)",
       ctxs: ImmutableSlice<perps::AssetContext> => "perpetual asset contexts ordered by universe index",
     }
   ),
@@ -389,7 +388,7 @@ crate::utils::array_key_value_newtype!(
   (
     /// A `[dex, diffs]` tuple entry inside decoded [`WsPac`].
     DexPerpsAssetContextDiffs {
-      dex: SmolStr => "perpetual DEX name (empty string for the native DEX)",
+      dex: Utf8Bytes => "perpetual DEX name (empty string for the native DEX)",
       ctxs: ImmutableSlice<PerpsAssetContextDiff> => "positional asset context diffs for this DEX",
     }
   ),

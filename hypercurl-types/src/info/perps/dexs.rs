@@ -1,11 +1,10 @@
 use alloy_primitives::Address;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
-use smol_str::SmolStr;
 use vitrina::View;
 
 use super::{DexName, PerpsMarketIdentifier, sub_deployer::SubDeployerPermission};
-use crate::{Decimal, ImmutableSlice, info::DeployerFeeScale};
+use crate::{Decimal, ImmutableSlice, Utf8Bytes, info::DeployerFeeScale};
 
 crate::utils::array_key_value_newtype!(
   (
@@ -50,7 +49,7 @@ pub struct Dex {
   name: DexName,
   /// The full name of the perpetual DEX.
   #[view(get(by = ref))]
-  full_name: SmolStr,
+  full_name: Utf8Bytes,
   /// The deployer of the perpetual DEX.
   #[view(get(by = ref))]
   deployer: Address,

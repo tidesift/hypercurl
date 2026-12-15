@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 
 use derive_more::{AsMut, AsRef, Deref, DerefMut, From};
-use smol_str::SmolStr;
+use packvec::Utf8Bytes;
 use vitrina::View;
 
 #[cfg(feature = "serde")]
@@ -138,10 +138,10 @@ impl From<String> for EncodedBody {
   }
 }
 
-impl From<SmolStr> for EncodedBody {
+impl From<Utf8Bytes> for EncodedBody {
   #[inline(always)]
-  fn from(s: SmolStr) -> Self {
-    Self::Owned(s.as_bytes().to_vec())
+  fn from(s: Utf8Bytes) -> Self {
+    Self::Owned(Vec::from(s))
   }
 }
 

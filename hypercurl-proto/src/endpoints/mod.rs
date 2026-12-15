@@ -1,9 +1,9 @@
 //! Configurable and resolved endpoint URLs for official Hyperliquid networks,
 //! privately deployed HyperCore nodes, and third-party RPC gateways.
 
+use packvec::{Utf8Bytes, format_utf8bytes};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
-use smol_str::{SmolStr, format_smolstr};
 pub use url::{ParseError as UrlParseError, Url};
 use vitrina::View;
 
@@ -117,7 +117,7 @@ pub struct EndpointOptions {
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
-  base_url: Option<SmolStr>,
+  base_url: Option<Utf8Bytes>,
   /// The explicit `/info` URL override, if set.
   #[view(
     new(init(value = None)),
@@ -130,7 +130,7 @@ pub struct EndpointOptions {
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
-  info_url: Option<SmolStr>,
+  info_url: Option<Utf8Bytes>,
   /// The explicit `/exchange` URL override, if set.
   #[view(
     new(init(value = None)),
@@ -143,7 +143,7 @@ pub struct EndpointOptions {
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
-  exchange_url: Option<SmolStr>,
+  exchange_url: Option<Utf8Bytes>,
   /// The explicit `/explorer` URL override, if set.
   #[view(
     new(init(value = None)),
@@ -156,7 +156,7 @@ pub struct EndpointOptions {
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
-  explorer_url: Option<SmolStr>,
+  explorer_url: Option<Utf8Bytes>,
   /// The explicit WebSocket `/ws` URL override, if set.
   #[view(
     new(init(value = None)),
@@ -169,7 +169,7 @@ pub struct EndpointOptions {
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
-  ws_url: Option<SmolStr>,
+  ws_url: Option<Utf8Bytes>,
 }
 
 impl Default for EndpointOptions {
@@ -209,7 +209,7 @@ impl EndpointOptions {
   #[must_use]
   #[inline]
   pub fn with_base_url(mut self, url: impl AsRef<str>) -> Self {
-    self.base_url = Some(SmolStr::new(url.as_ref()));
+    self.base_url = Some(Utf8Bytes::copy_from_str(url.as_ref()));
     self
   }
 
@@ -217,7 +217,7 @@ impl EndpointOptions {
   #[must_use]
   #[inline]
   pub fn with_info_url(mut self, url: impl AsRef<str>) -> Self {
-    self.info_url = Some(SmolStr::new(url.as_ref()));
+    self.info_url = Some(Utf8Bytes::copy_from_str(url.as_ref()));
     self
   }
 
@@ -225,7 +225,7 @@ impl EndpointOptions {
   #[must_use]
   #[inline]
   pub fn with_exchange_url(mut self, url: impl AsRef<str>) -> Self {
-    self.exchange_url = Some(SmolStr::new(url.as_ref()));
+    self.exchange_url = Some(Utf8Bytes::copy_from_str(url.as_ref()));
     self
   }
 
@@ -233,7 +233,7 @@ impl EndpointOptions {
   #[must_use]
   #[inline]
   pub fn with_explorer_url(mut self, url: impl AsRef<str>) -> Self {
-    self.explorer_url = Some(SmolStr::new(url.as_ref()));
+    self.explorer_url = Some(Utf8Bytes::copy_from_str(url.as_ref()));
     self
   }
 
@@ -241,42 +241,42 @@ impl EndpointOptions {
   #[must_use]
   #[inline]
   pub fn with_ws_url(mut self, url: impl AsRef<str>) -> Self {
-    self.ws_url = Some(SmolStr::new(url.as_ref()));
+    self.ws_url = Some(Utf8Bytes::copy_from_str(url.as_ref()));
     self
   }
 
   /// Updates the shared base URL override in place.
   #[inline]
   pub fn set_base_url(&mut self, url: impl AsRef<str>) -> &mut Self {
-    self.base_url = Some(SmolStr::new(url.as_ref()));
+    self.base_url = Some(Utf8Bytes::copy_from_str(url.as_ref()));
     self
   }
 
   /// Updates the `/info` URL override in place.
   #[inline]
   pub fn set_info_url(&mut self, url: impl AsRef<str>) -> &mut Self {
-    self.info_url = Some(SmolStr::new(url.as_ref()));
+    self.info_url = Some(Utf8Bytes::copy_from_str(url.as_ref()));
     self
   }
 
   /// Updates the `/exchange` URL override in place.
   #[inline]
   pub fn set_exchange_url(&mut self, url: impl AsRef<str>) -> &mut Self {
-    self.exchange_url = Some(SmolStr::new(url.as_ref()));
+    self.exchange_url = Some(Utf8Bytes::copy_from_str(url.as_ref()));
     self
   }
 
   /// Updates the `/explorer` URL override in place.
   #[inline]
   pub fn set_explorer_url(&mut self, url: impl AsRef<str>) -> &mut Self {
-    self.explorer_url = Some(SmolStr::new(url.as_ref()));
+    self.explorer_url = Some(Utf8Bytes::copy_from_str(url.as_ref()));
     self
   }
 
   /// Updates the WebSocket `/ws` URL override in place.
   #[inline]
   pub fn set_ws_url(&mut self, url: impl AsRef<str>) -> &mut Self {
-    self.ws_url = Some(SmolStr::new(url.as_ref()));
+    self.ws_url = Some(Utf8Bytes::copy_from_str(url.as_ref()));
     self
   }
 
@@ -446,7 +446,7 @@ fn with_endpoint_path(base: &Url, endpoint_path: &str) -> Url {
   if prefix.is_empty() {
     url.set_path(endpoint_path);
   } else {
-    let joined = format_smolstr!("{prefix}{endpoint_path}");
+    let joined = format_utf8bytes!("{prefix}{endpoint_path}");
     url.set_path(joined.as_str());
   }
   url

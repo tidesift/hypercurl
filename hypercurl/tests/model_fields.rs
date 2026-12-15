@@ -2420,7 +2420,7 @@ fn closed_enums_support_from_str_and_try_from_conversions() {
     assert_eq!(wire.parse::<GrowthMode>().unwrap(), expected);
     assert_eq!(GrowthMode::try_from(wire).unwrap(), expected);
     assert_eq!(
-      GrowthMode::try_from(smol_str::SmolStr::new(wire)).unwrap(),
+      GrowthMode::try_from(hypercurl::Utf8Bytes::copy_from_str(wire)).unwrap(),
       expected
     );
     assert_eq!(GrowthMode::try_from(wire.to_string()).unwrap(), expected);
@@ -2442,7 +2442,7 @@ fn closed_enums_support_from_str_and_try_from_conversions() {
     assert_eq!(wire.parse::<MarginMode>().unwrap(), expected);
     assert_eq!(MarginMode::try_from(wire).unwrap(), expected);
     assert_eq!(
-      MarginMode::try_from(smol_str::SmolStr::new(wire)).unwrap(),
+      MarginMode::try_from(hypercurl::Utf8Bytes::copy_from_str(wire)).unwrap(),
       expected
     );
     assert_eq!(MarginMode::try_from(wire.to_string()).unwrap(), expected);
@@ -2467,7 +2467,7 @@ fn closed_enums_support_from_str_and_try_from_conversions() {
     assert_eq!(wire.parse::<ValueFormat>().unwrap(), copied);
     assert_eq!(ValueFormat::try_from(wire).unwrap(), copied);
     assert_eq!(
-      ValueFormat::try_from(smol_str::SmolStr::new(wire)).unwrap(),
+      ValueFormat::try_from(hypercurl::Utf8Bytes::copy_from_str(wire)).unwrap(),
       copied
     );
     assert_eq!(ValueFormat::try_from(wire.to_string()).unwrap(), copied);
@@ -2577,7 +2577,7 @@ fn identifiers_and_newtypes_support_try_from_from_str_and_display() {
   );
   assert_eq!(
     fee,
-    DeployerFeeScale::try_from(smol_str::SmolStr::new("0.25")).unwrap()
+    DeployerFeeScale::try_from(hypercurl::Utf8Bytes::from_static("0.25")).unwrap()
   );
   assert_eq!(fee.to_string(), "0.25");
   assert!(DeployerFeeScale::try_from("bad").is_err());
@@ -2710,7 +2710,7 @@ fn decimal_wrapper_preserves_wire_scale_and_rejects_json_numbers() {
   assert_round_trip(json!("184467440737095.53125"), wide);
 
   assert_eq!(
-    Decimal::try_from(smol_str::SmolStr::new("1.50")).unwrap(),
+    Decimal::try_from(hypercurl::Utf8Bytes::from_static("1.50")).unwrap(),
     Decimal::try_from("1.5").unwrap()
   );
   assert_eq!(Decimal::from(10u64), Decimal::TEN);

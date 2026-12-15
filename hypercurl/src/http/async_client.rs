@@ -1101,7 +1101,7 @@ where
   pub async fn agent_set_abstraction<S>(
     &self,
     signer: &S,
-    abstraction: impl Into<smol_str::SmolStr>,
+    abstraction: impl Into<crate::Utf8Bytes>,
     nonce: u64,
   ) -> core::result::Result<Response<exchange::ExchangeResponse>, AsyncClientError>
   where
@@ -1126,7 +1126,7 @@ where
   pub async fn set_referrer<S>(
     &self,
     signer: &S,
-    code: impl Into<smol_str::SmolStr>,
+    code: impl Into<crate::Utf8Bytes>,
     nonce: u64,
   ) -> core::result::Result<Response<exchange::ExchangeResponse>, AsyncClientError>
   where

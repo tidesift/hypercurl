@@ -1,6 +1,5 @@
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
-use smol_str::SmolStr;
 use vitrina::View;
 
 use super::{
@@ -11,7 +10,7 @@ use super::{
   WsUserTwapHistory, WsUserTwapSliceFills, WsWebData3,
 };
 use crate::{
-  ImmutableSlice,
+  ImmutableSlice, Utf8Bytes,
   info::{Candle, L2Book, perps::ActiveAssetData},
 };
 
@@ -24,7 +23,7 @@ pub struct WsPostInfoPayload<I> {
   /// The echoed info response type tag (e.g. `"allMids"`, `"l2Book"`).
   #[view(new(into), get(const = false))]
   #[cfg_attr(feature = "serde", serde(rename = "type"))]
-  kind: SmolStr,
+  kind: Utf8Bytes,
   /// The inner info data payload.
   #[view(get(by = ref), into(attrs(inline)))]
   data: I,
@@ -44,7 +43,7 @@ pub enum WsPostResponseBody<I, A> {
   /// Signed `/exchange` action post response (`"type": "action"`).
   Action(A),
   /// Server-side HTTP-equivalent error string (`"type": "error"`).
-  Error(SmolStr),
+  Error(Utf8Bytes),
 }
 
 /// Response envelope delivered on `"channel": "post"`.
@@ -84,7 +83,7 @@ pub enum WsMessage<I, A> {
   /// Correlated response to a `"method": "post"` request (`"post"`).
   Post(WsPostResponse<I, A>),
   /// Server-reported WebSocket error string (`"error"`).
-  Error(SmolStr),
+  Error(Utf8Bytes),
   /// All mid prices on a DEX (`"allMids"`).
   AllMids(WsAllMids),
   /// Top-of-book update (`"bbo"`).
@@ -273,16 +272,16 @@ const _: () = {
         where
           M: MapAccess<'de>,
         {
-          let mut channel: Option<SmolStr> = None;
+          let mut channel: Option<Utf8Bytes> = None;
           let mut message: Option<WsMessage<I, A>> = None;
 
-          while let Some(key) = map.next_key::<SmolStr>()? {
+          while let Some(key) = map.next_key::<Utf8Bytes>()? {
             match key.as_str() {
               "channel" => {
                 if channel.is_some() {
                   return Err(M::Error::duplicate_field("channel"));
                 }
-                let ch: SmolStr = map.next_value()?;
+                let ch: Utf8Bytes = map.next_value()?;
                 if ch.as_str() == "pong" {
                   message = Some(WsMessage::Pong);
                 }

@@ -1,7 +1,7 @@
 //! Error types returned by parsing and conversion APIs.
 
+use crate::Utf8Bytes;
 use derive_more::Into;
-use smol_str::SmolStr;
 use vitrina::View;
 
 /// Error returned when parsing a [`Decimal`](crate::Decimal) fails.
@@ -12,7 +12,7 @@ pub struct ParseDecimalError(pub(crate) rust_decimal::Error);
 /// Error returned when parsing a [`SpotPairIdentifier`](crate::info::spot::SpotPairIdentifier) fails.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Into)]
 #[error("`{0}` is not a valid spot pair name")]
-pub struct ParseSpotPairIdentifierError(pub(crate) SmolStr);
+pub struct ParseSpotPairIdentifierError(pub(crate) Utf8Bytes);
 
 /// Error returned when parsing a [`SpotMarketIdentifier`](crate::info::spot::SpotMarketIdentifier) fails.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, View)]
@@ -29,33 +29,33 @@ pub enum ParseSpotMarketIdentifierError {
   Empty,
   /// Error returned when the input does not match a spot pair or outcome market format.
   #[error("`{0}` is not a valid spot or outcome market identifier")]
-  Invalid(SmolStr),
+  Invalid(Utf8Bytes),
 }
 
 /// Error returned when parsing a [`PerpsMarketIdentifier`](crate::info::perps::PerpsMarketIdentifier) fails.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Into)]
 #[error("`{0}` is not a valid perpetual market identifier")]
-pub struct ParsePerpsMarketIdentifierError(pub(crate) SmolStr);
+pub struct ParsePerpsMarketIdentifierError(pub(crate) Utf8Bytes);
 
 /// Error returned when parsing a [`GrowthMode`](crate::info::perps::GrowthMode) fails.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Into)]
 #[error("`{0}` is not a valid growth mode")]
-pub struct ParseGrowthModeError(pub(crate) SmolStr);
+pub struct ParseGrowthModeError(pub(crate) Utf8Bytes);
 
 /// Error returned when parsing a [`MarginMode`](crate::info::perps::MarginMode) fails.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Into)]
 #[error("`{0}` is not a valid margin mode")]
-pub struct ParseMarginModeError(pub(crate) SmolStr);
+pub struct ParseMarginModeError(pub(crate) Utf8Bytes);
 
 /// Error returned when parsing a [`LiquidationLeverageType`](crate::info::LiquidationLeverageType) fails.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Into)]
 #[error("`{0}` is not a valid liquidation leverage type")]
-pub struct ParseLiquidationLeverageTypeError(pub(crate) SmolStr);
+pub struct ParseLiquidationLeverageTypeError(pub(crate) Utf8Bytes);
 
 /// Error returned when parsing an outcome identifier fails.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Into)]
 #[error("`{0}` is not a valid outcome identifier")]
-pub struct ParseOutcomeIdentifierError(pub(crate) SmolStr);
+pub struct ParseOutcomeIdentifierError(pub(crate) Utf8Bytes);
 
 /// Error returned when an unknown [`OutcomeSide`](crate::info::prediction::OutcomeSide) discriminant is encountered.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error, Into)]
@@ -65,22 +65,22 @@ pub struct UnknownOutcomeSideValue(pub(crate) u8);
 /// Error returned when parsing a [`ValueFormat`](crate::info::prediction::ValueFormat) fails.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Into)]
 #[error("`{0}` is not a valid value format")]
-pub struct ParseValueFormatError(pub(crate) SmolStr);
+pub struct ParseValueFormatError(pub(crate) Utf8Bytes);
 
 /// Error returned when parsing a [`CandleInterval`](crate::info::CandleInterval) fails.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Into)]
 #[error("`{0}` is not a valid candle interval")]
-pub struct ParseCandleIntervalError(pub(crate) SmolStr);
+pub struct ParseCandleIntervalError(pub(crate) Utf8Bytes);
 
 /// Error returned when parsing an [`OrderSide`](crate::info::OrderSide) fails.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Into)]
 #[error("`{0}` is not a valid order side")]
-pub struct ParseOrderSideError(pub(crate) SmolStr);
+pub struct ParseOrderSideError(pub(crate) Utf8Bytes);
 
 /// Error returned when parsing a [`VaultFollowerUser`](crate::info::VaultFollowerUser) fails.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Into)]
 #[error("`{0}` is not a valid vault follower user (`\"Leader\"` or hex address)")]
-pub struct ParseVaultFollowerUserError(pub(crate) SmolStr);
+pub struct ParseVaultFollowerUserError(pub(crate) Utf8Bytes);
 
 /// Error returned when parsing a [`MarketIdentifier`](crate::info::MarketIdentifier) fails.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, View)]

@@ -3,10 +3,11 @@ use derive_more::{Display, From};
 use jiff::Timestamp;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
-use smol_str::SmolStr;
 use vitrina::View;
 
-use crate::{Decimal, ImmutableSlice, error::ParseVaultFollowerUserError};
+use crate::{
+  Decimal, ImmutableSlice, IntoUtf8Bytes, Utf8Bytes, error::ParseVaultFollowerUserError,
+};
 
 /// Time window label in `portfolio` and `vaultDetails.portfolio` responses.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Display, View)]
@@ -31,7 +32,7 @@ pub enum PortfolioPeriod {
   /// All-time perpetuals-only portfolio (`"perpAllTime"`).
   PerpAllTime,
   /// A portfolio period not yet explicitly modeled by this crate.
-  Other(SmolStr),
+  Other(Utf8Bytes),
 }
 
 impl PortfolioPeriod {
@@ -53,7 +54,7 @@ impl PortfolioPeriod {
 
   fn from_str_inner<S>(src: S) -> Self
   where
-    S: AsRef<str> + Into<SmolStr>,
+    S: IntoUtf8Bytes,
   {
     match src.as_ref() {
       "day" => Self::Day,
@@ -64,7 +65,7 @@ impl PortfolioPeriod {
       "perpWeek" => Self::PerpWeek,
       "perpMonth" => Self::PerpMonth,
       "perpAllTime" => Self::PerpAllTime,
-      _ => Self::Other(src.into()),
+      _ => Self::Other(src.into_utf8_bytes()),
     }
   }
 }
@@ -179,7 +180,7 @@ impl VaultFollowerUser {
 
   fn from_str_inner<S>(src: S) -> Result<Self, ParseVaultFollowerUserError>
   where
-    S: AsRef<str> + Into<SmolStr>,
+    S: IntoUtf8Bytes,
   {
     let s = src.as_ref();
     if s == "Leader" {
@@ -187,7 +188,7 @@ impl VaultFollowerUser {
     }
     s.parse::<Address>()
       .map(Self::Address)
-      .map_err(|_| ParseVaultFollowerUserError(src.into()))
+      .map_err(|_| ParseVaultFollowerUserError(src.into_utf8_bytes()))
   }
 }
 
@@ -283,7 +284,7 @@ pub enum VaultRelationship {
 pub struct VaultDetails {
   /// The vault's display name.
   #[view(get(by = ref), get(name = name_ref, attrs(inline)))]
-  name: SmolStr,
+  name: Utf8Bytes,
   /// The vault's L1 address.
   #[view(get(by = ref))]
   vault_address: Address,
@@ -292,7 +293,7 @@ pub struct VaultDetails {
   leader: Address,
   /// The vault's description text.
   #[view(get(by = ref), get(name = description_ref, attrs(inline)))]
-  description: SmolStr,
+  description: Utf8Bytes,
   /// The vault's portfolio time series across periods.
   #[view(get(by = ref), get(name = portfolio_ref, attrs(inline)))]
   portfolio: ImmutableSlice<PortfolioPeriodEntry>,
@@ -452,10 +453,10 @@ const _: () = {
         where
           A: MapAccess<'de>,
         {
-          let mut kind: Option<SmolStr> = None;
+          let mut kind: Option<Utf8Bytes> = None;
           let mut data: Option<AnyRelationshipData> = None;
 
-          while let Some(key) = map.next_key::<SmolStr>()? {
+          while let Some(key) = map.next_key::<Utf8Bytes>()? {
             match key.as_str() {
               "type" => {
                 if kind.is_some() {

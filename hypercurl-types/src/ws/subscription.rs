@@ -1,10 +1,12 @@
 use alloy_primitives::Address;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
-use smol_str::SmolStr;
 use vitrina::View;
 
-use crate::info::{CandleInterval, MarketIdentifier, perps::PerpsMarketIdentifier};
+use crate::{
+  Utf8Bytes,
+  info::{CandleInterval, MarketIdentifier, perps::PerpsMarketIdentifier},
+};
 
 /// Subscription control method echoed inside [`SubscriptionResponse`].
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
@@ -38,13 +40,13 @@ pub struct UserDexSubscription {
   user: Address,
   /// The optional perpetual DEX name (`None` for the native DEX).
   #[view(new(ctor = new, init(value = None)), get(const = false))]
-  dex: Option<SmolStr>,
+  dex: Option<Utf8Bytes>,
 }
 
 impl UserDexSubscription {
   /// Creates a subscription scoped to `user` and an explicit HIP-3 perpetual DEX name.
   #[inline]
-  pub fn with_dex(user: Address, dex: impl Into<SmolStr>) -> Self {
+  pub fn with_dex(user: Address, dex: impl Into<Utf8Bytes>) -> Self {
     Self {
       user,
       dex: Some(dex.into()),
@@ -227,7 +229,7 @@ pub enum Subscription {
   /// Compressed incremental spot asset contexts (`"sac"`).
   Sac,
   /// Mid prices for all markets on a DEX (`"allMids"`; deprecated in favor of `fastAssetCtxs`).
-  AllMids(Option<SmolStr>),
+  AllMids(Option<Utf8Bytes>),
   /// Asset contexts across all perpetual DEXs (`"allDexsAssetCtxs"`; deprecated in favor of `pac`).
   AllDexsAssetCtxs,
   /// Historical order stream for a user (`"userHistoricalOrders"`).
@@ -333,7 +335,7 @@ impl Subscription {
   /// `subscriptionResponse` against a pending client subscription.
   #[must_use]
   pub fn canonicalize(&self) -> Self {
-    let normalize_dex = |dex: &Option<SmolStr>| {
+    let normalize_dex = |dex: &Option<Utf8Bytes>| {
       dex
         .as_ref()
         .and_then(|d| (!d.is_empty()).then(|| d.clone()))
@@ -576,17 +578,17 @@ mod serde_impls {
     TwapStates {
       user: Address,
       #[serde(default)]
-      dex: Option<SmolStr>,
+      dex: Option<Utf8Bytes>,
     },
     ClearinghouseState {
       user: Address,
       #[serde(default)]
-      dex: Option<SmolStr>,
+      dex: Option<Utf8Bytes>,
     },
     OpenOrders {
       user: Address,
       #[serde(default)]
-      dex: Option<SmolStr>,
+      dex: Option<Utf8Bytes>,
     },
     Candle {
       coin: MarketIdentifier,
@@ -659,7 +661,7 @@ mod serde_impls {
     Sac,
     AllMids {
       #[serde(default)]
-      dex: Option<SmolStr>,
+      dex: Option<Utf8Bytes>,
     },
     AllDexsAssetCtxs,
     UserHistoricalOrders {

@@ -3,10 +3,9 @@ use derive_more::{Display, From};
 use jiff::Timestamp;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
-use smol_str::SmolStr;
 use vitrina::View;
 
-use crate::{Decimal, info::LedgerUpdate};
+use crate::{Decimal, IntoUtf8Bytes, Utf8Bytes, info::LedgerUpdate};
 
 /// Active validator staking delegation returned by the `delegations` info endpoint.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
@@ -84,7 +83,7 @@ pub enum StakingWithdrawalPhase {
   /// Unbonding period completed and tokens returned to spot (`"finalized"`).
   Finalized,
   /// A withdrawal phase not yet explicitly modeled by this crate.
-  Other(SmolStr),
+  Other(Utf8Bytes),
 }
 
 impl StakingWithdrawalPhase {
@@ -100,12 +99,12 @@ impl StakingWithdrawalPhase {
 
   fn from_str_inner<S>(src: S) -> Self
   where
-    S: AsRef<str> + Into<SmolStr>,
+    S: IntoUtf8Bytes,
   {
     match src.as_ref() {
       "initiated" => Self::Initiated,
       "finalized" => Self::Finalized,
-      _ => Self::Other(src.into()),
+      _ => Self::Other(src.into_utf8_bytes()),
     }
   }
 }
@@ -155,7 +154,7 @@ pub enum DelegatorRewardSource {
   /// Commission earned as a validator operator (`"commission"`).
   Commission,
   /// A reward source not yet explicitly modeled by this crate.
-  Other(SmolStr),
+  Other(Utf8Bytes),
 }
 
 impl DelegatorRewardSource {
@@ -171,12 +170,12 @@ impl DelegatorRewardSource {
 
   fn from_str_inner<S>(src: S) -> Self
   where
-    S: AsRef<str> + Into<SmolStr>,
+    S: IntoUtf8Bytes,
   {
     match src.as_ref() {
       "delegation" => Self::Delegation,
       "commission" => Self::Commission,
-      _ => Self::Other(src.into()),
+      _ => Self::Other(src.into_utf8_bytes()),
     }
   }
 }

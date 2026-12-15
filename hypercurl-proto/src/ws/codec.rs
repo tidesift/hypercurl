@@ -4,9 +4,9 @@ use hypercurl_types::ws::{
   PING_REQUEST_BODY, Subscription, WsMessage, WsPostInfoPayload, WsPostResponse,
   WsPostResponseBody, WsRequest,
 };
+use packvec::Utf8Bytes;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::value::RawValue;
-use smol_str::SmolStr;
 use vitrina::View;
 
 use crate::{
@@ -41,7 +41,7 @@ pub struct UnexpectedPostResponseKind {
 pub enum WsPostDecodeError {
   /// The server returned a `"type": "error"` post response payload.
   #[error("WebSocket post server error: {0}")]
-  ServerError(SmolStr),
+  ServerError(Utf8Bytes),
 
   /// The response kind (`info` vs `action`) did not match the target [`HttpOperation::ENDPOINT`].
   #[error(transparent)]
@@ -237,7 +237,7 @@ pub fn decode_raw_ws_message_bytes_with<C: JsonCodec>(
   #[derive(Deserialize)]
   #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
   struct RawEnvelope<'a> {
-    channel: SmolStr,
+    channel: Utf8Bytes,
     #[serde(borrow, default)]
     data: Option<&'a RawValue>,
   }
@@ -254,7 +254,7 @@ pub fn decode_raw_ws_message_bytes_with<C: JsonCodec>(
   #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
   struct RawPostBody<'a> {
     #[serde(rename = "type")]
-    kind: SmolStr,
+    kind: Utf8Bytes,
     #[serde(borrow)]
     payload: &'a RawValue,
   }
@@ -280,7 +280,7 @@ pub fn decode_raw_ws_message_bytes_with<C: JsonCodec>(
         }
         "action" => WsPostResponseBody::Action(post.response.payload.to_owned()),
         "error" => {
-          let err: SmolStr = serde_json::from_str(post.response.payload.get())?;
+          let err: Utf8Bytes = serde_json::from_str(post.response.payload.get())?;
           WsPostResponseBody::Error(err)
         }
         _ => {
