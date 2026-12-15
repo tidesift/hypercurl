@@ -1,10 +1,9 @@
 use alloy_primitives::Address;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
-use smol_str::SmolStr;
 use vitrina::View;
 
-use crate::Decimal;
+use crate::{Decimal, Utf8Bytes};
 
 use super::normalize_opt_decimal;
 
@@ -96,7 +95,7 @@ pub struct BorrowLendAction {
 pub struct CreateSubAccountAction {
   /// The sub-account display name.
   #[view(new(into))]
-  name: SmolStr,
+  name: Utf8Bytes,
 }
 
 /// L1 action renaming a sub-account (`"type": "subAccountModify"`).
@@ -111,7 +110,7 @@ pub struct SubAccountModifyAction {
   sub_account_user: Address,
   /// The new sub-account name.
   #[view(new(into), get(const = false))]
-  name: SmolStr,
+  name: Utf8Bytes,
 }
 
 /// L1 action transferring USDC between master and sub-account (`"type": "subAccountTransfer"`).
@@ -144,7 +143,7 @@ pub struct SubAccountSpotTransferAction {
   is_deposit: bool,
   /// The spot token identifier (`"NAME:0x..."`).
   #[view(new(into), get(const = false))]
-  token: SmolStr,
+  token: Utf8Bytes,
   /// The token transfer amount.
   #[view(new(fn = Decimal::normalize), get(by = copy))]
   amount: Decimal,
@@ -159,10 +158,10 @@ pub struct SubAccountSpotTransferAction {
 pub struct CreateVaultAction {
   /// The vault name.
   #[view(new(into), get(const = false))]
-  name: SmolStr,
+  name: Utf8Bytes,
   /// The vault description.
   #[view(new(into), get(const = false))]
-  description: SmolStr,
+  description: Utf8Bytes,
   /// The initial deposit in micro-USD.
   initial_usd: u64,
   /// The vault creation nonce.
@@ -224,7 +223,7 @@ pub struct VaultModifyAction {
 pub struct Hip3LiquidatorTransferAction {
   /// The target HIP-3 DEX name.
   #[view(new(into), get(const = false))]
-  dex: SmolStr,
+  dex: Utf8Bytes,
   /// The notional transfer amount.
   ntl: u64,
   /// `true` for deposit, `false` for withdrawal.

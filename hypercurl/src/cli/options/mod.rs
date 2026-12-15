@@ -2,6 +2,9 @@
 //! with explicit `CLI > environment > file > deterministic default` precedence and
 //! `jiff::fmt::friendly` duration support.
 
+// `packvec::Utf8Bytes` has immutable `Eq`/`Ord`/`Hash`; its internal `UnsafeCell` is layout-only.
+#![allow(clippy::mutable_key_type)]
+
 use core::{fmt, str::FromStr, time::Duration};
 use std::{collections::BTreeMap, fs, path::Path};
 
@@ -9,10 +12,10 @@ use alloy_primitives::Address;
 use clap::ValueEnum;
 use jiff::fmt::friendly::{Designator, SpanParser, SpanPrinter};
 use serde::{Deserialize, Serialize};
-use smol_str::SmolStr;
 use vitrina::View;
 
 use crate::{
+  Utf8Bytes,
   cli::error::{CliError, InvalidEnvVarError, ParseDurationError},
   http::{Client, ClientOptions, Network, ResolvedClientOptions},
   signing::LocalSigner,
@@ -117,7 +120,7 @@ impl FromStr for FriendlyDuration {
     PARSER
       .parse_unsigned_duration(trimmed)
       .map(Self)
-      .map_err(|err| ParseDurationError::new(s, err.to_string()))
+      .map_err(|err| ParseDurationError::new(s, crate::cli::utf8_from_string(err.to_string())))
   }
 }
 
@@ -142,13 +145,13 @@ pub enum OutputFormat {
 }
 
 impl FromStr for OutputFormat {
-  type Err = SmolStr;
+  type Err = Utf8Bytes;
 
   fn from_str(s: &str) -> Result<Self, Self::Err> {
     match s.trim().to_ascii_lowercase().as_str() {
       "pretty" => Ok(Self::Pretty),
       "compact" => Ok(Self::Compact),
-      _ => Err(SmolStr::new_static("expected `pretty` or `compact`")),
+      _ => Err(Utf8Bytes::from_static("expected `pretty` or `compact`")),
     }
   }
 }
@@ -192,26 +195,26 @@ pub struct CliFileOptions {
   /// The configured shared private-node base URL, if present.
   #[view(get(const = false))]
   #[serde(default, skip_serializing_if = "Option::is_none")]
-  base_url: Option<SmolStr>,
+  base_url: Option<Utf8Bytes>,
   /// The configured `/info` endpoint URL override, if present.
   #[view(get(const = false))]
   #[serde(default, skip_serializing_if = "Option::is_none")]
-  info_url: Option<SmolStr>,
+  info_url: Option<Utf8Bytes>,
   /// The configured `/exchange` endpoint URL override, if present.
   #[view(get(const = false))]
   #[serde(default, skip_serializing_if = "Option::is_none")]
-  exchange_url: Option<SmolStr>,
+  exchange_url: Option<Utf8Bytes>,
   /// The configured `/explorer` endpoint URL override, if present.
   #[view(get(const = false))]
   #[serde(default, skip_serializing_if = "Option::is_none")]
-  explorer_url: Option<SmolStr>,
+  explorer_url: Option<Utf8Bytes>,
   /// The configured `/ws` endpoint URL override, if present.
   #[view(get(const = false))]
   #[serde(default, skip_serializing_if = "Option::is_none")]
-  ws_url: Option<SmolStr>,
+  ws_url: Option<Utf8Bytes>,
   /// The configured custom headers map.
   #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-  headers: BTreeMap<SmolStr, SmolStr>,
+  headers: BTreeMap<Utf8Bytes, Utf8Bytes>,
   /// The configured per-request timeout, if present.
   #[serde(
     default,
@@ -229,7 +232,7 @@ pub struct CliFileOptions {
   /// The configured `User-Agent`, if present.
   #[view(get(const = false))]
   #[serde(default, skip_serializing_if = "Option::is_none")]
-  user_agent: Option<SmolStr>,
+  user_agent: Option<Utf8Bytes>,
   /// The configured output format, if present.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   output: Option<OutputFormat>,
@@ -301,19 +304,19 @@ impl CliFileOptions {
 pub struct CliEnvOptions {
   /// The config file path specified via `HYPERCURL_CONFIG`, if present.
   #[view(get(attrs(inline)))]
-  config_path: Option<SmolStr>,
+  config_path: Option<Utf8Bytes>,
   network: Option<Network>,
-  base_url: Option<SmolStr>,
-  info_url: Option<SmolStr>,
-  exchange_url: Option<SmolStr>,
-  explorer_url: Option<SmolStr>,
-  ws_url: Option<SmolStr>,
-  bearer_token: Option<SmolStr>,
+  base_url: Option<Utf8Bytes>,
+  info_url: Option<Utf8Bytes>,
+  exchange_url: Option<Utf8Bytes>,
+  explorer_url: Option<Utf8Bytes>,
+  ws_url: Option<Utf8Bytes>,
+  bearer_token: Option<Utf8Bytes>,
   timeout: Option<Duration>,
   connect_timeout: Option<Duration>,
-  user_agent: Option<SmolStr>,
+  user_agent: Option<Utf8Bytes>,
   output: Option<OutputFormat>,
-  private_key: Option<SmolStr>,
+  private_key: Option<Utf8Bytes>,
   vault_address: Option<Address>,
   expires_in: Option<Duration>,
 }
@@ -380,7 +383,9 @@ impl CliEnvOptions {
     let timeout = match non_empty(ENV_TIMEOUT) {
       Some(v) => Some(
         v.parse::<FriendlyDuration>()
-          .map_err(|err| InvalidEnvVarError::new(ENV_TIMEOUT, err.reason()))?
+          .map_err(|err| {
+            InvalidEnvVarError::new(ENV_TIMEOUT, Utf8Bytes::copy_from_str(err.reason()))
+          })?
           .into_duration(),
       ),
       None => None,
@@ -389,7 +394,9 @@ impl CliEnvOptions {
     let connect_timeout = match non_empty(ENV_CONNECT_TIMEOUT) {
       Some(v) => Some(
         v.parse::<FriendlyDuration>()
-          .map_err(|err| InvalidEnvVarError::new(ENV_CONNECT_TIMEOUT, err.reason()))?
+          .map_err(|err| {
+            InvalidEnvVarError::new(ENV_CONNECT_TIMEOUT, Utf8Bytes::copy_from_str(err.reason()))
+          })?
           .into_duration(),
       ),
       None => None,
@@ -414,26 +421,28 @@ impl CliEnvOptions {
     let expires_in = match non_empty(ENV_EXPIRES_IN) {
       Some(v) => Some(
         v.parse::<FriendlyDuration>()
-          .map_err(|err| InvalidEnvVarError::new(ENV_EXPIRES_IN, err.reason()))?
+          .map_err(|err| {
+            InvalidEnvVarError::new(ENV_EXPIRES_IN, Utf8Bytes::copy_from_str(err.reason()))
+          })?
           .into_duration(),
       ),
       None => None,
     };
 
     Ok(Self {
-      config_path: non_empty(ENV_CONFIG).map(SmolStr::from),
+      config_path: non_empty(ENV_CONFIG).map(crate::cli::utf8_from_string),
       network,
-      base_url: non_empty(ENV_BASE_URL).map(SmolStr::from),
-      info_url: non_empty(ENV_INFO_URL).map(SmolStr::from),
-      exchange_url: non_empty(ENV_EXCHANGE_URL).map(SmolStr::from),
-      explorer_url: non_empty(ENV_EXPLORER_URL).map(SmolStr::from),
-      ws_url: non_empty(ENV_WS_URL).map(SmolStr::from),
-      bearer_token: non_empty(ENV_BEARER_TOKEN).map(SmolStr::from),
+      base_url: non_empty(ENV_BASE_URL).map(crate::cli::utf8_from_string),
+      info_url: non_empty(ENV_INFO_URL).map(crate::cli::utf8_from_string),
+      exchange_url: non_empty(ENV_EXCHANGE_URL).map(crate::cli::utf8_from_string),
+      explorer_url: non_empty(ENV_EXPLORER_URL).map(crate::cli::utf8_from_string),
+      ws_url: non_empty(ENV_WS_URL).map(crate::cli::utf8_from_string),
+      bearer_token: non_empty(ENV_BEARER_TOKEN).map(crate::cli::utf8_from_string),
       timeout,
       connect_timeout,
-      user_agent: non_empty(ENV_USER_AGENT).map(SmolStr::from),
+      user_agent: non_empty(ENV_USER_AGENT).map(crate::cli::utf8_from_string),
       output,
-      private_key: non_empty(ENV_PRIVATE_KEY).map(SmolStr::from),
+      private_key: non_empty(ENV_PRIVATE_KEY).map(crate::cli::utf8_from_string),
       vault_address,
       expires_in,
     })
@@ -474,7 +483,7 @@ impl CliEnvOptions {
 pub struct SigningOptions {
   /// The hex-encoded secp256k1 private key.
   #[view(skip(get), option, skip(ref, ref_mut), with(into, attrs(inline)))]
-  private_key: Option<SmolStr>,
+  private_key: Option<Utf8Bytes>,
   /// The explicit millisecond nonce, if set.
   #[view(option, skip(ref, ref_mut), with(const, attrs(inline)))]
   nonce: Option<u64>,
@@ -558,23 +567,23 @@ pub struct CliOptions {
   network: Option<Network>,
   /// The shared private-node base URL.
   #[view(option, skip(ref, ref_mut), with(into, attrs(inline)))]
-  base_url: Option<SmolStr>,
+  base_url: Option<Utf8Bytes>,
   /// The explicit `/info` URL override.
   #[view(option, skip(ref, ref_mut), with(into, attrs(inline)))]
-  info_url: Option<SmolStr>,
+  info_url: Option<Utf8Bytes>,
   /// The explicit `/exchange` URL override.
   #[view(option, skip(ref, ref_mut), with(into, attrs(inline)))]
-  exchange_url: Option<SmolStr>,
+  exchange_url: Option<Utf8Bytes>,
   /// The explicit `/explorer` URL override.
   #[view(option, skip(ref, ref_mut), with(into, attrs(inline)))]
-  explorer_url: Option<SmolStr>,
+  explorer_url: Option<Utf8Bytes>,
   /// The explicit `/ws` URL override.
   #[view(option, skip(ref, ref_mut), with(into, attrs(inline)))]
-  ws_url: Option<SmolStr>,
-  headers: BTreeMap<SmolStr, SmolStr>,
+  ws_url: Option<Utf8Bytes>,
+  headers: BTreeMap<Utf8Bytes, Utf8Bytes>,
   /// The `Authorization: Bearer <token>` credential.
   #[view(option, skip(ref, ref_mut), with(into, attrs(inline)))]
-  bearer_token: Option<SmolStr>,
+  bearer_token: Option<Utf8Bytes>,
   /// The per-request timeout.
   #[view(option, skip(ref, ref_mut), with(const, attrs(inline)))]
   timeout: Option<Duration>,
@@ -583,7 +592,7 @@ pub struct CliOptions {
   connect_timeout: Option<Duration>,
   /// The custom `User-Agent` header value.
   #[view(option, skip(ref, ref_mut), with(into, attrs(inline)))]
-  user_agent: Option<SmolStr>,
+  user_agent: Option<Utf8Bytes>,
   /// The output JSON formatting mode.
   #[view(option, skip(ref, ref_mut), with(const, attrs(inline)))]
   output: Option<OutputFormat>,
@@ -673,7 +682,7 @@ impl CliOptions {
   /// Inserts a default HTTP header entry.
   #[must_use]
   #[inline]
-  pub fn with_header(mut self, name: impl Into<SmolStr>, value: impl Into<SmolStr>) -> Self {
+  pub fn with_header(mut self, name: impl Into<Utf8Bytes>, value: impl Into<Utf8Bytes>) -> Self {
     let name = name.into();
     let existing = self
       .headers
@@ -718,7 +727,7 @@ impl CliOptions {
       opts = opts.with_connect_timeout(connect_timeout);
     }
     if let Some(ua) = &self.user_agent {
-      opts = opts.with_user_agent(ua.as_str());
+      opts = opts.with_user_agent(ua.clone());
     }
     Ok(opts)
   }

@@ -1,10 +1,9 @@
 use alloy_primitives::{Address, B128};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
-use smol_str::SmolStr;
 use vitrina::View;
 
-use crate::{Decimal, info::OrderLookupId};
+use crate::{Decimal, Utf8Bytes, info::OrderLookupId};
 
 /// Time-in-force policy for a limit order.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
@@ -395,7 +394,7 @@ pub struct TwapCancelAction {
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 pub enum TrailingStopRetracement {
   /// Percentage retracement string (e.g., `"1%"`).
-  Pct(SmolStr),
+  Pct(Utf8Bytes),
   /// Fixed price-distance retracement (e.g., `"1"`).
   Px(Decimal),
 }

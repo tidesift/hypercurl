@@ -2,10 +2,9 @@ use alloy_primitives::Address;
 use derive_more::{Display, From};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
-use smol_str::SmolStr;
 use vitrina::View;
 
-use crate::ImmutableSlice;
+use crate::{ImmutableSlice, IntoUtf8Bytes, Utf8Bytes};
 
 /// Delegated HIP-3* sub-deployer grant operation.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Display, View)]
@@ -30,7 +29,7 @@ pub enum SubDeployerGrantOperation {
   /// Grants the ability to set the oracle for the sub-deployer.
   SetOracle,
   /// A HIP-3* grant operation name not recognized by this version of the crate.
-  Other(SmolStr),
+  Other(Utf8Bytes),
 }
 
 impl SubDeployerGrantOperation {
@@ -52,7 +51,7 @@ impl SubDeployerGrantOperation {
 
   fn from_str_inner<S>(src: S) -> Self
   where
-    S: AsRef<str> + Into<SmolStr>,
+    S: IntoUtf8Bytes,
   {
     match src.as_ref() {
       "modifyApproval" => Self::ModifyApproval,
@@ -63,7 +62,7 @@ impl SubDeployerGrantOperation {
       "order" => Self::Order,
       "sendAsset" => Self::SendAsset,
       "setOracle" => Self::SetOracle,
-      _ => Self::Other(src.into()),
+      _ => Self::Other(src.into_utf8_bytes()),
     }
   }
 }
@@ -110,7 +109,7 @@ pub enum SubDeployerFunction {
   /// Disable the perpetual DEX (`disableDex`).
   DisableDex,
   /// A function name not recognized by this version of the crate.
-  Other(SmolStr),
+  Other(Utf8Bytes),
 }
 
 impl SubDeployerFunction {
@@ -139,7 +138,7 @@ impl SubDeployerFunction {
 
   fn from_str_inner<S>(src: S) -> Self
   where
-    S: AsRef<str> + Into<SmolStr>,
+    S: IntoUtf8Bytes,
   {
     match src.as_ref() {
       "registerAsset" => Self::RegisterAsset,
@@ -157,7 +156,7 @@ impl SubDeployerFunction {
       "setDeployerFees" => Self::SetDeployerFees,
       "setPerpAnnotation" => Self::SetPerpAnnotation,
       "disableDex" => Self::DisableDex,
-      _ => Self::Other(src.into()),
+      _ => Self::Other(src.into_utf8_bytes()),
     }
   }
 }

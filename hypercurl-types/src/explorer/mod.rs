@@ -5,10 +5,9 @@ use derive_more::{AsRef, Deref, From, Into};
 use jiff::Timestamp;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
-use smol_str::SmolStr;
 use vitrina::View;
 
-use crate::ImmutableSlice;
+use crate::{ImmutableSlice, Utf8Bytes};
 
 mod req;
 
@@ -54,7 +53,7 @@ impl FromStr for BlockHeight {
 pub struct Proposer(
   /// The raw wire proposer identifier as a string slice.
   #[view(rename = as_str)]
-  SmolStr,
+  Utf8Bytes,
 );
 
 impl Proposer {
@@ -90,14 +89,14 @@ impl core::borrow::Borrow<str> for Proposer {
 impl From<&str> for Proposer {
   #[inline(always)]
   fn from(s: &str) -> Self {
-    Self(SmolStr::new(s))
+    Self(Utf8Bytes::copy_from_str(s))
   }
 }
 
 impl From<String> for Proposer {
   #[inline(always)]
   fn from(s: String) -> Self {
-    Self(SmolStr::from(s))
+    Self(crate::utf8_from_string(s))
   }
 }
 
@@ -135,7 +134,7 @@ pub struct ActionTag {
   /// The wire `"type"` discriminator of the transaction action.
   #[cfg_attr(feature = "serde", serde(rename = "type"))]
   #[view(new(into), get(by = ref), get(name = kind_ref, attrs(inline)))]
-  kind: SmolStr,
+  kind: Utf8Bytes,
 }
 
 /// A single Hyperliquid L1 transaction returned by `txDetails`, `blockDetails`, and `userDetails`.
@@ -169,7 +168,7 @@ pub struct TxDetails<A> {
   /// The top-level execution error message, or `None` if the transaction succeeded.
   #[cfg_attr(feature = "serde", serde(default))]
   #[view(get(by = as_ref), get(name = error_ref, attrs(inline)))]
-  error: Option<SmolStr>,
+  error: Option<Utf8Bytes>,
 }
 
 impl<A> TxDetails<A> {
@@ -271,7 +270,7 @@ impl<A> UserDetails<A> {
 pub struct ExplorerError {
   /// The explorer RPC error message.
   #[view(new(into), get(by = ref), get(name = message_ref, attrs(inline)))]
-  message: SmolStr,
+  message: Utf8Bytes,
 }
 
 /// Tagged top-level response envelope returned by the Hyperliquid `/explorer` endpoint.
@@ -367,13 +366,13 @@ const _: () = {
         where
           M: MapAccess<'de>,
         {
-          let mut kind: Option<SmolStr> = None;
+          let mut kind: Option<Utf8Bytes> = None;
           let mut block_details: Option<BlockDetails<A>> = None;
           let mut tx: Option<Box<TxDetails<A>>> = None;
           let mut txs: Option<ImmutableSlice<TxDetails<A>>> = None;
-          let mut message: Option<SmolStr> = None;
+          let mut message: Option<Utf8Bytes> = None;
 
-          while let Some(key) = map.next_key::<SmolStr>()? {
+          while let Some(key) = map.next_key::<Utf8Bytes>()? {
             match key.as_str() {
               "type" => {
                 if kind.is_some() {

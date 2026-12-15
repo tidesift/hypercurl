@@ -2,11 +2,10 @@ use derive_more::{From, Into};
 use jiff::Timestamp;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
-use smol_str::SmolStr;
 use vitrina::View;
 
 use crate::{
-  Decimal, ImmutableSlice,
+  Decimal, ImmutableSlice, IntoUtf8Bytes, Utf8Bytes,
   error::{ParseGrowthModeError, ParseMarginModeError},
   info::{
     DeployerFeeScale, SizeDecimals,
@@ -51,7 +50,7 @@ numeric_str_impls!(MarginTableId, u64);
 pub struct MarginTable {
   /// The description of the margin table.
   #[view(get(by = ref), get(name = description_ref, attrs(inline)))]
-  description: SmolStr,
+  description: Utf8Bytes,
   /// The margin tiers of the margin table.
   #[view(
     get(by = ref),
@@ -95,12 +94,12 @@ pub enum GrowthMode {
 impl GrowthMode {
   fn from_str_inner<S>(src: S) -> Result<Self, ParseGrowthModeError>
   where
-    S: AsRef<str> + Into<SmolStr>,
+    S: IntoUtf8Bytes,
   {
     match src.as_ref() {
       "enabled" => Ok(Self::Enabled),
       "disabled" => Ok(Self::Disabled),
-      _ => Err(ParseGrowthModeError(src.into())),
+      _ => Err(ParseGrowthModeError(src.into_utf8_bytes())),
     }
   }
 }
@@ -132,13 +131,13 @@ pub enum MarginMode {
 impl MarginMode {
   fn from_str_inner<S>(src: S) -> Result<Self, ParseMarginModeError>
   where
-    S: AsRef<str> + Into<SmolStr>,
+    S: IntoUtf8Bytes,
   {
     match src.as_ref() {
       "normal" => Ok(Self::Normal),
       "strictIsolated" => Ok(Self::StrictIsolated),
       "noCross" => Ok(Self::NoCross),
-      _ => Err(ParseMarginModeError(src.into())),
+      _ => Err(ParseMarginModeError(src.into_utf8_bytes())),
     }
   }
 }

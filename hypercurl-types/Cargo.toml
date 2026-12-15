@@ -15,7 +15,7 @@ default = []
 
 serde = [
   "dep:serde",
-  "smol_str/serde",
+  "packvec/serde",
   "alloy-primitives/serde",
   "jiff/serde",
   "rust_decimal/serde-str",
@@ -28,9 +28,9 @@ atoi_simd.workspace = true
 derive_more.workspace = true
 itoa.workspace = true
 jiff.workspace = true
+packvec.workspace = true
 paste.workspace = true
 rust_decimal.workspace = true
-smol_str.workspace = true
 thiserror.workspace = true
 triomphe.workspace = true
 vitrina.workspace = true

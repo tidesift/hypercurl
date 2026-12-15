@@ -23,10 +23,9 @@ string_value!(
 );
 
 use derive_more::{AsRef, Deref, From, Into};
-use smol_str::SmolStr;
 use vitrina::View;
 
-use crate::error::ParsePerpsMarketIdentifierError;
+use crate::{IntoUtf8Bytes, Utf8Bytes, error::ParsePerpsMarketIdentifierError};
 
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
@@ -117,11 +116,11 @@ numeric_str_impls!(PerpsMarketIndex, u64);
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Into, AsRef, Deref, View)]
 #[view(get(attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "serde", serde(try_from = "SmolStr", into = "SmolStr"))]
+#[cfg_attr(feature = "serde", serde(try_from = "Utf8Bytes", into = "Utf8Bytes"))]
 pub struct PerpsMarketIdentifier(
   /// The underlying string value.
   #[view(get(rename = as_str))]
-  SmolStr,
+  Utf8Bytes,
 );
 
 impl core::fmt::Display for PerpsMarketIdentifier {
@@ -192,27 +191,27 @@ impl PerpsMarketIdentifier {
 
   pub(crate) fn from_str_inner<S>(src: S) -> Result<Self, ParsePerpsMarketIdentifierError>
   where
-    S: AsRef<str> + Into<SmolStr>,
+    S: IntoUtf8Bytes,
   {
     let s = src.as_ref();
 
     let bytes = s.as_bytes();
     if bytes.is_empty() || matches!(bytes[0], b'@' | b'#' | b'+') {
-      return Err(ParsePerpsMarketIdentifierError(src.into()));
+      return Err(ParsePerpsMarketIdentifierError(src.into_utf8_bytes()));
     }
     match s.split_once(':') {
       Some((dex, coin)) => {
         if dex.is_empty() || coin.is_empty() || dex.as_bytes().contains(&b'/') {
-          return Err(ParsePerpsMarketIdentifierError(src.into()));
+          return Err(ParsePerpsMarketIdentifierError(src.into_utf8_bytes()));
         }
       }
       None => {
         if bytes.contains(&b'/') {
-          return Err(ParsePerpsMarketIdentifierError(src.into()));
+          return Err(ParsePerpsMarketIdentifierError(src.into_utf8_bytes()));
         }
       }
     }
-    Ok(Self(src.into()))
+    Ok(Self(src.into_utf8_bytes()))
   }
 }
 

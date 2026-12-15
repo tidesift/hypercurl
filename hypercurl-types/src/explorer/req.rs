@@ -88,6 +88,7 @@ impl ExplorerRequest {
 
 #[cfg(feature = "serde")]
 const _: () = {
+  use crate::Utf8Bytes;
   #[cfg(not(feature = "strict-serde"))]
   use serde::de::IgnoredAny;
   use serde::{
@@ -95,7 +96,6 @@ const _: () = {
     de::{Error, MapAccess, Visitor},
     ser::SerializeStruct,
   };
-  use smol_str::SmolStr;
 
   impl Serialize for ExplorerRequest {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
@@ -139,12 +139,12 @@ const _: () = {
         where
           M: MapAccess<'de>,
         {
-          let mut kind: Option<SmolStr> = None;
+          let mut kind: Option<Utf8Bytes> = None;
           let mut height: Option<BlockHeight> = None;
           let mut hash: Option<B256> = None;
           let mut user: Option<Address> = None;
 
-          while let Some(key) = map.next_key::<SmolStr>()? {
+          while let Some(key) = map.next_key::<Utf8Bytes>()? {
             match key.as_str() {
               "type" => {
                 if kind.is_some() {

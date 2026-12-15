@@ -1,10 +1,9 @@
 use derive_more::Display;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
-use smol_str::SmolStr;
 use vitrina::View;
 
-use crate::{Decimal, ImmutableSlice, info::spot::TokenIndex};
+use crate::{Decimal, ImmutableSlice, IntoUtf8Bytes, Utf8Bytes, info::spot::TokenIndex};
 
 /// Principal basis and current accrued value for a borrow or supply leg inside [`BorrowLendTokenState`].
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
@@ -61,7 +60,7 @@ pub enum BorrowLendHealth {
   /// Position is eligible for liquidation (`"liquidatable"`).
   Liquidatable,
   /// A health state not yet explicitly modeled by this crate.
-  Other(SmolStr),
+  Other(Utf8Bytes),
 }
 
 impl BorrowLendHealth {
@@ -81,7 +80,7 @@ impl BorrowLendHealth {
 
   fn from_str_inner<S>(src: S) -> Self
   where
-    S: AsRef<str> + Into<SmolStr>,
+    S: IntoUtf8Bytes,
   {
     match src.as_ref() {
       "healthy" => Self::Healthy,
@@ -90,7 +89,7 @@ impl BorrowLendHealth {
       "marketLiquidatable" => Self::MarketLiquidatable,
       "backstopLiquidatable" => Self::BackstopLiquidatable,
       "liquidatable" => Self::Liquidatable,
-      _ => Self::Other(src.into()),
+      _ => Self::Other(src.into_utf8_bytes()),
     }
   }
 }

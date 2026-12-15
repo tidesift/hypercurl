@@ -1,8 +1,11 @@
 use derive_more::{From, Into};
-use smol_str::SmolStr;
+use packvec::format_utf8bytes;
 use vitrina::View;
 
-use crate::error::{ParseOutcomeIdentifierError, UnknownOutcomeSideValue};
+use crate::{
+  IntoUtf8Bytes, Utf8Bytes,
+  error::{ParseOutcomeIdentifierError, UnknownOutcomeSideValue},
+};
 
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
@@ -118,21 +121,21 @@ fn parse_prefixed_outcome<S>(
   src: S,
 ) -> Result<(OutcomeId, OutcomeSide), ParseOutcomeIdentifierError>
 where
-  S: AsRef<str> + Into<SmolStr>,
+  S: IntoUtf8Bytes,
 {
   let bytes = src.as_ref().as_bytes();
   if bytes.len() < 2 || bytes[0] != prefix {
-    return Err(ParseOutcomeIdentifierError(src.into()));
+    return Err(ParseOutcomeIdentifierError(src.into_utf8_bytes()));
   }
   let remaining = &bytes[1..];
   if remaining.len() > 1 && remaining[0] == b'0' {
-    return Err(ParseOutcomeIdentifierError(src.into()));
+    return Err(ParseOutcomeIdentifierError(src.into_utf8_bytes()));
   }
   let Ok(encoding) = atoi_simd::parse::<u64, false, false>(remaining) else {
-    return Err(ParseOutcomeIdentifierError(src.into()));
+    return Err(ParseOutcomeIdentifierError(src.into_utf8_bytes()));
   };
   let Some(side) = OutcomeSide::from_u8((encoding % 10) as u8) else {
-    return Err(ParseOutcomeIdentifierError(src.into()));
+    return Err(ParseOutcomeIdentifierError(src.into_utf8_bytes()));
   };
   Ok((OutcomeId::new(encoding / 10), side))
 }
@@ -167,7 +170,7 @@ impl OutcomeMarketIdentifier {
 
   pub(crate) fn from_str_inner<S>(src: S) -> Result<Self, ParseOutcomeIdentifierError>
   where
-    S: AsRef<str> + Into<SmolStr>,
+    S: IntoUtf8Bytes,
   {
     let (outcome, side) = parse_prefixed_outcome(b'#', src)?;
     Ok(Self { outcome, side })
@@ -182,10 +185,10 @@ impl core::fmt::Display for OutcomeMarketIdentifier {
   }
 }
 
-impl From<OutcomeMarketIdentifier> for SmolStr {
+impl From<OutcomeMarketIdentifier> for Utf8Bytes {
   #[inline]
   fn from(id: OutcomeMarketIdentifier) -> Self {
-    smol_str::format_smolstr!("#{}", id.encoding_u128())
+    format_utf8bytes!("#{}", id.encoding_u128())
   }
 }
 
@@ -221,7 +224,7 @@ impl OutcomeTokenIdentifier {
 
   pub(crate) fn from_str_inner<S>(src: S) -> Result<Self, ParseOutcomeIdentifierError>
   where
-    S: AsRef<str> + Into<SmolStr>,
+    S: IntoUtf8Bytes,
   {
     let (outcome, side) = parse_prefixed_outcome(b'+', src)?;
     Ok(Self { outcome, side })
@@ -236,10 +239,10 @@ impl core::fmt::Display for OutcomeTokenIdentifier {
   }
 }
 
-impl From<OutcomeTokenIdentifier> for SmolStr {
+impl From<OutcomeTokenIdentifier> for Utf8Bytes {
   #[inline]
   fn from(id: OutcomeTokenIdentifier) -> Self {
-    smol_str::format_smolstr!("+{}", id.encoding_u128())
+    format_utf8bytes!("+{}", id.encoding_u128())
   }
 }
 
@@ -280,7 +283,7 @@ impl OutcomeBalanceIdentifier {
 
   pub(crate) fn from_str_inner<S>(src: S) -> Result<Self, ParseOutcomeIdentifierError>
   where
-    S: AsRef<str> + Into<SmolStr>,
+    S: IntoUtf8Bytes,
   {
     match src.as_ref().as_bytes() {
       [b'+', ..] => OutcomeTokenIdentifier::from_str_inner(src).map(Self::Active),
@@ -289,10 +292,10 @@ impl OutcomeBalanceIdentifier {
       {
         match atoi_simd::parse::<u64, false, false>(remaining) {
           Ok(id) => Ok(Self::Settled(OutcomeId::new(id))),
-          Err(_) => Err(ParseOutcomeIdentifierError(src.into())),
+          Err(_) => Err(ParseOutcomeIdentifierError(src.into_utf8_bytes())),
         }
       }
-      _ => Err(ParseOutcomeIdentifierError(src.into())),
+      _ => Err(ParseOutcomeIdentifierError(src.into_utf8_bytes())),
     }
   }
 }
@@ -310,12 +313,12 @@ impl core::fmt::Display for OutcomeBalanceIdentifier {
   }
 }
 
-impl From<OutcomeBalanceIdentifier> for SmolStr {
+impl From<OutcomeBalanceIdentifier> for Utf8Bytes {
   #[inline]
   fn from(id: OutcomeBalanceIdentifier) -> Self {
     match id {
       OutcomeBalanceIdentifier::Active(token) => token.into(),
-      OutcomeBalanceIdentifier::Settled(outcome) => smol_str::format_smolstr!("o{}", outcome.id()),
+      OutcomeBalanceIdentifier::Settled(outcome) => format_utf8bytes!("o{}", outcome.id()),
     }
   }
 }
@@ -365,7 +368,7 @@ const _: () = {
         where
           E: Error,
         {
-          Self::Value::try_from(SmolStr::from(v)).map_err(Error::custom)
+          Self::Value::try_from(v).map_err(Error::custom)
         }
       }
 
@@ -409,7 +412,7 @@ const _: () = {
         where
           E: Error,
         {
-          Self::Value::try_from(SmolStr::from(v)).map_err(Error::custom)
+          Self::Value::try_from(v).map_err(Error::custom)
         }
       }
 
@@ -458,7 +461,7 @@ const _: () = {
         where
           E: Error,
         {
-          Self::Value::try_from(SmolStr::from(v)).map_err(Error::custom)
+          Self::Value::try_from(v).map_err(Error::custom)
         }
       }
 

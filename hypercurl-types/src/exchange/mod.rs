@@ -12,10 +12,9 @@ use core::{fmt, str::FromStr};
 use alloy_primitives::{Address, B256};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
-use smol_str::SmolStr;
 use vitrina::View;
 
-use crate::Decimal;
+use crate::{Decimal, Utf8Bytes};
 
 pub use deploy::*;
 pub use margin::*;
@@ -43,7 +42,7 @@ pub enum HyperliquidChain {
 /// Error returned when parsing a [`SignatureChainId`] from a hexadecimal string.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("invalid signature chain ID hex string: {0}")]
-pub struct ParseSignatureChainIdError(SmolStr);
+pub struct ParseSignatureChainIdError(Utf8Bytes);
 
 /// EVM chain ID encoded as a `0x`-prefixed lowercase hexadecimal string on the wire
 /// (e.g., `"0xa4b1"` for Arbitrum One or `"0x66eee"` for Arbitrum Sepolia).
@@ -99,10 +98,10 @@ impl FromStr for SignatureChainId {
     let hex = s
       .strip_prefix("0x")
       .or_else(|| s.strip_prefix("0X"))
-      .ok_or_else(|| ParseSignatureChainIdError(SmolStr::new(s)))?;
+      .ok_or_else(|| ParseSignatureChainIdError(Utf8Bytes::copy_from_str(s)))?;
     u64::from_str_radix(hex, 16)
       .map(Self)
-      .map_err(|_| ParseSignatureChainIdError(SmolStr::new(s)))
+      .map_err(|_| ParseSignatureChainIdError(Utf8Bytes::copy_from_str(s)))
   }
 }
 
@@ -116,7 +115,7 @@ const _: () = {
     where
       S: Serializer,
     {
-      let hex = smol_str::format_smolstr!("0x{:x}", self.0);
+      let hex = packvec::format_utf8bytes!("0x{:x}", self.0);
       serializer.serialize_str(hex.as_str())
     }
   }

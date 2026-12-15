@@ -3,10 +3,12 @@ use derive_more::{Display, From};
 use jiff::Timestamp;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
-use smol_str::SmolStr;
 use vitrina::View;
 
-use crate::{Decimal, ImmutableSlice, error::ParseOrderSideError, info::MarketIdentifier};
+use crate::{
+  Decimal, ImmutableSlice, IntoUtf8Bytes, Utf8Bytes, error::ParseOrderSideError,
+  info::MarketIdentifier,
+};
 
 numeric_value!(
   OrderId,
@@ -69,12 +71,12 @@ impl OrderSide {
 
   fn from_str_inner<S>(src: S) -> Result<Self, ParseOrderSideError>
   where
-    S: AsRef<str> + Into<SmolStr>,
+    S: IntoUtf8Bytes,
   {
     match src.as_ref() {
       "B" => Ok(Self::Bid),
       "A" => Ok(Self::Ask),
-      _ => Err(ParseOrderSideError(src.into())),
+      _ => Err(ParseOrderSideError(src.into_utf8_bytes())),
     }
   }
 }
@@ -102,7 +104,7 @@ pub enum OrderType {
   /// Time-weighted average price order (`"TWAP"`).
   Twap,
   /// An order type not yet explicitly modeled by this crate.
-  Other(SmolStr),
+  Other(Utf8Bytes),
 }
 
 impl OrderType {
@@ -123,7 +125,7 @@ impl OrderType {
 
   fn from_str_inner<S>(src: S) -> Self
   where
-    S: AsRef<str> + Into<SmolStr>,
+    S: IntoUtf8Bytes,
   {
     match src.as_ref() {
       "Limit" => Self::Limit,
@@ -133,7 +135,7 @@ impl OrderType {
       "Take Profit Limit" => Self::TakeProfitLimit,
       "Take Profit Market" => Self::TakeProfitMarket,
       "TWAP" => Self::Twap,
-      _ => Self::Other(src.into()),
+      _ => Self::Other(src.into_utf8_bytes()),
     }
   }
 }
@@ -157,7 +159,7 @@ pub enum TimeInForce {
   /// Liquidation market order (`"LiquidationMarket"`).
   LiquidationMarket,
   /// A time-in-force policy not yet explicitly modeled by this crate.
-  Other(SmolStr),
+  Other(Utf8Bytes),
 }
 
 impl TimeInForce {
@@ -176,7 +178,7 @@ impl TimeInForce {
 
   fn from_str_inner<S>(src: S) -> Self
   where
-    S: AsRef<str> + Into<SmolStr>,
+    S: IntoUtf8Bytes,
   {
     match src.as_ref() {
       "Gtc" => Self::Gtc,
@@ -184,7 +186,7 @@ impl TimeInForce {
       "Alo" => Self::Alo,
       "FrontendMarket" => Self::FrontendMarket,
       "LiquidationMarket" => Self::LiquidationMarket,
-      _ => Self::Other(src.into()),
+      _ => Self::Other(src.into_utf8_bytes()),
     }
   }
 }
@@ -256,7 +258,7 @@ pub enum OrderStatusKind {
   /// Rejected because the order exceeded the perpetual max position limit (`"perpMaxPositionRejected"`).
   PerpMaxPositionRejected,
   /// An order status not yet explicitly modeled by this crate.
-  Other(SmolStr),
+  Other(Utf8Bytes),
 }
 
 impl OrderStatusKind {
@@ -301,7 +303,7 @@ impl OrderStatusKind {
 
   fn from_str_inner<S>(src: S) -> Self
   where
-    S: AsRef<str> + Into<SmolStr>,
+    S: IntoUtf8Bytes,
   {
     match src.as_ref() {
       "open" => Self::Open,
@@ -335,7 +337,7 @@ impl OrderStatusKind {
       "insufficientSpotBalanceRejected" => Self::InsufficientSpotBalanceRejected,
       "oracleRejected" => Self::OracleRejected,
       "perpMaxPositionRejected" => Self::PerpMaxPositionRejected,
-      _ => Self::Other(src.into()),
+      _ => Self::Other(src.into_utf8_bytes()),
     }
   }
 }
@@ -414,7 +416,7 @@ pub struct FrontendOpenOrder {
   timestamp: Timestamp,
   /// The human-readable trigger condition string (e.g., `"N/A"`, `"Price below 59157"`).
   #[view(get(by = ref), get(name = trigger_condition_ref, attrs(inline)))]
-  trigger_condition: SmolStr,
+  trigger_condition: Utf8Bytes,
   /// `true` if this is a conditional trigger order.
   is_trigger: bool,
   /// The trigger price (`0.0` for non-trigger orders).
@@ -552,10 +554,10 @@ const _: () = {
         where
           A: MapAccess<'de>,
         {
-          let mut status: Option<SmolStr> = None;
+          let mut status: Option<Utf8Bytes> = None;
           let mut order: Option<Box<HistoricalOrder>> = None;
 
-          while let Some(key) = map.next_key::<SmolStr>()? {
+          while let Some(key) = map.next_key::<Utf8Bytes>()? {
             match key.as_str() {
               "status" => {
                 if status.is_some() {

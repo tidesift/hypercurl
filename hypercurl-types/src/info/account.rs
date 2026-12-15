@@ -3,11 +3,10 @@ use derive_more::{Display, From};
 use jiff::{Timestamp, civil::Date};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
-use smol_str::SmolStr;
 use vitrina::View;
 
 use crate::{
-  Decimal, ImmutableSlice,
+  Decimal, ImmutableSlice, IntoUtf8Bytes, Utf8Bytes,
   info::{perps, spot},
 };
 
@@ -134,7 +133,7 @@ pub enum UserAbstraction {
   /// Legacy HIP-3 DEX abstraction mode (`"dexAbstraction"`).
   DexAbstraction,
   /// An abstraction mode not yet explicitly modeled by this crate.
-  Other(SmolStr),
+  Other(Utf8Bytes),
 }
 
 impl UserAbstraction {
@@ -153,7 +152,7 @@ impl UserAbstraction {
 
   fn from_str_inner<S>(src: S) -> Self
   where
-    S: AsRef<str> + Into<SmolStr>,
+    S: IntoUtf8Bytes,
   {
     match src.as_ref() {
       "default" => Self::Default,
@@ -161,7 +160,7 @@ impl UserAbstraction {
       "unifiedAccount" => Self::UnifiedAccount,
       "portfolioMargin" => Self::PortfolioMargin,
       "dexAbstraction" => Self::DexAbstraction,
-      _ => Self::Other(src.into()),
+      _ => Self::Other(src.into_utf8_bytes()),
     }
   }
 }
@@ -332,7 +331,7 @@ pub struct UserFees {
   /// The active fee trial identifier, if any.
   #[view(get(by = as_ref))]
   #[cfg_attr(feature = "serde", serde(default))]
-  trial: Option<SmolStr>,
+  trial: Option<Utf8Bytes>,
   /// The escrowed fee trial credit balance.
   fee_trial_escrow: Decimal,
   /// The next UTC timestamp when a fee trial becomes available, if any.
@@ -399,7 +398,7 @@ pub struct UserStarState {
 pub struct SubAccount {
   /// The sub-account display name.
   #[view(get(by = ref), get(name = name_ref, attrs(inline)))]
-  name: SmolStr,
+  name: Utf8Bytes,
   /// The sub-account's L1 address.
   #[view(get(by = ref))]
   sub_account_user: Address,
@@ -424,7 +423,7 @@ pub struct ReferredBy {
   referrer: Address,
   /// The referral code used.
   #[view(get(by = ref), get(name = code_ref, attrs(inline)))]
-  code: SmolStr,
+  code: Utf8Bytes,
 }
 
 /// Per-referee performance summary inside [`ReferrerState::Ready`].
@@ -461,7 +460,7 @@ pub struct ReferredUserState {
 pub struct ReadyReferrerState {
   /// The user's referral code.
   #[view(get(by = ref), get(name = code_ref, attrs(inline)))]
-  code: SmolStr,
+  code: Utf8Bytes,
   /// The per-referee statistics.
   #[view(get(by = ref), get(name = referral_states_ref, attrs(inline)))]
   referral_states: ImmutableSlice<ReferredUserState>,
@@ -636,10 +635,10 @@ const _: () = {
         where
           A: MapAccess<'de>,
         {
-          let mut role: Option<SmolStr> = None;
+          let mut role: Option<Utf8Bytes> = None;
           let mut data: Option<AnyRoleData> = None;
 
-          while let Some(key) = map.next_key::<SmolStr>()? {
+          while let Some(key) = map.next_key::<Utf8Bytes>()? {
             match key.as_str() {
               "role" => {
                 if role.is_some() {
@@ -752,11 +751,11 @@ const _: () = {
         where
           A: MapAccess<'de>,
         {
-          let mut kind: Option<SmolStr> = None;
+          let mut kind: Option<Utf8Bytes> = None;
           let mut staking_user: Option<Address> = None;
           let mut trading_users: Option<ImmutableSlice<Address>> = None;
 
-          while let Some(key) = map.next_key::<SmolStr>()? {
+          while let Some(key) = map.next_key::<Utf8Bytes>()? {
             match key.as_str() {
               "type" => {
                 if kind.is_some() {
@@ -828,7 +827,7 @@ const _: () = {
   #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
   struct AnyReferrerData {
     #[serde(default)]
-    code: Option<SmolStr>,
+    code: Option<Utf8Bytes>,
     #[serde(default)]
     referral_states: Option<ImmutableSlice<ReferredUserState>>,
     #[serde(default)]
@@ -885,10 +884,10 @@ const _: () = {
         where
           A: MapAccess<'de>,
         {
-          let mut stage: Option<SmolStr> = None;
+          let mut stage: Option<Utf8Bytes> = None;
           let mut data: Option<AnyReferrerData> = None;
 
-          while let Some(key) = map.next_key::<SmolStr>()? {
+          while let Some(key) = map.next_key::<Utf8Bytes>()? {
             match key.as_str() {
               "stage" => {
                 if stage.is_some() {

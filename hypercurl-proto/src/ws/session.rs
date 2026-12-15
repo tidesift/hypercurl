@@ -1,11 +1,14 @@
 //! Deterministic, transport-blind Sans-I/O WebSocket session state machine for Hyperliquid Core.
 
+// `packvec::Utf8Bytes` has immutable `Eq`/`Ord`/`Hash`; its internal `UnsafeCell` is layout-only.
+#![allow(clippy::mutable_key_type)]
+
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 use alloy_primitives::Address;
 use hypercurl_types::ws::{Subscription, SubscriptionMethod, WsMessage};
+use packvec::Utf8Bytes;
 use serde::Serialize;
-use smol_str::SmolStr;
 use vitrina::View;
 
 use super::{
@@ -183,7 +186,7 @@ pub enum WsEvent {
   /// Decoded streaming data-channel message (`allMids`, `bbo`, `l2`, `trades`, `userFills`, etc.).
   Message(WsRawMessage),
   /// Server returned an application error frame (`{"channel":"error","data":"..."}`).
-  ServerError(SmolStr),
+  ServerError(Utf8Bytes),
   /// An outstanding heartbeat ping went unanswered past [`WsSessionConfig::pong_timeout_ms`];
   /// the transport driver should close and reconnect the socket.
   HeartbeatTimeout,

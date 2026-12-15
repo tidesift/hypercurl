@@ -1,10 +1,10 @@
 use alloy_primitives::Address;
 use derive_more::{AsRef, Deref, From, Into};
-use smol_str::{SmolStr, format_smolstr};
+use packvec::format_utf8bytes;
 use vitrina::View;
 
 use crate::{
-  Decimal,
+  Decimal, IntoUtf8Bytes, Utf8Bytes,
   error::{ParseDecimalError, ParseSpotMarketIdentifierError, ParseSpotPairIdentifierError},
   info::prediction::OutcomeMarketIdentifier,
 };
@@ -110,14 +110,14 @@ impl core::fmt::Display for SpotPairIdentifier {
   }
 }
 
-impl From<SpotPairIdentifier> for SmolStr {
+impl From<SpotPairIdentifier> for Utf8Bytes {
   #[inline]
   fn from(id: SpotPairIdentifier) -> Self {
     let idx = id.0.index();
     if idx == 0 {
-      SmolStr::new_inline("PURR/USDC")
+      Utf8Bytes::from_static("PURR/USDC")
     } else {
-      format_smolstr!("@{idx}")
+      format_utf8bytes!("@{idx}")
     }
   }
 }
@@ -130,17 +130,17 @@ impl SpotPairIdentifier {
 
   pub(crate) fn from_str_inner<S>(src: S) -> Result<Self, ParseSpotPairIdentifierError>
   where
-    S: AsRef<str> + Into<SmolStr>,
+    S: IntoUtf8Bytes,
   {
     match src.as_ref().as_bytes() {
       b"PURR/USDC" => Ok(Self::PURR_USDC),
       [b'@', remaining @ ..] if !remaining.is_empty() && remaining[0] != b'0' => {
         match atoi_simd::parse::<u64, false, false>(remaining) {
           Ok(idx) => Ok(Self(SpotPairIndex::new(idx))),
-          Err(_) => Err(ParseSpotPairIdentifierError(src.into())),
+          Err(_) => Err(ParseSpotPairIdentifierError(src.into_utf8_bytes())),
         }
       }
-      _ => Err(ParseSpotPairIdentifierError(src.into())),
+      _ => Err(ParseSpotPairIdentifierError(src.into_utf8_bytes())),
     }
   }
 }
@@ -167,7 +167,7 @@ impl core::fmt::Display for SpotMarketIdentifier {
   }
 }
 
-impl From<SpotMarketIdentifier> for SmolStr {
+impl From<SpotMarketIdentifier> for Utf8Bytes {
   #[inline]
   fn from(id: SpotMarketIdentifier) -> Self {
     match id {
@@ -182,7 +182,7 @@ try_from_str_impls!(SpotMarketIdentifier, ParseSpotMarketIdentifierError);
 impl SpotMarketIdentifier {
   pub(crate) fn from_str_inner<S>(src: S) -> Result<Self, ParseSpotMarketIdentifierError>
   where
-    S: AsRef<str> + Into<SmolStr>,
+    S: IntoUtf8Bytes,
   {
     match src.as_ref().as_bytes() {
       [] => Err(ParseSpotMarketIdentifierError::Empty),
@@ -192,7 +192,9 @@ impl SpotMarketIdentifier {
       [b'#', ..] => OutcomeMarketIdentifier::from_str_inner(src)
         .map(Self::Outcome)
         .map_err(Into::into),
-      _ => Err(ParseSpotMarketIdentifierError::Invalid(src.into())),
+      _ => Err(ParseSpotMarketIdentifierError::Invalid(
+        src.into_utf8_bytes(),
+      )),
     }
   }
 }
@@ -246,11 +248,11 @@ impl TryFrom<&str> for DeployerTradingFeeShare {
   }
 }
 
-impl TryFrom<SmolStr> for DeployerTradingFeeShare {
+impl TryFrom<Utf8Bytes> for DeployerTradingFeeShare {
   type Error = ParseDecimalError;
 
   #[inline]
-  fn try_from(s: SmolStr) -> Result<Self, Self::Error> {
+  fn try_from(s: Utf8Bytes) -> Result<Self, Self::Error> {
     s.as_str().parse()
   }
 }
@@ -395,7 +397,7 @@ const _: () = {
         where
           E: Error,
         {
-          Self::Value::try_from(SmolStr::from(v)).map_err(Error::custom)
+          Self::Value::try_from(v).map_err(Error::custom)
         }
       }
 
@@ -442,7 +444,7 @@ const _: () = {
         where
           E: Error,
         {
-          Self::Value::try_from(SmolStr::from(v)).map_err(Error::custom)
+          Self::Value::try_from(v).map_err(Error::custom)
         }
       }
 

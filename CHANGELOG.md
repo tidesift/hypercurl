@@ -21,6 +21,7 @@ request, and `release.yml` publishes the released section as the GitHub Release 
 - Adopt `vitrina` (`0.1`) across `hypercurl-types`, `hypercurl-proto`, and `hypercurl` to derive constructors, getters, builders, `as_str`/`Display`, and enum helpers (`is_*`, `unwrap_*`, `try_unwrap_*`), removing `derive_more` from `hypercurl` and dropping `is_variant`, `unwrap`, and `try_unwrap` from the workspace `derive_more` features.
 - `try_unwrap_*` enum helpers now return `Result<T, Self>` (`vitrina` convention) instead of `derive_more::TryUnwrapError<Self>`.
 - Digit-bearing enum variant helpers now use `heck` snake_case naming (for example `is_l2`, `unwrap_l2`, `unwrap_l2_book`, `unwrap_web_data3`, and `is_base64` instead of `is_l_2`, `unwrap_l_2`, `unwrap_l_2_book`, `unwrap_web_data_3`, and `is_base_64`).
+- Migrate compact string fields, error payloads, and formatting helpers across `hypercurl-types`, `hypercurl-proto`, and `hypercurl` to `packvec::Utf8Bytes` and `packvec::format_utf8bytes!` (`packvec 0.1.1` with native `vitrina` support), re-exporting `Utf8Bytes` from `hypercurl-types` and `hypercurl`.
 
 ### Fixed
 

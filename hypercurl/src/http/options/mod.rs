@@ -5,7 +5,7 @@ use ::http::{
   header::{AUTHORIZATION, InvalidHeaderName, InvalidHeaderValue},
 };
 use hypercurl_proto::{EndpointConfigError, EndpointOptions, Endpoints, Network};
-use smol_str::{SmolStr, format_smolstr};
+use packvec::{Utf8Bytes, format_utf8bytes};
 use vitrina::View;
 
 /// Identifies which timeout option in [`ClientOptions`] was invalid.
@@ -113,7 +113,7 @@ pub struct ClientOptions {
     with(into, attrs(inline)),
     clear(attrs(inline))
   )]
-  user_agent: Option<SmolStr>,
+  user_agent: Option<Utf8Bytes>,
 }
 
 impl Default for ClientOptions {
@@ -239,7 +239,7 @@ impl ClientOptions {
   /// Inserts a sensitive `Authorization: Bearer <token>` default header for authenticated
   /// private HyperCore nodes or RPC gateways.
   pub fn try_with_bearer_token(mut self, token: &str) -> Result<Self, ClientOptionsError> {
-    let header_value = format_smolstr!("Bearer {token}");
+    let header_value = format_utf8bytes!("Bearer {token}");
     let mut value = HeaderValue::from_str(header_value.as_str())?;
     value.set_sensitive(true);
     self.default_headers.insert(AUTHORIZATION, value);
@@ -262,7 +262,7 @@ impl ClientOptions {
         if trimmed.is_empty() {
           return Err(ClientOptionsError::EmptyUserAgent);
         }
-        Some(SmolStr::new(trimmed))
+        Some(Utf8Bytes::copy_from_str(trimmed))
       }
       None => None,
     };
@@ -292,7 +292,7 @@ pub struct ResolvedClientOptions {
   connect_timeout: Option<Duration>,
   /// The validated custom `User-Agent` string, if configured.
   #[view(get(const = false))]
-  user_agent: Option<SmolStr>,
+  user_agent: Option<Utf8Bytes>,
 }
 
 impl ResolvedClientOptions {

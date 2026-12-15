@@ -7,7 +7,7 @@ use ::http::{
 #[cfg(feature = "serde")]
 use hypercurl_proto::ws::WsSessionConfig;
 use hypercurl_proto::{EndpointConfigError, EndpointOptions, Endpoints, Network, Url};
-use smol_str::{SmolStr, format_smolstr};
+use packvec::{Utf8Bytes, format_utf8bytes};
 use vitrina::View;
 
 /// Default TCP/TLS + WebSocket handshake timeout (`10` seconds).
@@ -239,7 +239,7 @@ pub struct WsOptions {
     skip(ref, ref_mut),
     with(into, attrs(inline))
   )]
-  user_agent: Option<SmolStr>,
+  user_agent: Option<Utf8Bytes>,
   /// The configured reconnect policy.
   #[view(
     rename = reconnect_policy,
@@ -323,7 +323,7 @@ impl WsOptions {
 
   /// Configures an `Authorization: Bearer <token>` header on the WebSocket handshake request.
   pub fn with_bearer_token(mut self, token: impl AsRef<str>) -> Result<Self, WsOptionsError> {
-    let raw = format_smolstr!("Bearer {}", token.as_ref());
+    let raw = format_utf8bytes!("Bearer {}", token.as_ref());
     let mut value = HeaderValue::from_str(raw.as_str())?;
     value.set_sensitive(true);
     self.default_headers.insert(AUTHORIZATION, value);
@@ -389,7 +389,7 @@ pub struct ResolvedWsOptions {
   read_timeout: Option<Duration>,
   /// The configured `User-Agent` string, if any.
   #[view(get(const = false))]
-  user_agent: Option<SmolStr>,
+  user_agent: Option<Utf8Bytes>,
   /// The automatic reconnect backoff policy.
   #[view(rename = reconnect_policy)]
   reconnect: ReconnectPolicy,

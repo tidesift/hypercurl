@@ -11,6 +11,44 @@ mod immutable_slice;
 
 pub use decimal::Decimal;
 pub use immutable_slice::ImmutableSlice;
+pub use packvec::Utf8Bytes;
+
+#[inline]
+pub(crate) fn utf8_from_string(s: String) -> Utf8Bytes {
+  #[cfg(target_has_atomic = "ptr")]
+  {
+    Utf8Bytes::from(s)
+  }
+  #[cfg(not(target_has_atomic = "ptr"))]
+  {
+    Utf8Bytes::copy_from_str(s.as_str())
+  }
+}
+
+pub(crate) trait IntoUtf8Bytes: AsRef<str> {
+  fn into_utf8_bytes(self) -> Utf8Bytes;
+}
+
+impl IntoUtf8Bytes for &str {
+  #[inline(always)]
+  fn into_utf8_bytes(self) -> Utf8Bytes {
+    Utf8Bytes::copy_from_str(self)
+  }
+}
+
+impl IntoUtf8Bytes for Utf8Bytes {
+  #[inline(always)]
+  fn into_utf8_bytes(self) -> Utf8Bytes {
+    self
+  }
+}
+
+impl IntoUtf8Bytes for String {
+  #[inline(always)]
+  fn into_utf8_bytes(self) -> Utf8Bytes {
+    utf8_from_string(self)
+  }
+}
 
 /// Error types for parsing and conversions in the Hyperliquid Core API.
 pub mod error;
@@ -28,3 +66,6 @@ pub mod explorer;
 pub mod ws;
 
 mod utils;
+
+#[cfg(test)]
+mod tests;

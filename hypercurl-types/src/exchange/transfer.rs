@@ -1,10 +1,9 @@
 use alloy_primitives::{Address, Bytes};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
-use smol_str::SmolStr;
 use vitrina::View;
 
-use crate::Decimal;
+use crate::{Decimal, Utf8Bytes};
 
 use super::{HyperliquidChain, Signature, SignatureChainId};
 
@@ -45,7 +44,7 @@ pub struct SpotSendAction {
   destination: Address,
   /// The spot token identifier (`"NAME:0x..."`).
   #[view(new(into), get(const = false))]
-  token: SmolStr,
+  token: Utf8Bytes,
   /// The token amount.
   #[view(new(fn = Decimal::normalize), get(by = copy))]
   amount: Decimal,
@@ -76,7 +75,7 @@ pub struct Withdraw3Action {
 
 /// User-signed USDC transfer between spot and perp balances (`"type": "usdClassTransfer"`).
 ///
-/// `amount` is preserved as `SmolStr` because Hyperliquid supports optional subaccount suffixes
+/// `amount` is preserved as `Utf8Bytes` because Hyperliquid supports optional subaccount suffixes
 /// such as `"1 subaccount:0x..."`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
 #[view(new(attrs(inline)), get(const, attrs(inline)))]
@@ -90,7 +89,7 @@ pub struct UsdClassTransferAction {
   signature_chain_id: SignatureChainId,
   /// The amount string (optionally suffixed with `subaccount:0x...`).
   #[view(new(into), get(const = false))]
-  amount: SmolStr,
+  amount: Utf8Bytes,
   /// `true` for Spot -> Perp, `false` for Perp -> Spot.
   to_perp: bool,
   /// The millisecond nonce.
@@ -116,19 +115,19 @@ pub struct SendAssetAction {
   destination: Address,
   /// The source DEX (`""` for default perp, `"spot"`, or HIP-3 DEX name).
   #[view(new(into), get(const = false))]
-  source_dex: SmolStr,
+  source_dex: Utf8Bytes,
   /// The destination DEX.
   #[view(new(into), get(const = false))]
-  destination_dex: SmolStr,
+  destination_dex: Utf8Bytes,
   /// The token identifier.
   #[view(new(into), get(const = false))]
-  token: SmolStr,
+  token: Utf8Bytes,
   /// The transfer amount.
   #[view(new(fn = Decimal::normalize), get(by = copy))]
   amount: Decimal,
   /// The optional source sub-account address string (`""` if master).
   #[view(new(into), get(const = false))]
-  from_sub_account: SmolStr,
+  from_sub_account: Utf8Bytes,
   /// The millisecond nonce.
   nonce: u64,
 }
@@ -167,16 +166,16 @@ pub struct SendToEvmWithDataAction {
   signature_chain_id: SignatureChainId,
   /// The token identifier.
   #[view(new(into), get(const = false))]
-  token: SmolStr,
+  token: Utf8Bytes,
   /// The transfer amount.
   #[view(new(fn = Decimal::normalize), get(by = copy))]
   amount: Decimal,
   /// The source DEX.
   #[view(new(into), get(const = false))]
-  source_dex: SmolStr,
+  source_dex: Utf8Bytes,
   /// The encoded destination recipient string.
   #[view(new(into), get(const = false))]
-  destination_recipient: SmolStr,
+  destination_recipient: Utf8Bytes,
   /// The address encoding (`"hex"` or `"base58"`).
   address_encoding: AddressEncoding,
   /// The destination chain ID.
@@ -210,7 +209,7 @@ pub struct ApproveAgentAction {
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
-  agent_name: Option<SmolStr>,
+  agent_name: Option<Utf8Bytes>,
   /// The millisecond nonce.
   nonce: u64,
 }
@@ -231,7 +230,7 @@ pub struct ApproveBuilderFeeAction {
   builder: Address,
   /// The maximum approved fee rate string (e.g., `"0.001%"`).
   #[view(new(into), get(const = false))]
-  max_fee_rate: SmolStr,
+  max_fee_rate: Utf8Bytes,
   /// The millisecond nonce.
   nonce: u64,
 }
@@ -305,7 +304,7 @@ pub struct ConvertToMultiSigUserAction {
   signature_chain_id: SignatureChainId,
   /// The JSON-encoded authorized signers configuration.
   #[view(new(into), get(const = false))]
-  signers: SmolStr,
+  signers: Utf8Bytes,
   /// The millisecond nonce.
   nonce: u64,
 }
@@ -346,7 +345,7 @@ pub struct UserSetAbstractionAction {
   user: Address,
   /// The abstraction mode name (e.g., `"disabled"`, `"unifiedAccount"`, `"portfolioMargin"`).
   #[view(new(into), get(const = false))]
-  abstraction: SmolStr,
+  abstraction: Utf8Bytes,
   /// The millisecond nonce.
   nonce: u64,
 }
@@ -431,7 +430,7 @@ pub struct AgentEnableDexAbstractionAction;
 pub struct AgentSetAbstractionAction {
   /// The short abstraction code (`"u"`, `"i"`, or `"p"`).
   #[view(new(into))]
-  abstraction: SmolStr,
+  abstraction: Utf8Bytes,
 }
 
 /// L1 agent-signed asset transfer (`"type": "agentSendAsset"`).
@@ -446,19 +445,19 @@ pub struct AgentSendAssetAction {
   destination: Address,
   /// The source DEX.
   #[view(new(into), get(const = false))]
-  source_dex: SmolStr,
+  source_dex: Utf8Bytes,
   /// The destination DEX.
   #[view(new(into), get(const = false))]
-  destination_dex: SmolStr,
+  destination_dex: Utf8Bytes,
   /// The token identifier.
   #[view(new(into), get(const = false))]
-  token: SmolStr,
+  token: Utf8Bytes,
   /// The transfer amount.
   #[view(new(fn = Decimal::normalize), get(by = copy))]
   amount: Decimal,
   /// The source sub-account string.
   #[view(new(into), get(const = false))]
-  from_sub_account: SmolStr,
+  from_sub_account: Utf8Bytes,
   /// The nonce.
   nonce: u64,
 }
@@ -500,7 +499,7 @@ pub struct ReserveRequestWeightAction {
 pub struct SetReferrerAction {
   /// The referral code.
   #[view(new(into))]
-  code: SmolStr,
+  code: Utf8Bytes,
 }
 
 /// L1 action registering a new referral code (`"type": "registerReferrer"`).
@@ -511,7 +510,7 @@ pub struct SetReferrerAction {
 pub struct RegisterReferrerAction {
   /// The referral code to register.
   #[view(new(into))]
-  code: SmolStr,
+  code: Utf8Bytes,
 }
 
 /// L1 action updating leaderboard display name (`"type": "setDisplayName"`).
@@ -523,7 +522,7 @@ pub struct RegisterReferrerAction {
 pub struct SetDisplayNameAction {
   /// The display name.
   #[view(new(into))]
-  display_name: SmolStr,
+  display_name: Utf8Bytes,
 }
 
 /// L1 action toggling HyperEVM big blocks (`"type": "evmUserModify"`).
@@ -579,7 +578,7 @@ pub struct AuthorizeAqav2RoleAction {
   token: u64,
   /// The role name (e.g., `"technical"`, `"treasury"`).
   #[view(new(into), get(const = false))]
-  role: SmolStr,
+  role: Utf8Bytes,
 }
 
 /// L1 validator stream parameter update (`"type": "validatorL1Stream"`).
@@ -605,7 +604,7 @@ pub struct GossipPriorityBidAction {
   slot_id: u64,
   /// The node IP string.
   #[view(new(into), get(const = false))]
-  ip: SmolStr,
+  ip: Utf8Bytes,
   /// The max gas bid.
   max_gas: u64,
 }

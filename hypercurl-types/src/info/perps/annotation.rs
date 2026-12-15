@@ -1,10 +1,9 @@
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
-use smol_str::SmolStr;
 use vitrina::View;
 
 use super::PerpsMarketIdentifier;
-use crate::ImmutableSlice;
+use crate::{ImmutableSlice, Utf8Bytes};
 
 string_value!(
   Category,
@@ -44,20 +43,20 @@ pub struct ConciseAnnotation {
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
-  display_name: Option<SmolStr>,
+  display_name: Option<Utf8Bytes>,
   /// The search keywords, if present.
   #[view(get(by = as_ref))]
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
-  keywords: Option<ImmutableSlice<SmolStr>>,
+  keywords: Option<ImmutableSlice<Utf8Bytes>>,
 }
 
 impl ConciseAnnotation {
   /// Returns the search keywords as a slice, or an empty slice when omitted.
   #[inline(always)]
-  pub fn keywords_ref(&self) -> &[SmolStr] {
+  pub fn keywords_ref(&self) -> &[Utf8Bytes] {
     self.keywords.as_deref().unwrap_or_default()
   }
 }
@@ -85,27 +84,27 @@ pub struct Annotation {
   category: Category,
   /// The description of the perpetual market.
   #[view(get(by = ref), get(name = description_ref, attrs(inline)))]
-  description: SmolStr,
+  description: Utf8Bytes,
   /// The display name of the perpetual market, if configured.
   #[view(get(by = as_ref), get(name = display_name_ref, attrs(inline)))]
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
-  display_name: Option<SmolStr>,
+  display_name: Option<Utf8Bytes>,
   /// The search keywords, if present.
   #[view(get(by = as_ref))]
   #[cfg_attr(
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
-  keywords: Option<ImmutableSlice<SmolStr>>,
+  keywords: Option<ImmutableSlice<Utf8Bytes>>,
 }
 
 impl Annotation {
   /// Returns the search keywords as a slice, or an empty slice when omitted.
   #[inline(always)]
-  pub fn keywords_ref(&self) -> &[SmolStr] {
+  pub fn keywords_ref(&self) -> &[Utf8Bytes] {
     self.keywords.as_deref().unwrap_or_default()
   }
 }

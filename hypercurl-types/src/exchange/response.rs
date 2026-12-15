@@ -1,10 +1,9 @@
 use alloy_primitives::{Address, B128};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
-use smol_str::SmolStr;
 use vitrina::View;
 
-use crate::{Decimal, info::OrderId};
+use crate::{Decimal, Utf8Bytes, info::OrderId};
 
 /// Wire response envelope returned by `POST /exchange`.
 ///
@@ -16,13 +15,13 @@ pub enum ExchangeResponse<D = ExchangeResponseData> {
   /// The exchange accepted and processed the signed action.
   Ok(D),
   /// The exchange rejected the request with an error message.
-  Err(SmolStr),
+  Err(Utf8Bytes),
 }
 
 impl<D> ExchangeResponse<D> {
   /// Converts this exchange envelope into a standard `Result`.
   #[inline]
-  pub fn into_result(self) -> Result<D, SmolStr> {
+  pub fn into_result(self) -> Result<D, Utf8Bytes> {
     match self {
       Self::Ok(data) => Ok(data),
       Self::Err(err) => Err(err),
@@ -77,11 +76,11 @@ const _: () = {
         where
           A: MapAccess<'de>,
         {
-          let mut status: Option<SmolStr> = None;
+          let mut status: Option<Utf8Bytes> = None;
           let mut ok_response: Option<D> = None;
-          let mut err_response: Option<SmolStr> = None;
+          let mut err_response: Option<Utf8Bytes> = None;
 
-          while let Some(key) = map.next_key::<SmolStr>()? {
+          while let Some(key) = map.next_key::<Utf8Bytes>()? {
             match key.as_str() {
               "status" => {
                 if status.is_some() {
@@ -193,7 +192,7 @@ pub enum OrderStatus {
   /// The order filled immediately.
   Filled(FilledOrderStatus),
   /// The order failed with an exchange error string.
-  Error(SmolStr),
+  Error(Utf8Bytes),
   /// The order is waiting for fill.
   WaitingForFill,
   /// Conditional trigger order accepted and waiting for trigger price.
@@ -223,7 +222,7 @@ pub enum CancelStatus {
   /// The order was canceled successfully.
   Success,
   /// The cancel failed with an exchange error string.
-  Error(SmolStr),
+  Error(Utf8Bytes),
 }
 
 /// Payload for [`ExchangeResponseData::Cancel`].
@@ -260,7 +259,7 @@ pub enum TwapOrderStatus {
   /// The TWAP order is running.
   Running(TwapRunningStatus),
   /// The TWAP order was rejected with an error message.
-  Error(SmolStr),
+  Error(Utf8Bytes),
 }
 
 /// Payload for [`ExchangeResponseData::TwapOrder`].
@@ -282,7 +281,7 @@ pub enum TwapCancelStatus {
   /// The TWAP order was canceled successfully.
   Success,
   /// The TWAP cancel failed with an error message.
-  Error(SmolStr),
+  Error(Utf8Bytes),
 }
 
 /// Payload for [`ExchangeResponseData::TwapCancel`].

@@ -3,10 +3,9 @@ use core::time::Duration;
 use jiff::Timestamp;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
-use smol_str::SmolStr;
 use vitrina::View;
 
-use crate::{Decimal, error::ParseCandleIntervalError, info::MarketIdentifier};
+use crate::{Decimal, IntoUtf8Bytes, error::ParseCandleIntervalError, info::MarketIdentifier};
 
 /// Supported candlestick timeframe intervals for the `candleSnapshot` info endpoint.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, View)]
@@ -98,7 +97,7 @@ impl CandleInterval {
 
   fn from_str_inner<S>(src: S) -> Result<Self, ParseCandleIntervalError>
   where
-    S: AsRef<str> + Into<SmolStr>,
+    S: IntoUtf8Bytes,
   {
     match src.as_ref() {
       "1m" => Ok(Self::OneMinute),
@@ -115,7 +114,7 @@ impl CandleInterval {
       "3d" => Ok(Self::ThreeDays),
       "1w" => Ok(Self::OneWeek),
       "1M" => Ok(Self::OneMonth),
-      _ => Err(ParseCandleIntervalError(src.into())),
+      _ => Err(ParseCandleIntervalError(src.into_utf8_bytes())),
     }
   }
 }

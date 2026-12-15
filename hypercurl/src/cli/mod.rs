@@ -33,6 +33,18 @@ pub fn run() -> Result<(), CliError> {
   execute(&cli, &mut handle)
 }
 
+#[inline]
+pub(crate) fn utf8_from_string(s: String) -> crate::Utf8Bytes {
+  #[cfg(target_has_atomic = "ptr")]
+  {
+    crate::Utf8Bytes::from(s)
+  }
+  #[cfg(not(target_has_atomic = "ptr"))]
+  {
+    crate::Utf8Bytes::copy_from_str(&s)
+  }
+}
+
 /// Parses an explicit argument iterator and executes the CLI writing to `out`.
 pub fn run_from<I, T, W>(itr: I, out: &mut W) -> Result<(), CliError>
 where
@@ -41,6 +53,6 @@ where
   W: Write,
 {
   let cli = Cli::try_parse_from(itr)
-    .map_err(|err| CliError::InvalidArgument(smol_str::SmolStr::new(err.to_string())))?;
+    .map_err(|err| CliError::InvalidArgument(utf8_from_string(err.to_string())))?;
   execute(&cli, out)
 }

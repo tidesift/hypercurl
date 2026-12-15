@@ -3,11 +3,10 @@ use core::str::FromStr;
 use derive_more::{AsRef, Deref, From, Into};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
-use smol_str::SmolStr;
 use vitrina::View;
 
 use crate::{
-  Decimal,
+  Decimal, IntoUtf8Bytes, Utf8Bytes,
   error::{ParseDecimalError, ParseMarketIdentifierError},
 };
 
@@ -87,14 +86,14 @@ macro_rules! string_newtype_impls {
     impl From<&str> for $name {
       #[inline(always)]
       fn from(s: &str) -> Self {
-        Self(smol_str::SmolStr::new(s))
+        Self(packvec::Utf8Bytes::copy_from_str(s))
       }
     }
 
     impl From<String> for $name {
       #[inline(always)]
       fn from(s: String) -> Self {
-        Self(smol_str::SmolStr::from(s))
+        Self($crate::utf8_from_string(s))
       }
     }
 
@@ -160,7 +159,7 @@ macro_rules! string_value {
     pub struct $name(
       /// The underlying string value.
       #[view(rename = value, get(rename = as_str))]
-      smol_str::SmolStr,
+      packvec::Utf8Bytes,
     );
 
     string_newtype_impls!($name);
@@ -173,16 +172,16 @@ macro_rules! try_from_str_impls {
       type Error = $err;
 
       #[inline(always)]
-      fn try_from(s: &str) -> Result<Self, Self::Error> {
+      fn try_from(s: &str) -> Result<Self, $err> {
         Self::from_str_inner(s)
       }
     }
 
-    impl TryFrom<smol_str::SmolStr> for $name {
+    impl TryFrom<packvec::Utf8Bytes> for $name {
       type Error = $err;
 
       #[inline(always)]
-      fn try_from(s: smol_str::SmolStr) -> Result<Self, Self::Error> {
+      fn try_from(s: packvec::Utf8Bytes) -> Result<Self, $err> {
         Self::from_str_inner(s)
       }
     }
@@ -191,7 +190,7 @@ macro_rules! try_from_str_impls {
       type Error = $err;
 
       #[inline(always)]
-      fn try_from(s: String) -> Result<Self, Self::Error> {
+      fn try_from(s: String) -> Result<Self, $err> {
         Self::from_str_inner(s)
       }
     }
@@ -200,7 +199,7 @@ macro_rules! try_from_str_impls {
       type Err = $err;
 
       #[inline(always)]
-      fn from_str(s: &str) -> Result<Self, Self::Err> {
+      fn from_str(s: &str) -> Result<Self, $err> {
         Self::from_str_inner(s)
       }
     }
@@ -264,9 +263,9 @@ macro_rules! open_str_enum_impls {
       }
     }
 
-    impl From<smol_str::SmolStr> for $name {
+    impl From<packvec::Utf8Bytes> for $name {
       #[inline(always)]
-      fn from(s: smol_str::SmolStr) -> Self {
+      fn from(s: packvec::Utf8Bytes) -> Self {
         Self::from_str_inner(s)
       }
     }
@@ -468,12 +467,14 @@ pub use vault::*;
 pub struct TokenSymbol(
   /// The token symbol string.
   #[view(get(rename = as_str))]
-  SmolStr,
+  Utf8Bytes,
 );
 
 impl TokenSymbol {
   /// Constant for the primary USDC quote token.
-  pub const USDC: Self = Self(SmolStr::new_inline("USDC"));
+  // `packvec::Utf8Bytes` is immutable; its internal `UnsafeCell` is layout-only.
+  #[allow(clippy::declare_interior_mutable_const)]
+  pub const USDC: Self = Self(Utf8Bytes::from_static("USDC"));
 }
 
 string_newtype_impls!(TokenSymbol);
@@ -516,11 +517,11 @@ impl TryFrom<&str> for DeployerFeeScale {
   }
 }
 
-impl TryFrom<SmolStr> for DeployerFeeScale {
+impl TryFrom<Utf8Bytes> for DeployerFeeScale {
   type Error = ParseDecimalError;
 
   #[inline]
-  fn try_from(s: SmolStr) -> Result<Self, Self::Error> {
+  fn try_from(s: Utf8Bytes) -> Result<Self, Self::Error> {
     s.as_str().parse()
   }
 }
@@ -625,7 +626,7 @@ impl core::fmt::Display for MarketIdentifier {
 impl MarketIdentifier {
   fn from_str_inner<S>(src: S) -> Result<Self, ParseMarketIdentifierError>
   where
-    S: AsRef<str> + Into<SmolStr>,
+    S: IntoUtf8Bytes,
   {
     match src.as_ref().as_bytes() {
       [] => Err(ParseMarketIdentifierError::Empty),
@@ -665,7 +666,7 @@ impl TryFrom<MarketIdentifier> for spot::SpotMarketIdentifier {
   }
 }
 
-impl From<MarketIdentifier> for SmolStr {
+impl From<MarketIdentifier> for Utf8Bytes {
   #[inline(always)]
   fn from(id: MarketIdentifier) -> Self {
     match id {
@@ -723,7 +724,7 @@ const _: () = {
         where
           E: Error,
         {
-          Self::Value::try_from(SmolStr::from(v)).map_err(Error::custom)
+          Self::Value::try_from(v).map_err(Error::custom)
         }
       }
 

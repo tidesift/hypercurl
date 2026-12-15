@@ -6,9 +6,9 @@ use std::{
 };
 
 use serde::Serialize;
-use smol_str::SmolStr;
 
 use crate::{
+  Utf8Bytes,
   cli::{
     args::{
       Cli, Command, ExchangeCommand, ExchangeSubcommand, ExplorerCommand, ExplorerSubcommand,
@@ -354,12 +354,12 @@ fn build_order_action(args: &OrderArgs) -> Result<OrderAction, CliError> {
   let order_type = match (args.trigger_px, args.tpsl) {
     (Some(trigger_px), Some(tpsl)) => OrderType::trigger(args.is_market, trigger_px, tpsl.into()),
     (Some(_), None) => {
-      return Err(CliError::InvalidArgument(SmolStr::new_static(
+      return Err(CliError::InvalidArgument(Utf8Bytes::from_static(
         "--tpsl (`tp` or `sl`) is required when --trigger-px is set",
       )));
     }
     (None, Some(_)) => {
-      return Err(CliError::InvalidArgument(SmolStr::new_static(
+      return Err(CliError::InvalidArgument(Utf8Bytes::from_static(
         "--trigger-px is required when --tpsl is set",
       )));
     }
@@ -387,12 +387,12 @@ fn build_order_action(args: &OrderArgs) -> Result<OrderAction, CliError> {
       action = action.with_builder(BuilderFee::new(builder, fee));
     }
     (Some(_), None) => {
-      return Err(CliError::InvalidArgument(SmolStr::new_static(
+      return Err(CliError::InvalidArgument(Utf8Bytes::from_static(
         "--builder-fee is required when --builder is set",
       )));
     }
     (None, Some(_)) => {
-      return Err(CliError::InvalidArgument(SmolStr::new_static(
+      return Err(CliError::InvalidArgument(Utf8Bytes::from_static(
         "--builder is required when --builder-fee is set",
       )));
     }
@@ -520,7 +520,7 @@ fn execute_exchange<W: Write>(
         chain,
         args.signature_chain_id.unwrap_or_default(),
         args.destination,
-        args.token.as_str(),
+        Utf8Bytes::copy_from_str(args.token.as_str()),
         args.amount,
         nonce,
       )),
@@ -544,7 +544,7 @@ fn execute_exchange<W: Write>(
       ExchangeAction::UsdClassTransfer(UsdClassTransferAction::new(
         chain,
         args.signature_chain_id.unwrap_or_default(),
-        args.amount.as_str(),
+        Utf8Bytes::copy_from_str(args.amount.as_str()),
         args.to_perp,
         nonce,
       )),
@@ -557,7 +557,7 @@ fn execute_exchange<W: Write>(
         chain,
         args.signature_chain_id.unwrap_or_default(),
         args.agent_address,
-        args.agent_name.as_deref().map(SmolStr::new),
+        args.agent_name.as_deref().map(Utf8Bytes::copy_from_str),
         nonce,
       )),
       nonce,
@@ -569,7 +569,7 @@ fn execute_exchange<W: Write>(
         chain,
         args.signature_chain_id.unwrap_or_default(),
         args.builder,
-        args.max_fee_rate.as_str(),
+        Utf8Bytes::copy_from_str(args.max_fee_rate.as_str()),
         nonce,
       )),
       nonce,
@@ -587,7 +587,9 @@ fn execute_exchange<W: Write>(
       None,
     ),
     ExchangeSubcommand::SetReferrer(args) => (
-      ExchangeAction::SetReferrer(SetReferrerAction::new(args.code.as_str())),
+      ExchangeAction::SetReferrer(SetReferrerAction::new(Utf8Bytes::copy_from_str(
+        args.code.as_str(),
+      ))),
       nonce,
       None,
       None,

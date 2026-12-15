@@ -1,4 +1,6 @@
 #![cfg(feature = "serde")]
+// `packvec::Utf8Bytes` has immutable `Eq`/`Ord`/`Hash`; its internal `UnsafeCell` is layout-only.
+#![allow(clippy::mutable_key_type)]
 
 use alloy_primitives::{Address, B128, B256};
 use hypercurl::{
@@ -2420,7 +2422,7 @@ fn closed_enums_support_from_str_and_try_from_conversions() {
     assert_eq!(wire.parse::<GrowthMode>().unwrap(), expected);
     assert_eq!(GrowthMode::try_from(wire).unwrap(), expected);
     assert_eq!(
-      GrowthMode::try_from(smol_str::SmolStr::new(wire)).unwrap(),
+      GrowthMode::try_from(hypercurl::Utf8Bytes::copy_from_str(wire)).unwrap(),
       expected
     );
     assert_eq!(GrowthMode::try_from(wire.to_string()).unwrap(), expected);
@@ -2442,7 +2444,7 @@ fn closed_enums_support_from_str_and_try_from_conversions() {
     assert_eq!(wire.parse::<MarginMode>().unwrap(), expected);
     assert_eq!(MarginMode::try_from(wire).unwrap(), expected);
     assert_eq!(
-      MarginMode::try_from(smol_str::SmolStr::new(wire)).unwrap(),
+      MarginMode::try_from(hypercurl::Utf8Bytes::copy_from_str(wire)).unwrap(),
       expected
     );
     assert_eq!(MarginMode::try_from(wire.to_string()).unwrap(), expected);
@@ -2467,7 +2469,7 @@ fn closed_enums_support_from_str_and_try_from_conversions() {
     assert_eq!(wire.parse::<ValueFormat>().unwrap(), copied);
     assert_eq!(ValueFormat::try_from(wire).unwrap(), copied);
     assert_eq!(
-      ValueFormat::try_from(smol_str::SmolStr::new(wire)).unwrap(),
+      ValueFormat::try_from(hypercurl::Utf8Bytes::copy_from_str(wire)).unwrap(),
       copied
     );
     assert_eq!(ValueFormat::try_from(wire.to_string()).unwrap(), copied);
@@ -2577,7 +2579,7 @@ fn identifiers_and_newtypes_support_try_from_from_str_and_display() {
   );
   assert_eq!(
     fee,
-    DeployerFeeScale::try_from(smol_str::SmolStr::new("0.25")).unwrap()
+    DeployerFeeScale::try_from(hypercurl::Utf8Bytes::from_static("0.25")).unwrap()
   );
   assert_eq!(fee.to_string(), "0.25");
   assert!(DeployerFeeScale::try_from("bad").is_err());
@@ -2613,8 +2615,9 @@ fn spot_models_and_outcome_question_reuse_token_symbol_and_description_text() {
     "deployerTradingFeeShare": "0"
   }))
   .unwrap();
+  let usdc = TokenSymbol::USDC;
   let symbol: &TokenSymbol = token_info.name();
-  assert_eq!(symbol, &TokenSymbol::USDC);
+  assert_eq!(symbol, &usdc);
   assert_eq!(token_info.name_ref(), "USDC");
 
   let spec: spot::TokenSpecification = serde_json::from_value(json!({
@@ -2643,7 +2646,7 @@ fn spot_models_and_outcome_question_reuse_token_symbol_and_description_text() {
   }))
   .unwrap();
   let details_symbol: &TokenSymbol = details.name();
-  assert_eq!(details_symbol, &TokenSymbol::USDC);
+  assert_eq!(details_symbol, &usdc);
   assert_eq!(details.name_ref(), "USDC");
 
   let state: spot::ClearinghouseState = serde_json::from_value(json!({
@@ -2665,7 +2668,7 @@ fn spot_models_and_outcome_question_reuse_token_symbol_and_description_text() {
     .try_unwrap_asset_ref()
     .unwrap()
     .coin();
-  assert_eq!(asset_coin, &TokenSymbol::USDC);
+  assert_eq!(asset_coin, &usdc);
   let escrow_coin: &TokenSymbol = state.evm_escrows_ref()[0].coin();
   assert_eq!(escrow_coin, "HYPE");
 
@@ -2710,7 +2713,7 @@ fn decimal_wrapper_preserves_wire_scale_and_rejects_json_numbers() {
   assert_round_trip(json!("184467440737095.53125"), wide);
 
   assert_eq!(
-    Decimal::try_from(smol_str::SmolStr::new("1.50")).unwrap(),
+    Decimal::try_from(hypercurl::Utf8Bytes::from_static("1.50")).unwrap(),
     Decimal::try_from("1.5").unwrap()
   );
   assert_eq!(Decimal::from(10u64), Decimal::TEN);

@@ -3,7 +3,7 @@ use super::{
   TokenSpecification, UserBalance,
 };
 use crate::{
-  Decimal, ImmutableSlice,
+  Decimal, ImmutableSlice, Utf8Bytes,
   info::{TokenSymbol, prediction::OutcomeBalanceIdentifier},
 };
 
@@ -13,7 +13,6 @@ use alloy_primitives::Address;
 use derive_more::From;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
-use smol_str::SmolStr;
 use vitrina::View;
 
 /// The deployment state for a spot token.
@@ -34,7 +33,7 @@ pub struct TokenDeployState {
     feature = "serde",
     serde(default, skip_serializing_if = "Option::is_none")
   )]
-  full_name: Option<SmolStr>,
+  full_name: Option<Utf8Bytes>,
   /// The deployer trading fee share.
   deployer_trading_fee_share: DeployerTradingFeeShare,
   /// The spots associated with the token.

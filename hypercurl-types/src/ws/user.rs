@@ -3,11 +3,10 @@ use derive_more::Display;
 use jiff::Timestamp;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
-use smol_str::SmolStr;
 use vitrina::View;
 
 use crate::{
-  Decimal, ImmutableSlice,
+  Decimal, ImmutableSlice, IntoUtf8Bytes, Utf8Bytes,
   info::{
     BasicOpenOrder, FrontendOpenOrder, HistoricalOrder, LedgerUpdate, MarketIdentifier,
     NonFundingLedgerDelta, OrderId, OrderSide, OrderStatusKind, TwapId, TwapSliceFill, UserFill,
@@ -25,7 +24,7 @@ use crate::{
 pub struct WsNotification {
   /// The notification text.
   #[view(new(into))]
-  notification: SmolStr,
+  notification: Utf8Bytes,
 }
 
 /// User order status update delivered inside `"channel": "orderUpdates"`.
@@ -228,7 +227,7 @@ pub enum WsUserEvent {
 pub struct WsClearinghouseState {
   /// The perpetual DEX name (empty string for the native DEX).
   #[view(get(const = false))]
-  dex: SmolStr,
+  dex: Utf8Bytes,
   /// The user address.
   #[view(get(by = copy))]
   user: Address,
@@ -240,7 +239,7 @@ crate::utils::array_key_value_newtype!(
   (
     /// A `[dex, clearinghouseState]` tuple entry inside [`WsAllDexsClearinghouseState`].
     DexClearinghouseState {
-      dex: SmolStr => "perpetual DEX name (empty string for the native DEX)",
+      dex: Utf8Bytes => "perpetual DEX name (empty string for the native DEX)",
       state: perps::ClearinghouseState => "perpetual clearinghouse state for this DEX",
     }
   ),
@@ -270,7 +269,7 @@ pub struct WsAllDexsClearinghouseState {
 pub struct WsOpenOrders {
   /// The perpetual DEX name (empty string for the native DEX).
   #[view(get(const = false))]
-  dex: SmolStr,
+  dex: Utf8Bytes,
   /// The user address.
   #[view(get(by = copy))]
   user: Address,
@@ -377,7 +376,7 @@ crate::utils::array_key_value_newtype!(
 pub struct WsTwapStates {
   /// The perpetual DEX name (empty string for the native DEX).
   #[view(get(const = false))]
-  dex: SmolStr,
+  dex: Utf8Bytes,
   /// The user address.
   #[view(get(by = copy))]
   user: Address,
@@ -405,7 +404,7 @@ pub enum TwapStatusKind {
   /// TWAP failed with an error (`"error"`).
   Error,
   /// A TWAP status string not yet explicitly modeled by this crate.
-  Other(SmolStr),
+  Other(Utf8Bytes),
 }
 
 impl TwapStatusKind {
@@ -425,7 +424,7 @@ impl TwapStatusKind {
 
   fn from_str_inner<S>(src: S) -> Self
   where
-    S: AsRef<str> + Into<SmolStr>,
+    S: IntoUtf8Bytes,
   {
     match src.as_ref() {
       "waitingForTrigger" => Self::WaitingForTrigger,
@@ -434,7 +433,7 @@ impl TwapStatusKind {
       "stopped" => Self::Stopped,
       "finished" => Self::Finished,
       "error" => Self::Error,
-      _ => Self::Other(src.into()),
+      _ => Self::Other(src.into_utf8_bytes()),
     }
   }
 }
@@ -452,7 +451,7 @@ pub struct TwapStatus {
   status: TwapStatusKind,
   /// The status description string.
   #[view(get(const = false))]
-  description: SmolStr,
+  description: Utf8Bytes,
 }
 
 /// Single TWAP history transition delivered inside [`WsUserTwapHistory`].
@@ -548,7 +547,7 @@ pub struct WsLeadingVault {
   address: Address,
   /// The vault display name.
   #[view(get(const = false))]
-  name: SmolStr,
+  name: Utf8Bytes,
 }
 
 /// Per-DEX summary inside [`WsWebData3`].

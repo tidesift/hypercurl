@@ -3,11 +3,10 @@ use derive_more::Display;
 use jiff::Timestamp;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
-use smol_str::SmolStr;
 use vitrina::View;
 
 use crate::{
-  Decimal,
+  Decimal, IntoUtf8Bytes, Utf8Bytes,
   info::{MarketIdentifier, OrderId, OrderSide, TokenSymbol},
 };
 
@@ -58,7 +57,7 @@ pub enum FillDirection {
   /// Vault netting fill across child vaults (`"Net Child Vaults"`).
   NetChildVaults,
   /// A fill direction not yet explicitly modeled by this crate.
-  Other(SmolStr),
+  Other(Utf8Bytes),
 }
 
 impl FillDirection {
@@ -86,7 +85,7 @@ impl FillDirection {
 
   fn from_str_inner<S>(src: S) -> Self
   where
-    S: AsRef<str> + Into<SmolStr>,
+    S: IntoUtf8Bytes,
   {
     match src.as_ref() {
       "Open Long" => Self::OpenLong,
@@ -103,7 +102,7 @@ impl FillDirection {
       "Liquidated Isolated Short" => Self::LiquidatedIsolatedShort,
       "Settlement" => Self::Settlement,
       "Net Child Vaults" => Self::NetChildVaults,
-      _ => Self::Other(src.into()),
+      _ => Self::Other(src.into_utf8_bytes()),
     }
   }
 }
@@ -121,7 +120,7 @@ pub enum FillLiquidationMethod {
   /// Backstop liquidator vault takeover (`"backstop"`).
   Backstop,
   /// A liquidation method not yet explicitly modeled by this crate.
-  Other(SmolStr),
+  Other(Utf8Bytes),
 }
 
 impl FillLiquidationMethod {
@@ -137,12 +136,12 @@ impl FillLiquidationMethod {
 
   fn from_str_inner<S>(src: S) -> Self
   where
-    S: AsRef<str> + Into<SmolStr>,
+    S: IntoUtf8Bytes,
   {
     match src.as_ref() {
       "market" => Self::Market,
       "backstop" => Self::Backstop,
-      _ => Self::Other(src.into()),
+      _ => Self::Other(src.into_utf8_bytes()),
     }
   }
 }

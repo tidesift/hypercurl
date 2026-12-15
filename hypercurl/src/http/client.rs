@@ -945,7 +945,7 @@ where
   pub fn agent_set_abstraction<S>(
     &self,
     signer: &S,
-    abstraction: impl Into<smol_str::SmolStr>,
+    abstraction: impl Into<crate::Utf8Bytes>,
     nonce: u64,
   ) -> Result<Response<exchange::ExchangeResponse>>
   where
@@ -968,7 +968,7 @@ where
   pub fn set_referrer<S>(
     &self,
     signer: &S,
-    code: impl Into<smol_str::SmolStr>,
+    code: impl Into<crate::Utf8Bytes>,
     nonce: u64,
   ) -> Result<Response<exchange::ExchangeResponse>>
   where

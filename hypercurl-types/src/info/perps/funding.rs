@@ -4,11 +4,10 @@ use derive_more::{Display, From, Into};
 use jiff::Timestamp;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
-use smol_str::SmolStr;
 use vitrina::View;
 
 use super::PerpsMarketIdentifier;
-use crate::{Decimal, ImmutableSlice};
+use crate::{Decimal, ImmutableSlice, IntoUtf8Bytes, Utf8Bytes};
 
 /// Funding settlement interval in hours reported by `predictedFundings` (e.g., `1`, `4`, `8`).
 #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into, View)]
@@ -54,7 +53,7 @@ pub enum FundingVenue {
   /// Bybit perpetual futures (`"BybitPerp"`).
   BybitPerp,
   /// A funding venue identifier not recognized by this version of the crate.
-  Other(SmolStr),
+  Other(Utf8Bytes),
 }
 
 impl FundingVenue {
@@ -71,13 +70,13 @@ impl FundingVenue {
 
   fn from_str_inner<S>(src: S) -> Self
   where
-    S: AsRef<str> + Into<SmolStr>,
+    S: IntoUtf8Bytes,
   {
     match src.as_ref() {
       "BinPerp" => Self::BinancePerp,
       "HlPerp" => Self::HyperliquidPerp,
       "BybitPerp" => Self::BybitPerp,
-      _ => Self::Other(src.into()),
+      _ => Self::Other(src.into_utf8_bytes()),
     }
   }
 }

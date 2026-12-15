@@ -2,12 +2,14 @@ use alloy_primitives::Address;
 use derive_more::{AsRef, Deref, Display, From, Into};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
-use smol_str::SmolStr;
 use vitrina::View;
 
 use super::{super::TokenSymbol, OutcomeId, OutcomeSideTokenId, QuestionId, TemplateId, VenueName};
 
-use crate::{Decimal, ImmutableSlice, error::ParseValueFormatError, info::DeployerFeeScale};
+use crate::{
+  Decimal, ImmutableSlice, IntoUtf8Bytes, Utf8Bytes, error::ParseValueFormatError,
+  info::DeployerFeeScale,
+};
 
 /// Description text for the Hyperliquid Core API.
 ///
@@ -20,7 +22,7 @@ use crate::{Decimal, ImmutableSlice, error::ParseValueFormatError, info::Deploye
 pub struct DescriptionText(
   /// The description text as a string slice.
   #[view(get(rename = as_str))]
-  SmolStr,
+  Utf8Bytes,
 );
 
 impl DescriptionText {
@@ -216,8 +218,8 @@ pub struct SettledOutcome {
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct StandaloneOutcomeRole {
   /// The side names of the standalone outcome.
-  #[view(get(type = &[SmolStr], fn = <[SmolStr; 2]>::as_slice))]
-  side_names: [SmolStr; 2],
+  #[view(get(type = &[Utf8Bytes], fn = <[Utf8Bytes; 2]>::as_slice))]
+  side_names: [Utf8Bytes; 2],
 }
 
 /// Identifies the kind of market deployed from an outcome template.
@@ -302,7 +304,7 @@ pub enum ValueFormat {
 impl ValueFormat {
   fn from_str_inner<S>(src: S) -> Result<Self, ParseValueFormatError>
   where
-    S: AsRef<str> + Into<SmolStr>,
+    S: IntoUtf8Bytes,
   {
     match src.as_ref() {
       "dateTime" => Ok(Self::DateTime),
@@ -312,7 +314,7 @@ impl ValueFormat {
       "hlPerp" => Ok(Self::HlPerp),
       "uInt" => Ok(Self::UInt),
       "uDecimal" => Ok(Self::UDecimal),
-      _ => Err(ParseValueFormatError(src.into())),
+      _ => Err(ParseValueFormatError(src.into_utf8_bytes())),
     }
   }
 }
@@ -325,7 +327,7 @@ closed_str_enum_impls!(ValueFormat, ParseValueFormatError);
 pub struct Keyword {
   /// The key of the keyword.
   #[view(get(by = ref), get(name = key_ref, attrs(inline)))]
-  key: SmolStr,
+  key: Utf8Bytes,
   /// The value format of the keyword.
   #[view(get(rename = format))]
   value: ValueFormat,
@@ -340,7 +342,7 @@ pub struct Keyword {
 pub struct TemplatedText(
   /// The underlying string slice.
   #[view(get(rename = as_str))]
-  SmolStr,
+  Utf8Bytes,
 );
 
 string_newtype_impls!(TemplatedText);
@@ -376,10 +378,10 @@ pub struct OutcomeTemplate {
   role: TemplateRole,
   /// The name of the outcome template.
   #[view(get(by = ref), get(name = name_ref, attrs(inline)))]
-  name: SmolStr,
+  name: Utf8Bytes,
   /// The description of the outcome template.
   #[view(get(by = ref), get(name = description_ref, attrs(inline)))]
-  description: SmolStr,
+  description: Utf8Bytes,
   /// The keywords of the outcome template.
   #[view(get(by = ref), get(name = keywords_ref, attrs(inline)))]
   keywords: ImmutableSlice<Keyword>,
@@ -428,7 +430,7 @@ pub enum OutcomeSubDeployerOperation {
   /// Settle a parent question.
   SettleQuestion,
   /// An operation name not recognized by this version of the crate.
-  Other(SmolStr),
+  Other(Utf8Bytes),
 }
 
 impl OutcomeSubDeployerOperation {
@@ -449,7 +451,7 @@ impl OutcomeSubDeployerOperation {
 
   fn from_str_inner<S>(src: S) -> Self
   where
-    S: AsRef<str> + Into<SmolStr>,
+    S: IntoUtf8Bytes,
   {
     match src.as_ref() {
       "registerStandaloneOutcomeFromTemplate" => Self::RegisterStandaloneOutcomeFromTemplate,
@@ -459,7 +461,7 @@ impl OutcomeSubDeployerOperation {
       }
       "settleOutcome" => Self::SettleOutcome,
       "settleQuestion" => Self::SettleQuestion,
-      _ => Self::Other(src.into()),
+      _ => Self::Other(src.into_utf8_bytes()),
     }
   }
 }
@@ -673,7 +675,7 @@ const _: () = {
     where
       D: Deserializer<'de>,
     {
-      let (key, format) = <(SmolStr, ValueFormat)>::deserialize(deserializer)?;
+      let (key, format) = <(Utf8Bytes, ValueFormat)>::deserialize(deserializer)?;
       Ok(Keyword { key, value: format })
     }
   }
