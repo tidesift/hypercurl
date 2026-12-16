@@ -35,7 +35,7 @@ synchronous `ureq`, future Sans-I/O `fulmar` async/thread-per-core drivers, WebA
 
 ## Status
 
-**Pre-release (`0.0.1`).** Full REST coverage of Hyperliquid Core's `/info`, `/exchange`, and
+**Pre-release (`0.0.2`).** Full REST coverage of Hyperliquid Core's `/info`, `/exchange`, and
 `/explorer` endpoints, full WebSocket wire models (`hypercurl-types::ws`), Sans-I/O session /
 `post` RPC / compressed-feed (`deflate`) / incremental `l2` book state machines
 (`hypercurl-proto::ws`), synchronous (`ureq` / `tungstenite`) and asynchronous
