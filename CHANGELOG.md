@@ -9,6 +9,8 @@ request, and `release.yml` publishes the released section as the GitHub Release 
 
 ## Unreleased
 
+## 0.0.2 (2026-12-16)
+
 ### Added
 
 - Add `hypercurl-types::ws` pure wire models covering all 28 Hyperliquid Core WebSocket subscription types, 33 server channels, `PatchField<T>` tri-state incremental diffs, and `FillDirection::NetChildVaults`.

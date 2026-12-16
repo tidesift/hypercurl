@@ -47,8 +47,8 @@ url = "2"
 vitrina = { version = "0.1", default-features = false, features = ["std", "derive"] }
 webpki-roots = "1"
 
-hypercurl-types = { version = "0.0.1", path = "hypercurl-types", default-features = false }
-hypercurl-proto = { version = "0.0.1", path = "hypercurl-proto", default-features = false }
+hypercurl-types = { version = "0.0.2", path = "hypercurl-types", default-features = false }
+hypercurl-proto = { version = "0.0.2", path = "hypercurl-proto", default-features = false }
 
 [workspace.lints.rust]
 rust_2018_idioms = "warn"
