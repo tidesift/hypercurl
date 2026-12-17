@@ -1,12 +1,13 @@
 //! Bounded base64 + raw DEFLATE (RFC 1951) decoders for Hyperliquid's compressed WebSocket
 //! feeds (`fastAssetCtxs`, `l2`, `pac`, `sac`).
 
-use base64::{Engine as _, engine::general_purpose::STANDARD};
 use hypercurl_types::{
   info::L2Book,
   ws::{WsFastAssetCtxs, WsL2, WsL2Diff, WsPac, WsSac},
 };
 use miniz_oxide::inflate::{TINFLStatus, decompress_to_vec_with_limit};
+pub use tidecurl_utils::base64::Base64Error;
+use tidecurl_utils::base64::{Base64Alphabet, decode as decode_base64};
 use vitrina::View;
 
 use super::limits::DEFAULT_MAX_DECOMPRESSED_BYTES;
@@ -23,7 +24,7 @@ use crate::{
 pub enum WsDecompressError {
   /// Base64 decoding failed.
   #[error("failed to base64-decode compressed WebSocket payload: {0}")]
-  Base64(#[from] base64::DecodeError),
+  Base64(#[from] Base64Error),
 
   /// Decompressed output exceeded the configured safety byte limit.
   #[error("decompressed WebSocket payload exceeded limit of {0} bytes")]
@@ -57,7 +58,7 @@ pub fn decompress_raw_deflate_base64_with_limit(
   encoded: &str,
   max_bytes: usize,
 ) -> Result<Vec<u8>, WsDecompressError> {
-  let compressed = STANDARD.decode(encoded.as_bytes())?;
+  let compressed = decode_base64(Base64Alphabet::Standard, encoded.as_bytes())?;
   decompress_to_vec_with_limit(&compressed, max_bytes).map_err(|err| {
     if err.status == TINFLStatus::HasMoreOutput {
       WsDecompressError::OutputLimitExceeded(max_bytes)

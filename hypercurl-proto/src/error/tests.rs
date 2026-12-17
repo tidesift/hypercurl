@@ -24,4 +24,11 @@ fn http_status_error_helpers_and_display() {
     binary.to_string(),
     "unexpected HTTP status 500 (2 non-UTF-8 bytes)"
   );
+
+  let long_utf8 = format!("{}é", "a".repeat(255));
+  let truncated = DecodeError::http_status(503, long_utf8.into_bytes());
+  assert_eq!(
+    truncated.to_string(),
+    format!("unexpected HTTP status 503: {}...", "a".repeat(255))
+  );
 }

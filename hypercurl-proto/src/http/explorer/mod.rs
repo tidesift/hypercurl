@@ -30,7 +30,7 @@ where
   A: serde::de::DeserializeOwned,
   C: JsonCodec,
 {
-  if !(200..=299).contains(&status) {
+  if !tidecurl_utils::http::is_success_status(status) {
     return Err(DecodeError::http_status(status, body));
   }
   match C::from_slice::<Option<ExplorerResponse<A>>>(body)? {

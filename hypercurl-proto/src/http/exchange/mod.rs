@@ -102,7 +102,7 @@ where
   D: serde::de::DeserializeOwned,
   C: JsonCodec,
 {
-  if !(200..=299).contains(&status) {
+  if !tidecurl_utils::http::is_success_status(status) {
     return Err(DecodeError::http_status(status, body));
   }
   C::from_slice::<ExchangeResponse<D>>(body)
