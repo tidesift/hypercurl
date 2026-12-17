@@ -47,6 +47,14 @@ fn raw_operations_encode_and_decode() {
     "https://rpc.hyperliquid-testnet.xyz/explorer"
   );
   assert_eq!(exp.decode_response(200, b"null").unwrap(), b"null");
+  assert_eq!(
+    ex.decode_response(500, b"boom").unwrap_err().status(),
+    Some(500)
+  );
+  assert_eq!(
+    exp.decode_response(502, b"bad gw").unwrap_err().status(),
+    Some(502)
+  );
 
   let custom_endpoints =
     crate::EndpointOptions::private_node(Network::Mainnet, "https://node.private.internal/hl")
@@ -65,4 +73,13 @@ fn raw_operations_encode_and_decode() {
     ex_req.url_for(&custom_endpoints).as_str(),
     "https://api.hyperliquid.xyz/exchange"
   );
+}
+
+#[cfg(feature = "serde")]
+#[test]
+fn decode_json_response_validates_status_and_decodes() {
+  let ok: u64 = decode_json_response(200, b"42").unwrap();
+  assert_eq!(ok, 42);
+  let err = decode_json_response::<u64>(503, b"unavailable").unwrap_err();
+  assert_eq!(err.status(), Some(503));
 }

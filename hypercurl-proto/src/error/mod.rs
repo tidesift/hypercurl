@@ -1,5 +1,6 @@
 use core::fmt;
 
+use tidecurl_utils::http::truncate_utf8;
 use vitrina::View;
 
 /// Error returned while serializing or deserializing JSON payloads.
@@ -179,11 +180,7 @@ impl fmt::Display for HttpBodyPreview<'_> {
       if trimmed.len() <= MAX_PREVIEW {
         write!(f, ": {trimmed}")
       } else {
-        let mut end = MAX_PREVIEW;
-        while end > 0 && !trimmed.is_char_boundary(end) {
-          end -= 1;
-        }
-        write!(f, ": {}...", &trimmed[..end])
+        write!(f, ": {}...", truncate_utf8(trimmed, MAX_PREVIEW))
       }
     } else {
       write!(f, " ({} non-UTF-8 bytes)", self.0.len())

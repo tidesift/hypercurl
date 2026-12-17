@@ -1,3 +1,4 @@
+use tidecurl_utils::http::is_success_status;
 use vitrina::View;
 
 use crate::{
@@ -11,7 +12,7 @@ use crate::{
 use crate::http::{DefaultJsonCodec, JsonCodec, ResponseData};
 
 /// Content-Type header value used by all Hyperliquid Core JSON endpoints.
-pub const JSON_CONTENT_TYPE: &str = "application/json";
+pub const JSON_CONTENT_TYPE: &str = tidecurl_utils::CONTENT_TYPE_JSON;
 
 /// Wire-ready HTTP request produced by an [`HttpOperation`].
 ///
@@ -137,7 +138,7 @@ where
   ResponseData<T>: serde::de::DeserializeOwned,
   C: JsonCodec,
 {
-  if !(200..=299).contains(&status) {
+  if !is_success_status(status) {
     return Err(DecodeError::http_status(status, body));
   }
   C::from_slice::<ResponseData<T>>(body).map(ResponseData::into_inner)
@@ -163,7 +164,7 @@ where
   T: serde::de::DeserializeOwned,
   C: JsonCodec,
 {
-  if !(200..=299).contains(&status) {
+  if !is_success_status(status) {
     return Err(DecodeError::http_status(status, body));
   }
   C::from_slice::<T>(body)
@@ -221,7 +222,7 @@ impl HttpOperation for RawInfoOp {
 
   #[inline]
   fn decode_response(&self, status: u16, body: &[u8]) -> Result<Self::Output, DecodeError> {
-    if !(200..=299).contains(&status) {
+    if !is_success_status(status) {
       return Err(DecodeError::http_status(status, body));
     }
     Ok(body.to_vec())
@@ -266,7 +267,7 @@ impl HttpOperation for RawExchangeOp {
 
   #[inline]
   fn decode_response(&self, status: u16, body: &[u8]) -> Result<Self::Output, DecodeError> {
-    if !(200..=299).contains(&status) {
+    if !is_success_status(status) {
       return Err(DecodeError::http_status(status, body));
     }
     Ok(body.to_vec())
@@ -311,7 +312,7 @@ impl HttpOperation for RawExplorerOp {
 
   #[inline]
   fn decode_response(&self, status: u16, body: &[u8]) -> Result<Self::Output, DecodeError> {
-    if !(200..=299).contains(&status) {
+    if !is_success_status(status) {
       return Err(DecodeError::http_status(status, body));
     }
     Ok(body.to_vec())

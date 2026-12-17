@@ -39,9 +39,10 @@ pub use codec::{
 #[cfg(feature = "deflate")]
 #[cfg_attr(docsrs, doc(cfg(feature = "deflate")))]
 pub use compress::{
-  DecodedWsL2, WsDecompressError, decode_fast_asset_ctxs, decode_fast_asset_ctxs_with, decode_l2,
-  decode_l2_diff, decode_l2_diff_with, decode_l2_with, decode_pac, decode_pac_with, decode_sac,
-  decode_sac_with, decompress_raw_deflate_base64, decompress_raw_deflate_base64_with_limit,
+  Base64Error, DecodedWsL2, WsDecompressError, decode_fast_asset_ctxs, decode_fast_asset_ctxs_with,
+  decode_l2, decode_l2_diff, decode_l2_diff_with, decode_l2_with, decode_pac, decode_pac_with,
+  decode_sac, decode_sac_with, decompress_raw_deflate_base64,
+  decompress_raw_deflate_base64_with_limit,
 };
 pub use limits::{
   DEFAULT_MAX_DECOMPRESSED_BYTES, DEFAULT_PING_INTERVAL_MS, DEFAULT_PONG_TIMEOUT_MS,

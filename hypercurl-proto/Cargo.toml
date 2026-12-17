@@ -23,7 +23,7 @@ serde = [
 strict-serde = ["serde", "hypercurl-types/strict-serde"]
 sonic-rs = ["serde", "dep:sonic-rs"]
 signing = ["serde", "dep:k256", "dep:rmp-serde"]
-deflate = ["serde", "dep:base64", "dep:miniz_oxide"]
+deflate = ["serde", "tidecurl-utils/base64", "dep:miniz_oxide"]
 
 [dependencies]
 hypercurl-types.workspace = true
@@ -32,10 +32,10 @@ derive_more.workspace = true
 jiff.workspace = true
 packvec.workspace = true
 thiserror.workspace = true
+tidecurl-utils = { workspace = true, features = ["std"] }
 url.workspace = true
 vitrina.workspace = true
 
-base64 = { workspace = true, optional = true }
 k256 = { workspace = true, optional = true }
 miniz_oxide = { workspace = true, optional = true }
 rmp-serde = { workspace = true, optional = true }

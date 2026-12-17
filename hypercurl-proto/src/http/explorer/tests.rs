@@ -72,4 +72,8 @@ fn explorer_ops_encode_requests_and_decode_envelopes() {
   // Mismatched envelope variant returns UnexpectedResponse
   let mismatch = user_op.decode_response(200, tx_body).unwrap_err();
   assert!(mismatch.is_unexpected_response());
+
+  // Non-2xx status returns HttpStatus
+  let http_err = block_op.decode_response(503, b"unavailable").unwrap_err();
+  assert_eq!(http_err.status(), Some(503));
 }
