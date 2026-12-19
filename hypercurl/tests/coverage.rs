@@ -2717,8 +2717,8 @@ mod ws_async_coverage {
 
     // 2. Reconnect loop commands during backoff sleep + Ping pong-send failure + HeartbeatTimeout + Close during reconnect
     let policy = ReconnectPolicy::exponential(
-      Duration::from_millis(80),
-      Duration::from_millis(160),
+      Duration::from_millis(150),
+      Duration::from_millis(200),
       Some(2),
     )
     .unwrap();

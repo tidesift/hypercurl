@@ -32,10 +32,7 @@ use hypercurl_types::{
     perps::{
       DexName, Leverage, MaxLeverage, PerpDexIndex, PerpsMarketIdentifier, PerpsMarketIndex,
     },
-    prediction::{
-      OutcomeBalanceIdentifier, OutcomeId, OutcomeMarketIdentifier, OutcomeSide,
-      OutcomeTokenIdentifier, TemplatedText,
-    },
+    prediction::{OutcomeBalanceIdentifier, OutcomeId, OutcomeSide, TemplatedText},
     spot::{
       DeployerTradingFeeShare, SpotMarketIdentifier, SpotPairIdentifier, SpotPairIndex, TokenIndex,
     },
@@ -320,7 +317,7 @@ fn order_fill_borrow_lend_and_twap_enum_conversions() {
 fn market_identifiers_time_range_vault_and_transfer_dex() {
   // TokenSymbol / string_newtype_impls!
   let sym = TokenSymbol::USDC;
-  assert_eq!(sym.as_ref(), "USDC");
+  assert_eq!(<TokenSymbol as AsRef<str>>::as_ref(&sym), "USDC");
   assert_eq!(<TokenSymbol as Borrow<str>>::borrow(&sym), "USDC");
   assert_eq!(TokenSymbol::from("HYPE").as_str(), "HYPE");
   assert_eq!(TokenSymbol::from("ETH".to_owned()).as_str(), "ETH");
@@ -391,7 +388,10 @@ fn market_identifiers_time_range_vault_and_transfer_dex() {
   assert!(perp_hip3.is_hip3());
   assert_eq!(perp_btc.split_dex(), (None, "BTC"));
   assert_eq!(perp_hip3.split_dex(), (Some("xyz"), "AAPL"));
-  assert_eq!(perp_btc.as_ref(), "BTC");
+  assert_eq!(
+    <PerpsMarketIdentifier as AsRef<str>>::as_ref(&perp_btc),
+    "BTC"
+  );
   assert_eq!(
     <PerpsMarketIdentifier as Borrow<str>>::borrow(&perp_btc),
     "BTC"
@@ -897,7 +897,9 @@ mod serde_coverage {
       perps::{
         AssetContext as PerpAssetContext, Meta as PerpMeta, MetaAndAssetContexts as PerpMetaAndCtxs,
       },
-      prediction::{QuestionIdentifier, TemplateRole},
+      prediction::{
+        OutcomeMarketIdentifier, OutcomeTokenIdentifier, QuestionIdentifier, TemplateRole,
+      },
       spot::{
         AssetContext as SpotAssetContext, ClearinghouseState as SpotClearinghouseState,
         Meta as SpotMeta, MetaAndAssetContexts as SpotMetaAndCtxs, PairMeta, TokenInfo,
@@ -1263,7 +1265,7 @@ mod serde_coverage {
     assert!(serde_json::from_str::<MarketIdentifier>("123").is_err());
     assert!(serde_json::from_str::<SpotMarketIdentifier>("123").is_err());
     assert!(serde_json::from_str::<OutcomeMarketIdentifier>("123").is_err());
-    assert!(serde_json::from_str::<OutcomeMarketIdentifier>(r#""#420""#).is_ok());
+    assert!(serde_json::from_str::<OutcomeMarketIdentifier>(r##""#420""##).is_ok());
     assert!(serde_json::from_str::<OutcomeTokenIdentifier>("123").is_err());
     assert!(serde_json::from_str::<OutcomeTokenIdentifier>(r#""+421""#).is_ok());
     assert!(serde_json::from_str::<OutcomeBalanceIdentifier>("123").is_err());
