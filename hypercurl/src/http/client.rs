@@ -20,15 +20,25 @@ pub type ClientError = Error<ureq::Error>;
 
 type Result<T> = core::result::Result<T, ClientError>;
 
-/// A synchronous HTTP client backed by [`ureq::Agent`] and driven by
+/// A synchronous HTTP client backed by [`UreqTransport`] (`ureq::Agent`) and driven by
 /// [`hypercurl_proto::HttpOperation`].
 #[derive(Debug, Clone)]
 pub struct Client<E = (), Url = &'static str> {
-  agent: Agent,
+  transport: UreqTransport,
   url: Url,
   endpoints: Option<Arc<Endpoints>>,
-  default_headers: Option<::http::HeaderMap>,
   _m: PhantomData<E>,
+}
+
+fn transport_with_headers(agent: Agent, headers: ::http::HeaderMap) -> UreqTransport {
+  if headers.is_empty() {
+    return UreqTransport::with_agent(agent);
+  }
+  let resolved = HttpClientOptions::new()
+    .with_headers(headers)
+    .resolve()
+    .expect("header-only HttpClientOptions resolution is infallible");
+  UreqTransport::from_resolved_with_agent(agent, &resolved)
 }
 
 impl Default for Client {
@@ -43,10 +53,9 @@ impl Client {
   #[inline(always)]
   pub fn mainnet() -> Self {
     Self {
-      agent: Agent::new_with_defaults(),
+      transport: UreqTransport::new(),
       url: OFFICIAL_INFORMATION_ENDPOINT,
       endpoints: Some(mainnet_endpoints()),
-      default_headers: None,
       _m: PhantomData,
     }
   }
@@ -55,10 +64,9 @@ impl Client {
   #[inline(always)]
   pub fn testnet() -> Self {
     Self {
-      agent: Agent::new_with_defaults(),
+      transport: UreqTransport::new(),
       url: OFFICIAL_INFORMATION_TESTNET_ENDPOINT,
       endpoints: Some(testnet_endpoints()),
-      default_headers: None,
       _m: PhantomData,
     }
   }
@@ -79,10 +87,9 @@ impl Client {
   #[inline(always)]
   pub fn mainnet_exchange() -> Client<Exchange, &'static str> {
     Client {
-      agent: Agent::new_with_defaults(),
+      transport: UreqTransport::new(),
       url: OFFICIAL_EXCHANGE_ENDPOINT,
       endpoints: Some(mainnet_endpoints()),
-      default_headers: None,
       _m: PhantomData,
     }
   }
@@ -91,10 +98,9 @@ impl Client {
   #[inline(always)]
   pub fn testnet_exchange() -> Client<Exchange, &'static str> {
     Client {
-      agent: Agent::new_with_defaults(),
+      transport: UreqTransport::new(),
       url: OFFICIAL_EXCHANGE_TESTNET_ENDPOINT,
       endpoints: Some(testnet_endpoints()),
-      default_headers: None,
       _m: PhantomData,
     }
   }
@@ -103,10 +109,9 @@ impl Client {
   #[inline(always)]
   pub fn mainnet_explorer() -> Client<Explorer, &'static str> {
     Client {
-      agent: Agent::new_with_defaults(),
+      transport: UreqTransport::new(),
       url: OFFICIAL_EXPLORER_ENDPOINT,
       endpoints: Some(mainnet_endpoints()),
-      default_headers: None,
       _m: PhantomData,
     }
   }
@@ -115,10 +120,9 @@ impl Client {
   #[inline(always)]
   pub fn testnet_explorer() -> Client<Explorer, &'static str> {
     Client {
-      agent: Agent::new_with_defaults(),
+      transport: UreqTransport::new(),
       url: OFFICIAL_EXPLORER_TESTNET_ENDPOINT,
       endpoints: Some(testnet_endpoints()),
-      default_headers: None,
       _m: PhantomData,
     }
   }
@@ -134,14 +138,8 @@ impl Client {
 
   /// Builds a [`Client`] from already validated [`ResolvedClientOptions`].
   pub fn from_resolved_options(resolved: ResolvedClientOptions) -> Client<(), url::Url> {
-    let mut cfg = Agent::config_builder()
-      .timeout_global(resolved.timeout())
-      .timeout_connect(resolved.connect_timeout());
-    if let Some(user_agent) = resolved.user_agent() {
-      cfg = cfg.user_agent(user_agent.to_owned());
-    }
-    let agent = Agent::new_with_config(cfg.build());
-    Self::from_resolved_with_agent(agent, resolved)
+    let transport = UreqTransport::from_resolved(resolved.http());
+    Self::from_resolved_with_transport(transport, resolved)
   }
 
   /// Builds a [`Client`] from [`ClientOptions`] reusing a caller-supplied [`ureq::Agent`]
@@ -151,21 +149,19 @@ impl Client {
     options: ClientOptions,
   ) -> core::result::Result<Client<(), url::Url>, ClientOptionsError> {
     let resolved = options.resolve()?;
-    Ok(Self::from_resolved_with_agent(agent, resolved))
+    let transport = UreqTransport::from_resolved_with_agent(agent, resolved.http());
+    Ok(Self::from_resolved_with_transport(transport, resolved))
   }
 
-  fn from_resolved_with_agent(
-    agent: Agent,
+  fn from_resolved_with_transport(
+    transport: UreqTransport,
     resolved: ResolvedClientOptions,
   ) -> Client<(), url::Url> {
     let url = resolved.endpoints().info_url().clone();
-    let default_headers =
-      (!resolved.default_headers().is_empty()).then(|| resolved.default_headers().clone());
     Client {
-      agent,
+      transport,
       url,
       endpoints: Some(Arc::new(resolved.endpoints().clone())),
-      default_headers,
       _m: PhantomData,
     }
   }
@@ -174,10 +170,20 @@ impl Client {
   #[inline(always)]
   pub const fn with_agent(agent: Agent) -> Self {
     Self {
-      agent,
+      transport: UreqTransport::with_agent(agent),
       url: OFFICIAL_INFORMATION_ENDPOINT,
       endpoints: None,
-      default_headers: None,
+      _m: PhantomData,
+    }
+  }
+
+  /// Creates a new `Client` instance backed by a pre-configured [`UreqTransport`].
+  #[inline(always)]
+  pub const fn with_transport(transport: UreqTransport) -> Self {
+    Self {
+      transport,
+      url: OFFICIAL_INFORMATION_ENDPOINT,
+      endpoints: None,
       _m: PhantomData,
     }
   }
@@ -188,10 +194,9 @@ impl<Url> Client<(), Url> {
   #[inline(always)]
   pub fn with_url(url: Url) -> Self {
     Self {
-      agent: Agent::new_with_defaults(),
+      transport: UreqTransport::new(),
       url,
       endpoints: None,
-      default_headers: None,
       _m: PhantomData,
     }
   }
@@ -202,10 +207,9 @@ impl<E, Url> Client<E, Url> {
   #[inline(always)]
   pub const fn with_agent_and_url(agent: Agent, url: Url) -> Self {
     Self {
-      agent,
+      transport: UreqTransport::with_agent(agent),
       url,
       endpoints: None,
-      default_headers: None,
       _m: PhantomData,
     }
   }
@@ -220,9 +224,14 @@ impl<E, Url> Client<E, Url> {
   }
 
   /// Sets the underlying [`ureq::Agent`] for the client instance.
-  #[inline(always)]
+  #[inline]
   pub fn set_agent(&mut self, agent: Agent) -> &mut Self {
-    self.agent = agent;
+    let headers = self
+      .transport
+      .default_headers()
+      .cloned()
+      .unwrap_or_default();
+    self.transport = transport_with_headers(agent, headers);
     self
   }
 
@@ -252,20 +261,26 @@ impl<E, Url> Client<E, Url> {
   /// Returns the default HTTP headers attached to every request, if configured.
   #[inline(always)]
   pub const fn default_headers(&self) -> Option<&::http::HeaderMap> {
-    self.default_headers.as_ref()
+    self.transport.default_headers()
   }
 
   /// Sets default HTTP headers attached to every request unless overridden per request.
   #[inline]
   pub fn set_default_headers(&mut self, headers: ::http::HeaderMap) -> &mut Self {
-    self.default_headers = (!headers.is_empty()).then_some(headers);
+    self.transport = transport_with_headers(self.transport.agent().clone(), headers);
     self
+  }
+
+  /// Returns a reference to the underlying [`UreqTransport`].
+  #[inline(always)]
+  pub const fn transport(&self) -> &UreqTransport {
+    &self.transport
   }
 
   /// Returns a reference to the underlying [`ureq::Agent`].
   #[inline(always)]
   pub const fn agent(&self) -> &Agent {
-    &self.agent
+    self.transport.agent()
   }
 
   /// Returns the URL of the client instance.
@@ -288,10 +303,9 @@ where
   /// Returns a new client instance configured for the `Info` endpoint.
   pub fn info(self) -> Client<Info, Url> {
     Client {
-      agent: self.agent,
+      transport: self.transport,
       url: self.url,
       endpoints: self.endpoints,
-      default_headers: self.default_headers,
       _m: PhantomData,
     }
   }
@@ -299,10 +313,9 @@ where
   /// Returns a new client instance configured for the `Exchange` endpoint.
   pub fn exchange(self) -> Client<Exchange, Url> {
     Client {
-      agent: self.agent,
+      transport: self.transport,
       url: self.url,
       endpoints: self.endpoints,
-      default_headers: self.default_headers,
       _m: PhantomData,
     }
   }
@@ -310,10 +323,9 @@ where
   /// Returns a new client instance configured for the `Explorer` RPC endpoint.
   pub fn explorer(self) -> Client<Explorer, Url> {
     Client {
-      agent: self.agent,
+      transport: self.transport,
       url: self.url,
       endpoints: self.endpoints,
-      default_headers: self.default_headers,
       _m: PhantomData,
     }
   }
@@ -1006,17 +1018,13 @@ where
     let op = op.into_inner();
     let encoded = op.encode_request()?;
 
-    if parts.uri.scheme().is_none() {
-      let target_url = match &self.endpoints {
-        Some(endpoints) => encoded.url_for(endpoints).as_str(),
-        None => self.url.as_ref(),
-      };
-      parts.uri = target_url
-        .parse::<::http::Uri>()
-        .map_err(|err| ClientError::Transport(ureq::Error::Http(err.into())))?;
-    }
-
-    options::apply_default_headers(self.default_headers.as_ref(), &mut parts.headers);
+    let target_url = if parts.uri.scheme().is_some() {
+      parts.uri.to_string()
+    } else if let Some(endpoints) = &self.endpoints {
+      encoded.url_for(endpoints).as_str().to_owned()
+    } else {
+      self.url.as_ref().to_owned()
+    };
 
     if !parts.headers.contains_key(::http::header::CONTENT_TYPE) {
       parts.headers.insert(
@@ -1025,19 +1033,26 @@ where
       );
     }
 
-    let http_req = ::http::Request::from_parts(parts, encoded.body_bytes());
-    let http_req = self
-      .agent
-      .configure_request(http_req)
-      .http_status_as_error(false)
-      .build();
+    let method = http_method_from_http(&parts.method);
+    let body = match encoded.into_body() {
+      EncodedBody::Static(bytes) => tidecurl_utils::EncodedBody::Json(bytes.to_vec()),
+      EncodedBody::Owned(bytes) => tidecurl_utils::EncodedBody::Json(bytes),
+    };
+    let mut raw_req = RawHttpRequest::new(method, target_url).with_body(body);
+    *raw_req.headers_mut() = parts.headers;
 
-    let resp = self.agent.run(http_req).map_err(ClientError::Transport)?;
-    let (resp_parts, mut body) = resp.into_parts();
-    let bytes = body.read_to_vec().map_err(ClientError::Transport)?;
-    let output = op.decode_response(resp_parts.status.as_u16(), &bytes)?;
+    let raw_resp =
+      SyncHttpTransport::send(&self.transport, raw_req).map_err(ClientError::Transport)?;
+    let status = raw_resp.status();
+    let version = raw_resp.version();
+    let headers = raw_resp.headers().clone();
+    let bytes = raw_resp.into_body();
+    let output = op.decode_response(status.as_u16(), &bytes)?;
 
-    let ret = ::http::Response::from_parts(resp_parts, ResponseData::new(output));
+    let mut ret = ::http::Response::new(ResponseData::new(output));
+    *ret.status_mut() = status;
+    *ret.version_mut() = version;
+    *ret.headers_mut() = headers;
     Ok(Response::new(ret))
   }
 }

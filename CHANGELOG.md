@@ -12,6 +12,11 @@ request, and `release.yml` publishes the released section as the GitHub Release 
 ### Changed
 
 - Adopt `tidecurl-utils` (`0.0.1`) in `hypercurl-proto` for shared HTTP status/content-type/UTF-8 truncation helpers and SIMD-accelerated Base64 decoding under `deflate` (replacing the direct `base64` dependency and re-exporting `Base64Error` in `ws`).
+- Adopt `tidecurl-transport` (`0.0.1`) in `hypercurl` for shared HTTP (`UreqTransport`, `ReqwestTransport`, `HttpClientOptions`, `ResolvedHttpClientOptions`, `TimeoutField`) and WebSocket (`TungsteniteTransport`, `TungsteniteConnector`, `TokioTungsteniteTransport`, `TokioTungsteniteConnector`, `WsConnectOptions`, `ResolvedWsConnectOptions`, `ReconnectPolicy`, `WsFrame`, and transport traits) adapters, removing direct `rustls`, `webpki-roots`, `futures-util`, `tungstenite`, and `tokio-tungstenite` library dependencies.
+
+### Fixed
+
+- Add optional `assetToFundingPremiumFormula` (`FundingPremiumFormula`) and `assetToExternalPerpPxBound` (`ExternalPerpPxBound`) fields to `hypercurl_types::info::perps::Dex` to match live Hyperliquid mainnet and testnet `perpDexs` payloads.
 
 ## 0.0.2 (2026-12-16)
 

@@ -17,185 +17,16 @@ use hypercurl_types::exchange::ExchangeResponse;
 use hypercurl_types::ws::Subscription;
 
 use super::{ResolvedWsOptions, SyncWsConnector, SyncWsTransport, WsError, WsFrame, WsOptions};
+#[cfg(feature = "tungstenite")]
+use super::{TungsteniteConnector, TungsteniteTransport};
 
 /// Error returned by synchronous [`Client`] operations backed by `tungstenite`.
 #[cfg(feature = "tungstenite")]
 #[cfg_attr(docsrs, doc(cfg(feature = "tungstenite")))]
-pub type WsClientError = WsError<tungstenite::Error>;
-
-/// Synchronous [`SyncWsTransport`] backed by `tungstenite` + `rustls` (`webpki-roots`).
-#[cfg(feature = "tungstenite")]
-#[cfg_attr(docsrs, doc(cfg(feature = "tungstenite")))]
-#[derive(Debug)]
-pub struct TungsteniteTransport {
-  socket: tungstenite::WebSocket<tungstenite::stream::MaybeTlsStream<std::net::TcpStream>>,
-}
-
-#[cfg(feature = "tungstenite")]
-impl TungsteniteTransport {
-  fn set_read_timeout(&mut self, timeout: Option<Duration>) -> Result<(), tungstenite::Error> {
-    let tcp = match self.socket.get_ref() {
-      tungstenite::stream::MaybeTlsStream::Plain(tcp) => tcp,
-      tungstenite::stream::MaybeTlsStream::Rustls(tls) => tls.get_ref(),
-      _ => return Ok(()),
-    };
-    tcp
-      .set_read_timeout(timeout)
-      .map_err(tungstenite::Error::Io)
-  }
-}
-
-#[cfg(feature = "tungstenite")]
-impl SyncWsTransport for TungsteniteTransport {
-  type Error = tungstenite::Error;
-
-  fn send_frame(&mut self, frame: WsFrame) -> Result<(), Self::Error> {
-    self.socket.send(super::tls::frame_to_tungstenite(frame))
-  }
-
-  fn read_frame(&mut self, timeout: Option<Duration>) -> Result<Option<WsFrame>, Self::Error> {
-    self.set_read_timeout(timeout)?;
-    loop {
-      match self.socket.read() {
-        Ok(msg) => {
-          if let Some(frame) = super::tls::tungstenite_to_frame(msg) {
-            return Ok(Some(frame));
-          }
-        }
-        Err(tungstenite::Error::Io(ref err))
-          if matches!(
-            err.kind(),
-            std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
-          ) =>
-        {
-          return Ok(None);
-        }
-        Err(tungstenite::Error::ConnectionClosed | tungstenite::Error::AlreadyClosed) => {
-          return Ok(Some(WsFrame::Close));
-        }
-        Err(err) => return Err(err),
-      }
-    }
-  }
-
-  fn close(&mut self) -> Result<(), Self::Error> {
-    match self.socket.close(None) {
-      Ok(()) | Err(tungstenite::Error::ConnectionClosed | tungstenite::Error::AlreadyClosed) => {
-        Ok(())
-      }
-      Err(err) => Err(err),
-    }
-  }
-}
-
-/// Synchronous [`SyncWsConnector`] establishing `ws://` and `wss://` connections with
-/// `tungstenite` and an explicit `rustls` (`aws-lc-rs` + `webpki-roots`) client configuration.
-#[cfg(feature = "tungstenite")]
-#[cfg_attr(docsrs, doc(cfg(feature = "tungstenite")))]
-#[derive(Debug, Copy, Clone, Default)]
-pub struct TungsteniteConnector;
-
-#[cfg(feature = "tungstenite")]
-impl SyncWsConnector for TungsteniteConnector {
-  type Transport = TungsteniteTransport;
-
-  fn connect(
-    &self,
-    options: &ResolvedWsOptions,
-  ) -> Result<Self::Transport, <Self::Transport as SyncWsTransport>::Error> {
-    use std::net::{TcpStream, ToSocketAddrs};
-
-    let url = options.ws_url();
-    let host = url.host_str().ok_or_else(|| {
-      tungstenite::Error::Io(std::io::Error::new(
-        std::io::ErrorKind::InvalidInput,
-        "WebSocket URL is missing a host",
-      ))
-    })?;
-    let port = url.port_or_known_default().ok_or_else(|| {
-      tungstenite::Error::Io(std::io::Error::new(
-        std::io::ErrorKind::InvalidInput,
-        "WebSocket URL is missing a port",
-      ))
-    })?;
-
-    let addrs: Vec<_> = (host, port)
-      .to_socket_addrs()
-      .map_err(tungstenite::Error::Io)?
-      .collect();
-    if addrs.is_empty() {
-      return Err(tungstenite::Error::Io(std::io::Error::new(
-        std::io::ErrorKind::AddrNotAvailable,
-        "DNS resolution returned no socket addresses",
-      )));
-    }
-
-    let mut last_err = None;
-    let mut stream = None;
-    for addr in addrs {
-      let res = match options.connect_timeout() {
-        Some(timeout) => TcpStream::connect_timeout(&addr, timeout),
-        None => TcpStream::connect(addr),
-      };
-      match res {
-        Ok(tcp) => {
-          stream = Some(tcp);
-          break;
-        }
-        Err(err) => last_err = Some(err),
-      }
-    }
-    let tcp = match stream {
-      Some(tcp) => tcp,
-      None => {
-        return Err(tungstenite::Error::Io(last_err.unwrap_or_else(|| {
-          std::io::Error::new(
-            std::io::ErrorKind::NotConnected,
-            "failed to connect TCP stream",
-          )
-        })));
-      }
-    };
-
-    let _ = tcp.set_nodelay(true);
-    if let Some(timeout) = options.connect_timeout() {
-      let _ = tcp.set_read_timeout(Some(timeout));
-      let _ = tcp.set_write_timeout(Some(timeout));
-    }
-
-    let req = super::tls::build_handshake_request(options)?;
-    let connector = if url.scheme() == "wss" {
-      tungstenite::Connector::Rustls(super::tls::shared_rustls_config())
-    } else {
-      tungstenite::Connector::Plain
-    };
-
-    let (socket, _response) = tungstenite::client_tls_with_config(req, tcp, None, Some(connector))
-      .map_err(|err| match err {
-        tungstenite::HandshakeError::Failure(inner) => inner,
-        tungstenite::HandshakeError::Interrupted(_) => tungstenite::Error::Io(std::io::Error::new(
-          std::io::ErrorKind::WouldBlock,
-          "WebSocket handshake interrupted",
-        )),
-      })?;
-
-    // Clear write timeout after handshake so large writes don't fail unexpectedly.
-    match socket.get_ref() {
-      tungstenite::stream::MaybeTlsStream::Plain(tcp) => {
-        let _ = tcp.set_write_timeout(None);
-      }
-      tungstenite::stream::MaybeTlsStream::Rustls(tls) => {
-        let _ = tls.get_ref().set_write_timeout(None);
-      }
-      _ => {}
-    }
-
-    Ok(TungsteniteTransport { socket })
-  }
-}
+pub type WsClientError = WsError<<TungsteniteTransport as SyncWsTransport>::Error>;
 
 /// Synchronous WebSocket client driven by [`WsSession`] and a pluggable
-/// [`SyncWsConnector`] (defaulting to [`TungsteniteConnector`] when the `tungstenite` feature is
+/// [`SyncWsConnector`] (defaulting to `TungsteniteConnector` when the `tungstenite` feature is
 /// enabled).
 #[derive(Debug)]
 pub struct Client<C: SyncWsConnector> {
@@ -223,7 +54,7 @@ impl Client<TungsteniteConnector> {
 
   /// Resolves `options` and connects synchronously using [`TungsteniteConnector`].
   pub fn connect_options(options: &WsOptions) -> Result<Self, WsClientError> {
-    Self::connect_with_connector(options, TungsteniteConnector)
+    Self::connect_with_connector(options, TungsteniteConnector::new())
   }
 }
 
@@ -242,7 +73,9 @@ impl<C: SyncWsConnector> Client<C> {
     options: ResolvedWsOptions,
     connector: C,
   ) -> Result<Self, WsError<<C::Transport as SyncWsTransport>::Error>> {
-    let transport = connector.connect(&options).map_err(WsError::Transport)?;
+    let transport = connector
+      .connect(options.connect_options())
+      .map_err(WsError::Transport)?;
     let started_at = Instant::now();
     let mut session = WsSession::new(options.session_config());
     session.handle_connected(0);
@@ -517,7 +350,7 @@ impl<C: SyncWsConnector> Client<C> {
     let mut attempt = 0u32;
     while let Some(delay) = policy.delay_for_attempt(attempt) {
       std::thread::sleep(delay);
-      match self.connector.connect(&self.options) {
+      match self.connector.connect(self.options.connect_options()) {
         Ok(transport) => {
           self.transport = Some(transport);
           let now_ms = self.now_ms();

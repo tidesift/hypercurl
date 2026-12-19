@@ -52,22 +52,28 @@ fn client_options_rejects_zero_timeouts_and_empty_user_agent() {
     .with_timeout(Duration::ZERO)
     .resolve()
     .unwrap_err();
-  assert_eq!(zero_req.unwrap_zero_timeout(), TimeoutField::Request);
+  assert_eq!(
+    zero_req.unwrap_transport().unwrap_zero_timeout(),
+    TimeoutField::Request
+  );
 
   let zero_conn = ClientOptions::mainnet()
     .with_connect_timeout(Duration::ZERO)
     .resolve()
     .unwrap_err();
-  assert_eq!(zero_conn.unwrap_zero_timeout(), TimeoutField::Connect);
+  assert_eq!(
+    zero_conn.unwrap_transport().unwrap_zero_timeout(),
+    TimeoutField::Connect
+  );
 
   let empty_ua = ClientOptions::mainnet()
     .with_user_agent("   ")
     .resolve()
     .unwrap_err();
-  assert!(empty_ua.is_empty_user_agent());
+  assert!(empty_ua.unwrap_transport().is_empty_user_agent());
 
   let bad_hdr = ClientOptions::mainnet()
     .try_with_header("bad header name", "val")
     .unwrap_err();
-  assert!(bad_hdr.is_invalid_header_name());
+  assert!(bad_hdr.unwrap_transport().is_invalid_header_name());
 }

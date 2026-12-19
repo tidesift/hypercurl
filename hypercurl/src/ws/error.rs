@@ -179,3 +179,10 @@ impl<T> WsError<T> {
     }
   }
 }
+
+impl<T> From<tidecurl_transport::WsOptionsError> for WsError<T> {
+  #[inline]
+  fn from(err: tidecurl_transport::WsOptionsError) -> Self {
+    Self::Options(WsOptionsError::Connect(err))
+  }
+}

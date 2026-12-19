@@ -15,6 +15,8 @@ pub use hypercurl_proto::signing;
 /// Pure Hyperliquid Core API data models.
 pub use hypercurl_types as types;
 pub use hypercurl_types::{Decimal, ImmutableSlice, Utf8Bytes, error, exchange, explorer, info};
+/// Shared HTTP and WebSocket transport adapters from [`tidecurl_transport`].
+pub use tidecurl_transport as transport;
 
 /// The HTTP request/response types, client, and related utilities for the Hyperliquid Core API.
 pub mod http;

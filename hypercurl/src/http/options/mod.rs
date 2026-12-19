@@ -2,24 +2,13 @@ use core::time::Duration;
 
 use ::http::{
   HeaderMap, HeaderName, HeaderValue,
-  header::{AUTHORIZATION, InvalidHeaderName, InvalidHeaderValue},
+  header::{InvalidHeaderName, InvalidHeaderValue},
 };
 use hypercurl_proto::{EndpointConfigError, EndpointOptions, Endpoints, Network};
-use packvec::{Utf8Bytes, format_utf8bytes};
+pub use tidecurl_transport::{
+  HttpClientOptions, HttpOptionsError, ResolvedHttpClientOptions, TimeoutField,
+};
 use vitrina::View;
-
-/// Identifies which timeout option in [`ClientOptions`] was invalid.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
-#[view(view = copy, as_str(attrs(inline)), display, is(attrs(inline)))]
-#[non_exhaustive]
-pub enum TimeoutField {
-  /// Overall per-request timeout (`timeout`).
-  #[view(str = "timeout")]
-  Request,
-  /// TCP/TLS connection establishment timeout (`connect_timeout`).
-  #[view(str = "connectTimeout")]
-  Connect,
-}
 
 /// Error returned when configuring, validating, or building a client from [`ClientOptions`].
 #[derive(Debug, thiserror::Error, View)]
@@ -30,32 +19,32 @@ pub enum ClientOptionsError {
   #[error(transparent)]
   Endpoint(#[from] EndpointConfigError),
 
-  /// A custom default header name was not a valid HTTP header name.
-  #[error("invalid default header name: {0}")]
-  InvalidHeaderName(#[from] InvalidHeaderName),
+  /// Underlying HTTP transport option validation or client construction failed.
+  #[error(transparent)]
+  Transport(#[from] HttpOptionsError),
+}
 
-  /// A custom default header value or bearer token was not a valid HTTP header value.
-  #[error("invalid default header value: {0}")]
-  InvalidHeaderValue(#[from] InvalidHeaderValue),
+impl From<InvalidHeaderName> for ClientOptionsError {
+  #[inline]
+  fn from(err: InvalidHeaderName) -> Self {
+    Self::Transport(err.into())
+  }
+}
 
-  /// A configured timeout duration was zero.
-  #[error("`{0}` must be greater than zero")]
-  ZeroTimeout(TimeoutField),
+impl From<InvalidHeaderValue> for ClientOptionsError {
+  #[inline]
+  fn from(err: InvalidHeaderValue) -> Self {
+    Self::Transport(err.into())
+  }
+}
 
-  /// A configured `User-Agent` string was empty or whitespace-only.
-  #[error("`userAgent` must not be empty")]
-  EmptyUserAgent,
-
-  /// Building the underlying `reqwest::Client` failed.
-  #[cfg(feature = "reqwest")]
-  #[cfg_attr(docsrs, doc(cfg(feature = "reqwest")))]
-  #[view(
-    is(attrs(cfg_attr(docsrs, doc(cfg(feature = "reqwest"))))),
-    unwrap(attrs(cfg_attr(docsrs, doc(cfg(feature = "reqwest"))))),
-    try_unwrap(attrs(cfg_attr(docsrs, doc(cfg(feature = "reqwest")))))
-  )]
-  #[error("failed to build reqwest client: {0}")]
-  Reqwest(#[from] reqwest::Error),
+#[cfg(feature = "reqwest")]
+#[cfg_attr(docsrs, doc(cfg(feature = "reqwest")))]
+impl From<reqwest::Error> for ClientOptionsError {
+  #[inline]
+  fn from(err: reqwest::Error) -> Self {
+    Self::Transport(HttpOptionsError::Reqwest(err))
+  }
 }
 
 /// Composable configuration for constructing Hyperliquid HTTP clients against official
@@ -70,50 +59,10 @@ pub enum ClientOptionsError {
 /// 1. Per-request headers set on [`Request`](super::Request)
 /// 2. Default headers configured on `ClientOptions` (e.g., `x-api-key`, `Authorization`)
 /// 3. Implicit `Content-Type: application/json`
-#[derive(Debug, Clone, PartialEq, Eq, View)]
-#[view(
-  new(name = from_endpoints, attrs(inline)),
-  get(const, attrs(inline))
-)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClientOptions {
-  /// The nested endpoint options.
-  #[view(mut(attrs(inline)), with(attrs(inline)))]
   endpoints: EndpointOptions,
-  /// The default HTTP headers attached to every request unless overridden per request.
-  #[view(
-    new(init(value = HeaderMap::new())),
-    get(by = ref),
-    mut(by = ref, attrs(inline))
-  )]
-  default_headers: HeaderMap,
-  /// The configured per-request timeout, if any.
-  #[view(
-    new(init(value = None)),
-    option,
-    skip(ref, ref_mut),
-    with(const, attrs(inline)),
-    clear(attrs(inline))
-  )]
-  timeout: Option<Duration>,
-  /// The configured connection timeout, if any.
-  #[view(
-    new(init(value = None)),
-    option,
-    skip(ref, ref_mut),
-    with(const, attrs(inline)),
-    clear(attrs(inline))
-  )]
-  connect_timeout: Option<Duration>,
-  /// The configured custom `User-Agent` string, if any.
-  #[view(
-    new(init(value = None)),
-    get(const = false),
-    option,
-    skip(ref, ref_mut),
-    with(into, attrs(inline)),
-    clear(attrs(inline))
-  )]
-  user_agent: Option<Utf8Bytes>,
+  http: HttpClientOptions,
 }
 
 impl Default for ClientOptions {
@@ -124,6 +73,15 @@ impl Default for ClientOptions {
 }
 
 impl ClientOptions {
+  /// Creates options from explicit [`EndpointOptions`].
+  #[inline]
+  pub fn from_endpoints(endpoints: EndpointOptions) -> Self {
+    Self {
+      endpoints,
+      http: HttpClientOptions::new(),
+    }
+  }
+
   /// Creates deterministic default options targeting official [`Network::Mainnet`].
   #[inline]
   pub fn new() -> Self {
@@ -152,6 +110,46 @@ impl ClientOptions {
   #[inline]
   pub fn private_node(network: Network, base_url: impl AsRef<str>) -> Self {
     Self::from_endpoints(EndpointOptions::private_node(network, base_url))
+  }
+
+  /// Returns the nested [`EndpointOptions`].
+  #[inline]
+  pub const fn endpoints(&self) -> &EndpointOptions {
+    &self.endpoints
+  }
+
+  /// Returns a mutable reference to the nested [`EndpointOptions`].
+  #[inline]
+  pub const fn endpoints_mut(&mut self) -> &mut EndpointOptions {
+    &mut self.endpoints
+  }
+
+  /// Replaces the nested [`EndpointOptions`].
+  #[must_use]
+  #[inline]
+  pub fn with_endpoints(mut self, endpoints: EndpointOptions) -> Self {
+    self.endpoints = endpoints;
+    self
+  }
+
+  /// Returns the underlying transport [`HttpClientOptions`].
+  #[inline]
+  pub const fn http(&self) -> &HttpClientOptions {
+    &self.http
+  }
+
+  /// Returns a mutable reference to the underlying transport [`HttpClientOptions`].
+  #[inline]
+  pub const fn http_mut(&mut self) -> &mut HttpClientOptions {
+    &mut self.http
+  }
+
+  /// Replaces the underlying transport [`HttpClientOptions`].
+  #[must_use]
+  #[inline]
+  pub fn with_http(mut self, http: HttpClientOptions) -> Self {
+    self.http = http;
+    self
   }
 
   /// Returns the target Hyperliquid [`Network`].
@@ -208,11 +206,89 @@ impl ClientOptions {
     self
   }
 
+  /// Returns the default HTTP headers attached to every request unless overridden per request.
+  #[inline]
+  pub const fn default_headers(&self) -> &HeaderMap {
+    self.http.default_headers()
+  }
+
+  /// Returns a mutable reference to the default HTTP headers.
+  #[inline]
+  pub const fn default_headers_mut(&mut self) -> &mut HeaderMap {
+    self.http.default_headers_mut()
+  }
+
+  /// Returns the configured per-request timeout, if any.
+  #[inline]
+  pub const fn timeout(&self) -> Option<Duration> {
+    self.http.timeout()
+  }
+
+  /// Sets the per-request timeout.
+  #[must_use]
+  #[inline]
+  pub fn with_timeout(mut self, timeout: Duration) -> Self {
+    self.http = self.http.with_timeout(timeout);
+    self
+  }
+
+  /// Clears any configured per-request timeout.
+  #[must_use]
+  #[inline]
+  pub fn clear_timeout(mut self) -> Self {
+    self.http = self.http.without_timeout();
+    self
+  }
+
+  /// Returns the configured connection timeout, if any.
+  #[inline]
+  pub const fn connect_timeout(&self) -> Option<Duration> {
+    self.http.connect_timeout()
+  }
+
+  /// Sets the connection timeout.
+  #[must_use]
+  #[inline]
+  pub fn with_connect_timeout(mut self, timeout: Duration) -> Self {
+    self.http = self.http.with_connect_timeout(timeout);
+    self
+  }
+
+  /// Clears any configured connection timeout.
+  #[must_use]
+  #[inline]
+  pub fn clear_connect_timeout(mut self) -> Self {
+    self.http = self.http.without_connect_timeout();
+    self
+  }
+
+  /// Returns the configured custom `User-Agent` string, if any.
+  #[inline]
+  pub fn user_agent(&self) -> Option<&str> {
+    self.http.user_agent()
+  }
+
+  /// Sets a custom `User-Agent` string attached to every request.
+  #[must_use]
+  #[inline]
+  pub fn with_user_agent(mut self, user_agent: impl AsRef<str>) -> Self {
+    self.http = self.http.with_user_agent(user_agent);
+    self
+  }
+
+  /// Clears any configured custom `User-Agent` string.
+  #[must_use]
+  #[inline]
+  pub fn clear_user_agent(mut self) -> Self {
+    self.http = self.http.without_user_agent();
+    self
+  }
+
   /// Inserts a default HTTP header applied to every request.
   #[must_use]
   #[inline]
   pub fn with_header(mut self, name: HeaderName, value: HeaderValue) -> Self {
-    self.default_headers.insert(name, value);
+    self.http = self.http.with_header(name, value);
     self
   }
 
@@ -220,100 +296,79 @@ impl ClientOptions {
   #[must_use]
   #[inline]
   pub fn with_headers(mut self, headers: HeaderMap) -> Self {
-    for (name, value) in headers {
-      if let Some(name) = name {
-        self.default_headers.insert(name, value);
-      }
-    }
+    self.http = self.http.with_headers(headers);
     self
   }
 
   /// Parses and inserts a default HTTP header from string slices.
   pub fn try_with_header(mut self, name: &str, value: &str) -> Result<Self, ClientOptionsError> {
-    let name = HeaderName::from_bytes(name.as_bytes())?;
-    let value = HeaderValue::from_str(value)?;
-    self.default_headers.insert(name, value);
+    self.http = self.http.try_with_header(name, value)?;
     Ok(self)
   }
 
   /// Inserts a sensitive `Authorization: Bearer <token>` default header for authenticated
   /// private HyperCore nodes or RPC gateways.
   pub fn try_with_bearer_token(mut self, token: &str) -> Result<Self, ClientOptionsError> {
-    let header_value = format_utf8bytes!("Bearer {token}");
-    let mut value = HeaderValue::from_str(header_value.as_str())?;
-    value.set_sensitive(true);
-    self.default_headers.insert(AUTHORIZATION, value);
+    self.http = self.http.try_with_bearer_token(token)?;
     Ok(self)
   }
 
   /// Validates all fields and resolves endpoint URLs into [`ResolvedClientOptions`].
   pub fn resolve(&self) -> Result<ResolvedClientOptions, ClientOptionsError> {
     let endpoints = self.endpoints.resolve()?;
-
-    if matches!(self.timeout, Some(d) if d.is_zero()) {
-      return Err(ClientOptionsError::ZeroTimeout(TimeoutField::Request));
-    }
-    if matches!(self.connect_timeout, Some(d) if d.is_zero()) {
-      return Err(ClientOptionsError::ZeroTimeout(TimeoutField::Connect));
-    }
-    let user_agent = match self.user_agent.as_deref() {
-      Some(ua) => {
-        let trimmed = ua.trim();
-        if trimmed.is_empty() {
-          return Err(ClientOptionsError::EmptyUserAgent);
-        }
-        Some(Utf8Bytes::copy_from_str(trimmed))
-      }
-      None => None,
-    };
-
-    Ok(ResolvedClientOptions {
-      endpoints,
-      default_headers: self.default_headers.clone(),
-      timeout: self.timeout,
-      connect_timeout: self.connect_timeout,
-      user_agent,
-    })
+    let http = self.http.resolve()?;
+    Ok(ResolvedClientOptions { endpoints, http })
   }
 }
 
 /// Validated, resolved client configuration produced by [`ClientOptions::resolve`].
-#[derive(Debug, Clone, PartialEq, Eq, View)]
-#[view(get(const, attrs(inline)))]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolvedClientOptions {
-  /// The validated, concrete Hyperliquid endpoints.
   endpoints: Endpoints,
-  /// The default HTTP headers attached to every request.
-  #[view(get(by = ref))]
-  default_headers: HeaderMap,
-  /// The validated per-request timeout, if configured.
-  timeout: Option<Duration>,
-  /// The validated connection timeout, if configured.
-  connect_timeout: Option<Duration>,
-  /// The validated custom `User-Agent` string, if configured.
-  #[view(get(const = false))]
-  user_agent: Option<Utf8Bytes>,
+  http: ResolvedHttpClientOptions,
 }
 
 impl ResolvedClientOptions {
+  /// Returns the validated, concrete Hyperliquid [`Endpoints`].
+  #[inline]
+  pub const fn endpoints(&self) -> &Endpoints {
+    &self.endpoints
+  }
+
+  /// Returns the validated underlying transport [`ResolvedHttpClientOptions`].
+  #[inline]
+  pub const fn http(&self) -> &ResolvedHttpClientOptions {
+    &self.http
+  }
+
   /// Returns the target Hyperliquid [`Network`].
   #[inline(always)]
   pub const fn network(&self) -> Network {
     self.endpoints.network()
   }
-}
 
-#[cfg(any(feature = "reqwest", feature = "ureq"))]
-pub(super) fn apply_default_headers(defaults: Option<&HeaderMap>, target: &mut HeaderMap) {
-  let Some(defaults) = defaults else {
-    return;
-  };
-  for name in defaults.keys() {
-    if !target.contains_key(name) {
-      for value in defaults.get_all(name) {
-        target.append(name.clone(), value.clone());
-      }
-    }
+  /// Returns the default HTTP headers attached to every request.
+  #[inline]
+  pub const fn default_headers(&self) -> &HeaderMap {
+    self.http.default_headers()
+  }
+
+  /// Returns the validated per-request timeout, if configured.
+  #[inline]
+  pub const fn timeout(&self) -> Option<Duration> {
+    self.http.timeout()
+  }
+
+  /// Returns the validated connection timeout, if configured.
+  #[inline]
+  pub const fn connect_timeout(&self) -> Option<Duration> {
+    self.http.connect_timeout()
+  }
+
+  /// Returns the validated custom `User-Agent` string, if configured.
+  #[inline]
+  pub fn user_agent(&self) -> Option<&str> {
+    self.http.user_agent()
   }
 }
 

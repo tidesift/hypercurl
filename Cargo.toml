@@ -32,11 +32,11 @@ paste = { package = "pastey", version = "0.2" }
 reqwest = { version = "0.13", features = ["json"] }
 rmp-serde = "1"
 rust_decimal = "1"
-rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 sonic-rs = "0.5"
 thiserror = "2"
+tidecurl-transport = { version = "0.0.1", default-features = false }
 tidecurl-utils = { version = "0.0.1", default-features = false }
 tokio = { version = "1", default-features = false, features = ["rt", "net", "sync", "time", "macros"] }
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "handshake", "rustls-tls-webpki-roots"] }
@@ -45,7 +45,6 @@ tungstenite = { version = "0.30", default-features = false, features = ["handsha
 ureq = { version = "3", features = ["json"] }
 url = "2"
 vitrina = { version = "0.1", default-features = false, features = ["std", "derive"] }
-webpki-roots = "1"
 
 hypercurl-types = { version = "0.0.2", path = "hypercurl-types", default-features = false }
 hypercurl-proto = { version = "0.0.2", path = "hypercurl-proto", default-features = false }
