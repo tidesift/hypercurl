@@ -43,8 +43,8 @@ concurrency:
   # commits. On `main` the group is keyed on the commit as well and nothing is cancelled: a run
   # queued behind another in the same group cancels the pending one whatever `cancel-in-progress`
   # says, and every commit on `main` should get its own verdict.
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.sha || '' }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
