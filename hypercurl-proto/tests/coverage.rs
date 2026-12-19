@@ -33,6 +33,10 @@ fn hash_of<T: Hash>(value: &T) -> u64 {
   hasher.finish()
 }
 
+fn clone_value<T: Clone>(value: &T) -> T {
+  value.clone()
+}
+
 #[test]
 fn non_serde_body_ops_endpoints_error_rate_limit_and_network() {
   // EncodedBody uncovered constructors & conversions
@@ -281,21 +285,21 @@ fn non_serde_body_ops_endpoints_error_rate_limit_and_network() {
 
   // Explorer ops Debug/Clone/Eq/Hash/From
   let bd = explorer_op::BlockDetails::<ActionTag>::new(123u64);
-  let bd_clone = Clone::clone(&bd);
+  let bd_clone = clone_value(&bd);
   assert_eq!(bd, bd_clone);
   assert_eq!(hash_of(&bd), hash_of(&bd_clone));
   assert!(format!("{bd:?}").contains("BlockDetails"));
   assert_eq!(ExplorerRequest::from(bd), bd.as_request());
 
   let td_ex = explorer_op::TxDetails::<ActionTag>::new(B256::ZERO);
-  let td_ex_clone = Clone::clone(&td_ex);
+  let td_ex_clone = clone_value(&td_ex);
   assert_eq!(td_ex, td_ex_clone);
   assert_eq!(hash_of(&td_ex), hash_of(&td_ex_clone));
   assert!(format!("{td_ex:?}").contains("TxDetails"));
   assert_eq!(ExplorerRequest::from(td_ex), td_ex.as_request());
 
   let ud_ex = explorer_op::UserDetails::<ActionTag>::new(addr);
-  let ud_ex_clone = Clone::clone(&ud_ex);
+  let ud_ex_clone = clone_value(&ud_ex);
   assert_eq!(ud_ex, ud_ex_clone);
   assert_eq!(hash_of(&ud_ex), hash_of(&ud_ex_clone));
   assert!(format!("{ud_ex:?}").contains("UserDetails"));
@@ -863,10 +867,9 @@ mod signing_coverage {
   }
 
   #[test]
-  fn signing_dyn_signer_recover_v0_v1_multisig_and_batch_len() {
+  fn signing_trait_address_recover_v0_v1_multisig_and_batch_len() {
     let signer = LocalSigner::from_bytes(&[0x11u8; 32]).unwrap();
-    let dyn_signer: &dyn Signer = &signer;
-    assert_eq!(dyn_signer.address(), signer.address());
+    assert_eq!(<LocalSigner as Signer>::address(&signer), signer.address());
 
     let digest = B256::repeat_byte(0x42);
     let sig = signer.sign_digest(digest).unwrap();
