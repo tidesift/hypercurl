@@ -59,7 +59,8 @@ impl From<reqwest::Error> for ClientOptionsError {
 /// 1. Per-request headers set on [`Request`](super::Request)
 /// 2. Default headers configured on `ClientOptions` (e.g., `x-api-key`, `Authorization`)
 /// 3. Implicit `Content-Type: application/json`
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, View)]
+#[view(skip)]
 pub struct ClientOptions {
   endpoints: EndpointOptions,
   http: HttpClientOptions,
@@ -322,7 +323,8 @@ impl ClientOptions {
 }
 
 /// Validated, resolved client configuration produced by [`ClientOptions::resolve`].
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, View)]
+#[view(skip)]
 pub struct ResolvedClientOptions {
   endpoints: Endpoints,
   http: ResolvedHttpClientOptions,

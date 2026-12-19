@@ -43,7 +43,8 @@ impl From<InvalidHeaderValue> for WsOptionsError {
 
 /// Composable configuration for constructing Hyperliquid WebSocket clients against
 /// official networks, self-hosted HyperCore nodes, or authenticated WebSocket gateways.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, View)]
+#[view(skip)]
 pub struct WsOptions {
   endpoints: EndpointOptions,
   connect: WsConnectOptions,
@@ -311,7 +312,8 @@ impl WsOptions {
 }
 
 /// Validated, immutable WebSocket client configuration produced by [`WsOptions::resolve`].
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, View)]
+#[view(skip)]
 pub struct ResolvedWsOptions {
   endpoints: Endpoints,
   connect: ResolvedWsConnectOptions,
