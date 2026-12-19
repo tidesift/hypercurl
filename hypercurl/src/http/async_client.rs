@@ -94,12 +94,22 @@ impl<T: body_sealed::ReqwestBody> IntoReqwestBody for T {}
 /// A generic asynchronous HTTP client for interacting with Hyperliquid Core endpoints.
 #[derive(Debug, Clone)]
 pub struct AsyncClient<E = (), Url = &'static str> {
-  client: HttpClient,
+  transport: ReqwestTransport,
   url: Url,
   endpoints: Option<Arc<Endpoints>>,
   active_endpoint: Option<EndpointKind>,
-  default_headers: Option<::http::HeaderMap>,
   _m: PhantomData<E>,
+}
+
+fn transport_with_headers(client: HttpClient, headers: ::http::HeaderMap) -> ReqwestTransport {
+  if headers.is_empty() {
+    return ReqwestTransport::with_client(client);
+  }
+  let resolved = HttpClientOptions::new()
+    .with_headers(headers)
+    .resolve()
+    .expect("header-only HttpClientOptions resolution is infallible");
+  ReqwestTransport::from_resolved_with_client(client, &resolved)
 }
 
 impl Default for AsyncClient {
@@ -114,11 +124,10 @@ impl AsyncClient {
   #[inline(always)]
   pub fn mainnet() -> Self {
     Self {
-      client: HttpClient::new(),
+      transport: ReqwestTransport::new(),
       url: OFFICIAL_INFORMATION_ENDPOINT,
       endpoints: Some(mainnet_endpoints()),
       active_endpoint: None,
-      default_headers: None,
       _m: PhantomData,
     }
   }
@@ -127,11 +136,10 @@ impl AsyncClient {
   #[inline(always)]
   pub fn testnet() -> Self {
     Self {
-      client: HttpClient::new(),
+      transport: ReqwestTransport::new(),
       url: OFFICIAL_INFORMATION_TESTNET_ENDPOINT,
       endpoints: Some(testnet_endpoints()),
       active_endpoint: None,
-      default_headers: None,
       _m: PhantomData,
     }
   }
@@ -152,11 +160,10 @@ impl AsyncClient {
   #[inline(always)]
   pub fn mainnet_exchange() -> AsyncClient<Exchange, &'static str> {
     AsyncClient {
-      client: HttpClient::new(),
+      transport: ReqwestTransport::new(),
       url: OFFICIAL_EXCHANGE_ENDPOINT,
       endpoints: Some(mainnet_endpoints()),
       active_endpoint: Some(EndpointKind::Exchange),
-      default_headers: None,
       _m: PhantomData,
     }
   }
@@ -165,11 +172,10 @@ impl AsyncClient {
   #[inline(always)]
   pub fn testnet_exchange() -> AsyncClient<Exchange, &'static str> {
     AsyncClient {
-      client: HttpClient::new(),
+      transport: ReqwestTransport::new(),
       url: OFFICIAL_EXCHANGE_TESTNET_ENDPOINT,
       endpoints: Some(testnet_endpoints()),
       active_endpoint: Some(EndpointKind::Exchange),
-      default_headers: None,
       _m: PhantomData,
     }
   }
@@ -178,11 +184,10 @@ impl AsyncClient {
   #[inline(always)]
   pub fn mainnet_explorer() -> AsyncClient<Explorer, &'static str> {
     AsyncClient {
-      client: HttpClient::new(),
+      transport: ReqwestTransport::new(),
       url: OFFICIAL_EXPLORER_ENDPOINT,
       endpoints: Some(mainnet_endpoints()),
       active_endpoint: Some(EndpointKind::Explorer),
-      default_headers: None,
       _m: PhantomData,
     }
   }
@@ -191,11 +196,10 @@ impl AsyncClient {
   #[inline(always)]
   pub fn testnet_explorer() -> AsyncClient<Explorer, &'static str> {
     AsyncClient {
-      client: HttpClient::new(),
+      transport: ReqwestTransport::new(),
       url: OFFICIAL_EXPLORER_TESTNET_ENDPOINT,
       endpoints: Some(testnet_endpoints()),
       active_endpoint: Some(EndpointKind::Explorer),
-      default_headers: None,
       _m: PhantomData,
     }
   }
@@ -213,18 +217,8 @@ impl AsyncClient {
   pub fn from_resolved_options(
     resolved: ResolvedClientOptions,
   ) -> core::result::Result<AsyncClient<(), url::Url>, ClientOptionsError> {
-    let mut builder = HttpClient::builder();
-    if let Some(timeout) = resolved.timeout() {
-      builder = builder.timeout(timeout);
-    }
-    if let Some(connect_timeout) = resolved.connect_timeout() {
-      builder = builder.connect_timeout(connect_timeout);
-    }
-    if let Some(user_agent) = resolved.user_agent() {
-      builder = builder.user_agent(user_agent);
-    }
-    let client = builder.build()?;
-    Ok(Self::from_resolved_with_client(client, resolved))
+    let transport = ReqwestTransport::from_resolved(resolved.http())?;
+    Ok(Self::from_resolved_with_transport(transport, resolved))
   }
 
   /// Builds an [`AsyncClient`] from [`ClientOptions`] reusing a caller-supplied [`reqwest::Client`]
@@ -234,22 +228,20 @@ impl AsyncClient {
     options: ClientOptions,
   ) -> core::result::Result<AsyncClient<(), url::Url>, ClientOptionsError> {
     let resolved = options.resolve()?;
-    Ok(Self::from_resolved_with_client(client, resolved))
+    let transport = ReqwestTransport::from_resolved_with_client(client, resolved.http());
+    Ok(Self::from_resolved_with_transport(transport, resolved))
   }
 
-  fn from_resolved_with_client(
-    client: HttpClient,
+  fn from_resolved_with_transport(
+    transport: ReqwestTransport,
     resolved: ResolvedClientOptions,
   ) -> AsyncClient<(), url::Url> {
     let url = resolved.endpoints().info_url().clone();
-    let default_headers =
-      (!resolved.default_headers().is_empty()).then(|| resolved.default_headers().clone());
     AsyncClient {
-      client,
+      transport,
       url,
       endpoints: Some(Arc::new(resolved.endpoints().clone())),
       active_endpoint: None,
-      default_headers,
       _m: PhantomData,
     }
   }
@@ -258,11 +250,22 @@ impl AsyncClient {
   #[inline(always)]
   pub const fn with_client(client: HttpClient) -> Self {
     Self {
-      client,
+      transport: ReqwestTransport::with_client(client),
       url: OFFICIAL_INFORMATION_ENDPOINT,
       endpoints: None,
       active_endpoint: None,
-      default_headers: None,
+      _m: PhantomData,
+    }
+  }
+
+  /// Creates a new `AsyncClient` instance backed by a pre-configured [`ReqwestTransport`].
+  #[inline(always)]
+  pub const fn with_transport(transport: ReqwestTransport) -> Self {
+    Self {
+      transport,
+      url: OFFICIAL_INFORMATION_ENDPOINT,
+      endpoints: None,
+      active_endpoint: None,
       _m: PhantomData,
     }
   }
@@ -273,11 +276,10 @@ impl<Url> AsyncClient<(), Url> {
   #[inline(always)]
   pub fn with_url(url: Url) -> Self {
     Self {
-      client: HttpClient::new(),
+      transport: ReqwestTransport::new(),
       url,
       endpoints: None,
       active_endpoint: None,
-      default_headers: None,
       _m: PhantomData,
     }
   }
@@ -288,11 +290,10 @@ impl<E, Url> AsyncClient<E, Url> {
   #[inline(always)]
   pub const fn with_client_and_url(client: HttpClient, url: Url) -> Self {
     Self {
-      client,
+      transport: ReqwestTransport::with_client(client),
       url,
       endpoints: None,
       active_endpoint: None,
-      default_headers: None,
       _m: PhantomData,
     }
   }
@@ -307,9 +308,14 @@ impl<E, Url> AsyncClient<E, Url> {
   }
 
   /// Sets the underlying `reqwest::Client` for the client instance.
-  #[inline(always)]
+  #[inline]
   pub fn set_client(&mut self, client: HttpClient) -> &mut Self {
-    self.client = client;
+    let headers = self
+      .transport
+      .default_headers()
+      .cloned()
+      .unwrap_or_default();
+    self.transport = transport_with_headers(client, headers);
     self
   }
 
@@ -339,20 +345,26 @@ impl<E, Url> AsyncClient<E, Url> {
   /// Returns the default HTTP headers attached to every request, if configured.
   #[inline(always)]
   pub const fn default_headers(&self) -> Option<&::http::HeaderMap> {
-    self.default_headers.as_ref()
+    self.transport.default_headers()
   }
 
   /// Sets default HTTP headers attached to every request unless overridden per request.
   #[inline]
   pub fn set_default_headers(&mut self, headers: ::http::HeaderMap) -> &mut Self {
-    self.default_headers = (!headers.is_empty()).then_some(headers);
+    self.transport = transport_with_headers(self.transport.client().clone(), headers);
     self
+  }
+
+  /// Returns a reference to the underlying [`ReqwestTransport`].
+  #[inline(always)]
+  pub const fn transport(&self) -> &ReqwestTransport {
+    &self.transport
   }
 
   /// Returns the underlying `reqwest::Client`.
   #[inline(always)]
   pub const fn client(&self) -> &HttpClient {
-    &self.client
+    self.transport.client()
   }
 
   /// Returns the URL of the client instance.
@@ -375,11 +387,10 @@ where
   /// Returns a new client instance configured for the `Info` endpoint.
   pub fn info(self) -> AsyncClient<Info, Url> {
     AsyncClient {
-      client: self.client,
+      transport: self.transport,
       url: self.url,
       endpoints: self.endpoints,
       active_endpoint: Some(EndpointKind::Info),
-      default_headers: self.default_headers,
       _m: PhantomData,
     }
   }
@@ -387,11 +398,10 @@ where
   /// Returns a new client instance configured for the `Exchange` endpoint.
   pub fn exchange(self) -> AsyncClient<Exchange, Url> {
     AsyncClient {
-      client: self.client,
+      transport: self.transport,
       url: self.url,
       endpoints: self.endpoints,
       active_endpoint: Some(EndpointKind::Exchange),
-      default_headers: self.default_headers,
       _m: PhantomData,
     }
   }
@@ -399,11 +409,10 @@ where
   /// Returns a new client instance configured for the `Explorer` RPC endpoint.
   pub fn explorer(self) -> AsyncClient<Explorer, Url> {
     AsyncClient {
-      client: self.client,
+      transport: self.transport,
       url: self.url,
       endpoints: self.endpoints,
       active_endpoint: Some(EndpointKind::Explorer),
-      default_headers: self.default_headers,
       _m: PhantomData,
     }
   }
@@ -1833,53 +1842,53 @@ where
   where
     Op: HttpOperation,
   {
-    use core::mem::take;
-
     let (mut parts, op) = ::http::Request::from(req).into_parts();
     let op = op.into_inner();
     let encoded = op.encode_request()?;
 
-    let mut builder = if parts.uri.scheme().is_some() {
-      self.client.request(parts.method, parts.uri.to_string())
+    let target_url: String = if parts.uri.scheme().is_some() {
+      parts.uri.to_string()
     } else if let Some(endpoints) = &self.endpoints {
-      self
-        .client
-        .request(parts.method, encoded.url_for(endpoints).clone())
+      encoded.url_for(endpoints).as_str().to_owned()
     } else {
-      self.client.request(parts.method, self.url.clone())
+      self
+        .url
+        .clone()
+        .into_url()
+        .map_err(Error::Transport)?
+        .as_str()
+        .to_owned()
     };
-
-    options::apply_default_headers(self.default_headers.as_ref(), &mut parts.headers);
 
     if !parts.headers.contains_key(::http::header::CONTENT_TYPE) {
-      builder = builder.header(::http::header::CONTENT_TYPE, encoded.content_type());
+      parts.headers.insert(
+        ::http::header::CONTENT_TYPE,
+        ::http::HeaderValue::from_static(encoded.content_type()),
+      );
     }
 
-    if !parts.headers.is_empty() {
-      builder = builder.headers(parts.headers);
-    }
-
-    builder = match encoded.into_body() {
-      EncodedBody::Static(bytes) => builder.body(bytes),
-      EncodedBody::Owned(bytes) => builder.body(bytes),
+    let method = http_method_from_http(&parts.method);
+    let body = match encoded.into_body() {
+      EncodedBody::Static(bytes) => tidecurl_utils::EncodedBody::Json(bytes.to_vec()),
+      EncodedBody::Owned(bytes) => tidecurl_utils::EncodedBody::Json(bytes),
     };
+    let mut raw_req = RawHttpRequest::new(method, target_url).with_body(body);
+    *raw_req.headers_mut() = parts.headers;
 
-    let mut resp = builder.send().await.map_err(Error::Transport)?;
-
-    let headers = take(resp.headers_mut());
-    let extensions = take(resp.extensions_mut());
-    let version = resp.version();
-    let status = resp.status();
-    let remote_addr = resp.remote_addr();
-
-    let body = resp.bytes().await.map_err(Error::Transport)?;
-    let output = op.decode_response(status.as_u16(), &body)?;
+    let raw_resp = AsyncHttpTransport::send(&self.transport, raw_req)
+      .await
+      .map_err(Error::Transport)?;
+    let status = raw_resp.status();
+    let version = raw_resp.version();
+    let headers = raw_resp.headers().clone();
+    let remote_addr = raw_resp.remote_addr();
+    let bytes = raw_resp.into_body();
+    let output = op.decode_response(status.as_u16(), &bytes)?;
 
     let mut ret = ::http::Response::new(ResponseData::new(output));
     *ret.headers_mut() = headers;
     *ret.version_mut() = version;
     *ret.status_mut() = status;
-    *ret.extensions_mut() = extensions;
 
     Ok(Response::new(ret).with_remote_addr(remote_addr))
   }
@@ -1927,16 +1936,25 @@ where
     let body = body.into_inner();
 
     let mut builder = if parts.uri.scheme().is_some() {
-      self.client.request(parts.method, parts.uri.to_string())
+      self
+        .transport
+        .client()
+        .request(parts.method, parts.uri.to_string())
     } else if let (Some(endpoints), Some(kind)) = (&self.endpoints, self.active_endpoint) {
       self
-        .client
+        .transport
+        .client()
         .request(parts.method, endpoints.http_url(kind).clone())
     } else {
-      self.client.request(parts.method, self.url.clone())
+      self
+        .transport
+        .client()
+        .request(parts.method, self.url.clone())
     };
 
-    options::apply_default_headers(self.default_headers.as_ref(), &mut parts.headers);
+    if let Some(defaults) = self.transport.default_headers() {
+      tidecurl_transport::apply_default_headers(defaults, &mut parts.headers);
+    }
 
     if B::HAS_JSON_CONTENT_TYPE && !parts.headers.contains_key(::http::header::CONTENT_TYPE) {
       builder = builder.header(::http::header::CONTENT_TYPE, "application/json");

@@ -13,7 +13,7 @@ fn reconnect_policy_validation_and_exponential_backoff() {
 
   assert!(matches!(
     ReconnectPolicy::exponential(Duration::ZERO, Duration::from_secs(5), None),
-    Err(WsOptionsError::ZeroReconnectDelay)
+    Err(WsConnectOptionsError::ZeroReconnectDelay)
   ));
   let bounds_err =
     ReconnectPolicy::exponential(Duration::from_secs(5), Duration::from_secs(1), None).unwrap_err();
@@ -105,21 +105,29 @@ fn ws_options_resolves_endpoints_auth_headers_and_validates_invariants() {
     WsOptions::mainnet()
       .with_connect_timeout(Duration::ZERO)
       .resolve(),
-    Err(WsOptionsError::ZeroTimeout(WsTimeoutField::Connect))
+    Err(WsOptionsError::Connect(WsConnectOptionsError::ZeroTimeout(
+      WsTimeoutField::Connect
+    )))
   ));
   assert!(matches!(
     WsOptions::mainnet()
       .with_read_timeout(Duration::ZERO)
       .resolve(),
-    Err(WsOptionsError::ZeroTimeout(WsTimeoutField::Read))
+    Err(WsOptionsError::Connect(WsConnectOptionsError::ZeroTimeout(
+      WsTimeoutField::Read
+    )))
   ));
   assert!(matches!(
     WsOptions::mainnet().with_user_agent("   ").resolve(),
-    Err(WsOptionsError::EmptyUserAgent)
+    Err(WsOptionsError::Connect(
+      WsConnectOptionsError::EmptyUserAgent
+    ))
   ));
   assert!(matches!(
     WsOptions::mainnet().with_event_buffer(0).resolve(),
-    Err(WsOptionsError::ZeroEventBuffer)
+    Err(WsOptionsError::Connect(
+      WsConnectOptionsError::ZeroEventBuffer
+    ))
   ));
 }
 
@@ -178,7 +186,10 @@ mod sync_mock_tests {
   impl SyncWsConnector for MockConnector {
     type Transport = MockTransport;
 
-    fn connect(&self, _options: &ResolvedWsOptions) -> Result<Self::Transport, &'static str> {
+    fn connect(
+      &self,
+      _options: &ResolvedWsConnectOptions,
+    ) -> Result<Self::Transport, &'static str> {
       self.state.lock().unwrap().connections += 1;
       Ok(MockTransport {
         state: Arc::clone(&self.state),

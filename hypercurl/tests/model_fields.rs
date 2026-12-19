@@ -3007,12 +3007,62 @@ fn all_mids_and_perp_dexs_deserialize_directly_with_decimal_values() {
     dexs[0].asset_to_funding_clamp_ref()[0].clamp(),
     &Decimal::try_from("0.0003").unwrap()
   );
+  assert!(dexs[0].asset_to_funding_premium_formula().is_none());
+  assert!(dexs[0].asset_to_funding_premium_formula_ref().is_empty());
+  assert!(dexs[0].asset_to_external_perp_px_bound().is_none());
+  assert!(dexs[0].asset_to_external_perp_px_bound_ref().is_empty());
   assert_eq!(serde_json::to_value(&dexs).unwrap(), dexs_raw);
   // Plain `Vec<Dex>` serializes as a normal array without the API's leading `null`.
   let plain_dexs: Vec<Dex> = dexs.into_inner();
   assert_eq!(
     serde_json::to_value(&plain_dexs).unwrap(),
     json!([dexs_raw[1].clone()])
+  );
+
+  // Live perpDexs payloads include `assetToFundingPremiumFormula` and `assetToExternalPerpPxBound`
+  // (either empty arrays or populated per-asset mappings).
+  let mut live_dexs_raw = dexs_raw.clone();
+  live_dexs_raw[1]["assetToFundingPremiumFormula"] = json!([["stt:ETH", "m"], ["stt:SOL", "s"]]);
+  live_dexs_raw[1]["assetToExternalPerpPxBound"] = json!([["xyz:AAPL", "0.05"]]);
+  let live_dexs: ResponseData<Vec<Dex>> = serde_json::from_value(live_dexs_raw.clone()).unwrap();
+  assert_eq!(live_dexs[0].asset_to_funding_premium_formula_ref().len(), 2);
+  assert_eq!(
+    live_dexs[0].asset_to_funding_premium_formula_ref()[0]
+      .formula()
+      .as_str(),
+    "m"
+  );
+  assert_eq!(
+    live_dexs[0].asset_to_funding_premium_formula_ref()[1]
+      .formula()
+      .as_str(),
+    "s"
+  );
+  assert_eq!(live_dexs[0].asset_to_external_perp_px_bound_ref().len(), 1);
+  assert_eq!(
+    live_dexs[0].asset_to_external_perp_px_bound_ref()[0].bound(),
+    &Decimal::try_from("0.05").unwrap()
+  );
+  assert_eq!(serde_json::to_value(&live_dexs).unwrap(), live_dexs_raw);
+
+  let mut empty_live_dexs_raw = dexs_raw.clone();
+  empty_live_dexs_raw[1]["assetToFundingPremiumFormula"] = json!([]);
+  empty_live_dexs_raw[1]["assetToExternalPerpPxBound"] = json!([]);
+  let empty_live_dexs: ResponseData<Vec<Dex>> =
+    serde_json::from_value(empty_live_dexs_raw.clone()).unwrap();
+  assert!(
+    empty_live_dexs[0]
+      .asset_to_funding_premium_formula()
+      .is_some()
+  );
+  assert!(
+    empty_live_dexs[0]
+      .asset_to_external_perp_px_bound()
+      .is_some()
+  );
+  assert_eq!(
+    serde_json::to_value(&empty_live_dexs).unwrap(),
+    empty_live_dexs_raw
   );
 
   assert!(serde_json::from_value::<ResponseData<Vec<Dex>>>(json!([])).is_err());

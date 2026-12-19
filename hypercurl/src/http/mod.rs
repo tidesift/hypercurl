@@ -19,9 +19,21 @@ pub use hypercurl_proto::{
   EndpointConfigError, EndpointKind, EndpointOptions, EndpointUrlField, Endpoints,
   InvalidEndpointScheme, InvalidEndpointUrl, Network, Url, UrlParseError,
 };
-pub use options::{ClientOptions, ClientOptionsError, ResolvedClientOptions, TimeoutField};
+pub use options::{
+  ClientOptions, ClientOptionsError, HttpClientOptions, HttpOptionsError, ResolvedClientOptions,
+  ResolvedHttpClientOptions, TimeoutField,
+};
 pub use req::{Json, RawJson, Request, RequestData};
 pub use resp::{Response, ResponseData};
+#[cfg(feature = "reqwest")]
+#[cfg_attr(docsrs, doc(cfg(feature = "reqwest")))]
+pub use tidecurl_transport::ReqwestTransport;
+#[cfg(feature = "ureq")]
+#[cfg_attr(docsrs, doc(cfg(feature = "ureq")))]
+pub use tidecurl_transport::UreqTransport;
+pub use tidecurl_transport::{
+  AsyncHttpTransport, BoxHttpFuture, RawHttpRequest, RawHttpResponse, SyncHttpTransport,
+};
 
 mod error;
 mod options;
@@ -68,6 +80,20 @@ pub use crate::info::{
   PREDICTED_FUNDINGS_REQUEST_BODY, SPOT_META_AND_ASSET_CTXS_REQUEST_BODY, SPOT_META_REQUEST_BODY,
   SPOT_PAIR_DEPLOY_AUCTION_STATUS_REQUEST_BODY,
 };
+
+#[cfg(any(feature = "reqwest", feature = "ureq"))]
+pub(crate) fn http_method_from_http(method: &::http::Method) -> tidecurl_utils::HttpMethod {
+  match *method {
+    ::http::Method::GET => tidecurl_utils::HttpMethod::Get,
+    ::http::Method::POST => tidecurl_utils::HttpMethod::Post,
+    ::http::Method::PUT => tidecurl_utils::HttpMethod::Put,
+    ::http::Method::DELETE => tidecurl_utils::HttpMethod::Delete,
+    ::http::Method::PATCH => tidecurl_utils::HttpMethod::Patch,
+    ::http::Method::HEAD => tidecurl_utils::HttpMethod::Head,
+    ::http::Method::OPTIONS => tidecurl_utils::HttpMethod::Options,
+    _ => tidecurl_utils::HttpMethod::Post,
+  }
+}
 
 #[cfg(any(feature = "reqwest", feature = "ureq"))]
 pub(crate) fn mainnet_endpoints() -> std::sync::Arc<Endpoints> {

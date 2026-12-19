@@ -3,7 +3,6 @@ use std::{collections::HashMap, sync::Arc};
 
 #[cfg(feature = "signing")]
 use alloy_primitives::Address;
-use futures_util::{SinkExt, StreamExt};
 use hypercurl_proto::{
   EncodeError, EncodedBody, EndpointKind, HttpOperation,
   http::{RawExchangeOp, RawInfoOp},
@@ -23,101 +22,16 @@ use tokio::{
   sync::{mpsc, oneshot},
   time::Instant,
 };
-use tokio_tungstenite::tungstenite;
 
 use super::{
-  AsyncWsConnector, AsyncWsTransport, BoxWsFuture, ResolvedWsOptions, WsError, WsFrame, WsOptions,
+  AsyncWsConnector, AsyncWsTransport, ResolvedWsOptions, TokioTungsteniteConnector,
+  TokioTungsteniteTransport, WsError, WsFrame, WsOptions,
 };
 
+type DefaultAsyncWsError = <TokioTungsteniteTransport as AsyncWsTransport>::Error;
+
 /// Error returned by asynchronous [`AsyncClient`] operations backed by `tokio-tungstenite`.
-pub type WsAsyncClientError = WsError<tungstenite::Error>;
-
-/// Asynchronous [`AsyncWsTransport`] backed by `tokio-tungstenite` + `rustls` (`webpki-roots`).
-#[derive(Debug)]
-pub struct TokioTungsteniteTransport {
-  stream:
-    tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>,
-}
-
-impl AsyncWsTransport for TokioTungsteniteTransport {
-  type Error = tungstenite::Error;
-
-  fn send_frame(&mut self, frame: WsFrame) -> BoxWsFuture<'_, Result<(), Self::Error>> {
-    Box::pin(async move {
-      self
-        .stream
-        .send(super::tls::frame_to_tungstenite(frame))
-        .await
-    })
-  }
-
-  fn read_frame(&mut self) -> BoxWsFuture<'_, Result<Option<WsFrame>, Self::Error>> {
-    Box::pin(async move {
-      loop {
-        match self.stream.next().await {
-          Some(Ok(msg)) => {
-            if let Some(frame) = super::tls::tungstenite_to_frame(msg) {
-              return Ok(Some(frame));
-            }
-          }
-          Some(Err(tungstenite::Error::ConnectionClosed | tungstenite::Error::AlreadyClosed))
-          | None => return Ok(Some(WsFrame::Close)),
-          Some(Err(err)) => return Err(err),
-        }
-      }
-    })
-  }
-
-  fn close(&mut self) -> BoxWsFuture<'_, Result<(), Self::Error>> {
-    Box::pin(async move {
-      match self.stream.close(None).await {
-        Ok(()) | Err(tungstenite::Error::ConnectionClosed | tungstenite::Error::AlreadyClosed) => {
-          Ok(())
-        }
-        Err(err) => Err(err),
-      }
-    })
-  }
-}
-
-/// Asynchronous [`AsyncWsConnector`] establishing `ws://` and `wss://` connections with
-/// `tokio-tungstenite` and an explicit `rustls` (`aws-lc-rs` + `webpki-roots`) client configuration.
-#[derive(Debug, Copy, Clone, Default)]
-pub struct TokioTungsteniteConnector;
-
-impl AsyncWsConnector for TokioTungsteniteConnector {
-  type Transport = TokioTungsteniteTransport;
-
-  fn connect<'a>(
-    &'a self,
-    options: &'a ResolvedWsOptions,
-  ) -> BoxWsFuture<'a, Result<Self::Transport, <Self::Transport as AsyncWsTransport>::Error>> {
-    Box::pin(async move {
-      let req = super::tls::build_handshake_request(options)?;
-      let connector = if options.ws_url().scheme() == "wss" {
-        tokio_tungstenite::Connector::Rustls(super::tls::shared_rustls_config())
-      } else {
-        tokio_tungstenite::Connector::Plain
-      };
-
-      let connect_fut =
-        tokio_tungstenite::connect_async_tls_with_config(req, None, true, Some(connector));
-      let (stream, _response) = match options.connect_timeout() {
-        Some(timeout) => tokio::time::timeout(timeout, connect_fut)
-          .await
-          .map_err(|_| {
-            tungstenite::Error::Io(std::io::Error::new(
-              std::io::ErrorKind::TimedOut,
-              "WebSocket connection timed out",
-            ))
-          })??,
-        None => connect_fut.await?,
-      };
-
-      Ok(TokioTungsteniteTransport { stream })
-    })
-  }
-}
+pub type WsAsyncClientError = WsError<DefaultAsyncWsError>;
 
 enum RawPostKind {
   Info(EncodedBody),
@@ -171,7 +85,7 @@ impl WsEventStream {
 
 /// Cloneable asynchronous control handle for an active [`AsyncClient`] background driver.
 #[derive(Debug)]
-pub struct AsyncClientHandle<E = tungstenite::Error> {
+pub struct AsyncClientHandle<E = DefaultAsyncWsError> {
   options: Arc<ResolvedWsOptions>,
   cmd_tx: mpsc::UnboundedSender<DriverCmd<E>>,
 }
@@ -300,12 +214,12 @@ impl<E> AsyncClientHandle<E> {
 /// Asynchronous WebSocket client backed by a `tokio` actor driving [`WsSession`] and a
 /// pluggable [`AsyncWsConnector`] (defaulting to [`TokioTungsteniteConnector`]).
 #[derive(Debug)]
-pub struct AsyncClient<E = tungstenite::Error> {
+pub struct AsyncClient<E = DefaultAsyncWsError> {
   handle: AsyncClientHandle<E>,
   events: WsEventStream,
 }
 
-impl AsyncClient<tungstenite::Error> {
+impl AsyncClient<DefaultAsyncWsError> {
   /// Connects asynchronously to Hyperliquid's official mainnet WebSocket endpoint.
   pub async fn connect_mainnet() -> Result<Self, WsAsyncClientError> {
     Self::connect_options(&WsOptions::mainnet()).await
@@ -318,7 +232,7 @@ impl AsyncClient<tungstenite::Error> {
 
   /// Resolves `options` and connects asynchronously using [`TokioTungsteniteConnector`].
   pub async fn connect_options(options: &WsOptions) -> Result<Self, WsAsyncClientError> {
-    Self::connect_with_connector(options, TokioTungsteniteConnector).await
+    Self::connect_with_connector(options, TokioTungsteniteConnector::new()).await
   }
 }
 
@@ -348,7 +262,7 @@ impl<E> AsyncClient<E> {
     E: Send + 'static,
   {
     let initial_transport = connector
-      .connect(&options)
+      .connect(options.connect_options())
       .await
       .map_err(WsError::Transport)?;
     let options = Arc::new(options);
@@ -736,7 +650,7 @@ where
         }
       }
     }
-    match connector.connect(options).await {
+    match connector.connect(options.connect_options()).await {
       Ok(transport) => return Some(transport),
       Err(_) => attempt = attempt.saturating_add(1),
     }
