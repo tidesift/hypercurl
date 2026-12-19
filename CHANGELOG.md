@@ -9,6 +9,8 @@ request, and `release.yml` publishes the released section as the GitHub Release 
 
 ## Unreleased
 
+## 0.0.3 (2026-12-20)
+
 ### Changed
 
 - Adopt `tidecurl-utils` (`0.0.1`) in `hypercurl-proto` for shared HTTP status/content-type/UTF-8 truncation helpers and SIMD-accelerated Base64 decoding under `deflate` (replacing the direct `base64` dependency and re-exporting `Base64Error` in `ws`).
