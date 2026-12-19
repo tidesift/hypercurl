@@ -2541,8 +2541,15 @@ mod ws_async_coverage {
   };
   use tokio::sync::mpsc;
 
+  type InboundFrame = Result<Option<WsFrame>, &'static str>;
+  type MockAsyncParts = (
+    mpsc::UnboundedSender<InboundFrame>,
+    mpsc::UnboundedReceiver<WsFrame>,
+    MockAsyncTransport,
+  );
+
   struct MockAsyncTransport {
-    rx: mpsc::UnboundedReceiver<Result<Option<WsFrame>, &'static str>>,
+    rx: mpsc::UnboundedReceiver<InboundFrame>,
     sent_tx: mpsc::UnboundedSender<WsFrame>,
     send_results: Arc<Mutex<VecDeque<Result<(), &'static str>>>>,
   }
@@ -2599,13 +2606,7 @@ mod ws_async_coverage {
     }
   }
 
-  fn make_transport(
-    send_results: Vec<Result<(), &'static str>>,
-  ) -> (
-    mpsc::UnboundedSender<Result<Option<WsFrame>, &'static str>>,
-    mpsc::UnboundedReceiver<WsFrame>,
-    MockAsyncTransport,
-  ) {
+  fn make_transport(send_results: Vec<Result<(), &'static str>>) -> MockAsyncParts {
     let (tx, rx) = mpsc::unbounded_channel();
     let (sent_tx, sent_rx) = mpsc::unbounded_channel();
     (
