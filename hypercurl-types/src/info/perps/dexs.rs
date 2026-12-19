@@ -35,6 +35,20 @@ crate::utils::array_key_value_newtype!(
       clamp: Decimal => "funding rate clamp",
     }
   ),
+  (
+    /// Per-asset funding premium formula entry (`[asset, formula]`).
+    FundingPremiumFormula {
+      asset: PerpsMarketIdentifier => "perpetual market identifier",
+      formula: Utf8Bytes => "funding premium formula",
+    }
+  ),
+  (
+    /// Per-asset external perpetual price bound entry (`[asset, bound]`).
+    ExternalPerpPxBound {
+      asset: PerpsMarketIdentifier => "perpetual market identifier",
+      bound: Decimal => "external perpetual price bound",
+    }
+  ),
 );
 
 /// The data structure representing a perpetual DEX in the Hyperliquid Core API.
@@ -95,4 +109,38 @@ pub struct Dex {
   /// The asset to funding clamp mapping of the perpetual DEX.
   #[view(get(by = ref), get(name = asset_to_funding_clamp_ref, attrs(inline)))]
   asset_to_funding_clamp: ImmutableSlice<FundingClamp>,
+  /// The asset to funding premium formula mapping of the perpetual DEX.
+  #[view(get(by = as_ref))]
+  #[cfg_attr(
+    feature = "serde",
+    serde(skip_serializing_if = "Option::is_none", default)
+  )]
+  asset_to_funding_premium_formula: Option<ImmutableSlice<FundingPremiumFormula>>,
+  /// The asset to external perpetual price bound mapping of the perpetual DEX.
+  #[view(get(by = as_ref))]
+  #[cfg_attr(
+    feature = "serde",
+    serde(skip_serializing_if = "Option::is_none", default)
+  )]
+  asset_to_external_perp_px_bound: Option<ImmutableSlice<ExternalPerpPxBound>>,
+}
+
+impl Dex {
+  /// Returns a slice of the asset to funding premium formula mappings.
+  #[inline(always)]
+  pub fn asset_to_funding_premium_formula_ref(&self) -> &[FundingPremiumFormula] {
+    self
+      .asset_to_funding_premium_formula
+      .as_deref()
+      .unwrap_or_default()
+  }
+
+  /// Returns a slice of the asset to external perpetual price bound mappings.
+  #[inline(always)]
+  pub fn asset_to_external_perp_px_bound_ref(&self) -> &[ExternalPerpPxBound] {
+    self
+      .asset_to_external_perp_px_bound
+      .as_deref()
+      .unwrap_or_default()
+  }
 }
