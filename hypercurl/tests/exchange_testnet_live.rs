@@ -33,7 +33,9 @@ use hypercurl::{
     UserPortfolioMarginAction, UserSetAbstractionAction, ValidatorL1StreamAction,
     VaultDistributeAction, VaultModifyAction, VaultTransferAction, Withdraw3Action,
   },
-  http::{AsyncClient, Client, EncodedBody, ExchangeOp, Network, decode_exchange_response},
+  http::{
+    AsyncClient, Client, ClientError, EncodedBody, ExchangeOp, Network, decode_exchange_response,
+  },
   info::{FillDirection, OrderSide, OrderStatusKind, TimeRange, UserRole},
   proto::{NonceGenerator, http::RawExchangeOp},
   signing::{LocalSigner, Signer, multi_sig_l1_signing_hash},
@@ -911,17 +913,101 @@ async fn tier1_zero_secret_l1_and_user_signed_server_recovery() {
   );
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ExpectedTier1Refusal {
+  /// Exact `ExchangeResponse::Err("Must deposit before performing actions. User: 0x<ephemeral>")`.
+  MustDepositWithRecoveredAddr,
+  /// Exact `ExchangeResponse::Err("User or API Wallet 0x<ephemeral> does not exist.")`.
+  MissingWalletWithRecoveredAddr,
+  /// Exact `ExchangeResponse::Err("Invalid multi-sig user")`.
+  InvalidMultiSigUser,
+  /// Retired legacy HIP-3 DEX abstraction action (`HTTP 422`: `Failed to deserialize the JSON body into the target type`).
+  RetiredActionHttp422,
+}
+
+fn expected_tier1_refusal(action_type: &str) -> ExpectedTier1Refusal {
+  match action_type {
+    "usdSend"
+    | "spotSend"
+    | "withdraw3"
+    | "usdClassTransfer"
+    | "sendAsset"
+    | "sendToEvmWithData"
+    | "approveAgent"
+    | "approveBuilderFee"
+    | "cDeposit"
+    | "cWithdraw"
+    | "tokenDelegate"
+    | "convertToMultiSigUser"
+    | "userSetAbstraction"
+    | "userPortfolioMargin"
+    | "linkStakingUser"
+    | "stakingLinkDisableTradingUser"
+    | "authorizeAqav2Role"
+    | "CSignerAction"
+    | "CValidatorAction"
+    | "finalizeEvmContract"
+    | "hip3LiquidatorTransfer" => ExpectedTier1Refusal::MustDepositWithRecoveredAddr,
+    "agentSetAbstraction"
+    | "agentSendAsset"
+    | "cDeposit2"
+    | "claimRewards"
+    | "createSubAccount"
+    | "createVault"
+    | "gossipPriorityBid"
+    | "registerReferrer"
+    | "setReferrer"
+    | "borrowLend"
+    | "perpDeploy"
+    | "spotDeploy"
+    | "subAccountModify"
+    | "subAccountSpotTransfer"
+    | "subAccountTransfer"
+    | "topUpIsolatedOnlyMargin"
+    | "trailingStop"
+    | "userOutcome"
+    | "validatorL1Stream"
+    | "vaultDistribute"
+    | "vaultModify"
+    | "vaultTransfer" => ExpectedTier1Refusal::MissingWalletWithRecoveredAddr,
+    "multiSig" => ExpectedTier1Refusal::InvalidMultiSigUser,
+    "userDexAbstraction" | "agentEnableDexAbstraction" => {
+      ExpectedTier1Refusal::RetiredActionHttp422
+    }
+    other => panic!("missing pinned Tier 1 refusal expectation for `{other}`"),
+  }
+}
+
+fn is_removed_exchange_action_422(err: &ClientError) -> bool {
+  let Some(failed) = err.as_decode() else {
+    return false;
+  };
+  if failed.response().status_code() != 422 {
+    return false;
+  }
+  matches!(
+    failed.error().body_text().map(str::trim),
+    Some("Failed to deserialize the JSON body into the target type")
+  )
+}
+
 /// Tier 1 (Zero-Secret): Live Testnet refusal sweep across ALL 46 refused `ExchangeAction`
 /// variants (28 ephemeral-only + 18 benign L1 actions) using an ephemeral unfunded key.
 ///
-/// Proves that Hyperliquid Testnet accepts the wire JSON/MsgPack encoding and EIP-712 signature
-/// envelope of every single refused action and explicitly rejects each one (`ExchangeResponse::Err`),
-/// never returning `Ok` or a 422 schema error.
+/// Pins every exact observed Hyperliquid Testnet refusal response:
+/// - 21 actions: `Must deposit before performing actions. User: 0x<ephemeral>` (address recovered)
+/// - 22 actions: `User or API Wallet 0x<ephemeral> does not exist.` (address recovered)
+/// - 1 action (`multiSig`): `Invalid multi-sig user`
+/// - 2 retired legacy DEX abstraction actions (`userDexAbstraction`, `agentEnableDexAbstraction`):
+///   `HTTP 422` `Failed to deserialize the JSON body into the target type`
 #[test]
 #[ignore = "requires live Hyperliquid testnet network access"]
 fn tier1_zero_secret_all_refused_actions() {
   let signer = ephemeral_unfunded_signer();
   let expected_addr = format!("{:#x}", signer.address());
+  let expected_must_deposit =
+    format!("must deposit before performing actions. user: {expected_addr}");
+  let expected_missing_wallet = format!("user or api wallet {expected_addr} does not exist.");
   let mut nonces = NonceGenerator::new();
   let exchange = Client::testnet_exchange();
 
@@ -932,14 +1018,45 @@ fn tier1_zero_secret_all_refused_actions() {
   let mut failures: Vec<String> = Vec::new();
   for (action, nonce) in probes {
     let tag = action.action_type();
+    let expected = expected_tier1_refusal(tag);
     match exchange.execute_action(&signer, action, nonce, None, None) {
       Ok(resp) => match resp.into_data().into_inner() {
         ExchangeResponse::Err(err_msg) => {
           let redacted = redact_addresses(&err_msg);
-          let recovered = err_msg.to_ascii_lowercase().contains(&expected_addr);
-          eprintln!("tier1 refused [{tag}] recovered={recovered}: {redacted}");
-          if err_msg.trim().is_empty() {
-            failures.push(format!("{tag}: returned empty refusal message"));
+          let lowered = err_msg.to_ascii_lowercase();
+          match expected {
+            ExpectedTier1Refusal::MustDepositWithRecoveredAddr => {
+              if lowered == expected_must_deposit {
+                eprintln!("tier1 refused [{tag}] pinned=must_deposit: {redacted}");
+              } else {
+                failures.push(format!(
+                  "{tag}: expected must-deposit with recovered address, got `{redacted}`"
+                ));
+              }
+            }
+            ExpectedTier1Refusal::MissingWalletWithRecoveredAddr => {
+              if lowered == expected_missing_wallet {
+                eprintln!("tier1 refused [{tag}] pinned=missing_wallet: {redacted}");
+              } else {
+                failures.push(format!(
+                  "{tag}: expected missing-wallet with recovered address, got `{redacted}`"
+                ));
+              }
+            }
+            ExpectedTier1Refusal::InvalidMultiSigUser => {
+              if err_msg.as_str() == "Invalid multi-sig user" {
+                eprintln!("tier1 refused [{tag}] pinned=invalid_multisig: {redacted}");
+              } else {
+                failures.push(format!(
+                  "{tag}: expected `Invalid multi-sig user`, got `{redacted}`"
+                ));
+              }
+            }
+            ExpectedTier1Refusal::RetiredActionHttp422 => {
+              failures.push(format!(
+                "{tag}: expected retired HTTP 422, got ExchangeResponse::Err(`{redacted}`)"
+              ));
+            }
           }
         }
         ExchangeResponse::Ok(unexpected) => {
@@ -949,10 +1066,18 @@ fn tier1_zero_secret_all_refused_actions() {
         }
       },
       Err(err) => {
-        failures.push(format!(
-          "{tag}: HTTP/decode error: {}",
-          redact_addresses(&err.to_string())
-        ));
+        if expected == ExpectedTier1Refusal::RetiredActionHttp422
+          && is_removed_exchange_action_422(&err)
+        {
+          eprintln!(
+            "tier1 refused [{tag}] pinned=retired_422: HTTP 422 Failed to deserialize the JSON body into the target type"
+          );
+        } else {
+          failures.push(format!(
+            "{tag}: unexpected HTTP/decode error: {}",
+            redact_addresses(&err.to_string())
+          ));
+        }
       }
     }
     thread::sleep(Duration::from_millis(EXCHANGE_PROBE_PACE_MS));
@@ -3185,8 +3310,9 @@ fn refusal_builders_cover_all_28_ephemeral_and_18_benign_actions_offline() {
   assert_eq!(ephemeral.len(), 28);
   assert_eq!(benign.len(), 18);
 
-  // Verify every single built refusal action signs cleanly offline with zero network calls.
+  // Verify every single built refusal action has a pinned Tier 1 expectation and signs cleanly offline.
   for (action, nonce) in ephemeral.into_iter().chain(benign) {
+    let _ = expected_tier1_refusal(action.action_type());
     let signed = signer
       .sign_action(action, Network::Testnet, nonce, None, None)
       .expect("offline signing of refused action must succeed");
