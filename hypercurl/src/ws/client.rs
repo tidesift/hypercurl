@@ -28,7 +28,6 @@ pub type WsClientError = WsError<<TungsteniteTransport as SyncWsTransport>::Erro
 /// Synchronous WebSocket client driven by [`WsSession`] and a pluggable
 /// [`SyncWsConnector`] (defaulting to `TungsteniteConnector` when the `tungstenite` feature is
 /// enabled).
-#[derive(Debug)]
 pub struct Client<C: SyncWsConnector> {
   options: ResolvedWsOptions,
   connector: C,
@@ -38,6 +37,25 @@ pub struct Client<C: SyncWsConnector> {
   deferred_events: VecDeque<WsEvent>,
   pending_error: Option<<C::Transport as SyncWsTransport>::Error>,
   closed: bool,
+}
+
+impl<C> fmt::Debug for Client<C>
+where
+  C: SyncWsConnector + fmt::Debug,
+  C::Transport: fmt::Debug,
+{
+  fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    f.debug_struct("Client")
+      .field("options", &self.options)
+      .field("connector", &self.connector)
+      .field("transport", &self.transport)
+      .field("session", &self.session)
+      .field("started_at", &self.started_at)
+      .field("deferred_events", &self.deferred_events)
+      .field("has_pending_error", &self.pending_error.is_some())
+      .field("closed", &self.closed)
+      .finish()
+  }
 }
 
 #[cfg(feature = "tungstenite")]

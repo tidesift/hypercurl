@@ -312,6 +312,73 @@ mod sync_mock_tests {
   }
 
   #[test]
+  fn sync_client_debug_works_without_transport_error_debug() {
+    struct DisplayOnlyError(&'static str);
+
+    impl core::fmt::Display for DisplayOnlyError {
+      fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(self.0)
+      }
+    }
+
+    #[derive(Debug)]
+    struct DisplayOnlyTransport;
+
+    impl SyncWsTransport for DisplayOnlyTransport {
+      type Error = DisplayOnlyError;
+
+      fn send_frame(&mut self, _frame: WsFrame) -> Result<(), Self::Error> {
+        Ok(())
+      }
+
+      fn read_frame(&mut self, _timeout: Option<Duration>) -> Result<Option<WsFrame>, Self::Error> {
+        Err(DisplayOnlyError("socket reset"))
+      }
+
+      fn close(&mut self) -> Result<(), Self::Error> {
+        Ok(())
+      }
+    }
+
+    #[derive(Debug)]
+    struct DisplayOnlyConnector;
+
+    impl SyncWsConnector for DisplayOnlyConnector {
+      type Transport = DisplayOnlyTransport;
+
+      fn connect(
+        &self,
+        _options: &ResolvedWsConnectOptions,
+      ) -> Result<Self::Transport, DisplayOnlyError> {
+        Ok(DisplayOnlyTransport)
+      }
+    }
+
+    let options = WsOptions::mainnet().with_reconnect_policy(ReconnectPolicy::disabled());
+    let Ok(mut client) = Client::connect_with_connector(&options, DisplayOnlyConnector) else {
+      panic!("mock connect failed");
+    };
+    assert!(format!("{client:?}").contains("has_pending_error: false"));
+
+    assert!(matches!(client.next_event(), Ok(WsEvent::Connected)));
+    assert!(matches!(
+      client.next_event(),
+      Ok(WsEvent::Disconnected(Some(ref r))) if r == "socket reset"
+    ));
+
+    let dbg = format!("{client:?}");
+    assert!(dbg.contains("has_pending_error: true"));
+    assert!(!dbg.contains("socket reset"));
+
+    let Err(WsError::Transport(err)) = client.next_event() else {
+      panic!("expected transport error");
+    };
+    assert_eq!(err.to_string(), "socket reset");
+    assert!(format!("{client:?}").contains("has_pending_error: false"));
+    assert!(matches!(client.next_event(), Err(WsError::Closed)));
+  }
+
+  #[test]
   fn ws_error_post_failed_carries_structured_payload() {
     let failure = WsPostFailure::new(42, PostFailure::TimedOut);
     let err: WsError<&'static str> = WsError::from(failure);
