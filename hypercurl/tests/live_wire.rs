@@ -129,21 +129,47 @@ fn is_removed_info_endpoint_422(err: &ClientError) -> bool {
   )
 }
 
+fn record_failure(failures: &mut Vec<String>, label: &str, err: impl core::fmt::Display) {
+  let msg = format!("{label}: {err}");
+  eprintln!("FAIL {msg}");
+  failures.push(msg);
+}
+
+fn run_op<Op: HttpOperation>(
+  client: &Client<(), Url>,
+  op: Op,
+  label: &str,
+  failures: &mut Vec<String>,
+) -> Option<Op::Output> {
+  match client.execute_op(op) {
+    Ok(resp) => Some(resp.into_data().into_inner()),
+    Err(err) => {
+      record_failure(failures, label, err);
+      None
+    }
+  }
+}
+
 /// Exercises all 3 `/explorer` RPC operations (`UserDetails`, `BlockDetails`, `TxDetails`) using
 /// addresses discovered from live `/info` answers.
-fn tier0_explorer_reads(client: &Client<(), Url>, candidate_addrs: &[Address]) {
+fn tier0_explorer_reads(
+  client: &Client<(), Url>,
+  candidate_addrs: &[Address],
+  failures: &mut Vec<String>,
+) {
   let mut discovered_block: Option<BlockHeight> = None;
   let mut discovered_tx: Option<B256> = None;
 
   for &addr in candidate_addrs.iter().take(3) {
-    let user_details = client
-      .execute_op(UserDetails::<ActionTag>::new(addr))
-      .expect("POST /explorer userDetails failed")
-      .into_data()
-      .into_inner();
+    let user_details = run_op(
+      client,
+      UserDetails::<ActionTag>::new(addr),
+      "POST /explorer userDetails",
+      failures,
+    );
     pace(EXPLORER_WEIGHT);
 
-    if let Some(details) = user_details
+    if let Some(Some(details)) = user_details
       && let Some(first_tx) = details.txs_ref().first()
     {
       discovered_block = Some(first_tx.block());
@@ -156,7 +182,13 @@ fn tier0_explorer_reads(client: &Client<(), Url>, candidate_addrs: &[Address]) {
   match client.execute_op(BlockDetails::<ActionTag>::new(block_height)) {
     Ok(resp) => {
       if let Some(block) = resp.into_data().into_inner() {
-        assert_eq!(block.height(), block_height);
+        if block.height() != block_height {
+          record_failure(
+            failures,
+            "POST /explorer blockDetails",
+            format!("expected height {block_height}, got {}", block.height()),
+          );
+        }
         if discovered_tx.is_none()
           && let Some(tx) = block.txs_ref().first()
         {
@@ -173,15 +205,25 @@ fn tier0_explorer_reads(client: &Client<(), Url>, candidate_addrs: &[Address]) {
       // Fallback height probe when none of the candidate addresses had indexed explorer txs.
       eprintln!("note: explorer fallback blockDetails({block_height}) returned explorer error");
     }
-    Err(err) => panic!("POST /explorer blockDetails({block_height}) failed: {err:?}"),
+    Err(err) => record_failure(
+      failures,
+      &format!("POST /explorer blockDetails({block_height})"),
+      err,
+    ),
   }
   pace(EXPLORER_WEIGHT);
 
   let tx_hash = discovered_tx.unwrap_or(B256::ZERO);
   match client.execute_op(TxDetails::<ActionTag>::new(tx_hash)) {
     Ok(resp) => {
-      if let Some(tx) = resp.into_data().into_inner() {
-        assert_eq!(tx.hash(), &tx_hash);
+      if let Some(tx) = resp.into_data().into_inner()
+        && tx.hash() != &tx_hash
+      {
+        record_failure(
+          failures,
+          "POST /explorer txDetails",
+          format!("expected hash {tx_hash:#x}, got {:#x}", tx.hash()),
+        );
       }
     }
     Err(err)
@@ -193,7 +235,11 @@ fn tier0_explorer_reads(client: &Client<(), Url>, candidate_addrs: &[Address]) {
       // Fallback zero-hash probe when no transaction hash was available in discovered history.
       eprintln!("note: explorer fallback txDetails({tx_hash:#x}) returned explorer error");
     }
-    Err(err) => panic!("POST /explorer txDetails({tx_hash:#x}) failed: {err:?}"),
+    Err(err) => record_failure(
+      failures,
+      &format!("POST /explorer txDetails({tx_hash:#x})"),
+      err,
+    ),
   }
   pace(EXPLORER_WEIGHT);
 }
@@ -203,285 +249,379 @@ fn tier0_explorer_reads(client: &Client<(), Url>, candidate_addrs: &[Address]) {
 fn tier0_public_rest_strict_serde() {
   let network = target_network();
   let client = live_http_client(network);
+  let mut failures: Vec<String> = Vec::new();
 
   // ── 1. Zero-parameter public /info operations ─────────────────────────────
-  let active_perp_coin = pick_active_perp_coin(&client);
+  let active_perp_coin: Option<String> = run_op(&client, Meta, "POST /info meta", &mut failures)
+    .and_then(|meta| {
+      if meta.universe().is_empty() {
+        record_failure(&mut failures, "POST /info meta", "universe is empty");
+        return None;
+      }
+      meta
+        .universe()
+        .iter()
+        .find(|asset| asset.name_ref() == "BTC" && asset.is_delisted() != Some(true))
+        .or_else(|| {
+          meta
+            .universe()
+            .iter()
+            .find(|asset| asset.is_delisted() != Some(true))
+        })
+        .or_else(|| meta.universe().first())
+        .map(|asset| asset.name_ref().to_owned())
+    });
   pace(Meta::WEIGHT);
 
-  let all_perp_metas = client
-    .execute_op(AllPerpMetas)
-    .expect("POST /info allPerpMetas failed")
-    .into_data()
-    .into_inner();
-  assert!(!all_perp_metas.is_empty(), "allPerpMetas is empty");
+  if let Some(all_perp_metas) = run_op(
+    &client,
+    AllPerpMetas,
+    "POST /info allPerpMetas",
+    &mut failures,
+  ) && all_perp_metas.is_empty()
+  {
+    record_failure(
+      &mut failures,
+      "POST /info allPerpMetas",
+      "returned empty list",
+    );
+  }
   pace(AllPerpMetas::WEIGHT);
 
-  let meta_ctxs = client
-    .execute_op(MetaAndAssetCtxs)
-    .expect("POST /info metaAndAssetCtxs failed")
-    .into_data()
-    .into_inner();
-  assert!(
-    !meta_ctxs.meta().universe().is_empty(),
-    "metaAndAssetCtxs universe is empty"
-  );
+  if let Some(meta_ctxs) = run_op(
+    &client,
+    MetaAndAssetCtxs,
+    "POST /info metaAndAssetCtxs",
+    &mut failures,
+  ) && meta_ctxs.meta().universe().is_empty()
+  {
+    record_failure(
+      &mut failures,
+      "POST /info metaAndAssetCtxs",
+      "universe is empty",
+    );
+  }
   pace(MetaAndAssetCtxs::WEIGHT);
 
-  let perp_dexs = client
-    .execute_op(PerpDexs)
-    .expect("POST /info perpDexs failed")
-    .into_data()
-    .into_inner();
-  let dex_name = perp_dexs
-    .first()
-    .map(|dex| dex.name_ref().to_owned())
-    .unwrap_or_default();
   let mut candidate_addrs: Vec<Address> = Vec::new();
-  for dex in &perp_dexs {
-    let deployer = *dex.deployer();
-    if !candidate_addrs.contains(&deployer) {
-      candidate_addrs.push(deployer);
-    }
-    if let Some(&recipient) = dex.fee_recipient()
-      && !candidate_addrs.contains(&recipient)
-    {
-      candidate_addrs.push(recipient);
-    }
-  }
+  let dex_name = run_op(&client, PerpDexs, "POST /info perpDexs", &mut failures)
+    .map(|perp_dexs| {
+      for dex in &perp_dexs {
+        let deployer = *dex.deployer();
+        if !candidate_addrs.contains(&deployer) {
+          candidate_addrs.push(deployer);
+        }
+        if let Some(&recipient) = dex.fee_recipient()
+          && !candidate_addrs.contains(&recipient)
+        {
+          candidate_addrs.push(recipient);
+        }
+      }
+      perp_dexs
+        .first()
+        .map(|dex| dex.name_ref().to_owned())
+        .unwrap_or_default()
+    })
+    .unwrap_or_default();
   pace(PerpDexs::WEIGHT);
 
-  let perp_categories = client
-    .execute_op(PerpCategories)
-    .expect("POST /info perpCategories failed")
-    .into_data()
-    .into_inner();
-  let annotated_coin = perp_categories
-    .first()
-    .map(|entry| entry.coin().as_str().to_owned())
-    .unwrap_or_else(|| active_perp_coin.clone());
+  let annotated_coin = run_op(
+    &client,
+    PerpCategories,
+    "POST /info perpCategories",
+    &mut failures,
+  )
+  .and_then(|cats| cats.first().map(|entry| entry.coin().as_str().to_owned()))
+  .or_else(|| active_perp_coin.clone());
   pace(PerpCategories::WEIGHT);
 
-  let _concise = client
-    .execute_op(PerpConciseAnnotations)
-    .expect("POST /info perpConciseAnnotations failed")
-    .into_data()
-    .into_inner();
+  let _ = run_op(
+    &client,
+    PerpConciseAnnotations,
+    "POST /info perpConciseAnnotations",
+    &mut failures,
+  );
   pace(PerpConciseAnnotations::WEIGHT);
 
-  let predicted = client
-    .execute_op(PredictedFundings)
-    .expect("POST /info predictedFundings failed")
-    .into_data()
-    .into_inner();
-  assert!(!predicted.is_empty(), "predictedFundings is empty");
+  if let Some(predicted) = run_op(
+    &client,
+    PredictedFundings,
+    "POST /info predictedFundings",
+    &mut failures,
+  ) && predicted.is_empty()
+  {
+    record_failure(
+      &mut failures,
+      "POST /info predictedFundings",
+      "returned empty list",
+    );
+  }
   pace(PredictedFundings::WEIGHT);
 
-  let _oi_cap = client
-    .execute_op(PerpsAtOpenInterestCap)
-    .expect("POST /info perpsAtOpenInterestCap failed")
-    .into_data()
-    .into_inner();
+  let _ = run_op(
+    &client,
+    PerpsAtOpenInterestCap,
+    "POST /info perpsAtOpenInterestCap",
+    &mut failures,
+  );
   pace(PerpsAtOpenInterestCap::WEIGHT);
 
-  let spot_meta = client
-    .execute_op(SpotMeta)
-    .expect("POST /info spotMeta failed")
-    .into_data()
-    .into_inner();
-  assert!(!spot_meta.tokens_ref().is_empty(), "spotMeta tokens empty");
-  let spot_token_id = spot_meta.tokens_ref()[0].token_id();
+  let spot_token_id =
+    run_op(&client, SpotMeta, "POST /info spotMeta", &mut failures).and_then(|spot_meta| {
+      if spot_meta.tokens_ref().is_empty() {
+        record_failure(&mut failures, "POST /info spotMeta", "tokens list is empty");
+        None
+      } else {
+        Some(spot_meta.tokens_ref()[0].token_id())
+      }
+    });
   pace(SpotMeta::WEIGHT);
 
-  let spot_ctxs = client
-    .execute_op(SpotMetaAndAssetCtxs)
-    .expect("POST /info spotMetaAndAssetCtxs failed")
-    .into_data()
-    .into_inner();
-  assert!(
-    !spot_ctxs.meta().tokens_ref().is_empty(),
-    "spotMetaAndAssetCtxs tokens empty"
-  );
+  if let Some(spot_ctxs) = run_op(
+    &client,
+    SpotMetaAndAssetCtxs,
+    "POST /info spotMetaAndAssetCtxs",
+    &mut failures,
+  ) && spot_ctxs.meta().tokens_ref().is_empty()
+  {
+    record_failure(
+      &mut failures,
+      "POST /info spotMetaAndAssetCtxs",
+      "tokens list is empty",
+    );
+  }
   pace(SpotMetaAndAssetCtxs::WEIGHT);
 
-  let _spot_auction = client
-    .execute_op(SpotPairDeployAuctionStatus)
-    .expect("POST /info spotPairDeployAuctionStatus failed")
-    .into_data()
-    .into_inner();
+  let _ = run_op(
+    &client,
+    SpotPairDeployAuctionStatus,
+    "POST /info spotPairDeployAuctionStatus",
+    &mut failures,
+  );
   pace(SpotPairDeployAuctionStatus::WEIGHT);
 
-  let _perp_auction = client
-    .execute_op(PerpDeployAuctionStatus)
-    .expect("POST /info perpDeployAuctionStatus failed")
-    .into_data()
-    .into_inner();
+  let _ = run_op(
+    &client,
+    PerpDeployAuctionStatus,
+    "POST /info perpDeployAuctionStatus",
+    &mut failures,
+  );
   pace(PerpDeployAuctionStatus::WEIGHT);
 
-  let _outcome_templates = client
-    .execute_op(OutcomeTemplates)
-    .expect("POST /info outcomeTemplates failed")
-    .into_data()
-    .into_inner();
+  let _ = run_op(
+    &client,
+    OutcomeTemplates,
+    "POST /info outcomeTemplates",
+    &mut failures,
+  );
   pace(OutcomeTemplates::WEIGHT);
 
-  let outcome_meta = client
-    .execute_op(OutcomeMeta)
-    .expect("POST /info outcomeMeta failed")
-    .into_data()
-    .into_inner();
-  let outcome_venue = outcome_meta
-    .deployers_ref()
-    .first()
-    .map(|d| d.venue_ref().to_owned())
-    .or_else(|| {
-      outcome_meta
-        .outcomes_ref()
-        .iter()
-        .find_map(|o| o.venue_ref().map(str::to_owned))
-    })
-    .unwrap_or_else(|| String::from("nonexistent"));
-  let settled_outcome_id = outcome_meta
-    .questions_ref()
-    .iter()
-    .flat_map(|q| q.settled_named_outcomes_ref().iter().copied())
-    .next()
-    .or_else(|| outcome_meta.outcomes_ref().first().map(|o| o.outcome()))
-    .unwrap_or(OutcomeId::new(0));
-  for d in outcome_meta.deployers_ref() {
-    let addr = *d.deployer();
-    if !candidate_addrs.contains(&addr) {
-      candidate_addrs.push(addr);
+  let (outcome_venue, settled_outcome_id) = run_op(
+    &client,
+    OutcomeMeta,
+    "POST /info outcomeMeta",
+    &mut failures,
+  )
+  .map(|outcome_meta| {
+    let venue = outcome_meta
+      .deployers_ref()
+      .first()
+      .map(|d| d.venue_ref().to_owned())
+      .or_else(|| {
+        outcome_meta
+          .outcomes_ref()
+          .iter()
+          .find_map(|o| o.venue_ref().map(str::to_owned))
+      })
+      .unwrap_or_else(|| String::from("nonexistent"));
+    let outcome_id = outcome_meta
+      .questions_ref()
+      .iter()
+      .flat_map(|q| q.settled_named_outcomes_ref().iter().copied())
+      .next()
+      .or_else(|| outcome_meta.outcomes_ref().first().map(|o| o.outcome()))
+      .unwrap_or(OutcomeId::new(0));
+    for d in outcome_meta.deployers_ref() {
+      let addr = *d.deployer();
+      if !candidate_addrs.contains(&addr) {
+        candidate_addrs.push(addr);
+      }
     }
-  }
+    (venue, outcome_id)
+  })
+  .unwrap_or_else(|| (String::from("nonexistent"), OutcomeId::new(0)));
   pace(OutcomeMeta::WEIGHT);
 
-  let all_mids = client
-    .execute_op(AllMids)
-    .expect("POST /info allMids failed")
-    .into_data()
-    .into_inner();
-  assert!(!all_mids.is_empty(), "allMids is empty");
+  if let Some(all_mids) = run_op(&client, AllMids, "POST /info allMids", &mut failures)
+    && all_mids.is_empty()
+  {
+    record_failure(&mut failures, "POST /info allMids", "returned empty map");
+  }
   pace(AllMids::WEIGHT);
 
-  let bl_reserves = client
-    .execute_op(AllBorrowLendReserveStates)
-    .expect("POST /info allBorrowLendReserveStates failed")
-    .into_data()
-    .into_inner();
-  let bl_token = bl_reserves
-    .first()
-    .map(|entry| entry.token())
-    .unwrap_or(TokenIndex::new(0));
+  let bl_token = run_op(
+    &client,
+    AllBorrowLendReserveStates,
+    "POST /info allBorrowLendReserveStates",
+    &mut failures,
+  )
+  .and_then(|reserves| reserves.first().map(|entry| entry.token()))
+  .unwrap_or(TokenIndex::new(0));
   pace(AllBorrowLendReserveStates::WEIGHT);
 
   // ── 2. Market, DEX, token, prediction, and borrow/lend parameterized reads ─
-  let _meta_dex = client
-    .execute_op(MetaWithDex::new(&dex_name))
-    .expect("POST /info meta(dex) failed")
-    .into_data()
-    .into_inner();
+  let _ = run_op(
+    &client,
+    MetaWithDex::new(&dex_name),
+    "POST /info meta(dex)",
+    &mut failures,
+  );
   pace(MetaWithDex::WEIGHT);
 
-  let _meta_ctxs_dex = client
-    .execute_op(MetaAndAssetCtxsWithDex::new(&dex_name))
-    .expect("POST /info metaAndAssetCtxs(dex) failed")
-    .into_data()
-    .into_inner();
+  let _ = run_op(
+    &client,
+    MetaAndAssetCtxsWithDex::new(&dex_name),
+    "POST /info metaAndAssetCtxs(dex)",
+    &mut failures,
+  );
   pace(MetaAndAssetCtxsWithDex::WEIGHT);
 
-  let _dex_status = client
-    .execute_op(PerpDexStatus::new(&dex_name))
-    .expect("POST /info perpDexStatus failed")
-    .into_data()
-    .into_inner();
+  let _ = run_op(
+    &client,
+    PerpDexStatus::new(&dex_name),
+    "POST /info perpDexStatus",
+    &mut failures,
+  );
   pace(PerpDexStatus::WEIGHT);
 
-  let _dex_limits = client
-    .execute_op(PerpDexLimits::new(&dex_name))
-    .expect("POST /info perpDexLimits failed")
-    .into_data()
-    .into_inner();
+  let _ = run_op(
+    &client,
+    PerpDexLimits::new(&dex_name),
+    "POST /info perpDexLimits",
+    &mut failures,
+  );
   pace(PerpDexLimits::WEIGHT);
 
-  let _perp_ann = client
-    .execute_op(PerpAnnotation::new(&annotated_coin))
-    .expect("POST /info perpAnnotation failed")
-    .into_data()
-    .into_inner();
-  pace(PerpAnnotation::WEIGHT);
+  if let Some(ref coin) = annotated_coin {
+    let _ = run_op(
+      &client,
+      PerpAnnotation::new(coin),
+      "POST /info perpAnnotation",
+      &mut failures,
+    );
+    pace(PerpAnnotation::WEIGHT);
+  } else {
+    record_failure(
+      &mut failures,
+      "POST /info perpAnnotation",
+      "skipped because neither perpCategories nor meta returned a coin",
+    );
+  }
 
-  let _oi_cap_dex = client
-    .execute_op(PerpsAtOpenInterestCapWithDex::new(&dex_name))
-    .expect("POST /info perpsAtOpenInterestCap(dex) failed")
-    .into_data()
-    .into_inner();
+  let _ = run_op(
+    &client,
+    PerpsAtOpenInterestCapWithDex::new(&dex_name),
+    "POST /info perpsAtOpenInterestCap(dex)",
+    &mut failures,
+  );
   pace(PerpsAtOpenInterestCapWithDex::WEIGHT);
 
-  let _mids_dex = client
-    .execute_op(AllMidsWithDex::new(&dex_name))
-    .expect("POST /info allMids(dex) failed")
-    .into_data()
-    .into_inner();
+  let _ = run_op(
+    &client,
+    AllMidsWithDex::new(&dex_name),
+    "POST /info allMids(dex)",
+    &mut failures,
+  );
   pace(AllMidsWithDex::WEIGHT);
 
   let now = Timestamp::now();
   let start_24h = now - SignedDuration::from_hours(24);
 
-  let funding_hist = client
-    .execute_op(FundingHistory::new(&active_perp_coin, start_24h..=now))
-    .expect("POST /info fundingHistory failed")
-    .into_data()
-    .into_inner();
-  pace_with_items(FundingHistory::WEIGHT, funding_hist.len(), 20);
+  if let Some(ref coin) = active_perp_coin {
+    let funding_hist = run_op(
+      &client,
+      FundingHistory::new(coin, start_24h..=now),
+      "POST /info fundingHistory",
+      &mut failures,
+    );
+    pace_with_items(
+      FundingHistory::WEIGHT,
+      funding_hist.as_ref().map_or(0, Vec::len),
+      20,
+    );
 
-  let _book = client
-    .execute_op(L2Book::new(&active_perp_coin))
-    .expect("POST /info l2Book failed")
-    .into_data()
-    .into_inner();
-  pace(L2Book::WEIGHT);
+    let _ = run_op(
+      &client,
+      L2Book::new(coin),
+      "POST /info l2Book",
+      &mut failures,
+    );
+    pace(L2Book::WEIGHT);
 
-  let candles = client
-    .execute_op(CandleSnapshot::new(
-      &active_perp_coin,
-      CandleInterval::OneHour,
-      start_24h..=now,
-    ))
-    .expect("POST /info candleSnapshot failed")
-    .into_data()
-    .into_inner();
-  pace_with_items(CandleSnapshot::WEIGHT, candles.len(), 60);
+    let candles = run_op(
+      &client,
+      CandleSnapshot::new(coin, CandleInterval::OneHour, start_24h..=now),
+      "POST /info candleSnapshot",
+      &mut failures,
+    );
+    pace_with_items(
+      CandleSnapshot::WEIGHT,
+      candles.as_ref().map_or(0, Vec::len),
+      60,
+    );
+  } else {
+    record_failure(
+      &mut failures,
+      "POST /info fundingHistory/l2Book/candleSnapshot",
+      "skipped because meta did not return an active perp coin",
+    );
+  }
 
-  let _settled = client
-    .execute_op(SettledOutcome::new(settled_outcome_id))
-    .expect("POST /info settledOutcome failed")
-    .into_data()
-    .into_inner();
+  let _ = run_op(
+    &client,
+    SettledOutcome::new(settled_outcome_id),
+    "POST /info settledOutcome",
+    &mut failures,
+  );
   pace(SettledOutcome::WEIGHT);
 
-  let _outcome_limits = client
-    .execute_op(OutcomeDeployerLimits::new(&outcome_venue))
-    .expect("POST /info outcomeDeployerLimits failed")
-    .into_data()
-    .into_inner();
+  let _ = run_op(
+    &client,
+    OutcomeDeployerLimits::new(&outcome_venue),
+    "POST /info outcomeDeployerLimits",
+    &mut failures,
+  );
   pace(OutcomeDeployerLimits::WEIGHT);
 
-  let token_details = client
-    .execute_op(TokenDetails::new(spot_token_id))
-    .expect("POST /info tokenDetails failed")
-    .into_data()
-    .into_inner();
-  assert!(
-    token_details.is_some(),
-    "tokenDetails returned null for a live spotMeta token"
-  );
-  pace(TokenDetails::WEIGHT);
+  if let Some(token_id) = spot_token_id {
+    if let Some(token_details) = run_op(
+      &client,
+      TokenDetails::new(token_id),
+      "POST /info tokenDetails",
+      &mut failures,
+    ) && token_details.is_none()
+    {
+      record_failure(
+        &mut failures,
+        "POST /info tokenDetails",
+        "returned null for a live spotMeta token",
+      );
+    }
+    pace(TokenDetails::WEIGHT);
+  } else {
+    record_failure(
+      &mut failures,
+      "POST /info tokenDetails",
+      "skipped because spotMeta did not return a token",
+    );
+  }
 
-  let _bl_reserve = client
-    .execute_op(BorrowLendReserveState::new(bl_token))
-    .expect("POST /info borrowLendReserveState failed")
-    .into_data()
-    .into_inner();
+  let _ = run_op(
+    &client,
+    BorrowLendReserveState::new(bl_token),
+    "POST /info borrowLendReserveState",
+    &mut failures,
+  );
   pace(BorrowLendReserveState::WEIGHT);
 
   // ── 3. Explorer RPC reads (/explorer) ─────────────────────────────────────
@@ -491,138 +631,192 @@ fn tier0_public_rest_strict_serde() {
   let user_addr = candidate_addrs[0];
   let builder_addr = candidate_addrs.get(1).copied().unwrap_or(user_addr);
 
-  tier0_explorer_reads(&client, &candidate_addrs);
+  tier0_explorer_reads(&client, &candidate_addrs, &mut failures);
 
   // ── 4. Public user-parameterized /info reads (no auth / no account needed) ─
-  let _ch_state = client
-    .execute_op(ClearinghouseState::new(user_addr))
-    .expect("POST /info clearinghouseState failed")
-    .into_data()
-    .into_inner();
+  let _ = run_op(
+    &client,
+    ClearinghouseState::new(user_addr),
+    "POST /info clearinghouseState",
+    &mut failures,
+  );
   pace(ClearinghouseState::WEIGHT);
 
-  let _spot_deploy = client
-    .execute_op(SpotDeployState::new(user_addr))
-    .expect("POST /info spotDeployState failed")
-    .into_data()
-    .into_inner();
+  let _ = run_op(
+    &client,
+    SpotDeployState::new(user_addr),
+    "POST /info spotDeployState",
+    &mut failures,
+  );
   pace(SpotDeployState::WEIGHT);
 
-  let _spot_ch = client
-    .execute_op(SpotClearinghouseState::new(user_addr))
-    .expect("POST /info spotClearinghouseState failed")
-    .into_data()
-    .into_inner();
+  let _ = run_op(
+    &client,
+    SpotClearinghouseState::new(user_addr),
+    "POST /info spotClearinghouseState",
+    &mut failures,
+  );
   pace(SpotClearinghouseState::WEIGHT);
 
-  let _is_vip = client
-    .execute_op(IsVip::new(user_addr))
-    .expect("POST /info isVip failed")
-    .into_data()
-    .into_inner();
+  let _ = run_op(
+    &client,
+    IsVip::new(user_addr),
+    "POST /info isVip",
+    &mut failures,
+  );
   pace(IsVip::WEIGHT);
 
-  let open_orders = client
-    .execute_op(OpenOrders::new(user_addr))
-    .expect("POST /info openOrders failed")
-    .into_data()
-    .into_inner();
+  let open_orders = run_op(
+    &client,
+    OpenOrders::new(user_addr),
+    "POST /info openOrders",
+    &mut failures,
+  );
   pace(OpenOrders::WEIGHT);
 
-  let _fe_open = client
-    .execute_op(FrontendOpenOrders::new(user_addr))
-    .expect("POST /info frontendOpenOrders failed")
-    .into_data()
-    .into_inner();
+  let _ = run_op(
+    &client,
+    FrontendOpenOrders::new(user_addr),
+    "POST /info frontendOpenOrders",
+    &mut failures,
+  );
   pace(FrontendOpenOrders::WEIGHT);
 
-  let hist_orders = client
-    .execute_op(HistoricalOrders::new(user_addr))
-    .expect("POST /info historicalOrders failed")
-    .into_data()
-    .into_inner();
+  let hist_orders = run_op(
+    &client,
+    HistoricalOrders::new(user_addr),
+    "POST /info historicalOrders",
+    &mut failures,
+  );
   let lookup_oid = hist_orders
-    .first()
-    .map(|o| o.order().oid())
-    .or_else(|| open_orders.first().map(|o| o.oid()))
+    .as_ref()
+    .and_then(|orders| orders.first().map(|o| o.order().oid()))
+    .or_else(|| {
+      open_orders
+        .as_ref()
+        .and_then(|orders| orders.first().map(|o| o.oid()))
+    })
     .unwrap_or(OrderId::new(1));
-  pace_with_items(HistoricalOrders::WEIGHT, hist_orders.len(), 20);
+  pace_with_items(
+    HistoricalOrders::WEIGHT,
+    hist_orders.as_ref().map_or(0, Vec::len),
+    20,
+  );
 
-  let _order_status = client
-    .execute_op(OrderStatus::by_oid(user_addr, lookup_oid))
-    .expect("POST /info orderStatus failed")
-    .into_data()
-    .into_inner();
+  let _ = run_op(
+    &client,
+    OrderStatus::by_oid(user_addr, lookup_oid),
+    "POST /info orderStatus",
+    &mut failures,
+  );
   pace(OrderStatus::WEIGHT);
 
-  let user_fills = client
-    .execute_op(UserFills::new(user_addr))
-    .expect("POST /info userFills failed")
-    .into_data()
-    .into_inner();
-  pace_with_items(UserFills::WEIGHT, user_fills.len(), 20);
+  let user_fills = run_op(
+    &client,
+    UserFills::new(user_addr),
+    "POST /info userFills",
+    &mut failures,
+  );
+  pace_with_items(
+    UserFills::WEIGHT,
+    user_fills.as_ref().map_or(0, Vec::len),
+    20,
+  );
 
-  let user_fills_time = client
-    .execute_op(UserFillsByTime::new(user_addr, start_24h..=now))
-    .expect("POST /info userFillsByTime failed")
-    .into_data()
-    .into_inner();
-  pace_with_items(UserFillsByTime::WEIGHT, user_fills_time.len(), 20);
+  let user_fills_time = run_op(
+    &client,
+    UserFillsByTime::new(user_addr, start_24h..=now),
+    "POST /info userFillsByTime",
+    &mut failures,
+  );
+  pace_with_items(
+    UserFillsByTime::WEIGHT,
+    user_fills_time.as_ref().map_or(0, Vec::len),
+    20,
+  );
 
-  let twap_fills = client
-    .execute_op(UserTwapSliceFills::new(user_addr))
-    .expect("POST /info userTwapSliceFills failed")
-    .into_data()
-    .into_inner();
-  pace_with_items(UserTwapSliceFills::WEIGHT, twap_fills.len(), 20);
+  let twap_fills = run_op(
+    &client,
+    UserTwapSliceFills::new(user_addr),
+    "POST /info userTwapSliceFills",
+    &mut failures,
+  );
+  pace_with_items(
+    UserTwapSliceFills::WEIGHT,
+    twap_fills.as_ref().map_or(0, Vec::len),
+    20,
+  );
 
-  let user_funding = client
-    .execute_op(UserFunding::new(user_addr, start_24h..=now))
-    .expect("POST /info userFunding failed")
-    .into_data()
-    .into_inner();
-  pace_with_items(UserFunding::WEIGHT, user_funding.len(), 20);
+  let user_funding = run_op(
+    &client,
+    UserFunding::new(user_addr, start_24h..=now),
+    "POST /info userFunding",
+    &mut failures,
+  );
+  pace_with_items(
+    UserFunding::WEIGHT,
+    user_funding.as_ref().map_or(0, Vec::len),
+    20,
+  );
 
-  let non_funding = client
-    .execute_op(UserNonFundingLedgerUpdates::new(user_addr, start_24h..=now))
-    .expect("POST /info userNonFundingLedgerUpdates failed")
-    .into_data()
-    .into_inner();
-  pace_with_items(UserNonFundingLedgerUpdates::WEIGHT, non_funding.len(), 20);
+  let non_funding = run_op(
+    &client,
+    UserNonFundingLedgerUpdates::new(user_addr, start_24h..=now),
+    "POST /info userNonFundingLedgerUpdates",
+    &mut failures,
+  );
+  pace_with_items(
+    UserNonFundingLedgerUpdates::WEIGHT,
+    non_funding.as_ref().map_or(0, Vec::len),
+    20,
+  );
 
-  let _active_asset = client
-    .execute_op(ActiveAssetData::new(user_addr, &active_perp_coin))
-    .expect("POST /info activeAssetData failed")
-    .into_data()
-    .into_inner();
-  pace(ActiveAssetData::WEIGHT);
+  if let Some(ref coin) = active_perp_coin {
+    let _ = run_op(
+      &client,
+      ActiveAssetData::new(user_addr, coin),
+      "POST /info activeAssetData",
+      &mut failures,
+    );
+    pace(ActiveAssetData::WEIGHT);
+  } else {
+    record_failure(
+      &mut failures,
+      "POST /info activeAssetData",
+      "skipped because meta did not return an active perp coin",
+    );
+  }
 
-  let _user_rl = client
-    .execute_op(UserRateLimit::new(user_addr))
-    .expect("POST /info userRateLimit failed")
-    .into_data()
-    .into_inner();
+  let _ = run_op(
+    &client,
+    UserRateLimit::new(user_addr),
+    "POST /info userRateLimit",
+    &mut failures,
+  );
   pace(UserRateLimit::WEIGHT);
 
-  let _user_role = client
-    .execute_op(UserRole::new(user_addr))
-    .expect("POST /info userRole failed")
-    .into_data()
-    .into_inner();
+  let _ = run_op(
+    &client,
+    UserRole::new(user_addr),
+    "POST /info userRole",
+    &mut failures,
+  );
   pace(UserRole::WEIGHT);
 
-  let _user_fees = client
-    .execute_op(UserFees::new(user_addr))
-    .expect("POST /info userFees failed under strict-serde")
-    .into_data()
-    .into_inner();
+  let _ = run_op(
+    &client,
+    UserFees::new(user_addr),
+    "POST /info userFees",
+    &mut failures,
+  );
   pace(UserFees::WEIGHT);
 
-  let _user_abs = client
-    .execute_op(UserAbstraction::new(user_addr))
-    .expect("POST /info userAbstraction failed")
-    .into_data()
-    .into_inner();
+  let _ = run_op(
+    &client,
+    UserAbstraction::new(user_addr),
+    "POST /info userAbstraction",
+    &mut failures,
+  );
   pace(UserAbstraction::WEIGHT);
 
   // Hyperliquid retired the legacy `userDexAbstraction` info request on both Mainnet and Testnet
@@ -638,104 +832,134 @@ fn tier0_public_rest_strict_serde() {
          Failed to deserialize the JSON body into the target type"
       );
     }
-    Err(err) => panic!("POST /info userDexAbstraction failed unexpectedly: {err:?}"),
+    Err(err) => record_failure(&mut failures, "POST /info userDexAbstraction", err),
   }
   pace(UserDexAbstraction::WEIGHT);
 
-  let _star_state = client
-    .execute_op(UserStarState::new(user_addr))
-    .expect("POST /info userStarState failed")
-    .into_data()
-    .into_inner();
+  let _ = run_op(
+    &client,
+    UserStarState::new(user_addr),
+    "POST /info userStarState",
+    &mut failures,
+  );
   pace(UserStarState::WEIGHT);
 
-  let _max_builder_fee = client
-    .execute_op(MaxBuilderFee::new(user_addr, builder_addr))
-    .expect("POST /info maxBuilderFee failed")
-    .into_data()
-    .into_inner();
+  let _ = run_op(
+    &client,
+    MaxBuilderFee::new(user_addr, builder_addr),
+    "POST /info maxBuilderFee",
+    &mut failures,
+  );
   pace(MaxBuilderFee::WEIGHT);
 
-  let _approved_builders = client
-    .execute_op(ApprovedBuilders::new(user_addr))
-    .expect("POST /info approvedBuilders failed")
-    .into_data()
-    .into_inner();
+  let _ = run_op(
+    &client,
+    ApprovedBuilders::new(user_addr),
+    "POST /info approvedBuilders",
+    &mut failures,
+  );
   pace(ApprovedBuilders::WEIGHT);
 
-  let _sub_accounts = client
-    .execute_op(SubAccounts::new(user_addr))
-    .expect("POST /info subAccounts failed")
-    .into_data()
-    .into_inner();
+  let _ = run_op(
+    &client,
+    SubAccounts::new(user_addr),
+    "POST /info subAccounts",
+    &mut failures,
+  );
   pace(SubAccounts::WEIGHT);
 
-  let _referral = client
-    .execute_op(Referral::new(user_addr))
-    .expect("POST /info referral failed")
-    .into_data()
-    .into_inner();
+  let _ = run_op(
+    &client,
+    Referral::new(user_addr),
+    "POST /info referral",
+    &mut failures,
+  );
   pace(Referral::WEIGHT);
 
-  let portfolio = client
-    .execute_op(Portfolio::new(user_addr))
-    .expect("POST /info portfolio failed")
-    .into_data()
-    .into_inner();
-  assert!(!portfolio.is_empty(), "portfolio returned no periods");
+  if let Some(portfolio) = run_op(
+    &client,
+    Portfolio::new(user_addr),
+    "POST /info portfolio",
+    &mut failures,
+  ) && portfolio.is_empty()
+  {
+    record_failure(&mut failures, "POST /info portfolio", "returned no periods");
+  }
   pace(Portfolio::WEIGHT);
 
-  let vault_equities = client
-    .execute_op(UserVaultEquities::new(user_addr))
-    .expect("POST /info userVaultEquities failed")
-    .into_data()
-    .into_inner();
+  let vault_equities = run_op(
+    &client,
+    UserVaultEquities::new(user_addr),
+    "POST /info userVaultEquities",
+    &mut failures,
+  );
   let vault_addr = vault_equities
-    .first()
-    .map(|v| *v.vault_address())
+    .as_ref()
+    .and_then(|equities| equities.first().map(|v| *v.vault_address()))
     .unwrap_or(user_addr);
   pace(UserVaultEquities::WEIGHT);
 
-  let _vault_details = client
-    .execute_op(VaultDetails::new(vault_addr))
-    .expect("POST /info vaultDetails failed")
-    .into_data()
-    .into_inner();
+  let _ = run_op(
+    &client,
+    VaultDetails::new(vault_addr),
+    "POST /info vaultDetails",
+    &mut failures,
+  );
   pace(VaultDetails::WEIGHT);
 
-  let _delegations = client
-    .execute_op(Delegations::new(user_addr))
-    .expect("POST /info delegations failed")
-    .into_data()
-    .into_inner();
+  let _ = run_op(
+    &client,
+    Delegations::new(user_addr),
+    "POST /info delegations",
+    &mut failures,
+  );
   pace(Delegations::WEIGHT);
 
-  let _del_summary = client
-    .execute_op(DelegatorSummary::new(user_addr))
-    .expect("POST /info delegatorSummary failed")
-    .into_data()
-    .into_inner();
+  let _ = run_op(
+    &client,
+    DelegatorSummary::new(user_addr),
+    "POST /info delegatorSummary",
+    &mut failures,
+  );
   pace(DelegatorSummary::WEIGHT);
 
-  let del_history = client
-    .execute_op(DelegatorHistory::new(user_addr))
-    .expect("POST /info delegatorHistory failed")
-    .into_data()
-    .into_inner();
-  pace_with_items(DelegatorHistory::WEIGHT, del_history.len(), 20);
+  let del_history = run_op(
+    &client,
+    DelegatorHistory::new(user_addr),
+    "POST /info delegatorHistory",
+    &mut failures,
+  );
+  pace_with_items(
+    DelegatorHistory::WEIGHT,
+    del_history.as_ref().map_or(0, Vec::len),
+    20,
+  );
 
-  let del_rewards = client
-    .execute_op(DelegatorRewards::new(user_addr))
-    .expect("POST /info delegatorRewards failed")
-    .into_data()
-    .into_inner();
-  pace_with_items(DelegatorRewards::WEIGHT, del_rewards.len(), 20);
+  let del_rewards = run_op(
+    &client,
+    DelegatorRewards::new(user_addr),
+    "POST /info delegatorRewards",
+    &mut failures,
+  );
+  pace_with_items(
+    DelegatorRewards::WEIGHT,
+    del_rewards.as_ref().map_or(0, Vec::len),
+    20,
+  );
 
-  let _bl_user = client
-    .execute_op(BorrowLendUserState::new(user_addr))
-    .expect("POST /info borrowLendUserState failed")
-    .into_data()
-    .into_inner();
+  let _ = run_op(
+    &client,
+    BorrowLendUserState::new(user_addr),
+    "POST /info borrowLendUserState",
+    &mut failures,
+  );
+
+  assert!(
+    failures.is_empty(),
+    "Tier 0 public REST/Explorer failures on {network} ({}):\n  - {}",
+    failures.len(),
+    failures.join("\n  - ")
+  );
 }
 
 #[cfg(feature = "reqwest")]
