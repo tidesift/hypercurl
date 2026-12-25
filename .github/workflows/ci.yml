@@ -396,6 +396,7 @@ jobs:
       - name: cargo publish --dry-run --workspace
         run: |
           rm -rf "${CARGO_HOME:-$HOME/.cargo}"/registry/src/-* target/package
+          rm -rf target/*/.fingerprint/hypercurl* target/*/deps/*hypercurl* target/*/build/hypercurl*
           cargo publish --dry-run --workspace
 
   # Seconds, no toolchain. The self-test runs first and is not optional: a checker that cannot fail
