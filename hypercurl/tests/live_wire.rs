@@ -20,7 +20,7 @@ use hypercurl::http::AsyncClient;
 use hypercurl::ws::AsyncClient as WsAsyncClient;
 use hypercurl::{
   explorer::{ActionTag, BlockHeight},
-  http::{Client, ClientError, ClientOptions, HttpOperation, Network, Url},
+  http::{Client, ClientError, ClientOptions, EncodedBody, HttpOperation, Network, Url},
   info::{
     CandleInterval, MarketIdentifier, OrderId, perps::PerpsMarketIdentifier, prediction::OutcomeId,
     spot::TokenIndex,
@@ -28,6 +28,7 @@ use hypercurl::{
   proto::{
     DecodeError,
     http::{
+      RawExplorerOp, RawInfoOp,
       explorer::{BlockDetails, TxDetails, UserDetails},
       info::{
         ActiveAssetData, AllBorrowLendReserveStates, AllMids, AllMidsWithDex, AllPerpMetas,
@@ -238,6 +239,37 @@ fn tier0_explorer_reads(
     Err(err) => record_failure(
       failures,
       &format!("POST /explorer txDetails({tx_hash:#x})"),
+      err,
+    ),
+  }
+  pace(EXPLORER_WEIGHT);
+
+  // Raw pre-encoded `/explorer` escape hatch (`RawExplorerOp`).
+  let raw_explorer_body = format!(r#"{{"type":"blockDetails","height":{block_height}}}"#);
+  match client.execute_op(RawExplorerOp::new(EncodedBody::from_string(
+    raw_explorer_body,
+  ))) {
+    Ok(resp) => {
+      let bytes = resp.into_data().into_inner();
+      if bytes.is_empty() {
+        record_failure(
+          failures,
+          "POST /explorer RawExplorerOp(blockDetails)",
+          "returned empty response body",
+        );
+      }
+    }
+    Err(err)
+      if discovered_block.is_none()
+        && err
+          .as_decode()
+          .is_some_and(|failed| matches!(failed.error(), DecodeError::Explorer(_))) =>
+    {
+      eprintln!("note: explorer fallback RawExplorerOp(blockDetails) returned explorer error");
+    }
+    Err(err) => record_failure(
+      failures,
+      &format!("POST /explorer RawExplorerOp(blockDetails:{block_height})"),
       err,
     ),
   }
@@ -953,6 +985,18 @@ fn tier0_public_rest_strict_serde() {
     "POST /info borrowLendUserState",
     &mut failures,
   );
+  pace(BorrowLendUserState::WEIGHT);
+
+  // Raw pre-encoded `/info` escape hatch (`RawInfoOp`).
+  if let Some(raw_mids) = run_op(
+    &client,
+    RawInfoOp::new(b"{\"type\":\"allMids\"}".as_slice()),
+    "POST /info RawInfoOp(allMids)",
+    &mut failures,
+  ) && let Err(err) = serde_json::from_slice::<hypercurl::info::AllMids>(&raw_mids)
+  {
+    record_failure(&mut failures, "POST /info RawInfoOp(allMids) decode", err);
+  }
 
   assert!(
     failures.is_empty(),

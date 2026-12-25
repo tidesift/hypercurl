@@ -12,7 +12,8 @@ request, and `release.yml` publishes the released section as the GitHub Release 
 ### Added
 
 - Add `RequestedStakingLink`, `StakingLink::Requested`, `TokenFeeTrialEscrowEntry`, `UserFees::token_to_fee_trial_escrow`, `UserFees::token_to_fee_trial_escrow_ref`, `UserFees::last_finished_trial`, and optional `trial_min_account_value` on `VipFeeTier` and `MakerFeeTier` to match live Hyperliquid `userFees` responses.
-- Add zero-secret live REST and WebSocket wire-contract tests (`tests/live_wire.rs`), an offline HTTP operation coverage guard (`tests/live_coverage_guard.rs`), and the `Live Public Wire` workflow (`.github/workflows/live-public.yml`) exercising all 65 public `/info` and `/explorer` operations under `strict-serde` against Hyperliquid Mainnet and Testnet.
+- Add zero-secret live REST and WebSocket wire-contract tests (`tests/live_wire.rs`), an offline HTTP operation and `ExchangeAction` coverage guard (`tests/live_coverage_guard.rs`), and the `Live Public Wire` workflow (`.github/workflows/live-public.yml`) exercising all 67 public `/info`, `/explorer`, `RawInfoOp`, and `RawExplorerOp` read operations under `strict-serde` against Hyperliquid Mainnet and Testnet.
+- Expand live Testnet `/exchange` coverage (`tests/exchange_testnet_live.rs`) and `.github/workflows/testnet-exchange.yml` to classify and exercise all 69 concrete `HttpOperation`s and all 61 `ExchangeAction` variants with ephemeral-only refusal isolation, weekly/manual-only scheduling, pre- and post-run (`if: always()`) account cleanup, balance-loss (`<= 1.0 USDC`) and flat-account post-run verification, low-balance (`< 100 USDC`) gating, and redacted log output.
 
 ### Changed
 

@@ -1,8 +1,17 @@
-//! Offline regression guard verifying every concrete `HttpOperation` in `hypercurl-proto` is
-//! classified into exactly one of three disjoint buckets — called live without an account
-//! (`LIVE_PUBLIC_READ_OPS`), requires an account (`ACCOUNT_REQUIRED_OPS`), or explicitly excluded
-//! with a non-empty reason (`EXCLUDED_OPS`) — and that `tests/live_wire.rs` references every live
-//! read and never calls excluded or account-requiring operations.
+//! Offline regression guard verifying:
+//! 1. Every concrete `HttpOperation` in `hypercurl-proto` (all 69) is classified into exactly one
+//!    of five disjoint buckets — Read (`READ_HTTP_OPS`), Do and undo (`DO_AND_UNDO_HTTP_OPS`),
+//!    Pay a little (`PAY_A_LITTLE_HTTP_OPS`), Refused on purpose (`REFUSED_ON_PURPOSE_HTTP_OPS`),
+//!    or Left out with a non-empty reason (`LEFT_OUT_HTTP_OPS`) — and referenced in the matching
+//!    live test file (`tests/live_wire.rs` or `tests/exchange_testnet_live.rs`).
+//! 2. Every `ExchangeAction` variant in `hypercurl-types/src/exchange/mod.rs` (all 61) is
+//!    classified into exactly one of five disjoint buckets — Do and undo (`DO_AND_UNDO_ACTIONS`),
+//!    Pay a little (`PAY_A_LITTLE_ACTIONS`), Refused on purpose with ephemeral key only
+//!    (`REFUSED_EPHEMERAL_ONLY_ACTIONS`), Refused on purpose with benign nonexistent targets
+//!    (`REFUSED_AGENT_ACTIONS`), or Left out with a non-empty reason (`LEFT_OUT_ACTIONS`) — and
+//!    referenced in the matching test functions of `tests/exchange_testnet_live.rs`.
+//! 3. Ephemeral-only isolation: none of the 28 `REFUSED_EPHEMERAL_ONLY_ACTIONS` variants (nor
+//!    their builder helper) may ever be referenced inside any `tier2_*` CI-agent-key test function.
 
 #![cfg(not(miri))]
 
@@ -12,9 +21,8 @@ use std::{
   path::{Path, PathBuf},
 };
 
-/// Public read operations exercised in `tests/live_wire.rs` (`tier0_public_rest_strict_serde`,
-/// `pick_active_perp_coin`, and `tier0_explorer_reads`) without any account or credentials.
-const LIVE_PUBLIC_READ_OPS: &[&str] = &[
+/// Public read `HttpOperation`s exercised in `tests/live_wire.rs` (all 67).
+const READ_HTTP_OPS: &[&str] = &[
   "ActiveAssetData",
   "AllBorrowLendReserveStates",
   "AllMids",
@@ -56,6 +64,8 @@ const LIVE_PUBLIC_READ_OPS: &[&str] = &[
   "PerpsAtOpenInterestCapWithDex",
   "Portfolio",
   "PredictedFundings",
+  "RawExplorerOp",
+  "RawInfoOp",
   "Referral",
   "SettledOutcome",
   "SpotClearinghouseState",
@@ -82,31 +92,102 @@ const LIVE_PUBLIC_READ_OPS: &[&str] = &[
   "VaultDetails",
 ];
 
-/// Read operations that require an authenticated account or API key.
-///
-/// Hyperliquid's `/info` and `/explorer` endpoints are all unauthenticated public reads (even
-/// user-scoped queries accept any public address with no credentials), so this bucket is empty.
-const ACCOUNT_REQUIRED_OPS: &[&str] = &[];
+/// Mutating `/exchange` `HttpOperation` wrappers exercised live in `tests/exchange_testnet_live.rs`
+/// (and never called in `tests/live_wire.rs`).
+const DO_AND_UNDO_HTTP_OPS: &[&str] = &["ExchangeOp", "RawExchangeOp"];
 
-/// Operations intentionally excluded from `tests/live_wire.rs`, each with a non-empty reason.
-const EXCLUDED_OPS: &[(&str, &str)] = &[
-  (
-    "ExchangeOp",
-    "mutating POST /exchange: submits signed orders, cancels, transfers, or account mutations",
-  ),
-  (
-    "RawExchangeOp",
-    "raw pre-encoded /exchange escape hatch; mutating endpoint",
-  ),
-  (
-    "RawExplorerOp",
-    "raw pre-encoded /explorer escape hatch; every typed /explorer operation is exercised directly",
-  ),
-  (
-    "RawInfoOp",
-    "raw pre-encoded /info escape hatch; every typed /info operation is exercised directly",
-  ),
+/// `HttpOperation`s that spend a small bounded amount on Testnet.
+const PAY_A_LITTLE_HTTP_OPS: &[&str] = &[];
+
+/// `HttpOperation`s exercised solely by expected-refusal probes.
+const REFUSED_ON_PURPOSE_HTTP_OPS: &[&str] = &[];
+
+/// `HttpOperation`s intentionally left out, each with a non-empty justification.
+const LEFT_OUT_HTTP_OPS: &[(&str, &str)] = &[];
+
+/// `ExchangeAction` variants exercised via reversible do-and-undo flows in Tier 2 (11 variants).
+const DO_AND_UNDO_ACTIONS: &[&str] = &[
+  "BatchModify",
+  "Cancel",
+  "CancelByCloid",
+  "EvmUserModify",
+  "Modify",
+  "Noop",
+  "ScheduleCancel",
+  "SetDisplayName",
+  "SpotUser",
+  "TwapCancel",
+  "UpdateLeverage",
 ];
+
+/// `ExchangeAction` variants that spend a tiny bounded amount (`<< 1.0 USDC` total) in Tier 2
+/// when account balance >= 100 USDC (4 variants).
+const PAY_A_LITTLE_ACTIONS: &[&str] = &[
+  "Order",
+  "ReserveRequestWeight",
+  "TwapOrder",
+  "UpdateIsolatedMargin",
+];
+
+/// `ExchangeAction` variants that MUST ONLY ever be signed with an ephemeral unfunded key in
+/// Tier 1 (18 user-signed EIP-712 master-only actions + 10 irreversible/high-cost/one-way L1
+/// actions = 28 variants). NEVER allowed inside any `tier2_*` CI-agent-key function.
+const REFUSED_EPHEMERAL_ONLY_ACTIONS: &[&str] = &[
+  "AgentEnableDexAbstraction",
+  "AgentSendAsset",
+  "AgentSetAbstraction",
+  "ApproveAgent",
+  "ApproveBuilderFee",
+  "CDeposit",
+  "CDeposit2",
+  "CWithdraw",
+  "ClaimRewards",
+  "ConvertToMultiSigUser",
+  "CreateSubAccount",
+  "CreateVault",
+  "GossipPriorityBid",
+  "LinkStakingUser",
+  "MultiSig",
+  "RegisterReferrer",
+  "SendAsset",
+  "SendToEvmWithData",
+  "SetReferrer",
+  "SpotSend",
+  "StakingLinkDisableTradingUser",
+  "TokenDelegate",
+  "UsdClassTransfer",
+  "UsdSend",
+  "UserDexAbstraction",
+  "UserPortfolioMargin",
+  "UserSetAbstraction",
+  "Withdraw3",
+];
+
+/// Benign nonexistent-target / non-validator / non-deployer / flat-market L1 `ExchangeAction`
+/// variants probed for refusal in both Tier 1 (ephemeral key) and Tier 2 (CI agent key) (18).
+const REFUSED_AGENT_ACTIONS: &[&str] = &[
+  "AuthorizeAqav2Role",
+  "BorrowLend",
+  "CSignerAction",
+  "CValidatorAction",
+  "FinalizeEvmContract",
+  "Hip3LiquidatorTransfer",
+  "PerpDeploy",
+  "SpotDeploy",
+  "SubAccountModify",
+  "SubAccountSpotTransfer",
+  "SubAccountTransfer",
+  "TopUpIsolatedOnlyMargin",
+  "TrailingStop",
+  "UserOutcome",
+  "ValidatorL1Stream",
+  "VaultDistribute",
+  "VaultModify",
+  "VaultTransfer",
+];
+
+/// `ExchangeAction` variants intentionally left out, each with a non-empty justification.
+const LEFT_OUT_ACTIONS: &[(&str, &str)] = &[];
 
 #[derive(Debug, PartialEq, Eq)]
 enum Tok {
@@ -319,13 +400,25 @@ fn skip_angle_brackets(tokens: &[Tok], start: usize) -> Option<usize> {
   (depth == 0).then_some(i)
 }
 
-/// Extracts all concrete `HttpOperation` implementations from Rust source, covering:
-/// - direct impls (`impl HttpOperation for Foo {` and `impl HttpOperation for Foo<'_> {`),
-/// - generic impls (`impl<A> HttpOperation for BlockDetails<A> where ... {`), and
-/// - macro invocations (`static_info_op!`, `str_info_op!`, `user_info_op!`).
-///
-/// Blanket reference impls (`impl<T: HttpOperation + ?Sized> HttpOperation for &T`) and
-/// macro-definition metavariables (`impl HttpOperation for $name`) are intentionally ignored.
+/// Skips balanced delimiters `( ... )`, `[ ... ]`, or `{ ... }`.
+fn skip_balanced(tokens: &[Tok], start: usize, open: char, close: char) -> usize {
+  if tokens.get(start) != Some(&Tok::Punct(open)) {
+    return start;
+  }
+  let mut depth = 1usize;
+  let mut i = start + 1;
+  while i < tokens.len() && depth > 0 {
+    if tokens[i] == Tok::Punct(open) {
+      depth += 1;
+    } else if tokens[i] == Tok::Punct(close) {
+      depth -= 1;
+    }
+    i += 1;
+  }
+  i
+}
+
+/// Extracts all concrete `HttpOperation` implementations from Rust source.
 fn extract_concrete_http_operations(src: &str) -> Vec<String> {
   let tokens = tokenize(src);
   let mut ops = Vec::new();
@@ -401,6 +494,55 @@ fn extract_concrete_http_operations(src: &str) -> Vec<String> {
   ops
 }
 
+/// Extracts all top-level variant names of `pub enum <enum_name> { ... }` from Rust source.
+fn extract_enum_variants(src: &str, enum_name: &str) -> Vec<String> {
+  let tokens = tokenize(src);
+  let mut i = 0usize;
+  while i + 2 < tokens.len() {
+    if matches!(&tokens[i], Tok::Ident(id) if id == "enum")
+      && matches!(&tokens[i + 1], Tok::Ident(id) if id == enum_name)
+    {
+      let mut j = i + 2;
+      while j < tokens.len() && tokens[j] != Tok::Punct('{') {
+        j += 1;
+      }
+      if tokens.get(j) != Some(&Tok::Punct('{')) {
+        return Vec::new();
+      }
+      let mut variants = Vec::new();
+      let mut k = j + 1;
+      while k < tokens.len() && tokens[k] != Tok::Punct('}') {
+        // Skip attributes `#[...]`
+        if tokens[k] == Tok::Punct('#') && tokens.get(k + 1) == Some(&Tok::Punct('[')) {
+          k = skip_balanced(&tokens, k + 1, '[', ']');
+          continue;
+        }
+        if let Tok::Ident(variant) = &tokens[k] {
+          variants.push(variant.clone());
+          k += 1;
+          // Skip tuple `( ... )`, struct `{ ... }`, or discriminant `= ...` until `,` or `}`.
+          while k < tokens.len() && tokens[k] != Tok::Punct(',') && tokens[k] != Tok::Punct('}') {
+            match tokens[k] {
+              Tok::Punct('(') => k = skip_balanced(&tokens, k, '(', ')'),
+              Tok::Punct('{') => k = skip_balanced(&tokens, k, '{', '}'),
+              Tok::Punct('[') => k = skip_balanced(&tokens, k, '[', ']'),
+              _ => k += 1,
+            }
+          }
+          if tokens.get(k) == Some(&Tok::Punct(',')) {
+            k += 1;
+          }
+          continue;
+        }
+        k += 1;
+      }
+      return variants;
+    }
+    i += 1;
+  }
+  Vec::new()
+}
+
 /// Extracts `fn <name>(...) { ... }` identifier sets from Rust source, keyed by function name.
 fn extract_fn_body_idents(src: &str) -> BTreeMap<String, BTreeSet<String>> {
   let tokens = tokenize(src);
@@ -456,8 +598,45 @@ fn collect_proto_src_files(dir: &Path, out: &mut Vec<PathBuf>) {
   }
 }
 
+/// Validates that `buckets` and `left_out` are duplicate-free, pairwise disjoint, carry non-empty
+/// reasons for every left-out item, and partition `discovered` exactly.
+fn assert_exact_partition(
+  kind: &str,
+  discovered: &BTreeSet<String>,
+  buckets: &[(&str, &[&str])],
+  left_out: &[(&str, &str)],
+) {
+  let mut seen: BTreeMap<String, String> = BTreeMap::new();
+
+  for &(bucket_name, items) in buckets {
+    for &item in items {
+      if let Some(prev) = seen.insert(item.to_owned(), bucket_name.to_owned()) {
+        panic!("{kind} `{item}` duplicated across `{prev}` and `{bucket_name}`");
+      }
+    }
+  }
+
+  for &(item, reason) in left_out {
+    assert!(
+      !reason.trim().is_empty(),
+      "{kind} left-out entry `{item}` must carry a non-empty reason"
+    );
+    if let Some(prev) = seen.insert(item.to_owned(), String::from("LEFT_OUT")) {
+      panic!("{kind} `{item}` duplicated across `{prev}` and `LEFT_OUT`");
+    }
+  }
+
+  let classified: BTreeSet<String> = seen.keys().cloned().collect();
+  let missing: Vec<&String> = discovered.difference(&classified).collect();
+  let stale: Vec<&String> = classified.difference(discovered).collect();
+  assert!(
+    missing.is_empty() && stale.is_empty(),
+    "{kind} classification mismatch:\n  missing from buckets: {missing:?}\n  stale in buckets: {stale:?}"
+  );
+}
+
 #[test]
-fn scanner_self_test_handles_macros_generics_comments_strings_and_blanket_impls() {
+fn scanner_self_test_handles_macros_generics_enums_comments_strings_and_blanket_impls() {
   let sample = r###"
     // impl HttpOperation for FakeLineComment { }
     /* outer /* impl HttpOperation for FakeNestedBlock { } */ */
@@ -483,6 +662,15 @@ fn scanner_self_test_handles_macros_generics_comments_strings_and_blanket_impls(
       pub struct MacroUserOp { weight: 20 }
     }
 
+    #[derive(Debug)]
+    pub enum SampleAction {
+      /// doc comment
+      UnitVar,
+      #[cfg_attr(feature = "serde", serde(rename = "tupleVar"))]
+      TupleVar(Box<InnerType>),
+      StructVar { a: u32, b: u64 },
+    }
+
     fn sample_tier<'a>(x: &'a str) {
       let _brace = '{';
       let _esc = '\'';
@@ -504,6 +692,15 @@ fn scanner_self_test_handles_macros_generics_comments_strings_and_blanket_impls(
     ]
   );
 
+  assert_eq!(
+    extract_enum_variants(sample, "SampleAction"),
+    vec![
+      String::from("UnitVar"),
+      String::from("TupleVar"),
+      String::from("StructVar"),
+    ]
+  );
+
   let fns = extract_fn_body_idents(sample);
   let body = fns.get("sample_tier").expect("sample_tier extracted");
   assert!(body.contains("DirectOp"));
@@ -514,7 +711,7 @@ fn scanner_self_test_handles_macros_generics_comments_strings_and_blanket_impls(
 }
 
 #[test]
-fn every_http_operation_is_classified_and_exercised_in_live_wire() {
+fn every_http_operation_is_classified_and_exercised() {
   let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
   let workspace_root = crate_dir
     .parent()
@@ -543,73 +740,32 @@ fn every_http_operation_is_classified_and_exercised_in_live_wire() {
       );
     }
   }
-  assert!(
-    discovered.len() >= 69,
-    "expected at least 69 HttpOperation impls, discovered {}",
+  assert_eq!(
+    discovered.len(),
+    69,
+    "expected 69 HttpOperation impls, discovered {}",
     discovered.len()
   );
 
-  // 2. Verify all three buckets are duplicate-free, pairwise disjoint, have non-empty exclusion
-  //    reasons, and partition `discovered` exactly (no missing ops, no stale names).
-  let mut live_set = BTreeSet::new();
-  for &op in LIVE_PUBLIC_READ_OPS {
-    assert!(
-      live_set.insert(op.to_owned()),
-      "duplicate entry `{op}` in LIVE_PUBLIC_READ_OPS"
-    );
-  }
-
-  let mut account_set = BTreeSet::new();
-  for &op in ACCOUNT_REQUIRED_OPS {
-    assert!(
-      account_set.insert(op.to_owned()),
-      "duplicate entry `{op}` in ACCOUNT_REQUIRED_OPS"
-    );
-    assert!(
-      !live_set.contains(op),
-      "`{op}` listed in both LIVE_PUBLIC_READ_OPS and ACCOUNT_REQUIRED_OPS"
-    );
-  }
-
-  let mut excluded_set = BTreeSet::new();
-  for &(op, reason) in EXCLUDED_OPS {
-    assert!(
-      !reason.trim().is_empty(),
-      "excluded operation `{op}` must carry a non-empty reason"
-    );
-    assert!(
-      excluded_set.insert(op.to_owned()),
-      "duplicate entry `{op}` in EXCLUDED_OPS"
-    );
-    assert!(
-      !live_set.contains(op),
-      "`{op}` listed in both LIVE_PUBLIC_READ_OPS and EXCLUDED_OPS"
-    );
-    assert!(
-      !account_set.contains(op),
-      "`{op}` listed in both ACCOUNT_REQUIRED_OPS and EXCLUDED_OPS"
-    );
-  }
-
-  let mut classified = BTreeSet::new();
-  classified.extend(live_set.iter().cloned());
-  classified.extend(account_set.iter().cloned());
-  classified.extend(excluded_set.iter().cloned());
-
-  let missing: Vec<&String> = discovered.difference(&classified).collect();
-  let stale: Vec<&String> = classified.difference(&discovered).collect();
-  assert!(
-    missing.is_empty() && stale.is_empty(),
-    "HttpOperation classification mismatch:\n  missing from lists: {missing:?}\n  stale in lists: {stale:?}"
+  // 2. Verify exact 5-bucket partition (zero left out).
+  assert_exact_partition(
+    "HttpOperation",
+    &discovered,
+    &[
+      ("READ_HTTP_OPS", READ_HTTP_OPS),
+      ("DO_AND_UNDO_HTTP_OPS", DO_AND_UNDO_HTTP_OPS),
+      ("PAY_A_LITTLE_HTTP_OPS", PAY_A_LITTLE_HTTP_OPS),
+      ("REFUSED_ON_PURPOSE_HTTP_OPS", REFUSED_ON_PURPOSE_HTTP_OPS),
+    ],
+    LEFT_OUT_HTTP_OPS,
   );
 
-  // 3. Parse `hypercurl/tests/live_wire.rs` and assert every live public read is referenced inside
-  //    executable Tier 0 function bodies (not merely imports or comments), and neither account-
-  //    requiring nor excluded operations are called there.
+  // 3. Verify all 67 READ_HTTP_OPS are referenced in live_wire.rs Tier 0 bodies, and mutating
+  //    `/exchange` ops are NEVER called in live_wire.rs.
   let live_wire_path = crate_dir.join("tests").join("live_wire.rs");
   let live_wire_src = fs::read_to_string(&live_wire_path)
     .unwrap_or_else(|err| panic!("failed to read {}: {err}", live_wire_path.display()));
-  let fn_bodies = extract_fn_body_idents(&live_wire_src);
+  let live_wire_fns = extract_fn_body_idents(&live_wire_src);
 
   let mut tier0_idents = BTreeSet::new();
   for helper in [
@@ -617,37 +773,202 @@ fn every_http_operation_is_classified_and_exercised_in_live_wire() {
     "tier0_explorer_reads",
     "tier0_public_rest_strict_serde",
   ] {
-    let body = fn_bodies
+    let body = live_wire_fns
       .get(helper)
       .unwrap_or_else(|| panic!("missing expected Tier 0 function `{helper}` in live_wire.rs"));
     tier0_idents.extend(body.iter().cloned());
   }
 
-  let missing_in_tier0: Vec<&str> = LIVE_PUBLIC_READ_OPS
+  let missing_in_tier0: Vec<&str> = READ_HTTP_OPS
     .iter()
     .copied()
     .filter(|&op| !tier0_idents.contains(op))
     .collect();
   assert!(
     missing_in_tier0.is_empty(),
-    "LIVE_PUBLIC_READ_OPS entries not referenced in Tier 0 live_wire.rs bodies: {missing_in_tier0:?}"
+    "READ_HTTP_OPS entries not referenced in Tier 0 live_wire.rs bodies: {missing_in_tier0:?}"
   );
 
-  let mut all_live_fn_idents = BTreeSet::new();
-  for idents in fn_bodies.values() {
-    all_live_fn_idents.extend(idents.iter().cloned());
+  let mut all_live_wire_idents = BTreeSet::new();
+  for idents in live_wire_fns.values() {
+    all_live_wire_idents.extend(idents.iter().cloned());
+  }
+  for &op in DO_AND_UNDO_HTTP_OPS {
+    assert!(
+      !all_live_wire_idents.contains(op),
+      "mutating operation `{op}` must not be called in tests/live_wire.rs"
+    );
   }
 
-  for &op in ACCOUNT_REQUIRED_OPS {
+  // 4. Verify all DO_AND_UNDO_HTTP_OPS (`ExchangeOp`, `RawExchangeOp`) are referenced in
+  //    tests/exchange_testnet_live.rs.
+  let exchange_live_path = crate_dir.join("tests").join("exchange_testnet_live.rs");
+  let exchange_live_src = fs::read_to_string(&exchange_live_path)
+    .unwrap_or_else(|err| panic!("failed to read {}: {err}", exchange_live_path.display()));
+  let exchange_fns = extract_fn_body_idents(&exchange_live_src);
+  let mut all_exchange_idents = BTreeSet::new();
+  for idents in exchange_fns.values() {
+    all_exchange_idents.extend(idents.iter().cloned());
+  }
+
+  for &op in DO_AND_UNDO_HTTP_OPS {
     assert!(
-      !all_live_fn_idents.contains(op),
-      "account-requiring operation `{op}` must not be called in tests/live_wire.rs"
+      all_exchange_idents.contains(op),
+      "DO_AND_UNDO_HTTP_OPS entry `{op}` must be referenced in tests/exchange_testnet_live.rs"
     );
   }
-  for &(op, _) in EXCLUDED_OPS {
+}
+
+#[test]
+fn every_exchange_action_is_classified_exercised_and_isolated() {
+  let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+  let workspace_root = crate_dir
+    .parent()
+    .expect("hypercurl crate lives under workspace root");
+  let exchange_mod_path = workspace_root
+    .join("hypercurl-types")
+    .join("src")
+    .join("exchange")
+    .join("mod.rs");
+  let exchange_mod_src = fs::read_to_string(&exchange_mod_path)
+    .unwrap_or_else(|err| panic!("failed to read {}: {err}", exchange_mod_path.display()));
+
+  // 1. Discover every variant of `pub enum ExchangeAction`.
+  let variants_vec = extract_enum_variants(&exchange_mod_src, "ExchangeAction");
+  let mut discovered = BTreeSet::new();
+  for variant in variants_vec {
     assert!(
-      !all_live_fn_idents.contains(op),
-      "excluded operation `{op}` must not be called in tests/live_wire.rs"
+      discovered.insert(variant.clone()),
+      "duplicate ExchangeAction variant discovered: `{variant}`"
     );
+  }
+  assert_eq!(
+    discovered.len(),
+    61,
+    "expected 61 ExchangeAction variants, discovered {}",
+    discovered.len()
+  );
+
+  // 2. Verify exact disjoint partition of all 61 variants (zero left out).
+  assert_exact_partition(
+    "ExchangeAction",
+    &discovered,
+    &[
+      ("DO_AND_UNDO_ACTIONS", DO_AND_UNDO_ACTIONS),
+      ("PAY_A_LITTLE_ACTIONS", PAY_A_LITTLE_ACTIONS),
+      (
+        "REFUSED_EPHEMERAL_ONLY_ACTIONS",
+        REFUSED_EPHEMERAL_ONLY_ACTIONS,
+      ),
+      ("REFUSED_AGENT_ACTIONS", REFUSED_AGENT_ACTIONS),
+    ],
+    LEFT_OUT_ACTIONS,
+  );
+
+  // 3. Parse `tests/exchange_testnet_live.rs` function bodies.
+  let exchange_live_path = crate_dir.join("tests").join("exchange_testnet_live.rs");
+  let exchange_live_src = fs::read_to_string(&exchange_live_path)
+    .unwrap_or_else(|err| panic!("failed to read {}: {err}", exchange_live_path.display()));
+  let exchange_fns = extract_fn_body_idents(&exchange_live_src);
+
+  // 3a. All 28 ephemeral-only refused actions are constructed in `build_ephemeral_only_refused_actions`.
+  let ephemeral_builder = exchange_fns
+    .get("build_ephemeral_only_refused_actions")
+    .expect("missing `build_ephemeral_only_refused_actions` in exchange_testnet_live.rs");
+  let missing_ephemeral: Vec<&str> = REFUSED_EPHEMERAL_ONLY_ACTIONS
+    .iter()
+    .copied()
+    .filter(|&action| !ephemeral_builder.contains(action))
+    .collect();
+  assert!(
+    missing_ephemeral.is_empty(),
+    "REFUSED_EPHEMERAL_ONLY_ACTIONS missing from build_ephemeral_only_refused_actions: {missing_ephemeral:?}"
+  );
+
+  // 3b. All 18 benign agent-refused actions are constructed in `build_benign_l1_refused_actions`,
+  //     which is called from both Tier 1 and Tier 2.
+  let benign_builder = exchange_fns
+    .get("build_benign_l1_refused_actions")
+    .expect("missing `build_benign_l1_refused_actions` in exchange_testnet_live.rs");
+  let missing_benign: Vec<&str> = REFUSED_AGENT_ACTIONS
+    .iter()
+    .copied()
+    .filter(|&action| !benign_builder.contains(action))
+    .collect();
+  assert!(
+    missing_benign.is_empty(),
+    "REFUSED_AGENT_ACTIONS missing from build_benign_l1_refused_actions: {missing_benign:?}"
+  );
+
+  let tier1_refused = exchange_fns
+    .get("tier1_zero_secret_all_refused_actions")
+    .expect("missing `tier1_zero_secret_all_refused_actions` in exchange_testnet_live.rs");
+  assert!(
+    tier1_refused.contains("build_ephemeral_only_refused_actions"),
+    "tier1_zero_secret_all_refused_actions must call build_ephemeral_only_refused_actions"
+  );
+  assert!(
+    tier1_refused.contains("build_benign_l1_refused_actions"),
+    "tier1_zero_secret_all_refused_actions must call build_benign_l1_refused_actions"
+  );
+
+  // 3c. All 11 do-and-undo actions are exercised across the Tier 2 lifecycle functions, and
+  //     `tier2_testnet_agent_do_and_undo_and_refused` invokes `build_benign_l1_refused_actions`.
+  let tier2_do_undo = exchange_fns
+    .get("tier2_testnet_agent_do_and_undo_and_refused")
+    .expect("missing `tier2_testnet_agent_do_and_undo_and_refused` in exchange_testnet_live.rs");
+  assert!(
+    tier2_do_undo.contains("build_benign_l1_refused_actions"),
+    "tier2_testnet_agent_do_and_undo_and_refused must call build_benign_l1_refused_actions"
+  );
+  let tier2_pay = exchange_fns
+    .get("tier2_testnet_agent_pay_a_little")
+    .expect("missing `tier2_testnet_agent_pay_a_little` in exchange_testnet_live.rs");
+  let tier2_cleanup = exchange_fns
+    .get("tier2_testnet_cleanup")
+    .expect("missing `tier2_testnet_cleanup` in exchange_testnet_live.rs");
+
+  let mut tier2_do_undo_union = BTreeSet::new();
+  tier2_do_undo_union.extend(tier2_do_undo.iter().cloned());
+  tier2_do_undo_union.extend(tier2_pay.iter().cloned());
+  tier2_do_undo_union.extend(tier2_cleanup.iter().cloned());
+
+  let missing_do_undo: Vec<&str> = DO_AND_UNDO_ACTIONS
+    .iter()
+    .copied()
+    .filter(|&action| !tier2_do_undo_union.contains(action))
+    .collect();
+  assert!(
+    missing_do_undo.is_empty(),
+    "DO_AND_UNDO_ACTIONS missing from Tier 2 functions: {missing_do_undo:?}"
+  );
+
+  // 3d. All 4 pay-a-little actions are exercised inside `tier2_testnet_agent_pay_a_little`.
+  let missing_pay: Vec<&str> = PAY_A_LITTLE_ACTIONS
+    .iter()
+    .copied()
+    .filter(|&action| !tier2_pay.contains(action))
+    .collect();
+  assert!(
+    missing_pay.is_empty(),
+    "PAY_A_LITTLE_ACTIONS missing from tier2_testnet_agent_pay_a_little: {missing_pay:?}"
+  );
+
+  // 4. Hard isolation guard: NONE of the 28 ephemeral-only refused actions (nor their builder
+  //    helper) may ever appear inside any `tier2_*` function body.
+  for (fn_name, body) in &exchange_fns {
+    if !fn_name.starts_with("tier2_") {
+      continue;
+    }
+    assert!(
+      !body.contains("build_ephemeral_only_refused_actions"),
+      "Tier 2 function `{fn_name}` must NEVER reference `build_ephemeral_only_refused_actions`"
+    );
+    for &forbidden in REFUSED_EPHEMERAL_ONLY_ACTIONS {
+      assert!(
+        !body.contains(forbidden),
+        "ephemeral-only action `{forbidden}` must NEVER appear in Tier 2 function `{fn_name}`"
+      );
+    }
   }
 }
