@@ -9,10 +9,19 @@ request, and `release.yml` publishes the released section as the GitHub Release 
 
 ## Unreleased
 
+### Added
+
+- Add `RequestedStakingLink`, `StakingLink::Requested`, `TokenFeeTrialEscrowEntry`, `UserFees::token_to_fee_trial_escrow`, `UserFees::token_to_fee_trial_escrow_ref`, `UserFees::last_finished_trial`, and optional `trial_min_account_value` on `VipFeeTier` and `MakerFeeTier` to match live Hyperliquid `userFees` responses.
+- Add zero-secret live REST and WebSocket wire-contract tests (`tests/live_wire.rs`), an offline HTTP operation coverage guard (`tests/live_coverage_guard.rs`), and the `Live Public Wire` workflow (`.github/workflows/live-public.yml`) exercising all 65 public `/info` and `/explorer` operations under `strict-serde` against Hyperliquid Mainnet and Testnet.
+
 ### Changed
 
 - **Breaking:** `hypercurl::http::Error::Decode` now holds `FailedResponse<DecodeError>` instead of a bare `DecodeError`, preserving the full HTTP status, version, headers (including `Retry-After`), and raw body on every decode failure. Bare `DecodeError` no longer converts directly into `Error`; `Error::as_decode()` now returns `Option<&FailedResponse<DecodeError>>`, and `Error::status()` now returns `Some(status)` for every failed HTTP response (not only `DecodeError::HttpStatus`) and is no longer `const fn`.
 - Re-export `FailedResponse` from `hypercurl::http` alongside `RawHttpRequest` and `RawHttpResponse`, and decode HTTP operation responses through `RawHttpResponse::decode_with`.
+
+### Fixed
+
+- **Breaking:** Match live Hyperliquid `userFees` wire payloads under `strict-serde`: `StakingUserLink` now carries a singular `trading_user: Address` (`"tradingUser"`) instead of a list `trading_users` (`"tradingUsers"`), `StakingLink` now implements `Copy`, and `UserFees::fee_trial_escrow` is now `Option<Decimal>` (omitted on live responses in favor of `tokenToFeeTrialEscrow`).
 
 ## 0.0.3 (2026-12-20)
 
