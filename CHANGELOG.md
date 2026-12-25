@@ -22,6 +22,7 @@ request, and `release.yml` publishes the released section as the GitHub Release 
 ### Fixed
 
 - **Breaking:** Match live Hyperliquid `userFees` wire payloads under `strict-serde`: `StakingUserLink` now carries a singular `trading_user: Address` (`"tradingUser"`) instead of a list `trading_users` (`"tradingUsers"`), `StakingLink` now implements `Copy`, and `UserFees::fee_trial_escrow` is now `Option<Decimal>` (omitted on live responses in favor of `tokenToFeeTrialEscrow`).
+- Accept legacy positional-array explorer actions (`["PerpDexClassTransfer", ...]`) alongside standard object-encoded actions in `hypercurl_types::explorer::ActionTag` deserialization.
 
 ## 0.0.3 (2026-12-20)
 
