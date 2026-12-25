@@ -9,10 +9,18 @@ request, and `release.yml` publishes the released section as the GitHub Release 
 
 ## Unreleased
 
+### Added
+
+- Add `WsEvent::Connected`, `WsEvent::Disconnected(Option<Utf8Bytes>)`, `WsEvent::Unreadable(WsUnreadable)`, and `WsUnreadable` to `hypercurl-proto::ws` (re-exported by `hypercurl::ws`), alongside `WsSession::handle_disconnected_because` and `WsSession::handle_text_or_keep`.
+- Emit `WsEvent::Connected` and `WsEvent::Disconnected(Some(...))` (carrying `"closed by the server"`, the transport error text, or `"no pong for <timeout> ms"`) from both `hypercurl::ws::Client` and `hypercurl::ws::AsyncClient`, including before closing when reconnection is disabled.
+
 ### Changed
 
+- **Breaking:** `hypercurl::ws::Client::next_event` now returns `Ok(WsEvent::Unreadable(_))` instead of `Err(WsError::Session(WsSessionError::Decode(_)))` when an inbound WebSocket text frame cannot be decoded, matching `hypercurl::ws::AsyncClient`.
+- **Breaking:** `hypercurl::ws::Client` event-pumping methods (`next_event`, `execute_op`, `execute_signed_action`) and `hypercurl::ws::AsyncClient` connection constructors (`connect_with_connector`, `connect_resolved`) now require the transport error type to implement `core::fmt::Display` so disconnect reasons can be formatted.
 - **Breaking:** `hypercurl::http::Error::Decode` now holds `FailedResponse<DecodeError>` instead of a bare `DecodeError`, preserving the full HTTP status, version, headers (including `Retry-After`), and raw body on every decode failure. Bare `DecodeError` no longer converts directly into `Error`; `Error::as_decode()` now returns `Option<&FailedResponse<DecodeError>>`, and `Error::status()` now returns `Some(status)` for every failed HTTP response (not only `DecodeError::HttpStatus`) and is no longer `const fn`.
 - Re-export `FailedResponse` from `hypercurl::http` alongside `RawHttpRequest` and `RawHttpResponse`, and decode HTTP operation responses through `RawHttpResponse::decode_with`.
+- Update `WsSession::handle_bytes` to record inbound activity (`last_inbound_ms`) before decoding so unreadable frames still refresh heartbeat liveness.
 
 ## 0.0.3 (2026-12-20)
 
