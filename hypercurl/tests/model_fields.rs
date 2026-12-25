@@ -3493,6 +3493,13 @@ fn account_vault_staking_and_borrow_lend_models_validate_strict_serde() {
   }
 
   // StakingLink variants
+  let requested_link =
+    json!({"type": "requested", "stakingUser": "0x1111111111111111111111111111111111111111"});
+  let parsed_rl: StakingLink = serde_json::from_value(requested_link.clone()).unwrap();
+  assert!(parsed_rl.is_requested());
+  assert_eq!(parsed_rl.unwrap_requested_ref().staking_user(), &addr_a);
+  assert_eq!(serde_json::to_value(&parsed_rl).unwrap(), requested_link);
+
   let trading_link =
     json!({"type": "tradingUser", "stakingUser": "0x1111111111111111111111111111111111111111"});
   let parsed_tl: StakingLink = serde_json::from_value(trading_link.clone()).unwrap();
@@ -3500,20 +3507,20 @@ fn account_vault_staking_and_borrow_lend_models_validate_strict_serde() {
   assert_eq!(parsed_tl.unwrap_trading_user_ref().staking_user(), &addr_a);
   assert_eq!(serde_json::to_value(&parsed_tl).unwrap(), trading_link);
 
-  let staking_link = json!({
-    "type": "stakingUser",
-    "tradingUsers": [
-      "0x1111111111111111111111111111111111111111",
-      "0x2222222222222222222222222222222222222222"
-    ]
-  });
+  let staking_link =
+    json!({"type": "stakingUser", "tradingUser": "0x2222222222222222222222222222222222222222"});
   let parsed_sl: StakingLink = serde_json::from_value(staking_link.clone()).unwrap();
   assert!(parsed_sl.is_staking_user());
-  assert_eq!(
-    parsed_sl.unwrap_staking_user_ref().trading_users_ref(),
-    &[addr_a, addr_b]
-  );
+  assert_eq!(parsed_sl.unwrap_staking_user_ref().trading_user(), &addr_b);
   assert_eq!(serde_json::to_value(&parsed_sl).unwrap(), staking_link);
+
+  // TokenFeeTrialEscrowEntry tuple format
+  let escrow_raw = json!([0, "250.5"]);
+  let escrow: hypercurl::info::TokenFeeTrialEscrowEntry =
+    serde_json::from_value(escrow_raw.clone()).unwrap();
+  assert_eq!(escrow.token(), TokenIndex::new(0));
+  assert_eq!(escrow.amount(), &"250.5".parse::<Decimal>().unwrap());
+  assert_eq!(serde_json::to_value(&escrow).unwrap(), escrow_raw);
 
   // UserStarState with Some and None permissions
   let star_raw = json!({

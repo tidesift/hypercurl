@@ -940,10 +940,11 @@ mod serde_coverage {
     for bad in [
       "123",
       r#"{"type":"tradingUser","type":"tradingUser"}"#,
+      &format!(r#"{{"type":"requested","stakingUser":"{addr}","tradingUser":"{addr}"}}"#),
       &format!(r#"{{"type":"tradingUser","stakingUser":"{addr}","stakingUser":"{addr}"}}"#),
-      r#"{"type":"stakingUser","tradingUsers":[],"tradingUsers":[]}"#,
-      &format!(r#"{{"type":"tradingUser","stakingUser":"{addr}","tradingUsers":[]}}"#),
-      &format!(r#"{{"type":"stakingUser","stakingUser":"{addr}","tradingUsers":[]}}"#),
+      &format!(r#"{{"type":"stakingUser","tradingUser":"{addr}","tradingUser":"{addr}"}}"#),
+      &format!(r#"{{"type":"tradingUser","stakingUser":"{addr}","tradingUser":"{addr}"}}"#),
+      &format!(r#"{{"type":"stakingUser","stakingUser":"{addr}","tradingUser":"{addr}"}}"#),
       r#"{"type":"unknownLink"}"#,
       r#"{}"#,
     ] {
