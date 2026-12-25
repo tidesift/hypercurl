@@ -36,8 +36,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 sonic-rs = "0.5"
 thiserror = "2"
-tidecurl-transport = { version = "0.0.1", default-features = false }
-tidecurl-utils = { version = "0.0.1", default-features = false }
+tidecurl-transport = { version = "0.0.2", default-features = false }
+tidecurl-utils = { version = "0.0.2", default-features = false }
 tokio = { version = "1", default-features = false, features = ["rt", "net", "sync", "time", "macros"] }
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "handshake", "rustls-tls-webpki-roots"] }
 triomphe = "0.1"
@@ -63,7 +63,3 @@ incremental = false
 debug-assertions = false
 overflow-checks = false
 rpath = false
-
-[patch.crates-io]
-tidecurl-transport = { git = "https://github.com/tidesift/tidecurl", rev = "dcaf55356dd0d9227e9d60421db5058ae177efae" }
-tidecurl-utils = { git = "https://github.com/tidesift/tidecurl", rev = "dcaf55356dd0d9227e9d60421db5058ae177efae" }
