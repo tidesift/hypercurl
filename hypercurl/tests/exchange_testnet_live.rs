@@ -182,12 +182,12 @@ fn can_run_twap_safely(
   if twap_notional_usdc <= Decimal::ZERO || twap_notional_usdc > Decimal::from(125u32) {
     return false;
   }
-  let buying_power = balance_usdc
-    .checked_mul(Decimal::from(u32::from(max_leverage)))
-    .unwrap_or(Decimal::ZERO);
-  let required = twap_notional_usdc
-    .checked_mul(Decimal::from(2u32))
-    .unwrap_or(Decimal::MAX);
+  let Some(buying_power) = balance_usdc.checked_mul(Decimal::from(u32::from(max_leverage))) else {
+    return false;
+  };
+  let Some(required) = twap_notional_usdc.checked_mul(Decimal::from(2u32)) else {
+    return false;
+  };
   buying_power >= required
 }
 
@@ -822,7 +822,7 @@ async fn tier1_zero_secret_l1_and_user_signed_server_recovery() {
       None,
     )
     .expect("sign L1 cancel");
-  let cancel_resp = sync_exchange
+  let cancel_resp: ExchangeResponse = sync_exchange
     .execute_op(ExchangeOp::for_action(cancel_signed))
     .expect("testnet HTTP request for ExchangeOp(cancel) failed")
     .into_data()
@@ -1700,7 +1700,7 @@ async fn tier2_testnet_agent_do_and_undo_and_refused() {
       None,
     )
     .expect("sign ExchangeOp(noop)");
-  let noop_resp = exchange
+  let noop_resp: ExchangeResponse = exchange
     .execute_op(ExchangeOp::for_action(noop_signed))
     .expect("ExchangeOp(noop) HTTP failed")
     .into_data()
