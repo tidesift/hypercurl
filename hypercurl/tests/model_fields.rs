@@ -3498,21 +3498,21 @@ fn account_vault_staking_and_borrow_lend_models_validate_strict_serde() {
   let parsed_rl: StakingLink = serde_json::from_value(requested_link.clone()).unwrap();
   assert!(parsed_rl.is_requested());
   assert_eq!(parsed_rl.unwrap_requested_ref().staking_user(), &addr_a);
-  assert_eq!(serde_json::to_value(&parsed_rl).unwrap(), requested_link);
+  assert_eq!(serde_json::to_value(parsed_rl).unwrap(), requested_link);
 
   let trading_link =
     json!({"type": "tradingUser", "stakingUser": "0x1111111111111111111111111111111111111111"});
   let parsed_tl: StakingLink = serde_json::from_value(trading_link.clone()).unwrap();
   assert!(parsed_tl.is_trading_user());
   assert_eq!(parsed_tl.unwrap_trading_user_ref().staking_user(), &addr_a);
-  assert_eq!(serde_json::to_value(&parsed_tl).unwrap(), trading_link);
+  assert_eq!(serde_json::to_value(parsed_tl).unwrap(), trading_link);
 
   let staking_link =
     json!({"type": "stakingUser", "tradingUser": "0x2222222222222222222222222222222222222222"});
   let parsed_sl: StakingLink = serde_json::from_value(staking_link.clone()).unwrap();
   assert!(parsed_sl.is_staking_user());
   assert_eq!(parsed_sl.unwrap_staking_user_ref().trading_user(), &addr_b);
-  assert_eq!(serde_json::to_value(&parsed_sl).unwrap(), staking_link);
+  assert_eq!(serde_json::to_value(parsed_sl).unwrap(), staking_link);
 
   // TokenFeeTrialEscrowEntry tuple format
   let escrow_raw = json!([0, "250.5"]);
