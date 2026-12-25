@@ -32,7 +32,8 @@ pub use tidecurl_transport::ReqwestTransport;
 #[cfg_attr(docsrs, doc(cfg(feature = "ureq")))]
 pub use tidecurl_transport::UreqTransport;
 pub use tidecurl_transport::{
-  AsyncHttpTransport, BoxHttpFuture, RawHttpRequest, RawHttpResponse, SyncHttpTransport,
+  AsyncHttpTransport, BoxHttpFuture, FailedResponse, RawHttpRequest, RawHttpResponse,
+  SyncHttpTransport,
 };
 
 mod error;

@@ -5,11 +5,12 @@ mod core_coverage {
     time::Duration,
   };
 
-  use http::{HeaderMap, HeaderName, HeaderValue, Uri};
+  use http::{HeaderMap, HeaderName, HeaderValue, StatusCode, Uri, Version};
   use hypercurl::{
     http::{
-      ClientOptions, ClientOptionsError, EndpointOptions, Error as HttpError, HttpClientOptions,
-      Json, Network, RawJson, Request, RequestData, Response, ResponseData,
+      ClientOptions, ClientOptionsError, EndpointOptions, Error as HttpError, FailedResponse,
+      HttpClientOptions, Json, Network, RawHttpResponse, RawJson, Request, RequestData, Response,
+      ResponseData,
     },
     proto::{DecodeError, EncodeError},
     ws::{ReconnectPolicy, WsConnectOptions, WsError, WsOptions, WsOptionsError},
@@ -92,10 +93,55 @@ mod core_coverage {
     assert!(trans_err.as_decode().is_none());
     assert_eq!(trans_err.status(), None);
 
-    let dec_err: HttpError<&'static str> =
-      HttpError::Decode(DecodeError::http_status(429, b"slow down".to_vec()));
-    assert!(dec_err.as_decode().is_some());
+    let mut rate_headers = HeaderMap::new();
+    rate_headers.insert(::http::header::RETRY_AFTER, HeaderValue::from_static("12"));
+    let failed_429 = RawHttpResponse::new(
+      StatusCode::TOO_MANY_REQUESTS,
+      Version::HTTP_11,
+      rate_headers,
+      b"slow down".to_vec(),
+    )
+    .decode_with::<(), DecodeError>(|resp| {
+      Err(DecodeError::http_status(resp.status_code(), resp.body()))
+    })
+    .unwrap_err();
+    let dec_err: HttpError<&'static str> = HttpError::from(failed_429);
+    let failed_ref: &FailedResponse<DecodeError> = dec_err.as_decode().unwrap();
+    assert_eq!(failed_ref.error().status(), Some(429));
+    assert_eq!(
+      failed_ref.response().retry_after(),
+      Some(Duration::from_secs(12))
+    );
     assert_eq!(dec_err.status(), Some(429));
+    assert!(dec_err.to_string().contains("(HTTP 429)"));
+    assert!(std::error::Error::source(&dec_err).is_some());
+
+    let mut html_headers = HeaderMap::new();
+    html_headers.insert(
+      ::http::header::SET_COOKIE,
+      HeaderValue::from_static("session=secret-token"),
+    );
+    let failed_200 = RawHttpResponse::new(
+      StatusCode::OK,
+      Version::HTTP_11,
+      html_headers,
+      b"<html>challenge-body</html>".to_vec(),
+    )
+    .decode_with::<(), DecodeError>(|_| Err(DecodeError::UnexpectedResponse("html")))
+    .unwrap_err();
+    let dec_err_200: HttpError<&'static str> = HttpError::from(failed_200);
+    assert_eq!(dec_err_200.status(), Some(200));
+    assert!(
+      dec_err_200
+        .as_decode()
+        .unwrap()
+        .error()
+        .is_unexpected_response()
+    );
+    assert!(dec_err_200.to_string().contains("(HTTP 200)"));
+    let dbg_200 = format!("{dec_err_200:?}");
+    assert!(!dbg_200.contains("challenge-body"));
+    assert!(!dbg_200.contains("secret-token"));
 
     #[cfg(feature = "signing")]
     {
