@@ -123,6 +123,7 @@ mod sync_loopback {
       );
 
     let mut client = Client::connect_options(&options).unwrap();
+    assert!(matches!(client.next_event().unwrap(), WsEvent::Connected));
     assert!(client.subscribe(Subscription::bbo(btc.clone())).unwrap());
     assert!(matches!(
       client.next_event().unwrap(),
@@ -144,7 +145,12 @@ mod sync_loopback {
       WsEvent::Pong(Some(_))
     ));
 
-    // Server closed connection -> automatic reconnect -> subscription replayed -> ACK arrives!
+    // Server closed connection -> Disconnected -> automatic reconnect -> Connected -> subscription replayed -> ACK!
+    assert!(matches!(
+      client.next_event().unwrap(),
+      WsEvent::Disconnected(Some(_))
+    ));
+    assert!(matches!(client.next_event().unwrap(), WsEvent::Connected));
     assert!(matches!(
       client.next_event().unwrap(),
       WsEvent::Subscribed(Subscription::Bbo(_))
@@ -390,6 +396,7 @@ mod async_loopback {
     let client = AsyncClient::connect_options(&options).await.unwrap();
     let (handle, mut events) = client.split();
 
+    assert!(matches!(events.recv().await, Some(WsEvent::Connected)));
     assert!(handle.subscribe(Subscription::bbo(btc)).await.unwrap());
     assert!(matches!(
       events.recv().await,
@@ -406,7 +413,12 @@ mod async_loopback {
       Some(WsEvent::Message(WsMessage::Bbo(_)))
     ));
     assert!(matches!(events.recv().await, Some(WsEvent::Pong(Some(_)))));
-    // Reconnect + automatic replay ACK!
+    // Reconnect -> Disconnected -> Connected -> automatic replay ACK!
+    assert!(matches!(
+      events.recv().await,
+      Some(WsEvent::Disconnected(Some(_)))
+    ));
+    assert!(matches!(events.recv().await, Some(WsEvent::Connected)));
     assert!(matches!(
       events.recv().await,
       Some(WsEvent::Subscribed(Subscription::Bbo(_)))
@@ -526,5 +538,333 @@ mod async_loopback {
     assert!(saw_fast_msg, "expected live testnet fastAssetCtxs frame");
     assert!(saw_l2_snap, "expected live testnet l2 snapshot");
     handle.close().await;
+  }
+}
+
+#[cfg(all(feature = "tungstenite", feature = "tokio-tungstenite"))]
+#[test]
+fn both_clients_tell_a_reconnect() {
+  use core::time::Duration;
+  use std::{net::TcpListener as StdTcpListener, thread};
+
+  use hypercurl::{
+    info::perps::PerpsMarketIdentifier,
+    ws::{AsyncClient, Client, ReconnectPolicy, Subscription, WsEvent, WsOptions},
+  };
+
+  let btc: hypercurl::info::MarketIdentifier =
+    "BTC".parse::<PerpsMarketIdentifier>().unwrap().into();
+  let eth: hypercurl::info::MarketIdentifier =
+    "ETH".parse::<PerpsMarketIdentifier>().unwrap().into();
+  let sub_bbo = Subscription::bbo(btc);
+  let sub_trades = Subscription::trades(eth);
+  let ack_bbo = r#"{"channel":"subscriptionResponse","data":{"method":"subscribe","subscription":{"type":"bbo","coin":"BTC"}}}"#;
+  let ack_trades = r#"{"channel":"subscriptionResponse","data":{"method":"subscribe","subscription":{"type":"trades","coin":"ETH"}}}"#;
+
+  // Blocking client
+  {
+    use tungstenite::Message;
+
+    let listener = StdTcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server = thread::spawn(move || {
+      let (stream1, _) = listener.accept().unwrap();
+      let mut ws1 = tungstenite::accept(stream1).unwrap();
+      let s1 = ws1.read().unwrap().into_text().unwrap();
+      assert!(s1.contains(r#""type":"bbo""#));
+      ws1.send(Message::Text(ack_bbo.into())).unwrap();
+      let s2 = ws1.read().unwrap().into_text().unwrap();
+      assert!(s2.contains(r#""type":"trades""#));
+      ws1.send(Message::Text(ack_trades.into())).unwrap();
+      ws1.close(None).unwrap();
+      let _ = ws1.read();
+      drop(ws1);
+
+      let (stream2, _) = listener.accept().unwrap();
+      let mut ws2 = tungstenite::accept(stream2).unwrap();
+      let r1 = ws2.read().unwrap().into_text().unwrap();
+      assert!(r1.contains(r#""type":"bbo""#));
+      ws2.send(Message::Text(ack_bbo.into())).unwrap();
+      let r2 = ws2.read().unwrap().into_text().unwrap();
+      assert!(r2.contains(r#""type":"trades""#));
+      ws2.send(Message::Text(ack_trades.into())).unwrap();
+      let _ = ws2.read();
+    });
+
+    let options = WsOptions::mainnet()
+      .with_ws_url(format!("ws://{addr}/ws"))
+      .with_reconnect_policy(
+        ReconnectPolicy::exponential(
+          Duration::from_millis(10),
+          Duration::from_millis(50),
+          Some(3),
+        )
+        .unwrap(),
+      );
+    let mut client = Client::connect_options(&options).unwrap();
+    assert!(matches!(client.next_event().unwrap(), WsEvent::Connected));
+    assert!(client.subscribe(sub_bbo.clone()).unwrap());
+    assert!(client.subscribe(sub_trades.clone()).unwrap());
+    assert!(matches!(
+      client.next_event().unwrap(),
+      WsEvent::Subscribed(s) if s == sub_bbo
+    ));
+    assert!(matches!(
+      client.next_event().unwrap(),
+      WsEvent::Subscribed(s) if s == sub_trades
+    ));
+
+    assert!(matches!(
+      client.next_event().unwrap(),
+      WsEvent::Disconnected(Some(reason)) if !reason.is_empty()
+    ));
+    assert!(matches!(client.next_event().unwrap(), WsEvent::Connected));
+    assert!(matches!(
+      client.next_event().unwrap(),
+      WsEvent::Subscribed(s) if s == sub_bbo
+    ));
+    assert!(matches!(
+      client.next_event().unwrap(),
+      WsEvent::Subscribed(s) if s == sub_trades
+    ));
+
+    client.close().unwrap();
+    server.join().unwrap();
+  }
+
+  // Async client
+  {
+    use futures_util::{SinkExt, StreamExt};
+    use tokio::net::TcpListener;
+    use tokio_tungstenite::tungstenite::Message;
+
+    let rt = tokio::runtime::Builder::new_multi_thread()
+      .worker_threads(2)
+      .enable_all()
+      .build()
+      .unwrap();
+    rt.block_on(async {
+      let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+      let addr = listener.local_addr().unwrap();
+      let server = tokio::spawn(async move {
+        let (stream1, _) = listener.accept().await.unwrap();
+        let mut ws1 = tokio_tungstenite::accept_async(stream1).await.unwrap();
+        let s1 = ws1.next().await.unwrap().unwrap().into_text().unwrap();
+        assert!(s1.contains(r#""type":"bbo""#));
+        ws1.send(Message::Text(ack_bbo.into())).await.unwrap();
+        let s2 = ws1.next().await.unwrap().unwrap().into_text().unwrap();
+        assert!(s2.contains(r#""type":"trades""#));
+        ws1.send(Message::Text(ack_trades.into())).await.unwrap();
+        ws1.close(None).await.unwrap();
+        let _ = ws1.next().await;
+        drop(ws1);
+
+        let (stream2, _) = listener.accept().await.unwrap();
+        let mut ws2 = tokio_tungstenite::accept_async(stream2).await.unwrap();
+        let r1 = ws2.next().await.unwrap().unwrap().into_text().unwrap();
+        assert!(r1.contains(r#""type":"bbo""#));
+        ws2.send(Message::Text(ack_bbo.into())).await.unwrap();
+        let r2 = ws2.next().await.unwrap().unwrap().into_text().unwrap();
+        assert!(r2.contains(r#""type":"trades""#));
+        ws2.send(Message::Text(ack_trades.into())).await.unwrap();
+        let _ = ws2.next().await;
+      });
+
+      let options = WsOptions::mainnet()
+        .with_ws_url(format!("ws://{addr}/ws"))
+        .with_reconnect_policy(
+          ReconnectPolicy::exponential(
+            Duration::from_millis(10),
+            Duration::from_millis(50),
+            Some(3),
+          )
+          .unwrap(),
+        );
+      let mut client = AsyncClient::connect_options(&options).await.unwrap();
+      assert!(matches!(
+        client.next_event().await,
+        Some(WsEvent::Connected)
+      ));
+      assert!(client.subscribe(sub_bbo.clone()).await.unwrap());
+      assert!(client.subscribe(sub_trades.clone()).await.unwrap());
+      assert!(matches!(
+        client.next_event().await,
+        Some(WsEvent::Subscribed(s)) if s == sub_bbo
+      ));
+      assert!(matches!(
+        client.next_event().await,
+        Some(WsEvent::Subscribed(s)) if s == sub_trades
+      ));
+
+      assert!(matches!(
+        client.next_event().await,
+        Some(WsEvent::Disconnected(Some(reason))) if !reason.is_empty()
+      ));
+      assert!(matches!(
+        client.next_event().await,
+        Some(WsEvent::Connected)
+      ));
+      assert!(matches!(
+        client.next_event().await,
+        Some(WsEvent::Subscribed(s)) if s == sub_bbo
+      ));
+      assert!(matches!(
+        client.next_event().await,
+        Some(WsEvent::Subscribed(s)) if s == sub_trades
+      ));
+
+      client.close().await;
+      server.await.unwrap();
+    });
+  }
+}
+
+#[cfg(all(feature = "tungstenite", feature = "tokio-tungstenite"))]
+#[test]
+fn both_clients_keep_an_unreadable_frame() {
+  use std::{net::TcpListener as StdTcpListener, thread};
+
+  use hypercurl::ws::{AsyncClient, Client, WsEvent, WsMessage, WsOptions};
+
+  let raw = r#"{"channel":"new","data":{"payload":"keep-me-whole"}}"#;
+  let next_good = r#"{"channel":"notification","data":{"notification":"after-unreadable"}}"#;
+
+  // Blocking client
+  {
+    use tungstenite::Message;
+
+    let listener = StdTcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server = thread::spawn(move || {
+      let (stream, _) = listener.accept().unwrap();
+      let mut ws = tungstenite::accept(stream).unwrap();
+      ws.send(Message::Text(raw.into())).unwrap();
+      ws.send(Message::Text(next_good.into())).unwrap();
+      let _ = ws.read();
+    });
+
+    let options = WsOptions::mainnet().with_ws_url(format!("ws://{addr}/ws"));
+    let mut client = Client::connect_options(&options).unwrap();
+    assert!(matches!(client.next_event().unwrap(), WsEvent::Connected));
+    let unreadable = client.next_event().unwrap().unwrap_unreadable();
+    assert_eq!(unreadable.text(), raw);
+    assert!(!unreadable.error().is_empty());
+    assert!(matches!(
+      client.next_event().unwrap(),
+      WsEvent::Message(WsMessage::Notification(n)) if n.notification() == "after-unreadable"
+    ));
+
+    client.close().unwrap();
+    server.join().unwrap();
+  }
+
+  // Async client
+  {
+    use futures_util::{SinkExt, StreamExt};
+    use tokio::net::TcpListener;
+    use tokio_tungstenite::tungstenite::Message;
+
+    let rt = tokio::runtime::Builder::new_multi_thread()
+      .worker_threads(2)
+      .enable_all()
+      .build()
+      .unwrap();
+    rt.block_on(async {
+      let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+      let addr = listener.local_addr().unwrap();
+      let server = tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.unwrap();
+        let mut ws = tokio_tungstenite::accept_async(stream).await.unwrap();
+        ws.send(Message::Text(raw.into())).await.unwrap();
+        ws.send(Message::Text(next_good.into())).await.unwrap();
+        let _ = ws.next().await;
+      });
+
+      let options = WsOptions::mainnet().with_ws_url(format!("ws://{addr}/ws"));
+      let mut client = AsyncClient::connect_options(&options).await.unwrap();
+      assert!(matches!(
+        client.next_event().await,
+        Some(WsEvent::Connected)
+      ));
+      let unreadable = client.next_event().await.unwrap().unwrap_unreadable();
+      assert_eq!(unreadable.text(), raw);
+      assert!(!unreadable.error().is_empty());
+      assert!(matches!(
+        client.next_event().await,
+        Some(WsEvent::Message(WsMessage::Notification(n))) if n.notification() == "after-unreadable"
+      ));
+
+      client.close().await;
+      server.await.unwrap();
+    });
+  }
+}
+
+#[cfg(all(feature = "tungstenite", feature = "tokio-tungstenite"))]
+#[test]
+fn both_clients_report_disconnect_without_reconnect() {
+  use std::{net::TcpListener as StdTcpListener, thread};
+
+  use hypercurl::ws::{AsyncClient, Client, ReconnectPolicy, WsError, WsEvent, WsOptions};
+
+  // Blocking client
+  {
+    let listener = StdTcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server = thread::spawn(move || {
+      let (stream, _) = listener.accept().unwrap();
+      let mut ws = tungstenite::accept(stream).unwrap();
+      ws.close(None).unwrap();
+      let _ = ws.read();
+    });
+
+    let options = WsOptions::mainnet()
+      .with_ws_url(format!("ws://{addr}/ws"))
+      .with_reconnect_policy(ReconnectPolicy::disabled());
+    let mut client = Client::connect_options(&options).unwrap();
+    assert!(matches!(client.next_event().unwrap(), WsEvent::Connected));
+    assert!(matches!(
+      client.next_event().unwrap(),
+      WsEvent::Disconnected(Some(reason)) if reason == "closed by the server"
+    ));
+    assert!(matches!(client.next_event(), Err(WsError::Closed)));
+    server.join().unwrap();
+  }
+
+  // Async client
+  {
+    use futures_util::StreamExt;
+    use tokio::net::TcpListener;
+
+    let rt = tokio::runtime::Builder::new_multi_thread()
+      .worker_threads(2)
+      .enable_all()
+      .build()
+      .unwrap();
+    rt.block_on(async {
+      let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+      let addr = listener.local_addr().unwrap();
+      let server = tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.unwrap();
+        let mut ws = tokio_tungstenite::accept_async(stream).await.unwrap();
+        ws.close(None).await.unwrap();
+        let _ = ws.next().await;
+      });
+
+      let options = WsOptions::mainnet()
+        .with_ws_url(format!("ws://{addr}/ws"))
+        .with_reconnect_policy(ReconnectPolicy::disabled());
+      let mut client = AsyncClient::connect_options(&options).await.unwrap();
+      assert!(matches!(
+        client.next_event().await,
+        Some(WsEvent::Connected)
+      ));
+      assert!(matches!(
+        client.next_event().await,
+        Some(WsEvent::Disconnected(Some(reason))) if reason == "closed by the server"
+      ));
+      assert!(client.next_event().await.is_none());
+      server.await.unwrap();
+    });
   }
 }

@@ -236,17 +236,26 @@ mod sync_mock_tests {
     let mids = client.execute_op(&AllMids).unwrap();
     assert_eq!(mids.len(), 1);
 
-    // Interleaved notification was NOT lost — next_event returns it first!
+    // Initial Connected and interleaved notification were NOT lost — next_event returns them in order!
+    let ev0 = client.next_event().unwrap();
+    assert!(matches!(ev0, WsEvent::Connected));
     let ev1 = client.next_event().unwrap();
     assert!(matches!(
       ev1,
       WsEvent::Message(WsMessage::Notification(ref n)) if n.notification() == "interleaved"
     ));
 
-    // Next call observes Close -> reconnects automatically -> replays subscribe -> receives ACK!
+    // Next call observes Close -> emits Disconnected, then reconnects -> Connected -> replays subscribe -> ACK!
     let ev2 = client.next_event().unwrap();
     assert!(matches!(
       ev2,
+      WsEvent::Disconnected(Some(ref r)) if r == "closed by the server"
+    ));
+    let ev3 = client.next_event().unwrap();
+    assert!(matches!(ev3, WsEvent::Connected));
+    let ev4 = client.next_event().unwrap();
+    assert!(matches!(
+      ev4,
       WsEvent::Subscribed(Subscription::FastAssetCtxs)
     ));
 
@@ -261,6 +270,45 @@ mod sync_mock_tests {
       sub_frames, 2,
       "expected initial subscribe + reconnect replay"
     );
+  }
+
+  #[test]
+  fn sync_client_returns_unreadable_and_disconnect_without_reconnect() {
+    let raw = r#"{"channel":"new","data":{"k":1}}"#;
+    let state = Arc::new(Mutex::new(MockState::default()));
+    {
+      let mut guard = state.lock().unwrap();
+      guard
+        .inbound
+        .push_back(Ok(Some(WsFrame::Text(raw.to_owned()))));
+      guard.inbound.push_back(Ok(Some(WsFrame::Text(
+        r#"{"channel":"notification","data":{"notification":"ok"}}"#.to_owned(),
+      ))));
+      guard.inbound.push_back(Ok(Some(WsFrame::Close)));
+    }
+
+    let options = WsOptions::mainnet().with_reconnect_policy(ReconnectPolicy::disabled());
+    let mut client = Client::connect_with_connector(
+      &options,
+      MockConnector {
+        state: Arc::clone(&state),
+      },
+    )
+    .unwrap();
+
+    assert!(matches!(client.next_event().unwrap(), WsEvent::Connected));
+    let unreadable = client.next_event().unwrap().unwrap_unreadable();
+    assert_eq!(unreadable.text(), raw);
+    assert!(!unreadable.error().is_empty());
+    assert!(matches!(
+      client.next_event().unwrap(),
+      WsEvent::Message(WsMessage::Notification(ref n)) if n.notification() == "ok"
+    ));
+    assert!(matches!(
+      client.next_event().unwrap(),
+      WsEvent::Disconnected(Some(ref r)) if r == "closed by the server"
+    ));
+    assert!(matches!(client.next_event(), Err(WsError::Closed)));
   }
 
   #[test]
