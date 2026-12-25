@@ -105,7 +105,7 @@ mod core_coverage {
       Err(DecodeError::http_status(resp.status_code(), resp.body()))
     })
     .unwrap_err();
-    let dec_err: HttpError<&'static str> = HttpError::from(failed_429);
+    let dec_err: HttpError<std::io::Error> = HttpError::from(failed_429);
     let failed_ref: &FailedResponse<DecodeError> = dec_err.as_decode().unwrap();
     assert_eq!(failed_ref.error().status(), Some(429));
     assert_eq!(
