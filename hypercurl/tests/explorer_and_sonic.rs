@@ -141,6 +141,9 @@ fn sonic_json_matches_serde_json_across_mainnet_info_and_explorer_fixtures() {
   assert_sonic_matches_serde::<ResponseData<UserFees>>(include_bytes!(
     "../../tests/fixtures/mainnet/raw/userFees.json"
   ));
+  assert_sonic_matches_serde::<ResponseData<UserFees>>(include_bytes!(
+    "../../tests/fixtures/mainnet/user_fees_live.json"
+  ));
   assert_sonic_matches_serde::<ResponseData<ReferralInfo>>(include_bytes!(
     "../../tests/fixtures/mainnet/raw/referral.json"
   ));
