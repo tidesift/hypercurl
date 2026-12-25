@@ -123,13 +123,17 @@ impl PartialEq<&str> for Proposer {
   }
 }
 
-/// Lightweight projection of an explorer transaction's `action` object capturing only its `"type"` tag.
+/// Lightweight projection of an explorer transaction's `action` payload capturing only its
+/// wire type tag.
 ///
 /// Useful when indexing blocks or user transaction histories at high throughput without
 /// allocating a full dynamic JSON value tree for every action payload.
+///
+/// Supports both standard object-encoded actions (`{"type": "order", ...}`) and legacy
+/// positional-array actions returned by `/explorer` (`["PerpDexClassTransfer", ...]`).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
 #[view(new(attrs(inline)), get(const, attrs(inline)))]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", derive(Serialize))]
 pub struct ActionTag {
   /// The wire `"type"` discriminator of the transaction action.
   #[cfg_attr(feature = "serde", serde(rename = "type"))]
@@ -312,13 +316,62 @@ impl<A> ExplorerResponse<A> {
 const _: () = {
   use core::marker::PhantomData;
 
-  #[cfg(not(feature = "strict-serde"))]
-  use serde::de::IgnoredAny;
   use serde::{
     Deserialize, Deserializer, Serialize, Serializer,
-    de::{Error, MapAccess, Visitor},
+    de::{Error, IgnoredAny, MapAccess, SeqAccess, Visitor},
     ser::SerializeStruct,
   };
+
+  impl<'de> Deserialize<'de> for ActionTag {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+      D: Deserializer<'de>,
+    {
+      struct ActionTagVisitor;
+
+      impl<'de> Visitor<'de> for ActionTagVisitor {
+        type Value = ActionTag;
+
+        fn expecting(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+          formatter.write_str(
+            "an explorer action object with a `type` field or a positional action array starting with its type string",
+          )
+        }
+
+        fn visit_map<M>(self, mut map: M) -> Result<Self::Value, M::Error>
+        where
+          M: MapAccess<'de>,
+        {
+          let mut kind: Option<Utf8Bytes> = None;
+          while let Some(key) = map.next_key::<Utf8Bytes>()? {
+            if key.as_str() == "type" {
+              if kind.is_some() {
+                return Err(Error::duplicate_field("type"));
+              }
+              kind = Some(map.next_value()?);
+            } else {
+              let _ = map.next_value::<IgnoredAny>()?;
+            }
+          }
+          let kind = kind.ok_or_else(|| Error::missing_field("type"))?;
+          Ok(ActionTag { kind })
+        }
+
+        fn visit_seq<S>(self, mut seq: S) -> Result<Self::Value, S::Error>
+        where
+          S: SeqAccess<'de>,
+        {
+          let kind = seq
+            .next_element::<Utf8Bytes>()?
+            .ok_or_else(|| Error::invalid_length(0, &self))?;
+          while seq.next_element::<IgnoredAny>()?.is_some() {}
+          Ok(ActionTag { kind })
+        }
+      }
+
+      deserializer.deserialize_any(ActionTagVisitor)
+    }
+  }
 
   impl<A: Serialize> Serialize for ExplorerResponse<A> {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>

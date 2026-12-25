@@ -687,7 +687,36 @@ fn account_fees_referral_and_builders_mainnet_fixtures_round_trip() {
   assert!(fees.trial().is_none());
   assert!(fees.staking_link().is_none());
   assert!(fees.next_trial_available_timestamp().is_none());
+  assert_eq!(
+    fees.fee_trial_escrow(),
+    Some(&"0.0".parse::<Decimal>().unwrap())
+  );
+  assert!(fees.token_to_fee_trial_escrow().is_none());
+  assert!(fees.last_finished_trial().is_none());
   assert_eq!(serde_json::to_value(&fees).unwrap(), raw_fees);
+
+  // Live mainnet userFees payload (trialMinAccountValue, tokenToFeeTrialEscrow, lastFinishedTrial)
+  let raw_live_fees: Value = serde_json::from_str(include_str!(
+    "../../tests/fixtures/mainnet/user_fees_live.json"
+  ))
+  .unwrap();
+  let live_fees: ResponseData<UserFees> = serde_json::from_value(raw_live_fees).unwrap();
+  assert_eq!(
+    live_fees.fee_schedule().tiers().vip_ref()[0].trial_min_account_value(),
+    Some(&"1000.0".parse::<Decimal>().unwrap())
+  );
+  assert_eq!(
+    live_fees.fee_schedule().tiers().mm_ref()[0].trial_min_account_value(),
+    Some(&"300000.0".parse::<Decimal>().unwrap())
+  );
+  assert!(live_fees.fee_trial_escrow().is_none());
+  assert!(live_fees.token_to_fee_trial_escrow().is_some());
+  assert!(live_fees.token_to_fee_trial_escrow_ref().is_empty());
+  assert!(live_fees.last_finished_trial().is_none());
+  let reencoded_live_fees = serde_json::to_value(&live_fees).unwrap();
+  let redecoded_live_fees: ResponseData<UserFees> =
+    serde_json::from_value(reencoded_live_fees).unwrap();
+  assert_eq!(redecoded_live_fees, live_fees);
 
   // userAbstraction
   let raw_abs: Value = serde_json::from_str(include_str!(

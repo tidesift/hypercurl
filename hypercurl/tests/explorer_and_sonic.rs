@@ -13,6 +13,9 @@ const MAINNET_TX_DETAILS: &[u8] = br#"{"type":"txDetails","tx":{"time":173377613
 
 const MAINNET_USER_DETAILS: &[u8] = br#"{"type":"userDetails","txs":[{"time":1795889862321,"user":"0x643b713c5c6b86f74c0bbd77d0fe257acc772801","action":{"type":"agentSetAbstraction","abstraction":"u"},"block":1238182491,"hash":"0x400ff1946866351741890449cd2a5b020147007a036953e9e3d89ce7276a0f01","error":"Abstraction transition not allowed"}]}"#;
 
+const TESTNET_USER_DETAILS_TUPLE_ACTION: &[u8] =
+  include_bytes!("../../tests/fixtures/testnet/explorer_user_details_tuple_action.json");
+
 #[test]
 fn explorer_historical_tendermint_and_modern_wire_payloads_round_trip() {
   let block_env: ExplorerResponse<serde_json::Value> =
@@ -59,6 +62,21 @@ fn explorer_historical_tendermint_and_modern_wire_payloads_round_trip() {
     user_details.txs_ref()[0].error_ref(),
     Some("Abstraction transition not allowed")
   );
+
+  // Real Testnet userDetails mixing object-encoded and legacy positional-array actions
+  let tuple_env: ExplorerResponse<ActionTag> =
+    decode_json_with::<_, SerdeJson>(TESTNET_USER_DETAILS_TUPLE_ACTION).unwrap();
+  let tuple_details: &UserDetails<ActionTag> = tuple_env.unwrap_user_details_ref();
+  assert_eq!(tuple_details.len(), 2);
+  assert_eq!(
+    tuple_details.txs_ref()[0].action().kind_ref(),
+    "vaultTransfer"
+  );
+  assert_eq!(
+    tuple_details.txs_ref()[1].action().kind_ref(),
+    "PerpDexClassTransfer"
+  );
+  assert!(tuple_details.txs_ref()[1].is_ok());
 
   // Sans-I/O explorer envelope decoder
   let decoded =
@@ -141,6 +159,9 @@ fn sonic_json_matches_serde_json_across_mainnet_info_and_explorer_fixtures() {
   assert_sonic_matches_serde::<ResponseData<UserFees>>(include_bytes!(
     "../../tests/fixtures/mainnet/raw/userFees.json"
   ));
+  assert_sonic_matches_serde::<ResponseData<UserFees>>(include_bytes!(
+    "../../tests/fixtures/mainnet/user_fees_live.json"
+  ));
   assert_sonic_matches_serde::<ResponseData<ReferralInfo>>(include_bytes!(
     "../../tests/fixtures/mainnet/raw/referral.json"
   ));
@@ -163,6 +184,10 @@ fn sonic_json_matches_serde_json_across_mainnet_info_and_explorer_fixtures() {
   assert_sonic_matches_serde::<ExplorerResponse<ActionTag>>(MAINNET_TX_DETAILS);
   assert_sonic_matches_serde::<ExplorerResponse<serde_json::Value>>(MAINNET_USER_DETAILS);
   assert_sonic_matches_serde::<ExplorerResponse<ActionTag>>(MAINNET_USER_DETAILS);
+  assert_sonic_matches_serde::<ExplorerResponse<serde_json::Value>>(
+    TESTNET_USER_DETAILS_TUPLE_ACTION,
+  );
+  assert_sonic_matches_serde::<ExplorerResponse<ActionTag>>(TESTNET_USER_DETAILS_TUPLE_ACTION);
 
   // strict-serde parity on SonicJson
   let extra_role = br#"{"role":"user","extra":1}"#;

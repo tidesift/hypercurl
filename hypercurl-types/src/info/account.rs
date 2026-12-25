@@ -202,6 +202,12 @@ pub struct VipFeeTier {
   spot_cross: Decimal,
   /// The spot maker fee rate for this tier.
   spot_add: Decimal,
+  /// The minimum account value required to qualify for a fee trial at this tier, if reported.
+  #[cfg_attr(
+    feature = "serde",
+    serde(default, skip_serializing_if = "Option::is_none")
+  )]
+  trial_min_account_value: Option<Decimal>,
 }
 
 /// Market-maker rebate tier entry inside [`FeeTiers`].
@@ -215,6 +221,12 @@ pub struct MakerFeeTier {
   maker_fraction_cutoff: Decimal,
   /// The maker fee rate (negative values denote rebates).
   add: Decimal,
+  /// The minimum account value required to qualify for a fee trial at this tier, if reported.
+  #[cfg_attr(
+    feature = "serde",
+    serde(default, skip_serializing_if = "Option::is_none")
+  )]
+  trial_min_account_value: Option<Decimal>,
 }
 
 /// VIP and market-maker fee tier tables inside [`FeeSchedule`].
@@ -269,6 +281,18 @@ pub struct FeeSchedule {
   staking_discount_tiers: ImmutableSlice<StakingDiscountTier>,
 }
 
+/// Payload for [`StakingLink::Requested`] identifying the requested staking account.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(new(const, attrs(inline)), get(const, attrs(inline)))]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
+#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+pub struct RequestedStakingLink {
+  /// The requested staking account address awaiting confirmation.
+  #[view(get(by = ref))]
+  staking_user: Address,
+}
+
 /// Payload for [`StakingLink::TradingUser`] identifying the linked staking account.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
 #[view(new(const, attrs(inline)), get(const, attrs(inline)))]
@@ -281,30 +305,43 @@ pub struct TradingUserLink {
   staking_user: Address,
 }
 
-/// Payload for [`StakingLink::StakingUser`] listing the linked trading accounts.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+/// Payload for [`StakingLink::StakingUser`] identifying the linked trading account.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
 #[view(new(const, attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct StakingUserLink {
-  /// The linked trading account addresses.
-  #[view(get(by = ref), get(name = trading_users_ref, attrs(inline)))]
-  trading_users: ImmutableSlice<Address>,
+  /// The linked trading account address.
+  #[view(get(by = ref))]
+  trading_user: Address,
 }
 
 /// Staking-to-trading account link reported inside [`UserFees`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash, From, View)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, From, View)]
 #[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[non_exhaustive]
 pub enum StakingLink {
+  /// Pending link initiated by a trading account, awaiting confirmation from the staking account
+  /// (`{"type": "requested", "stakingUser": "0x..."}`).
+  Requested(RequestedStakingLink),
   /// This address is a trading account linked to a staking account
   /// (`{"type": "tradingUser", "stakingUser": "0x..."}`).
   TradingUser(TradingUserLink),
-  /// This address is a staking account linked to one or more trading accounts
-  /// (`{"type": "stakingUser", "tradingUsers": ["0x..."]}`).
+  /// This address is a staking account linked to a trading account
+  /// (`{"type": "stakingUser", "tradingUser": "0x..."}`).
   StakingUser(StakingUserLink),
 }
+
+crate::utils::array_key_value_newtype!(
+  (
+    /// A `[tokenIndex, amount]` entry inside [`UserFees::token_to_fee_trial_escrow`].
+    TokenFeeTrialEscrowEntry {
+      @copy token: spot::TokenIndex => "spot token index",
+      amount: Decimal => "escrowed fee trial amount",
+    }
+  ),
+);
 
 /// Complete user fee rates, volume history, schedule, and discounts returned by `userFees`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
@@ -332,15 +369,33 @@ pub struct UserFees {
   #[view(get(by = as_ref))]
   #[cfg_attr(feature = "serde", serde(default))]
   trial: Option<Utf8Bytes>,
-  /// The escrowed fee trial credit balance.
-  fee_trial_escrow: Decimal,
-  /// The next UTC timestamp when a fee trial becomes available, if any.
+  /// The legacy single-currency escrowed fee trial credit balance, if reported.
+  #[cfg_attr(
+    feature = "serde",
+    serde(default, skip_serializing_if = "Option::is_none")
+  )]
+  fee_trial_escrow: Option<Decimal>,
+  /// The per-token escrowed fee trial balances (`[tokenIndex, amount]`), if reported.
+  #[view(get(by = as_ref))]
+  #[cfg_attr(
+    feature = "serde",
+    serde(default, skip_serializing_if = "Option::is_none")
+  )]
+  token_to_fee_trial_escrow: Option<ImmutableSlice<TokenFeeTrialEscrowEntry>>,
+  /// The next UTC timestamp when a fee trial becomes available, if reported.
   #[view(get(by = copy))]
   #[cfg_attr(
     feature = "serde",
     serde(default, with = "crate::utils::serde::optional_timestamp_millis")
   )]
   next_trial_available_timestamp: Option<Timestamp>,
+  /// The most recently finished fee trial identifier, if any.
+  #[view(get(by = as_ref))]
+  #[cfg_attr(
+    feature = "serde",
+    serde(default, skip_serializing_if = "Option::is_none")
+  )]
+  last_finished_trial: Option<Utf8Bytes>,
   /// The linked staking/trading account relationship, if any.
   #[cfg_attr(feature = "serde", serde(default))]
   staking_link: Option<StakingLink>,
@@ -352,6 +407,17 @@ pub struct UserFees {
     serde(default, skip_serializing_if = "Option::is_none")
   )]
   fee_trial_reward: Option<Decimal>,
+}
+
+impl UserFees {
+  /// Returns the per-token escrowed fee trial balances as a slice, or an empty slice when omitted.
+  #[inline(always)]
+  pub fn token_to_fee_trial_escrow_ref(&self) -> &[TokenFeeTrialEscrowEntry] {
+    self
+      .token_to_fee_trial_escrow
+      .as_deref()
+      .unwrap_or_default()
+  }
 }
 
 /// Per-venue approval flags inside [`UserStarState`].
@@ -717,6 +783,12 @@ const _: () = {
       S: Serializer,
     {
       match self {
+        Self::Requested(link) => {
+          let mut state = serializer.serialize_struct("StakingLink", 2)?;
+          state.serialize_field("type", "requested")?;
+          state.serialize_field("stakingUser", link.staking_user())?;
+          state.end()
+        }
         Self::TradingUser(link) => {
           let mut state = serializer.serialize_struct("StakingLink", 2)?;
           state.serialize_field("type", "tradingUser")?;
@@ -726,7 +798,7 @@ const _: () = {
         Self::StakingUser(link) => {
           let mut state = serializer.serialize_struct("StakingLink", 2)?;
           state.serialize_field("type", "stakingUser")?;
-          state.serialize_field("tradingUsers", link.trading_users())?;
+          state.serialize_field("tradingUser", link.trading_user())?;
           state.end()
         }
       }
@@ -753,7 +825,7 @@ const _: () = {
         {
           let mut kind: Option<Utf8Bytes> = None;
           let mut staking_user: Option<Address> = None;
-          let mut trading_users: Option<ImmutableSlice<Address>> = None;
+          let mut trading_user: Option<Address> = None;
 
           while let Some(key) = map.next_key::<Utf8Bytes>()? {
             match key.as_str() {
@@ -769,17 +841,17 @@ const _: () = {
                 }
                 staking_user = Some(map.next_value()?);
               }
-              "tradingUsers" => {
-                if trading_users.is_some() {
-                  return Err(Error::duplicate_field("tradingUsers"));
+              "tradingUser" => {
+                if trading_user.is_some() {
+                  return Err(Error::duplicate_field("tradingUser"));
                 }
-                trading_users = Some(map.next_value()?);
+                trading_user = Some(map.next_value()?);
               }
               #[cfg(feature = "strict-serde")]
               unknown => {
                 return Err(Error::unknown_field(
                   unknown,
-                  &["type", "stakingUser", "tradingUsers"],
+                  &["type", "stakingUser", "tradingUser"],
                 ));
               }
               #[cfg(not(feature = "strict-serde"))]
@@ -790,10 +862,21 @@ const _: () = {
           }
 
           match kind.as_deref() {
-            Some("tradingUser") => {
-              if trading_users.is_some() {
+            Some("requested") => {
+              if trading_user.is_some() {
                 return Err(Error::custom(
-                  "unexpected `tradingUsers` field for `tradingUser` stakingLink",
+                  "unexpected `tradingUser` field for `requested` stakingLink",
+                ));
+              }
+              let staking_user = staking_user.ok_or_else(|| Error::missing_field("stakingUser"))?;
+              Ok(StakingLink::Requested(RequestedStakingLink {
+                staking_user,
+              }))
+            }
+            Some("tradingUser") => {
+              if trading_user.is_some() {
+                return Err(Error::custom(
+                  "unexpected `tradingUser` field for `tradingUser` stakingLink",
                 ));
               }
               let staking_user = staking_user.ok_or_else(|| Error::missing_field("stakingUser"))?;
@@ -805,13 +888,12 @@ const _: () = {
                   "unexpected `stakingUser` field for `stakingUser` stakingLink",
                 ));
               }
-              let trading_users =
-                trading_users.ok_or_else(|| Error::missing_field("tradingUsers"))?;
-              Ok(StakingLink::StakingUser(StakingUserLink { trading_users }))
+              let trading_user = trading_user.ok_or_else(|| Error::missing_field("tradingUser"))?;
+              Ok(StakingLink::StakingUser(StakingUserLink { trading_user }))
             }
             Some(other) => Err(Error::unknown_variant(
               other,
-              &["tradingUser", "stakingUser"],
+              &["requested", "tradingUser", "stakingUser"],
             )),
             None => Err(Error::missing_field("type")),
           }

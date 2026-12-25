@@ -113,4 +113,41 @@ fn explorer_request_and_response_round_trip_and_strict_serde() {
   } else {
     assert!(extra_res.unwrap().is_error());
   }
+
+  // ActionTag handles legacy positional-array actions and rejects malformed payloads.
+  let tuple_tag: ActionTag = serde_json::from_value(json!([
+    "PerpDexClassTransfer",
+    "0x1",
+    "Testnet",
+    "test",
+    "USDC",
+    "123",
+    true,
+    1_745_838_293_432_u64
+  ]))
+  .unwrap();
+  assert_eq!(tuple_tag.kind_ref(), "PerpDexClassTransfer");
+  assert_eq!(
+    serde_json::to_value(&tuple_tag).unwrap(),
+    json!({"type": "PerpDexClassTransfer"})
+  );
+
+  let single_tag: ActionTag = serde_json::from_value(json!(["noop"])).unwrap();
+  assert_eq!(single_tag.kind_ref(), "noop");
+
+  for bad in [
+    "[]",
+    "[123]",
+    "{}",
+    r#"{"other":1}"#,
+    r#"{"type":"a","type":"b"}"#,
+    "123",
+    "null",
+    r#""noop""#,
+  ] {
+    assert!(
+      serde_json::from_str::<ActionTag>(bad).is_err(),
+      "expected err for ActionTag input {bad}"
+    );
+  }
 }
