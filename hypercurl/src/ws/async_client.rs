@@ -419,14 +419,16 @@ async fn run_driver<C, E>(
   let started_at = Instant::now();
   let mut session = WsSession::new(options.session_config());
   session.handle_connected(0);
-  let mut transport = initial_transport;
+  let mut transport = Some(initial_transport);
   let mut pending_posts: HashMap<u64, oneshot::Sender<Result<WsRawPostResponse, WsError<E>>>> =
     HashMap::new();
 
-  loop {
+  while let Some(mut active) = transport.take() {
     let mut disconnect_reason: Option<String> = None;
+    let mut shutdown = false;
+    let mut close_reply: Option<oneshot::Sender<()>> = None;
 
-    if let Err(err) = flush_async_outbound(&mut session, &mut transport, started_at).await {
+    if let Err(err) = flush_async_outbound(&mut session, &mut active, started_at).await {
       disconnect_reason = Some(err.to_string());
     }
 
@@ -475,27 +477,21 @@ async fn run_driver<C, E>(
               }
             }
             Some(DriverCmd::Close { reply }) => {
-              let _ = transport.close().await;
-              session.handle_disconnected();
-              let _ = drain_driver_events(&mut session, &mut pending_posts, &event_tx).await;
-              let _ = reply.send(());
-              break;
+              shutdown = true;
+              close_reply = Some(reply);
             }
             None => {
-              let _ = transport.close().await;
-              session.handle_disconnected();
-              let _ = drain_driver_events(&mut session, &mut pending_posts, &event_tx).await;
-              break;
+              shutdown = true;
             }
           }
         }
-        frame_res = transport.read_frame() => {
+        frame_res = active.read_frame() => {
           match frame_res {
             Ok(Some(WsFrame::Text(text))) => {
               let _ = session.handle_text_or_keep(elapsed_ms(started_at), &text);
             }
             Ok(Some(WsFrame::Ping(data))) => {
-              if let Err(err) = transport.send_frame(WsFrame::Pong(data)).await {
+              if let Err(err) = active.send_frame(WsFrame::Pong(data)).await {
                 disconnect_reason = Some(err.to_string());
               }
             }
@@ -519,19 +515,30 @@ async fn run_driver<C, E>(
       }
     }
 
-    if let Some(reason) = disconnect_reason {
-      let _ = transport.close().await;
+    if shutdown {
+      let _ = active.close().await;
+      drop(active);
+      session.handle_disconnected();
+      let _ = drain_driver_events(&mut session, &mut pending_posts, &event_tx).await;
+      if let Some(reply) = close_reply {
+        let _ = reply.send(());
+      }
+    } else if let Some(reason) = disconnect_reason {
+      // Drop the dead transport before reconnecting so the peer observes EOF and
+      // the previous socket is not held open across reconnect backoff.
+      let _ = active.close().await;
+      drop(active);
       session.handle_disconnected_because(&reason);
       let _ = drain_driver_events(&mut session, &mut pending_posts, &event_tx).await;
 
       if let Some(new_transport) =
         reconnect_async(&options, &connector, &mut session, &mut cmd_rx).await
       {
-        transport = new_transport;
+        transport = Some(new_transport);
         session.handle_connected(elapsed_ms(started_at));
-      } else {
-        break;
       }
+    } else {
+      transport = Some(active);
     }
   }
 }

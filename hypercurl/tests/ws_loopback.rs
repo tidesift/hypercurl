@@ -602,31 +602,44 @@ fn both_clients_tell_a_reconnect() {
         .unwrap(),
       );
     let mut client = Client::connect_options(&options).unwrap();
-    assert!(matches!(client.next_event().unwrap(), WsEvent::Connected));
+    let ev = client.next_event();
+    assert!(
+      matches!(ev, Ok(WsEvent::Connected)),
+      "expected initial Connected, got {ev:?}"
+    );
     assert!(client.subscribe(sub_bbo.clone()).unwrap());
     assert!(client.subscribe(sub_trades.clone()).unwrap());
-    assert!(matches!(
-      client.next_event().unwrap(),
-      WsEvent::Subscribed(s) if s == sub_bbo
-    ));
-    assert!(matches!(
-      client.next_event().unwrap(),
-      WsEvent::Subscribed(s) if s == sub_trades
-    ));
+    let ev = client.next_event();
+    assert!(
+      matches!(ev, Ok(WsEvent::Subscribed(ref s)) if *s == sub_bbo),
+      "expected Subscribed(bbo), got {ev:?}"
+    );
+    let ev = client.next_event();
+    assert!(
+      matches!(ev, Ok(WsEvent::Subscribed(ref s)) if *s == sub_trades),
+      "expected Subscribed(trades), got {ev:?}"
+    );
 
-    assert!(matches!(
-      client.next_event().unwrap(),
-      WsEvent::Disconnected(Some(reason)) if !reason.is_empty()
-    ));
-    assert!(matches!(client.next_event().unwrap(), WsEvent::Connected));
-    assert!(matches!(
-      client.next_event().unwrap(),
-      WsEvent::Subscribed(s) if s == sub_bbo
-    ));
-    assert!(matches!(
-      client.next_event().unwrap(),
-      WsEvent::Subscribed(s) if s == sub_trades
-    ));
+    let ev = client.next_event();
+    assert!(
+      matches!(ev, Ok(WsEvent::Disconnected(Some(ref reason))) if !reason.is_empty()),
+      "expected Disconnected with reason, got {ev:?}"
+    );
+    let ev = client.next_event();
+    assert!(
+      matches!(ev, Ok(WsEvent::Connected)),
+      "expected Connected after reconnect, got {ev:?}"
+    );
+    let ev = client.next_event();
+    assert!(
+      matches!(ev, Ok(WsEvent::Subscribed(ref s)) if *s == sub_bbo),
+      "expected replayed Subscribed(bbo), got {ev:?}"
+    );
+    let ev = client.next_event();
+    assert!(
+      matches!(ev, Ok(WsEvent::Subscribed(ref s)) if *s == sub_trades),
+      "expected replayed Subscribed(trades), got {ev:?}"
+    );
 
     client.close().unwrap();
     server.join().unwrap();
@@ -681,37 +694,44 @@ fn both_clients_tell_a_reconnect() {
           .unwrap(),
         );
       let mut client = AsyncClient::connect_options(&options).await.unwrap();
-      assert!(matches!(
-        client.next_event().await,
-        Some(WsEvent::Connected)
-      ));
+      let ev = client.next_event().await;
+      assert!(
+        matches!(ev, Some(WsEvent::Connected)),
+        "expected initial Connected, got {ev:?}"
+      );
       assert!(client.subscribe(sub_bbo.clone()).await.unwrap());
       assert!(client.subscribe(sub_trades.clone()).await.unwrap());
-      assert!(matches!(
-        client.next_event().await,
-        Some(WsEvent::Subscribed(s)) if s == sub_bbo
-      ));
-      assert!(matches!(
-        client.next_event().await,
-        Some(WsEvent::Subscribed(s)) if s == sub_trades
-      ));
+      let ev = client.next_event().await;
+      assert!(
+        matches!(ev, Some(WsEvent::Subscribed(ref s)) if *s == sub_bbo),
+        "expected Subscribed(bbo), got {ev:?}"
+      );
+      let ev = client.next_event().await;
+      assert!(
+        matches!(ev, Some(WsEvent::Subscribed(ref s)) if *s == sub_trades),
+        "expected Subscribed(trades), got {ev:?}"
+      );
 
-      assert!(matches!(
-        client.next_event().await,
-        Some(WsEvent::Disconnected(Some(reason))) if !reason.is_empty()
-      ));
-      assert!(matches!(
-        client.next_event().await,
-        Some(WsEvent::Connected)
-      ));
-      assert!(matches!(
-        client.next_event().await,
-        Some(WsEvent::Subscribed(s)) if s == sub_bbo
-      ));
-      assert!(matches!(
-        client.next_event().await,
-        Some(WsEvent::Subscribed(s)) if s == sub_trades
-      ));
+      let ev = client.next_event().await;
+      assert!(
+        matches!(ev, Some(WsEvent::Disconnected(Some(ref reason))) if !reason.is_empty()),
+        "expected Disconnected with reason, got {ev:?}"
+      );
+      let ev = client.next_event().await;
+      assert!(
+        matches!(ev, Some(WsEvent::Connected)),
+        "expected Connected after reconnect, got {ev:?}"
+      );
+      let ev = client.next_event().await;
+      assert!(
+        matches!(ev, Some(WsEvent::Subscribed(ref s)) if *s == sub_bbo),
+        "expected replayed Subscribed(bbo), got {ev:?}"
+      );
+      let ev = client.next_event().await;
+      assert!(
+        matches!(ev, Some(WsEvent::Subscribed(ref s)) if *s == sub_trades),
+        "expected replayed Subscribed(trades), got {ev:?}"
+      );
 
       client.close().await;
       server.await.unwrap();
@@ -745,14 +765,19 @@ fn both_clients_keep_an_unreadable_frame() {
 
     let options = WsOptions::mainnet().with_ws_url(format!("ws://{addr}/ws"));
     let mut client = Client::connect_options(&options).unwrap();
-    assert!(matches!(client.next_event().unwrap(), WsEvent::Connected));
+    let ev = client.next_event();
+    assert!(
+      matches!(ev, Ok(WsEvent::Connected)),
+      "expected initial Connected, got {ev:?}"
+    );
     let unreadable = client.next_event().unwrap().unwrap_unreadable();
     assert_eq!(unreadable.text(), raw);
     assert!(!unreadable.error().is_empty());
-    assert!(matches!(
-      client.next_event().unwrap(),
-      WsEvent::Message(WsMessage::Notification(n)) if n.notification() == "after-unreadable"
-    ));
+    let ev = client.next_event();
+    assert!(
+      matches!(ev, Ok(WsEvent::Message(WsMessage::Notification(ref n))) if n.notification() == "after-unreadable"),
+      "expected Notification after unreadable frame, got {ev:?}"
+    );
 
     client.close().unwrap();
     server.join().unwrap();
@@ -782,17 +807,19 @@ fn both_clients_keep_an_unreadable_frame() {
 
       let options = WsOptions::mainnet().with_ws_url(format!("ws://{addr}/ws"));
       let mut client = AsyncClient::connect_options(&options).await.unwrap();
-      assert!(matches!(
-        client.next_event().await,
-        Some(WsEvent::Connected)
-      ));
+      let ev = client.next_event().await;
+      assert!(
+        matches!(ev, Some(WsEvent::Connected)),
+        "expected initial Connected, got {ev:?}"
+      );
       let unreadable = client.next_event().await.unwrap().unwrap_unreadable();
       assert_eq!(unreadable.text(), raw);
       assert!(!unreadable.error().is_empty());
-      assert!(matches!(
-        client.next_event().await,
-        Some(WsEvent::Message(WsMessage::Notification(n))) if n.notification() == "after-unreadable"
-      ));
+      let ev = client.next_event().await;
+      assert!(
+        matches!(ev, Some(WsEvent::Message(WsMessage::Notification(ref n))) if n.notification() == "after-unreadable"),
+        "expected Notification after unreadable frame, got {ev:?}"
+      );
 
       client.close().await;
       server.await.unwrap();
@@ -822,12 +849,21 @@ fn both_clients_report_disconnect_without_reconnect() {
       .with_ws_url(format!("ws://{addr}/ws"))
       .with_reconnect_policy(ReconnectPolicy::disabled());
     let mut client = Client::connect_options(&options).unwrap();
-    assert!(matches!(client.next_event().unwrap(), WsEvent::Connected));
-    assert!(matches!(
-      client.next_event().unwrap(),
-      WsEvent::Disconnected(Some(reason)) if reason == "closed by the server"
-    ));
-    assert!(matches!(client.next_event(), Err(WsError::Closed)));
+    let ev = client.next_event();
+    assert!(
+      matches!(ev, Ok(WsEvent::Connected)),
+      "expected initial Connected, got {ev:?}"
+    );
+    let ev = client.next_event();
+    assert!(
+      matches!(ev, Ok(WsEvent::Disconnected(Some(ref reason))) if reason == "closed by the server"),
+      "expected Disconnected(closed by the server), got {ev:?}"
+    );
+    let ev = client.next_event();
+    assert!(
+      matches!(ev, Err(WsError::Closed)),
+      "expected Closed after disconnect, got {ev:?}"
+    );
     server.join().unwrap();
   }
 
@@ -855,15 +891,18 @@ fn both_clients_report_disconnect_without_reconnect() {
         .with_ws_url(format!("ws://{addr}/ws"))
         .with_reconnect_policy(ReconnectPolicy::disabled());
       let mut client = AsyncClient::connect_options(&options).await.unwrap();
-      assert!(matches!(
-        client.next_event().await,
-        Some(WsEvent::Connected)
-      ));
-      assert!(matches!(
-        client.next_event().await,
-        Some(WsEvent::Disconnected(Some(reason))) if reason == "closed by the server"
-      ));
-      assert!(client.next_event().await.is_none());
+      let ev = client.next_event().await;
+      assert!(
+        matches!(ev, Some(WsEvent::Connected)),
+        "expected initial Connected, got {ev:?}"
+      );
+      let ev = client.next_event().await;
+      assert!(
+        matches!(ev, Some(WsEvent::Disconnected(Some(ref reason))) if reason == "closed by the server"),
+        "expected Disconnected(closed by the server), got {ev:?}"
+      );
+      let ev = client.next_event().await;
+      assert!(ev.is_none(), "expected None after disconnect, got {ev:?}");
       server.await.unwrap();
     });
   }
