@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 use alloy_primitives::Address;
 use hypercurl_types::ws::{Subscription, SubscriptionMethod, WsMessage};
-use packvec::Utf8Bytes;
+use packvec::{Utf8Bytes, format_utf8bytes};
 use serde::Serialize;
 use vitrina::View;
 
@@ -167,6 +167,18 @@ pub struct WsPostFailure {
   reason: PostFailure,
 }
 
+/// A WebSocket text frame that could not be decoded, carried by [`WsEvent::Unreadable`].
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(new(attrs(inline)), get(attrs(inline)))]
+pub struct WsUnreadable {
+  /// The whole raw UTF-8 text frame as received.
+  #[view(new(into), into(attrs(inline)))]
+  text: Utf8Bytes,
+  /// Description of why decoding the frame failed.
+  #[view(new(into), into(attrs(inline)))]
+  error: Utf8Bytes,
+}
+
 /// Application-level event emitted by [`WsSession::poll_event`].
 #[derive(Debug, Clone, View)]
 #[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
@@ -190,6 +202,13 @@ pub enum WsEvent {
   /// An outstanding heartbeat ping went unanswered past [`WsSessionConfig::pong_timeout_ms`];
   /// the transport driver should close and reconnect the socket.
   HeartbeatTimeout,
+  /// The transport is connected, for the first time or again. Subscriptions are being sent.
+  Connected,
+  /// The transport is gone, with what is known of the reason. What happens until the next
+  /// `Subscribed` of a feed is missing in that feed.
+  Disconnected(Option<Utf8Bytes>),
+  /// A frame that could not be decoded, as it came. The connection goes on.
+  Unreadable(WsUnreadable),
 }
 
 /// Error returned by [`WsSession`] control and ingestion methods.
@@ -353,9 +372,9 @@ impl WsSession {
 
   /// Notifies the session that the WebSocket transport has connected (or reconnected) at `now_ms`.
   ///
-  /// Clears stale transmit buffers, resets heartbeat state, drops any unsubscriptions that were
-  /// pending prior to disconnect, and automatically re-queues `"method": "subscribe"` frames for
-  /// every desired subscription in FIFO order.
+  /// Queues [`WsEvent::Connected`], clears stale transmit buffers, resets heartbeat state, drops
+  /// any unsubscriptions that were pending prior to disconnect, and automatically re-queues
+  /// `"method": "subscribe"` frames for every desired subscription in FIFO order.
   pub fn handle_connected(&mut self, now_ms: u64) {
     self.connected = true;
     self.last_inbound_ms = now_ms;
@@ -363,6 +382,7 @@ impl WsSession {
     self.pending_ping_sent_ms = None;
     self.outbound.clear();
     self.outbound_blocked_until_ms = None;
+    self.events.push_back(WsEvent::Connected);
 
     if self.config.max_outbound_messages_per_minute > 0 && self.outbound_budget.is_none() {
       self.outbound_budget = Some(RateLimitBudget::new(
@@ -395,16 +415,31 @@ impl WsSession {
 
   /// Notifies the session that the WebSocket transport has disconnected.
   ///
-  /// Fails every inflight `"method": "post"` request with [`PostFailure::Disconnected`], drops
-  /// queued outbound frames and pending unsubscriptions, and marks remaining desired subscriptions
-  /// as [`SubscriptionState::PendingSubscribe`] so they will replay on the next
+  /// When the session was connected, queues [`WsEvent::Disconnected`] with `None` before failing
+  /// every inflight `"method": "post"` request with [`PostFailure::Disconnected`]. Drops queued
+  /// outbound frames and pending unsubscriptions, and marks remaining desired subscriptions as
+  /// [`SubscriptionState::PendingSubscribe`] so they will replay on the next
   /// [`handle_connected`](Self::handle_connected).
   pub fn handle_disconnected(&mut self) {
+    self.disconnect(None);
+  }
+
+  /// As [`handle_disconnected`](Self::handle_disconnected), with a reason for the event.
+  pub fn handle_disconnected_because(&mut self, reason: &str) {
+    self.disconnect(Some(Utf8Bytes::copy_from_str(reason)));
+  }
+
+  fn disconnect(&mut self, reason: Option<Utf8Bytes>) {
+    let was_connected = self.connected;
     self.connected = false;
     self.ping_queued = false;
     self.pending_ping_sent_ms = None;
     self.outbound.clear();
     self.outbound_blocked_until_ms = None;
+
+    if was_connected {
+      self.events.push_back(WsEvent::Disconnected(reason));
+    }
 
     let inflight = core::mem::take(&mut self.inflight_posts);
     for (id, _) in inflight {
@@ -571,10 +606,26 @@ impl WsSession {
     self.handle_bytes(now_ms, text.as_bytes())
   }
 
+  /// As [`handle_text`](Self::handle_text); what cannot be decoded becomes [`WsEvent::Unreadable`]
+  /// and no error.
+  pub fn handle_text_or_keep(&mut self, now_ms: u64, text: &str) -> Result<(), WsSessionError> {
+    match self.handle_text(now_ms, text) {
+      Ok(()) => Ok(()),
+      Err(WsSessionError::Decode(err)) => {
+        self.events.push_back(WsEvent::Unreadable(WsUnreadable::new(
+          Utf8Bytes::copy_from_str(text),
+          format_utf8bytes!("{err}"),
+        )));
+        Ok(())
+      }
+      Err(err) => Err(err),
+    }
+  }
+
   /// Ingests an inbound WebSocket UTF-8 JSON payload received as raw bytes at `now_ms`.
   pub fn handle_bytes(&mut self, now_ms: u64, bytes: &[u8]) -> Result<(), WsSessionError> {
-    let msg = decode_raw_ws_message_bytes(bytes)?;
     self.last_inbound_ms = now_ms;
+    let msg = decode_raw_ws_message_bytes(bytes)?;
 
     match msg {
       WsMessage::Pong => {

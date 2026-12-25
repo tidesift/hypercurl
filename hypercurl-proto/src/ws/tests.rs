@@ -186,6 +186,7 @@ mod serde_tests {
 
     // Connect queues both subscriptions in FIFO order.
     session.handle_connected(1_000);
+    assert!(matches!(session.poll_event(), Some(WsEvent::Connected)));
     let tx1 = session.poll_transmit(1_000).unwrap();
     assert_eq!(tx1.kind(), WsOutboundKind::Subscribe);
     assert!(tx1.as_str().contains(r#""type":"l2""#));
@@ -236,12 +237,17 @@ mod serde_tests {
     );
     assert!(matches!(
       session.poll_event(),
+      Some(WsEvent::Disconnected(None))
+    ));
+    assert!(matches!(
+      session.poll_event(),
       Some(WsEvent::PostFailed(failure))
         if failure.id() == post_id && failure.reason() == PostFailure::Disconnected
     ));
 
     // Reconnect replays `l2` automatically and does NOT replay `bbo`.
     session.handle_connected(5_000);
+    assert!(matches!(session.poll_event(), Some(WsEvent::Connected)));
     let replay = session.poll_transmit(5_000).unwrap();
     assert_eq!(replay.kind(), WsOutboundKind::Subscribe);
     assert!(replay.as_str().contains(r#""type":"l2""#));
@@ -317,6 +323,7 @@ mod serde_tests {
       .with_post_timeout_ms(15_000);
     let mut session = WsSession::new(config);
     session.handle_connected(1_000);
+    assert!(matches!(session.poll_event(), Some(WsEvent::Connected)));
 
     // First deadline is ping at 51_000.
     assert_eq!(session.poll_timeout(), Some(51_000));
@@ -376,6 +383,125 @@ mod serde_tests {
       session.poll_event(),
       Some(WsEvent::HeartbeatTimeout)
     ));
+  }
+
+  #[test]
+  fn a_break_is_told_before_its_consequences() {
+    let mut session = WsSession::with_defaults();
+    session.handle_connected(1_000);
+    assert!(matches!(session.poll_event(), Some(WsEvent::Connected)));
+
+    let post_id = session.post_operation(1_010, &AllMids).unwrap();
+    let _ = session.poll_transmit(1_010).unwrap();
+
+    session.handle_disconnected_because("closed by the server");
+    assert!(matches!(
+      session.poll_event(),
+      Some(WsEvent::Disconnected(Some(reason))) if reason == "closed by the server"
+    ));
+    assert!(matches!(
+      session.poll_event(),
+      Some(WsEvent::PostFailed(failure))
+        if failure.id() == post_id && failure.reason() == PostFailure::Disconnected
+    ));
+    assert!(session.poll_event().is_none());
+  }
+
+  #[test]
+  fn a_break_is_told_once() {
+    let mut session = WsSession::with_defaults();
+    session.handle_disconnected();
+    assert!(session.poll_event().is_none());
+
+    session.handle_connected(1_000);
+    assert!(matches!(session.poll_event(), Some(WsEvent::Connected)));
+
+    session.handle_disconnected();
+    session.handle_disconnected();
+    session.handle_disconnected_because("duplicate");
+    assert!(matches!(
+      session.poll_event(),
+      Some(WsEvent::Disconnected(None))
+    ));
+    assert!(session.poll_event().is_none());
+  }
+
+  #[test]
+  fn an_unknown_channel_is_kept() {
+    let mut session = WsSession::with_defaults();
+    session.handle_connected(1_000);
+    assert!(matches!(session.poll_event(), Some(WsEvent::Connected)));
+
+    let raw = r#"{"channel":"new","data":{}}"#;
+    session.handle_text_or_keep(1_050, raw).unwrap();
+    let unreadable = session.poll_event().unwrap().unwrap_unreadable();
+    assert_eq!(unreadable.text(), raw);
+    assert!(!unreadable.error().is_empty());
+    let cloned = unreadable.clone();
+    assert_eq!(cloned.into_text().as_str(), raw);
+    assert!(!unreadable.into_error().is_empty());
+
+    // Subsequent valid frames decode normally.
+    session
+      .handle_text_or_keep(
+        1_100,
+        r#"{"channel":"notification","data":{"notification":"after"}}"#,
+      )
+      .unwrap();
+    assert!(matches!(
+      session.poll_event(),
+      Some(WsEvent::Message(WsMessage::Notification(n))) if n.notification() == "after"
+    ));
+
+    // Direct `handle_text` still returns the decode error without queuing an event.
+    assert!(matches!(
+      session.handle_text(1_150, raw),
+      Err(WsSessionError::Decode(_))
+    ));
+    assert!(session.poll_event().is_none());
+
+    // Large unreadable payloads are kept whole without truncation.
+    let large = format!(r#"{{"channel":"new","data":"{}"}}"#, "x".repeat(1_024));
+    session.handle_text_or_keep(1_200, &large).unwrap();
+    let kept = session.poll_event().unwrap().unwrap_unreadable();
+    assert_eq!(kept.text(), large.as_str());
+  }
+
+  #[test]
+  fn an_unreadable_frame_is_a_sign_of_life() {
+    let mut session = WsSession::with_defaults();
+    session.handle_connected(0);
+    assert!(matches!(session.poll_event(), Some(WsEvent::Connected)));
+
+    let raw = r#"{"channel":"new","data":{}}"#;
+    for step in 1..=6u64 {
+      let now_ms = step * 10_000;
+      session.handle_timeout(now_ms);
+      assert_eq!(session.poll_transmit(now_ms), None);
+
+      session.handle_text_or_keep(now_ms, raw).unwrap();
+      assert!(matches!(session.poll_event(), Some(WsEvent::Unreadable(_))));
+      assert_eq!(
+        session.poll_timeout(),
+        Some(now_ms + DEFAULT_PING_INTERVAL_MS)
+      );
+    }
+
+    session.handle_timeout(60_000);
+    assert_eq!(session.poll_transmit(60_000), None);
+    assert!(session.poll_event().is_none());
+
+    // Direct `handle_text` also refreshes inbound liveness even when returning an error.
+    assert!(matches!(
+      session.handle_text(100_000, raw),
+      Err(WsSessionError::Decode(_))
+    ));
+    assert_eq!(
+      session.poll_timeout(),
+      Some(100_000 + DEFAULT_PING_INTERVAL_MS)
+    );
+    session.handle_timeout(110_000);
+    assert_eq!(session.poll_transmit(110_000), None);
   }
 
   #[cfg(feature = "deflate")]

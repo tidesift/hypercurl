@@ -739,6 +739,7 @@ mod serde_coverage {
 
     // Connect, subscribe, drain, unsubscribe -> PendingUnsubscribe -> re-subscribe while PendingUnsubscribe
     sess.handle_connected(1_000);
+    assert!(matches!(sess.poll_event(), Some(WsEvent::Connected)));
     assert!(sess.subscribe(Subscription::Pac).unwrap());
     assert_eq!(sess.queued_outbound_count(), 1);
     let frame = sess.poll_transmit(1_000).unwrap();
@@ -799,6 +800,7 @@ mod serde_coverage {
         .with_outbound_rate_limit(0, 0),
     );
     hb_sess.handle_connected(100);
+    assert!(matches!(hb_sess.poll_event(), Some(WsEvent::Connected)));
     assert!(hb_sess.send_ping().unwrap());
     assert!(!hb_sess.send_ping().unwrap()); // already queued
     let ping_msg = hb_sess.poll_transmit(100).unwrap();
