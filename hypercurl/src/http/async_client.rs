@@ -1878,17 +1878,10 @@ where
     let raw_resp = AsyncHttpTransport::send(&self.transport, raw_req)
       .await
       .map_err(Error::Transport)?;
-    let status = raw_resp.status();
-    let version = raw_resp.version();
-    let headers = raw_resp.headers().clone();
     let remote_addr = raw_resp.remote_addr();
-    let bytes = raw_resp.into_body();
-    let output = op.decode_response(status.as_u16(), &bytes)?;
-
-    let mut ret = ::http::Response::new(ResponseData::new(output));
-    *ret.headers_mut() = headers;
-    *ret.version_mut() = version;
-    *ret.status_mut() = status;
+    let ret = raw_resp
+      .decode_with(|resp| op.decode_response(resp.status_code(), resp.body()))?
+      .map(ResponseData::new);
 
     Ok(Response::new(ret).with_remote_addr(remote_addr))
   }

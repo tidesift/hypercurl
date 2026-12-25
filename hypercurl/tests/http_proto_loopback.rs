@@ -22,6 +22,18 @@ fn spawn_single_response_server(
   status_line: &'static str,
   response_body: &'static [u8],
 ) -> (String, thread::JoinHandle<CapturedRequest>) {
+  spawn_single_response_server_with_headers(
+    status_line,
+    &[("Content-Type", "application/json")],
+    response_body,
+  )
+}
+
+fn spawn_single_response_server_with_headers(
+  status_line: &'static str,
+  extra_headers: &'static [(&'static str, &'static str)],
+  response_body: &'static [u8],
+) -> (String, thread::JoinHandle<CapturedRequest>) {
   let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback listener");
   let addr = listener.local_addr().expect("listener addr");
   let url = format!("http://{addr}/info");
@@ -63,8 +75,15 @@ fn spawn_single_response_server(
     }
     let body = raw[header_end..header_end + content_length].to_vec();
 
+    let mut header_lines = String::new();
+    for (name, value) in extra_headers {
+      header_lines.push_str(name);
+      header_lines.push_str(": ");
+      header_lines.push_str(value);
+      header_lines.push_str("\r\n");
+    }
     let response_head = format!(
-      "HTTP/1.1 {status_line}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+      "HTTP/1.1 {status_line}\r\n{header_lines}Content-Length: {}\r\nConnection: close\r\n\r\n",
       response_body.len()
     );
     stream
@@ -205,7 +224,7 @@ mod client_tests {
       br#"{"type":"metaAndAssetCtxs","dex":"unknown"}"#
     );
 
-    // 4. Non-2xx error returns ClientError::Decode(DecodeError::HttpStatus).
+    // 4. Non-2xx error returns ClientError::Decode(FailedResponse<DecodeError>).
     let (url, server) = spawn_single_response_server("429 Too Many Requests", b"rate limited");
     let client = Client::with_url(url);
     let err = client.execute_op(info_ops::AllMids).unwrap_err();
@@ -213,13 +232,22 @@ mod client_tests {
     assert_eq!(err.status(), Some(429));
     assert!(matches!(
       &err,
-      ClientError::Decode(DecodeError::HttpStatus(status_err)) if status_err.status() == 429
+      ClientError::Decode(failed)
+        if matches!(failed.error(), DecodeError::HttpStatus(status_err) if status_err.status() == 429)
     ));
     assert_eq!(
-      err.unwrap_decode_ref().unwrap_http_status_ref().status(),
+      err
+        .unwrap_decode_ref()
+        .error()
+        .unwrap_http_status_ref()
+        .status(),
       429
     );
-    assert_eq!(err.as_decode().unwrap().body_text(), Some("rate limited"));
+    assert_eq!(
+      err.as_decode().unwrap().error().body_text(),
+      Some("rate limited")
+    );
+    assert_eq!(err.as_decode().unwrap().response().body(), b"rate limited");
     let _ = server.join().unwrap();
 
     // 5. Custom header + URI override via send_op + RawExchangeOp.
@@ -312,7 +340,7 @@ mod client_tests {
       .unwrap_err();
     assert_eq!(err.status(), Some(422));
     assert_eq!(
-      err.as_decode().unwrap().body_text(),
+      err.as_decode().unwrap().error().body_text(),
       Some("Failed to deserialize the JSON body into the target type")
     );
     let _ = server.join().unwrap();
@@ -354,9 +382,14 @@ mod client_tests {
     );
     let explorer = Client::with_url(url).explorer();
     let err = explorer.block_details(999_999_999_999_999_u64).unwrap_err();
-    assert!(err.unwrap_decode_ref().is_explorer());
+    assert_eq!(err.status(), Some(200));
+    assert!(err.unwrap_decode_ref().error().is_explorer());
     assert_eq!(
-      err.unwrap_decode_ref().unwrap_explorer_ref().message_ref(),
+      err
+        .unwrap_decode_ref()
+        .error()
+        .unwrap_explorer_ref()
+        .message_ref(),
       "invalid block height: 999999999999999"
     );
     let _ = server.join().unwrap();
@@ -584,6 +617,180 @@ mod client_tests {
     assert_eq!(req0.vault_address(), Some(vault));
     assert_eq!(req0.expires_after(), Some(1_700_000_060_000));
   }
+
+  #[test]
+  fn client_preserves_whole_response_on_failure_and_success() {
+    use core::time::Duration;
+    use http::header::CONTENT_TYPE;
+
+    // 1. 429 with Retry-After + Hyperliquid error body: status, delay, and error come from one value.
+    const BODY_429: &[u8] = br#"{"status":"err","response":"Rate limit exceeded"}"#;
+    let (url, server) = spawn_single_response_server_with_headers(
+      "429 Too Many Requests",
+      &[
+        ("Content-Type", "application/json"),
+        ("Retry-After", "45"),
+        ("X-RateLimit-Remaining", "0"),
+      ],
+      BODY_429,
+    );
+    let client = Client::with_url(url);
+    let err = client.execute_op(info_ops::AllMids).unwrap_err();
+    assert_eq!(err.status(), Some(429));
+    let failed = err.as_decode().expect("expected Error::Decode");
+    assert_eq!(failed.response().status(), StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(failed.response().status_code(), 429);
+    assert_eq!(
+      failed.response().retry_after(),
+      Some(Duration::from_secs(45))
+    );
+    assert_eq!(failed.response().retry_after_secs(), Some(45));
+    assert_eq!(
+      failed
+        .response()
+        .header_str(&HeaderName::from_static("x-ratelimit-remaining")),
+      Some("0")
+    );
+    assert_eq!(failed.response().body(), BODY_429);
+    assert_eq!(failed.error().status(), Some(429));
+    let hl_err: hypercurl::exchange::ExchangeResponse =
+      serde_json::from_slice(failed.response().body()).unwrap();
+    assert_eq!(hl_err.unwrap_err_ref(), "Rate limit exceeded");
+    let _ = server.join().unwrap();
+
+    // 2. 202 with an HTML firewall challenge page: status, headers, and HTML body are preserved.
+    const HTML_202: &[u8] = b"<!doctype html><html><body>JavaScript challenge</body></html>";
+    let (url, server) = spawn_single_response_server_with_headers(
+      "202 Accepted",
+      &[
+        ("Content-Type", "text/html; charset=utf-8"),
+        ("X-Amzn-Waf-Action", "challenge"),
+      ],
+      HTML_202,
+    );
+    let client = Client::with_url(url);
+    let err = client.execute_op(info_ops::AllMids).unwrap_err();
+    assert_eq!(err.status(), Some(202));
+    let failed = err.as_decode().expect("expected Error::Decode");
+    assert!(failed.error().is_json());
+    assert_eq!(failed.error().status(), None);
+    assert_eq!(failed.response().status(), StatusCode::ACCEPTED);
+    assert_eq!(
+      failed.response().header_str(&CONTENT_TYPE),
+      Some("text/html; charset=utf-8")
+    );
+    assert_eq!(
+      failed
+        .response()
+        .header_str(&HeaderName::from_static("x-amzn-waf-action")),
+      Some("challenge")
+    );
+    assert_eq!(failed.response().body(), HTML_202);
+    assert!(err.to_string().contains("(HTTP 202)"));
+    let _ = server.join().unwrap();
+
+    // 3. 200 with an HTML page: status, headers, and HTML body are preserved; Debug stays redacted.
+    const HTML_200: &[u8] =
+      b"<html><head><title>Verification</title></head><body>Please verify</body></html>";
+    let (url, server) = spawn_single_response_server_with_headers(
+      "200 OK",
+      &[
+        ("Content-Type", "text/html"),
+        ("X-Firewall-Rule", "bot-check"),
+        ("Set-Cookie", "session=super-secret-cookie"),
+      ],
+      HTML_200,
+    );
+    let client = Client::with_url(url);
+    let err = client.execute_op(info_ops::AllMids).unwrap_err();
+    assert_eq!(err.status(), Some(200));
+    let failed = err.as_decode().expect("expected Error::Decode");
+    assert!(failed.error().is_json());
+    assert_eq!(failed.response().status(), StatusCode::OK);
+    assert_eq!(
+      failed.response().header_str(&CONTENT_TYPE),
+      Some("text/html")
+    );
+    assert_eq!(
+      failed
+        .response()
+        .header_str(&HeaderName::from_static("x-firewall-rule")),
+      Some("bot-check")
+    );
+    assert_eq!(failed.response().body(), HTML_200);
+    let resp_dbg = format!("{:?}", failed.response());
+    assert!(!resp_dbg.contains("Please verify"));
+    assert!(!resp_dbg.contains("super-secret-cookie"));
+    let err_dbg = format!("{err:?}");
+    assert!(!err_dbg.contains("super-secret-cookie"));
+    let _ = server.join().unwrap();
+
+    // 4. 403 with an HTML page: status, headers, and HTML body are preserved.
+    const HTML_403: &[u8] =
+      b"<html><head><title>403 Forbidden</title></head><body>Access denied</body></html>";
+    let (url, server) = spawn_single_response_server_with_headers(
+      "403 Forbidden",
+      &[
+        ("Content-Type", "text/html"),
+        ("Cf-Ray", "8a1b2c3d4e5f6a7b-NRT"),
+      ],
+      HTML_403,
+    );
+    let client = Client::with_url(url);
+    let err = client.execute_op(info_ops::AllMids).unwrap_err();
+    assert_eq!(err.status(), Some(403));
+    let failed = err.as_decode().expect("expected Error::Decode");
+    assert!(failed.error().is_http_status());
+    assert_eq!(failed.error().status(), Some(403));
+    assert_eq!(failed.response().status(), StatusCode::FORBIDDEN);
+    assert_eq!(
+      failed.response().header_str(&CONTENT_TYPE),
+      Some("text/html")
+    );
+    assert_eq!(
+      failed
+        .response()
+        .header_str(&HeaderName::from_static("cf-ray")),
+      Some("8a1b2c3d4e5f6a7b-NRT")
+    );
+    assert_eq!(failed.response().body(), HTML_403);
+    let _ = server.join().unwrap();
+
+    // 5. Success with response headers: decoded value and response headers are preserved together.
+    let (url, server) = spawn_single_response_server_with_headers(
+      "200 OK",
+      &[
+        ("Content-Type", "application/json"),
+        ("X-Hyperliquid-Request-Id", "hl-req-99"),
+        ("Cf-Ray", "9988776655443322-SJC"),
+      ],
+      br#"{"BTC":"101234.5","ETH":"3456.25"}"#,
+    );
+    let client = Client::with_url(url);
+    let resp = client.execute_op(info_ops::AllMids).unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(
+      resp.headers().get("x-hyperliquid-request-id").unwrap(),
+      "hl-req-99"
+    );
+    assert_eq!(
+      resp.headers().get("cf-ray").unwrap(),
+      "9988776655443322-SJC"
+    );
+    let mids = resp.into_data().into_inner();
+    assert_eq!(mids.len(), 2);
+    assert!(
+      mids
+        .iter()
+        .any(|m| m.name().to_string() == "BTC" && m.value().to_string() == "101234.5")
+    );
+    assert!(
+      mids
+        .iter()
+        .any(|m| m.name().to_string() == "ETH" && m.value().to_string() == "3456.25")
+    );
+    let _ = server.join().unwrap();
+  }
 }
 
 #[cfg(feature = "reqwest")]
@@ -621,7 +828,7 @@ mod async_client_tests {
       br#"{"type":"metaAndAssetCtxs","dex":"unknown"}"#
     );
 
-    // 3. Non-2xx error returns AsyncClientError::Decode(DecodeError::HttpStatus).
+    // 3. Non-2xx error returns AsyncClientError::Decode(FailedResponse<DecodeError>).
     let (url, server) = spawn_single_response_server("429 Too Many Requests", b"rate limited");
     let client = AsyncClient::with_url(url);
     let err = client.execute_op(info_ops::AllMids).await.unwrap_err();
@@ -629,10 +836,15 @@ mod async_client_tests {
     assert_eq!(err.status(), Some(429));
     assert!(matches!(
       &err,
-      AsyncClientError::Decode(DecodeError::HttpStatus(status_err)) if status_err.status() == 429
+      AsyncClientError::Decode(failed)
+        if matches!(failed.error(), DecodeError::HttpStatus(status_err) if status_err.status() == 429)
     ));
     assert_eq!(
-      err.unwrap_decode_ref().unwrap_http_status_ref().status(),
+      err
+        .unwrap_decode_ref()
+        .error()
+        .unwrap_http_status_ref()
+        .status(),
       429
     );
     let _ = server.join().unwrap();
@@ -861,5 +1073,180 @@ mod async_client_tests {
         "async req {idx} signature mismatch"
       );
     }
+  }
+
+  #[tokio::test]
+  async fn async_client_preserves_whole_response_on_failure_and_success() {
+    use core::time::Duration;
+    use http::header::CONTENT_TYPE;
+
+    // 1. 429 with Retry-After + Hyperliquid error body: status, delay, and error come from one value.
+    const BODY_429: &[u8] = br#"{"status":"err","response":"Rate limit exceeded"}"#;
+    let (url, server) = spawn_single_response_server_with_headers(
+      "429 Too Many Requests",
+      &[
+        ("Content-Type", "application/json"),
+        ("Retry-After", "45"),
+        ("X-RateLimit-Remaining", "0"),
+      ],
+      BODY_429,
+    );
+    let client = AsyncClient::with_url(url);
+    let err = client.execute_op(info_ops::AllMids).await.unwrap_err();
+    assert_eq!(err.status(), Some(429));
+    let failed = err.as_decode().expect("expected Error::Decode");
+    assert_eq!(failed.response().status(), StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(failed.response().status_code(), 429);
+    assert_eq!(
+      failed.response().retry_after(),
+      Some(Duration::from_secs(45))
+    );
+    assert_eq!(failed.response().retry_after_secs(), Some(45));
+    assert_eq!(
+      failed
+        .response()
+        .header_str(&HeaderName::from_static("x-ratelimit-remaining")),
+      Some("0")
+    );
+    assert_eq!(failed.response().body(), BODY_429);
+    assert_eq!(failed.error().status(), Some(429));
+    let hl_err: hypercurl::exchange::ExchangeResponse =
+      serde_json::from_slice(failed.response().body()).unwrap();
+    assert_eq!(hl_err.unwrap_err_ref(), "Rate limit exceeded");
+    let _ = server.join().unwrap();
+
+    // 2. 202 with an HTML firewall challenge page: status, headers, and HTML body are preserved.
+    const HTML_202: &[u8] = b"<!doctype html><html><body>JavaScript challenge</body></html>";
+    let (url, server) = spawn_single_response_server_with_headers(
+      "202 Accepted",
+      &[
+        ("Content-Type", "text/html; charset=utf-8"),
+        ("X-Amzn-Waf-Action", "challenge"),
+      ],
+      HTML_202,
+    );
+    let client = AsyncClient::with_url(url);
+    let err = client.execute_op(info_ops::AllMids).await.unwrap_err();
+    assert_eq!(err.status(), Some(202));
+    let failed = err.as_decode().expect("expected Error::Decode");
+    assert!(failed.error().is_json());
+    assert_eq!(failed.error().status(), None);
+    assert_eq!(failed.response().status(), StatusCode::ACCEPTED);
+    assert_eq!(
+      failed.response().header_str(&CONTENT_TYPE),
+      Some("text/html; charset=utf-8")
+    );
+    assert_eq!(
+      failed
+        .response()
+        .header_str(&HeaderName::from_static("x-amzn-waf-action")),
+      Some("challenge")
+    );
+    assert_eq!(failed.response().body(), HTML_202);
+    assert!(err.to_string().contains("(HTTP 202)"));
+    let _ = server.join().unwrap();
+
+    // 3. 200 with an HTML page: status, headers, and HTML body are preserved; Debug stays redacted.
+    const HTML_200: &[u8] =
+      b"<html><head><title>Verification</title></head><body>Please verify</body></html>";
+    let (url, server) = spawn_single_response_server_with_headers(
+      "200 OK",
+      &[
+        ("Content-Type", "text/html"),
+        ("X-Firewall-Rule", "bot-check"),
+        ("Set-Cookie", "session=super-secret-cookie"),
+      ],
+      HTML_200,
+    );
+    let client = AsyncClient::with_url(url);
+    let err = client.execute_op(info_ops::AllMids).await.unwrap_err();
+    assert_eq!(err.status(), Some(200));
+    let failed = err.as_decode().expect("expected Error::Decode");
+    assert!(failed.error().is_json());
+    assert_eq!(failed.response().status(), StatusCode::OK);
+    assert_eq!(
+      failed.response().header_str(&CONTENT_TYPE),
+      Some("text/html")
+    );
+    assert_eq!(
+      failed
+        .response()
+        .header_str(&HeaderName::from_static("x-firewall-rule")),
+      Some("bot-check")
+    );
+    assert_eq!(failed.response().body(), HTML_200);
+    let resp_dbg = format!("{:?}", failed.response());
+    assert!(!resp_dbg.contains("Please verify"));
+    assert!(!resp_dbg.contains("super-secret-cookie"));
+    let err_dbg = format!("{err:?}");
+    assert!(!err_dbg.contains("super-secret-cookie"));
+    let _ = server.join().unwrap();
+
+    // 4. 403 with an HTML page: status, headers, and HTML body are preserved.
+    const HTML_403: &[u8] =
+      b"<html><head><title>403 Forbidden</title></head><body>Access denied</body></html>";
+    let (url, server) = spawn_single_response_server_with_headers(
+      "403 Forbidden",
+      &[
+        ("Content-Type", "text/html"),
+        ("Cf-Ray", "8a1b2c3d4e5f6a7b-NRT"),
+      ],
+      HTML_403,
+    );
+    let client = AsyncClient::with_url(url);
+    let err = client.execute_op(info_ops::AllMids).await.unwrap_err();
+    assert_eq!(err.status(), Some(403));
+    let failed = err.as_decode().expect("expected Error::Decode");
+    assert!(failed.error().is_http_status());
+    assert_eq!(failed.error().status(), Some(403));
+    assert_eq!(failed.response().status(), StatusCode::FORBIDDEN);
+    assert_eq!(
+      failed.response().header_str(&CONTENT_TYPE),
+      Some("text/html")
+    );
+    assert_eq!(
+      failed
+        .response()
+        .header_str(&HeaderName::from_static("cf-ray")),
+      Some("8a1b2c3d4e5f6a7b-NRT")
+    );
+    assert_eq!(failed.response().body(), HTML_403);
+    let _ = server.join().unwrap();
+
+    // 5. Success with response headers: decoded value and response headers are preserved together.
+    let (url, server) = spawn_single_response_server_with_headers(
+      "200 OK",
+      &[
+        ("Content-Type", "application/json"),
+        ("X-Hyperliquid-Request-Id", "hl-req-99"),
+        ("Cf-Ray", "9988776655443322-SJC"),
+      ],
+      br#"{"BTC":"101234.5","ETH":"3456.25"}"#,
+    );
+    let client = AsyncClient::with_url(url);
+    let resp = client.execute_op(info_ops::AllMids).await.unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert!(resp.remote_addr().is_some());
+    assert_eq!(
+      resp.headers().get("x-hyperliquid-request-id").unwrap(),
+      "hl-req-99"
+    );
+    assert_eq!(
+      resp.headers().get("cf-ray").unwrap(),
+      "9988776655443322-SJC"
+    );
+    let mids = resp.into_data().into_inner();
+    assert_eq!(mids.len(), 2);
+    assert!(
+      mids
+        .iter()
+        .any(|m| m.name().to_string() == "BTC" && m.value().to_string() == "101234.5")
+    );
+    assert!(
+      mids
+        .iter()
+        .any(|m| m.name().to_string() == "ETH" && m.value().to_string() == "3456.25")
+    );
+    let _ = server.join().unwrap();
   }
 }

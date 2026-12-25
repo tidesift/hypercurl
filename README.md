@@ -114,11 +114,23 @@ Synchronous HTTP client (`ureq` feature):
 ```rust,no_run
 #[cfg(feature = "ureq")]
 fn run() -> Result<(), Box<dyn std::error::Error>> {
-  use hypercurl::http::Client;
+  use hypercurl::http::{Client, ClientError};
 
   let client = Client::mainnet_info();
-  let mids = client.all_mids_default()?;
-  println!("status: {}, markets: {}", mids.status(), mids.body().as_inner().len());
+  match client.all_mids_default() {
+    Ok(mids) => {
+      println!("status: {}, markets: {}", mids.status(), mids.body().as_inner().len());
+    }
+    Err(ClientError::Decode(failed)) => {
+      eprintln!(
+        "HTTP {}: {:?} (retry_after={:?})",
+        failed.response().status_code(),
+        failed.error(),
+        failed.response().retry_after(),
+      );
+    }
+    Err(err) => return Err(err.into()),
+  }
   Ok(())
 }
 ```

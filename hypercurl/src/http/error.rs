@@ -1,6 +1,7 @@
 #[cfg(feature = "signing")]
 use hypercurl_proto::signing::SigningError;
 use hypercurl_proto::{DecodeError, EncodeError};
+use tidecurl_transport::FailedResponse;
 use vitrina::View;
 
 /// Error returned by an HTTP transport adapter executing an
@@ -28,9 +29,12 @@ pub enum Error<T> {
   #[error(transparent)]
   Transport(T),
 
-  /// Decoding the HTTP response (status check or JSON parsing) failed.
+  /// Decoding the HTTP response (status check, JSON parsing, or protocol validation) failed.
+  ///
+  /// Wraps both the [`DecodeError`] and the full [`RawHttpResponse`](super::RawHttpResponse)
+  /// inside [`FailedResponse`], preserving the HTTP status, version, headers, and raw body.
   #[error(transparent)]
-  Decode(#[from] DecodeError),
+  Decode(#[from] FailedResponse<DecodeError>),
 }
 
 impl<T> Error<T> {
@@ -63,21 +67,20 @@ impl<T> Error<T> {
     }
   }
 
-  /// Returns the response decoding error if this is [`Error::Decode`].
+  /// Returns the failed response and decoding error if this is [`Error::Decode`].
   #[inline(always)]
-  pub const fn as_decode(&self) -> Option<&DecodeError> {
+  pub const fn as_decode(&self) -> Option<&FailedResponse<DecodeError>> {
     match self {
       Self::Decode(err) => Some(err),
       _ => None,
     }
   }
 
-  /// Returns the HTTP status code if this is [`Error::Decode`] containing
-  /// [`DecodeError::HttpStatus`].
+  /// Returns the HTTP status code of the failed response if this is [`Error::Decode`].
   #[inline(always)]
-  pub const fn status(&self) -> Option<u16> {
+  pub fn status(&self) -> Option<u16> {
     match self {
-      Self::Decode(err) => err.status(),
+      Self::Decode(failed) => Some(failed.response().status_code()),
       _ => None,
     }
   }

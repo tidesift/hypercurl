@@ -9,6 +9,11 @@ request, and `release.yml` publishes the released section as the GitHub Release 
 
 ## Unreleased
 
+### Changed
+
+- **Breaking:** `hypercurl::http::Error::Decode` now holds `FailedResponse<DecodeError>` instead of a bare `DecodeError`, preserving the full HTTP status, version, headers (including `Retry-After`), and raw body on every decode failure. Bare `DecodeError` no longer converts directly into `Error`; `Error::as_decode()` now returns `Option<&FailedResponse<DecodeError>>`, and `Error::status()` now returns `Some(status)` for every failed HTTP response (not only `DecodeError::HttpStatus`) and is no longer `const fn`.
+- Re-export `FailedResponse` from `hypercurl::http` alongside `RawHttpRequest` and `RawHttpResponse`, and decode HTTP operation responses through `RawHttpResponse::decode_with`.
+
 ## 0.0.3 (2026-12-20)
 
 ### Changed

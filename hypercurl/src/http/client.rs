@@ -1043,17 +1043,11 @@ where
 
     let raw_resp =
       SyncHttpTransport::send(&self.transport, raw_req).map_err(ClientError::Transport)?;
-    let status = raw_resp.status();
-    let version = raw_resp.version();
-    let headers = raw_resp.headers().clone();
-    let bytes = raw_resp.into_body();
-    let output = op.decode_response(status.as_u16(), &bytes)?;
-
-    let mut ret = ::http::Response::new(ResponseData::new(output));
-    *ret.status_mut() = status;
-    *ret.version_mut() = version;
-    *ret.headers_mut() = headers;
-    Ok(Response::new(ret))
+    let remote_addr = raw_resp.remote_addr();
+    let ret = raw_resp
+      .decode_with(|resp| op.decode_response(resp.status_code(), resp.body()))?
+      .map(ResponseData::new);
+    Ok(Response::new(ret).with_remote_addr(remote_addr))
   }
 }
 
