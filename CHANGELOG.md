@@ -11,14 +11,19 @@ request, and `release.yml` publishes the released section as the GitHub Release 
 
 ### Added
 
+- Add `WsEvent::Connected`, `WsEvent::Disconnected(Option<Utf8Bytes>)`, `WsEvent::Unreadable(WsUnreadable)`, and `WsUnreadable` to `hypercurl-proto::ws` (re-exported by `hypercurl::ws`), alongside `WsSession::handle_disconnected_because` and `WsSession::handle_text_or_keep`.
+- Emit `WsEvent::Connected` and `WsEvent::Disconnected(Some(...))` (carrying `"closed by the server"`, the transport error text, or `"no pong for <timeout> ms"`) from both `hypercurl::ws::Client` and `hypercurl::ws::AsyncClient`, including before closing when reconnection is disabled.
 - Add `RequestedStakingLink`, `StakingLink::Requested`, `TokenFeeTrialEscrowEntry`, `UserFees::token_to_fee_trial_escrow`, `UserFees::token_to_fee_trial_escrow_ref`, `UserFees::last_finished_trial`, and optional `trial_min_account_value` on `VipFeeTier` and `MakerFeeTier` to match live Hyperliquid `userFees` responses.
 - Add zero-secret live REST and WebSocket wire-contract tests (`tests/live_wire.rs`), an offline HTTP operation and `ExchangeAction` coverage guard (`tests/live_coverage_guard.rs`), and the `Live Public Wire` workflow (`.github/workflows/live-public.yml`) exercising all 67 public `/info`, `/explorer`, `RawInfoOp`, and `RawExplorerOp` read operations under `strict-serde` against Hyperliquid Mainnet and Testnet.
 - Expand live Testnet `/exchange` coverage (`tests/exchange_testnet_live.rs`) and `.github/workflows/testnet-exchange.yml` to classify and exercise all 69 concrete `HttpOperation`s and all 61 `ExchangeAction` variants with ephemeral-only refusal isolation, weekly/manual-only scheduling, pre- and post-run (`if: always()`) account cleanup, balance-loss (`<= 1.0 USDC`) and flat-account post-run verification, low-balance (`< 100 USDC`) gating, and redacted log output.
 
 ### Changed
 
+- **Breaking:** `hypercurl::ws::Client::next_event` now returns `Ok(WsEvent::Unreadable(_))` instead of `Err(WsError::Session(WsSessionError::Decode(_)))` when an inbound WebSocket text frame cannot be decoded, matching `hypercurl::ws::AsyncClient`.
+- **Breaking:** `hypercurl::ws::Client` event-pumping methods (`next_event`, `execute_op`, `execute_signed_action`) and `hypercurl::ws::AsyncClient` connection constructors (`connect_with_connector`, `connect_resolved`) now require the transport error type to implement `core::fmt::Display` so disconnect reasons can be formatted.
 - **Breaking:** `hypercurl::http::Error::Decode` now holds `FailedResponse<DecodeError>` instead of a bare `DecodeError`, preserving the full HTTP status, version, headers (including `Retry-After`), and raw body on every decode failure. Bare `DecodeError` no longer converts directly into `Error`; `Error::as_decode()` now returns `Option<&FailedResponse<DecodeError>>`, and `Error::status()` now returns `Some(status)` for every failed HTTP response (not only `DecodeError::HttpStatus`) and is no longer `const fn`.
 - Re-export `FailedResponse` from `hypercurl::http` alongside `RawHttpRequest` and `RawHttpResponse`, and decode HTTP operation responses through `RawHttpResponse::decode_with`.
+- Update `WsSession::handle_bytes` to record inbound activity (`last_inbound_ms`) before decoding so unreadable frames still refresh heartbeat liveness.
 
 ### Fixed
 

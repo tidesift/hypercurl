@@ -1101,6 +1101,17 @@ fn tier0_public_ws_sync_strict_serde() {
       WsEvent::Subscribed(sub) => {
         confirmed.insert(sub.subscription_type());
       }
+      WsEvent::Connected => {}
+      WsEvent::Disconnected(reason) => {
+        panic!("unexpected sync WS disconnect during public subscribe: {reason:?}");
+      }
+      WsEvent::Unreadable(unreadable) => {
+        panic!(
+          "sync WS unreadable frame under strict-serde: {} (raw={})",
+          unreadable.error(),
+          unreadable.text()
+        );
+      }
       WsEvent::ServerError(err) => {
         panic!("unexpected sync WS server error during public subscribe: {err}");
       }
@@ -1162,6 +1173,17 @@ fn tier0_public_ws_sync_strict_serde() {
       WsEvent::Unsubscribed(sub) if sub == bbo_sub => {
         saw_unsub = true;
       }
+      WsEvent::Connected => {}
+      WsEvent::Disconnected(reason) => {
+        panic!("unexpected sync WS disconnect during unsubscribe: {reason:?}");
+      }
+      WsEvent::Unreadable(unreadable) => {
+        panic!(
+          "sync WS unreadable frame awaiting unsubscribe ack: {} (raw={})",
+          unreadable.error(),
+          unreadable.text()
+        );
+      }
       WsEvent::ServerError(err) => {
         panic!("unexpected sync WS server error during unsubscribe: {err}");
       }
@@ -1214,6 +1236,17 @@ async fn tier0_public_ws_async_strict_serde() {
     match tokio::time::timeout(Duration::from_secs(5), events.recv()).await {
       Ok(Some(WsEvent::Subscribed(sub))) if sub == l2_book_sub => saw_sub = true,
       Ok(Some(WsEvent::Message(WsMessage::L2Book(_)))) => saw_book = true,
+      Ok(Some(WsEvent::Connected)) => {}
+      Ok(Some(WsEvent::Disconnected(reason))) => {
+        panic!("unexpected async WS disconnect: {reason:?}");
+      }
+      Ok(Some(WsEvent::Unreadable(unreadable))) => {
+        panic!(
+          "async WS unreadable frame under strict-serde: {} (raw={})",
+          unreadable.error(),
+          unreadable.text()
+        );
+      }
       Ok(Some(WsEvent::ServerError(err))) => {
         panic!("unexpected async WS server error: {err}");
       }
@@ -1236,6 +1269,17 @@ async fn tier0_public_ws_async_strict_serde() {
   while Instant::now() < unsub_deadline && !saw_unsub {
     match tokio::time::timeout(Duration::from_secs(5), events.recv()).await {
       Ok(Some(WsEvent::Unsubscribed(sub))) if sub == l2_book_sub => saw_unsub = true,
+      Ok(Some(WsEvent::Connected)) => {}
+      Ok(Some(WsEvent::Disconnected(reason))) => {
+        panic!("unexpected async WS disconnect during unsubscribe: {reason:?}");
+      }
+      Ok(Some(WsEvent::Unreadable(unreadable))) => {
+        panic!(
+          "async WS unreadable frame awaiting unsubscribe ack: {} (raw={})",
+          unreadable.error(),
+          unreadable.text()
+        );
+      }
       Ok(Some(WsEvent::ServerError(err))) => {
         panic!("unexpected async WS server error during unsubscribe: {err}");
       }

@@ -2423,12 +2423,17 @@ mod ws_sync_coverage {
 
     let mids = client.execute_op(&info_ops::AllMids).unwrap();
     assert!(mids.is_empty());
-    // Deferred streaming event delivered via try_next_event
+    // Deferred Connected + streaming event delivered via try_next_event
+    assert!(matches!(client.try_next_event(), Some(WsEvent::Connected)));
     assert!(matches!(client.try_next_event(), Some(WsEvent::Message(_))));
     assert!(client.try_next_event().is_none());
     assert!(matches!(client.next_event().unwrap(), WsEvent::Pong(_)));
 
     client.close().unwrap();
+    assert!(matches!(
+      client.next_event().unwrap(),
+      WsEvent::Disconnected(None)
+    ));
     assert!(matches!(client.next_event(), Err(WsError::Closed)));
 
     // 2. execute_op with PostFailed on disconnect (reconnect disabled)
@@ -2481,13 +2486,29 @@ mod ws_sync_coverage {
       ]),
     )
     .unwrap();
+    assert!(matches!(c_rec.next_event().unwrap(), WsEvent::Connected));
     std::thread::sleep(Duration::from_millis(5));
-    // Ping pong-fail reconnects to t_hb; t_hb hits Ok(None) -> queues ping -> flushes -> Ok(None) -> HeartbeatTimeout
+    // Ping pong-fail -> Disconnected -> reconnects to t_hb -> Connected -> HeartbeatTimeout -> Disconnected -> t_close -> Close -> exhausts reconnect!
+    assert!(matches!(
+      c_rec.next_event().unwrap(),
+      WsEvent::Disconnected(Some(ref r)) if r == "pong write failed"
+    ));
+    assert!(matches!(c_rec.next_event().unwrap(), WsEvent::Connected));
     let ev = c_rec.next_event().unwrap();
     assert!(matches!(ev, WsEvent::HeartbeatTimeout));
-    // Next call pumps t_close -> Close -> exhausts reconnect -> Err(Transport("dial fail 2"))
+    assert!(matches!(
+      c_rec.next_event().unwrap(),
+      WsEvent::Disconnected(Some(ref r)) if r == "no pong for 1 ms"
+    ));
+    assert!(matches!(c_rec.next_event().unwrap(), WsEvent::Connected));
+    assert!(matches!(
+      c_rec.next_event().unwrap(),
+      WsEvent::Disconnected(Some(ref r)) if r == "closed by the server"
+    ));
+    // Next call exhausts reconnect -> Err(Transport("dial fail 2"))
     let err = c_rec.next_event().unwrap_err();
     assert!(matches!(err, WsError::Transport("dial fail 2")));
+    assert!(matches!(c_rec.next_event(), Err(WsError::Closed)));
 
     // 4. compute_read_timeout (None, Some) and (None, None) branches + flush_outbound transport error + read error with reconnect disabled
     let t_none_some = MockSyncTransport::new(vec![Err("read boom")], vec![], Arc::clone(&sent));
@@ -2498,10 +2519,16 @@ mod ws_sync_coverage {
       MockSyncConnector::new(vec![Ok(t_none_some)]),
     )
     .unwrap();
+    assert!(matches!(c_ns.next_event().unwrap(), WsEvent::Connected));
+    assert!(matches!(
+      c_ns.next_event().unwrap(),
+      WsEvent::Disconnected(Some(ref r)) if r == "read boom"
+    ));
     assert!(matches!(
       c_ns.next_event(),
       Err(WsError::Transport("read boom"))
     ));
+    assert!(matches!(c_ns.next_event(), Err(WsError::Closed)));
 
     // (None, None) branch + flush_outbound transport error inside pump_next_session_event
     let t_none_none =
@@ -2512,6 +2539,11 @@ mod ws_sync_coverage {
       MockSyncConnector::new(vec![Ok(t_none_none)]),
     )
     .unwrap();
+    assert!(matches!(c_nn.next_event().unwrap(), WsEvent::Connected));
+    assert!(matches!(
+      c_nn.next_event().unwrap(),
+      WsEvent::Disconnected(Some(ref r)) if r == "closed by the server"
+    ));
     assert!(matches!(c_nn.next_event(), Err(WsError::Closed)));
 
     let t_flush_err =
@@ -2534,6 +2566,12 @@ mod ws_sync_coverage {
       ]),
     )
     .unwrap();
+    assert!(matches!(c_fe.next_event().unwrap(), WsEvent::Connected));
+    assert!(matches!(
+      c_fe.next_event().unwrap(),
+      WsEvent::Disconnected(Some(ref r)) if r == "flush boom"
+    ));
+    assert!(matches!(c_fe.next_event().unwrap(), WsEvent::Connected));
     assert!(matches!(c_fe.next_event().unwrap(), WsEvent::Message(_)));
     assert!(!sent.lock().unwrap().is_empty());
 
@@ -2714,6 +2752,10 @@ mod ws_async_coverage {
       )))))
       .unwrap();
 
+    assert!(matches!(
+      client.next_event().await,
+      Some(WsEvent::Connected)
+    ));
     let ev = client.next_event().await.unwrap();
     assert!(matches!(ev, WsEvent::PostResponse(_)));
     assert!(client.try_next_event().is_none());
@@ -2737,8 +2779,12 @@ mod ws_async_coverage {
     let mids = exec_task.await.unwrap().unwrap();
     assert!(mids.is_empty());
 
-    // Close fails unawaited id2 -> emits WsEvent::PostFailed into event stream
+    // Close emits Disconnected(None), then fails unawaited id2 -> WsEvent::PostFailed
     client.close().await;
+    assert!(matches!(
+      client.next_event().await,
+      Some(WsEvent::Disconnected(None))
+    ));
     let ev2 = client.next_event().await;
     assert!(matches!(ev2, Some(WsEvent::PostFailed(_))));
     assert!(client.next_event().await.is_none());
@@ -2787,9 +2833,18 @@ mod ws_async_coverage {
     .await
     .unwrap();
 
+    assert!(matches!(
+      rec_client.next_event().await,
+      Some(WsEvent::Connected)
+    ));
+
     // Trigger Ping whose Pong fails -> wait for Pong send attempt -> enters reconnect_async sleep
     tx_a.send(Ok(Some(WsFrame::Ping(vec![1])))).unwrap();
     assert!(matches!(sent_a.recv().await, Some(WsFrame::Pong(_))));
+    assert!(matches!(
+      rec_client.next_event().await,
+      Some(WsEvent::Disconnected(Some(ref r))) if r == "pong fail"
+    ));
     tokio::time::sleep(Duration::from_millis(15)).await;
 
     // Exercise ALL DriverCmd branches while reconnect_async is sleeping!
@@ -2800,12 +2855,28 @@ mod ws_async_coverage {
     assert!(rec_client.execute_op(&info_ops::AllMids).await.is_err());
 
     // Wait for reconnect to t_b, then let HeartbeatTimeout fire -> reconnects to t_c
+    assert!(matches!(
+      rec_client.next_event().await,
+      Some(WsEvent::Connected)
+    ));
     let hb_ev = rec_client.next_event().await.unwrap();
     assert!(matches!(hb_ev, WsEvent::HeartbeatTimeout));
+    assert!(matches!(
+      rec_client.next_event().await,
+      Some(WsEvent::Disconnected(Some(ref r))) if r == "no pong for 20 ms"
+    ));
 
     // Close during reconnect on t_c
     drop(tx_b);
     tx_c.send(Ok(Some(WsFrame::Close))).unwrap();
+    assert!(matches!(
+      rec_client.next_event().await,
+      Some(WsEvent::Connected)
+    ));
+    assert!(matches!(
+      rec_client.next_event().await,
+      Some(WsEvent::Disconnected(Some(ref r))) if r == "closed by the server"
+    ));
     tokio::time::sleep(Duration::from_millis(15)).await;
     rec_client.close().await;
 
@@ -2820,7 +2891,12 @@ mod ws_async_coverage {
     )
     .await
     .unwrap();
+    assert!(matches!(c_exh.next_event().await, Some(WsEvent::Connected)));
     tx_exh.send(Ok(Some(WsFrame::Close))).unwrap();
+    assert!(matches!(
+      c_exh.next_event().await,
+      Some(WsEvent::Disconnected(Some(ref r))) if r == "closed by the server"
+    ));
     assert!(c_exh.next_event().await.is_none());
 
     let (_tx_flush, _sent_flush, t_flush) = make_transport(vec![Err("flush err")]);
@@ -2831,7 +2907,12 @@ mod ws_async_coverage {
     .await
     .unwrap()
     .split();
+    assert!(matches!(ev_flush.recv().await, Some(WsEvent::Connected)));
     assert!(h_flush.subscribe(Subscription::Pac).await.unwrap());
+    assert!(matches!(
+      ev_flush.recv().await,
+      Some(WsEvent::Disconnected(Some(ref r))) if r == "flush err"
+    ));
     assert!(ev_flush.recv().await.is_none());
     drop(h_flush);
 
@@ -2843,7 +2924,12 @@ mod ws_async_coverage {
     .await
     .unwrap()
     .split();
+    assert!(matches!(ev_drop.recv().await, Some(WsEvent::Connected)));
     drop(h_drop);
+    assert!(matches!(
+      ev_drop.recv().await,
+      Some(WsEvent::Disconnected(None))
+    ));
     assert!(ev_drop.recv().await.is_none());
     assert!(ev_drop.try_recv().is_none());
 

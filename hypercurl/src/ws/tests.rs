@@ -236,17 +236,26 @@ mod sync_mock_tests {
     let mids = client.execute_op(&AllMids).unwrap();
     assert_eq!(mids.len(), 1);
 
-    // Interleaved notification was NOT lost — next_event returns it first!
+    // Initial Connected and interleaved notification were NOT lost — next_event returns them in order!
+    let ev0 = client.next_event().unwrap();
+    assert!(matches!(ev0, WsEvent::Connected));
     let ev1 = client.next_event().unwrap();
     assert!(matches!(
       ev1,
       WsEvent::Message(WsMessage::Notification(ref n)) if n.notification() == "interleaved"
     ));
 
-    // Next call observes Close -> reconnects automatically -> replays subscribe -> receives ACK!
+    // Next call observes Close -> emits Disconnected, then reconnects -> Connected -> replays subscribe -> ACK!
     let ev2 = client.next_event().unwrap();
     assert!(matches!(
       ev2,
+      WsEvent::Disconnected(Some(ref r)) if r == "closed by the server"
+    ));
+    let ev3 = client.next_event().unwrap();
+    assert!(matches!(ev3, WsEvent::Connected));
+    let ev4 = client.next_event().unwrap();
+    assert!(matches!(
+      ev4,
       WsEvent::Subscribed(Subscription::FastAssetCtxs)
     ));
 
@@ -261,6 +270,112 @@ mod sync_mock_tests {
       sub_frames, 2,
       "expected initial subscribe + reconnect replay"
     );
+  }
+
+  #[test]
+  fn sync_client_returns_unreadable_and_disconnect_without_reconnect() {
+    let raw = r#"{"channel":"new","data":{"k":1}}"#;
+    let state = Arc::new(Mutex::new(MockState::default()));
+    {
+      let mut guard = state.lock().unwrap();
+      guard
+        .inbound
+        .push_back(Ok(Some(WsFrame::Text(raw.to_owned()))));
+      guard.inbound.push_back(Ok(Some(WsFrame::Text(
+        r#"{"channel":"notification","data":{"notification":"ok"}}"#.to_owned(),
+      ))));
+      guard.inbound.push_back(Ok(Some(WsFrame::Close)));
+    }
+
+    let options = WsOptions::mainnet().with_reconnect_policy(ReconnectPolicy::disabled());
+    let mut client = Client::connect_with_connector(
+      &options,
+      MockConnector {
+        state: Arc::clone(&state),
+      },
+    )
+    .unwrap();
+
+    assert!(matches!(client.next_event().unwrap(), WsEvent::Connected));
+    let unreadable = client.next_event().unwrap().unwrap_unreadable();
+    assert_eq!(unreadable.text(), raw);
+    assert!(!unreadable.error().is_empty());
+    assert!(matches!(
+      client.next_event().unwrap(),
+      WsEvent::Message(WsMessage::Notification(ref n)) if n.notification() == "ok"
+    ));
+    assert!(matches!(
+      client.next_event().unwrap(),
+      WsEvent::Disconnected(Some(ref r)) if r == "closed by the server"
+    ));
+    assert!(matches!(client.next_event(), Err(WsError::Closed)));
+  }
+
+  #[test]
+  fn sync_client_debug_works_without_transport_error_debug() {
+    struct DisplayOnlyError(&'static str);
+
+    impl core::fmt::Display for DisplayOnlyError {
+      fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(self.0)
+      }
+    }
+
+    #[derive(Debug)]
+    struct DisplayOnlyTransport;
+
+    impl SyncWsTransport for DisplayOnlyTransport {
+      type Error = DisplayOnlyError;
+
+      fn send_frame(&mut self, _frame: WsFrame) -> Result<(), Self::Error> {
+        Ok(())
+      }
+
+      fn read_frame(&mut self, _timeout: Option<Duration>) -> Result<Option<WsFrame>, Self::Error> {
+        Err(DisplayOnlyError("socket reset"))
+      }
+
+      fn close(&mut self) -> Result<(), Self::Error> {
+        Ok(())
+      }
+    }
+
+    #[derive(Debug)]
+    struct DisplayOnlyConnector;
+
+    impl SyncWsConnector for DisplayOnlyConnector {
+      type Transport = DisplayOnlyTransport;
+
+      fn connect(
+        &self,
+        _options: &ResolvedWsConnectOptions,
+      ) -> Result<Self::Transport, DisplayOnlyError> {
+        Ok(DisplayOnlyTransport)
+      }
+    }
+
+    let options = WsOptions::mainnet().with_reconnect_policy(ReconnectPolicy::disabled());
+    let Ok(mut client) = Client::connect_with_connector(&options, DisplayOnlyConnector) else {
+      panic!("mock connect failed");
+    };
+    assert!(format!("{client:?}").contains("has_pending_error: false"));
+
+    assert!(matches!(client.next_event(), Ok(WsEvent::Connected)));
+    assert!(matches!(
+      client.next_event(),
+      Ok(WsEvent::Disconnected(Some(ref r))) if r == "socket reset"
+    ));
+
+    let dbg = format!("{client:?}");
+    assert!(dbg.contains("has_pending_error: true"));
+    assert!(!dbg.contains("socket reset"));
+
+    let Err(WsError::Transport(err)) = client.next_event() else {
+      panic!("expected transport error");
+    };
+    assert_eq!(err.to_string(), "socket reset");
+    assert!(format!("{client:?}").contains("has_pending_error: false"));
+    assert!(matches!(client.next_event(), Err(WsError::Closed)));
   }
 
   #[test]

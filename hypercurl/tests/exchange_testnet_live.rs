@@ -1545,13 +1545,11 @@ fn tier2_testnet_cleanup() {
         .position(|a| a.name_ref() == coin_str)
       {
         Some(idx as u32)
-      } else if let Some(spot_idx) = coin_str
-        .strip_prefix('@')
-        .and_then(|s| s.parse::<u32>().ok())
-      {
-        Some(10_000 + spot_idx)
       } else {
-        None
+        coin_str
+          .strip_prefix('@')
+          .and_then(|s| s.parse::<u32>().ok())
+          .map(|spot_idx| 10_000 + spot_idx)
       };
       if let Some(a) = asset_id {
         cancels.push(CancelWire::new(a, ord.oid().value()));

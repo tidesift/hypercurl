@@ -1,4 +1,4 @@
-use core::time::Duration;
+use core::{fmt, time::Duration};
 use std::{collections::VecDeque, time::Instant};
 
 #[cfg(feature = "signing")]
@@ -28,7 +28,6 @@ pub type WsClientError = WsError<<TungsteniteTransport as SyncWsTransport>::Erro
 /// Synchronous WebSocket client driven by [`WsSession`] and a pluggable
 /// [`SyncWsConnector`] (defaulting to `TungsteniteConnector` when the `tungstenite` feature is
 /// enabled).
-#[derive(Debug)]
 pub struct Client<C: SyncWsConnector> {
   options: ResolvedWsOptions,
   connector: C,
@@ -36,7 +35,27 @@ pub struct Client<C: SyncWsConnector> {
   session: WsSession,
   started_at: Instant,
   deferred_events: VecDeque<WsEvent>,
+  pending_error: Option<<C::Transport as SyncWsTransport>::Error>,
   closed: bool,
+}
+
+impl<C> fmt::Debug for Client<C>
+where
+  C: SyncWsConnector + fmt::Debug,
+  C::Transport: fmt::Debug,
+{
+  fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    f.debug_struct("Client")
+      .field("options", &self.options)
+      .field("connector", &self.connector)
+      .field("transport", &self.transport)
+      .field("session", &self.session)
+      .field("started_at", &self.started_at)
+      .field("deferred_events", &self.deferred_events)
+      .field("has_pending_error", &self.pending_error.is_some())
+      .field("closed", &self.closed)
+      .finish()
+  }
 }
 
 #[cfg(feature = "tungstenite")]
@@ -86,6 +105,7 @@ impl<C: SyncWsConnector> Client<C> {
       session,
       started_at,
       deferred_events: VecDeque::new(),
+      pending_error: None,
       closed: false,
     })
   }
@@ -150,6 +170,96 @@ impl<C: SyncWsConnector> Client<C> {
     Ok(id)
   }
 
+  /// Pops the next already-buffered [`WsEvent`] without blocking on socket I/O.
+  #[inline]
+  pub fn try_next_event(&mut self) -> Option<WsEvent> {
+    if let Some(ev) = self.deferred_events.pop_front() {
+      return Some(ev);
+    }
+    self.session.poll_event()
+  }
+
+  /// Cleanly closes the WebSocket connection and disables further reconnection.
+  pub fn close(&mut self) -> Result<(), WsError<<C::Transport as SyncWsTransport>::Error>> {
+    self.closed = true;
+    self.pending_error = None;
+    self.session.handle_disconnected();
+    if let Some(mut transport) = self.transport.take() {
+      transport.close().map_err(WsError::Transport)?;
+    }
+    Ok(())
+  }
+
+  fn flush_outbound(&mut self) -> Result<(), WsError<<C::Transport as SyncWsTransport>::Error>> {
+    let Some(transport) = self.transport.as_mut() else {
+      return Ok(());
+    };
+    let started_at = self.started_at;
+    while let Some(msg) = self
+      .session
+      .poll_transmit(u64::try_from(started_at.elapsed().as_millis()).unwrap_or(u64::MAX))
+    {
+      send_outbound_frame(transport, msg).map_err(WsError::Transport)?;
+    }
+    Ok(())
+  }
+
+  fn reconnect_or_fail(
+    &mut self,
+    mut last_err: Option<<C::Transport as SyncWsTransport>::Error>,
+  ) -> Result<(), WsError<<C::Transport as SyncWsTransport>::Error>> {
+    if self.closed {
+      return Err(WsError::Closed);
+    }
+    let policy = self.options.reconnect_policy();
+    let mut attempt = 0u32;
+    while let Some(delay) = policy.delay_for_attempt(attempt) {
+      std::thread::sleep(delay);
+      match self.connector.connect(self.options.connect_options()) {
+        Ok(transport) => {
+          self.transport = Some(transport);
+          let now_ms = self.now_ms();
+          self.session.handle_connected(now_ms);
+          return Ok(());
+        }
+        Err(err) => {
+          last_err = Some(err);
+          attempt = attempt.saturating_add(1);
+        }
+      }
+    }
+
+    self.closed = true;
+    match last_err {
+      Some(err) => Err(WsError::Transport(err)),
+      None => Err(WsError::Closed),
+    }
+  }
+
+  fn compute_read_timeout(&self, now_ms: u64) -> Option<Duration> {
+    let session_wait = self.session.poll_timeout().map(|deadline| {
+      let remaining = deadline.saturating_sub(now_ms).max(1);
+      Duration::from_millis(remaining)
+    });
+    match (session_wait, self.options.read_timeout()) {
+      (Some(a), Some(b)) => Some(a.min(b)),
+      (Some(a), None) => Some(a),
+      (None, Some(b)) => Some(b),
+      (None, None) => None,
+    }
+  }
+
+  #[inline]
+  fn now_ms(&self) -> u64 {
+    u64::try_from(self.started_at.elapsed().as_millis()).unwrap_or(u64::MAX)
+  }
+}
+
+impl<C> Client<C>
+where
+  C: SyncWsConnector,
+  <C::Transport as SyncWsTransport>::Error: fmt::Display,
+{
   /// Executes any `/info` or `/exchange` [`HttpOperation`] synchronously over WebSocket `post`.
   ///
   /// Interleaved streaming events arriving while waiting for the correlated response are buffered
@@ -190,20 +300,12 @@ impl<C: SyncWsConnector> Client<C> {
     self.execute_op(&op)
   }
 
-  /// Pops the next already-buffered [`WsEvent`] without blocking on socket I/O.
-  #[inline]
-  pub fn try_next_event(&mut self) -> Option<WsEvent> {
-    if let Some(ev) = self.deferred_events.pop_front() {
-      return Some(ev);
-    }
-    self.session.poll_event()
-  }
-
   /// Pumps the connection until the next [`WsEvent`] is available.
   ///
   /// Automatically drives outbound pacing, keepalive `ping` / `pong` heartbeats, RFC 6455 control
   /// frames, `post` timeouts, and (when configured via [`ReconnectPolicy`](super::ReconnectPolicy))
-  /// exponential-backoff reconnection with automatic subscription replay.
+  /// exponential-backoff reconnection with automatic subscription replay. Inbound text frames that
+  /// cannot be decoded are returned as [`WsEvent::Unreadable`].
   pub fn next_event(
     &mut self,
   ) -> Result<WsEvent, WsError<<C::Transport as SyncWsTransport>::Error>> {
@@ -211,16 +313,6 @@ impl<C: SyncWsConnector> Client<C> {
       return Ok(ev);
     }
     self.pump_next_session_event()
-  }
-
-  /// Cleanly closes the WebSocket connection and disables further reconnection.
-  pub fn close(&mut self) -> Result<(), WsError<<C::Transport as SyncWsTransport>::Error>> {
-    self.closed = true;
-    self.session.handle_disconnected();
-    if let Some(mut transport) = self.transport.take() {
-      transport.close().map_err(WsError::Transport)?;
-    }
-    Ok(())
   }
 
   fn wait_for_post_response(
@@ -245,24 +337,40 @@ impl<C: SyncWsConnector> Client<C> {
     loop {
       if let Some(ev) = self.session.poll_event() {
         if matches!(ev, WsEvent::HeartbeatTimeout) {
-          self.handle_connection_loss(None)?;
+          let reason = format!("no pong for {} ms", self.session.config().pong_timeout_ms());
+          self.on_connection_loss(&reason, None);
           return Ok(ev);
         }
         return Ok(ev);
       }
 
       if self.closed {
-        return Err(WsError::Closed);
+        return match self.pending_error.take() {
+          Some(err) => Err(WsError::Transport(err)),
+          None => Err(WsError::Closed),
+        };
       }
 
       if self.transport.is_none() {
-        self.reconnect_or_fail(None)?;
+        let cause = self.pending_error.take();
+        self.reconnect_or_fail(cause)?;
+        if let Err(err) = self.flush_outbound() {
+          match err {
+            WsError::Transport(t_err) => {
+              let reason = t_err.to_string();
+              self.on_connection_loss(&reason, Some(t_err));
+            }
+            other => return Err(other),
+          }
+        }
+        continue;
       }
 
       if let Err(err) = self.flush_outbound() {
         match err {
           WsError::Transport(t_err) => {
-            self.handle_connection_loss(Some(t_err))?;
+            let reason = t_err.to_string();
+            self.on_connection_loss(&reason, Some(t_err));
             continue;
           }
           other => return Err(other),
@@ -279,113 +387,45 @@ impl<C: SyncWsConnector> Client<C> {
       match read_res {
         Ok(Some(WsFrame::Text(text))) => {
           let now_ms = self.now_ms();
-          self.session.handle_text(now_ms, &text)?;
+          self.session.handle_text_or_keep(now_ms, &text)?;
         }
         Ok(Some(WsFrame::Ping(payload))) => {
           if let Some(transport) = self.transport.as_mut()
             && let Err(err) = transport.send_frame(WsFrame::Pong(payload))
           {
-            self.handle_connection_loss(Some(err))?;
+            let reason = err.to_string();
+            self.on_connection_loss(&reason, Some(err));
           }
         }
         Ok(Some(WsFrame::Pong(_) | WsFrame::Binary(_))) => {}
         Ok(Some(WsFrame::Close)) => {
-          self.handle_connection_loss(None)?;
+          self.on_connection_loss("closed by the server", None);
         }
         Ok(None) => {
           let now_ms = self.now_ms();
           self.session.handle_timeout(now_ms);
         }
         Err(err) => {
-          self.handle_connection_loss(Some(err))?;
+          let reason = err.to_string();
+          self.on_connection_loss(&reason, Some(err));
         }
       }
     }
   }
 
-  fn flush_outbound(&mut self) -> Result<(), WsError<<C::Transport as SyncWsTransport>::Error>> {
-    let Some(transport) = self.transport.as_mut() else {
-      return Ok(());
-    };
-    let started_at = self.started_at;
-    while let Some(msg) = self
-      .session
-      .poll_transmit(u64::try_from(started_at.elapsed().as_millis()).unwrap_or(u64::MAX))
-    {
-      send_outbound_frame(transport, msg).map_err(WsError::Transport)?;
-    }
-    Ok(())
-  }
-
-  fn handle_connection_loss(
+  fn on_connection_loss(
     &mut self,
+    reason: &str,
     cause: Option<<C::Transport as SyncWsTransport>::Error>,
-  ) -> Result<(), WsError<<C::Transport as SyncWsTransport>::Error>> {
-    self.transport = None;
-    let had_inflight = self.session.inflight_post_count() > 0;
-    self.session.handle_disconnected();
-
+  ) {
+    if let Some(mut transport) = self.transport.take() {
+      let _ = transport.close();
+    }
+    self.session.handle_disconnected_because(reason);
+    self.pending_error = cause;
     if !self.options.reconnect_policy().is_enabled() {
       self.closed = true;
-      if had_inflight {
-        return Ok(());
-      }
-      return match cause {
-        Some(err) => Err(WsError::Transport(err)),
-        None => Err(WsError::Closed),
-      };
     }
-
-    self.reconnect_or_fail(cause)
-  }
-
-  fn reconnect_or_fail(
-    &mut self,
-    mut last_err: Option<<C::Transport as SyncWsTransport>::Error>,
-  ) -> Result<(), WsError<<C::Transport as SyncWsTransport>::Error>> {
-    if self.closed {
-      return Err(WsError::Closed);
-    }
-    let policy = self.options.reconnect_policy();
-    let mut attempt = 0u32;
-    while let Some(delay) = policy.delay_for_attempt(attempt) {
-      std::thread::sleep(delay);
-      match self.connector.connect(self.options.connect_options()) {
-        Ok(transport) => {
-          self.transport = Some(transport);
-          let now_ms = self.now_ms();
-          self.session.handle_connected(now_ms);
-          return Ok(());
-        }
-        Err(err) => {
-          last_err = Some(err);
-          attempt = attempt.saturating_add(1);
-        }
-      }
-    }
-
-    match last_err {
-      Some(err) => Err(WsError::Transport(err)),
-      None => Err(WsError::Closed),
-    }
-  }
-
-  fn compute_read_timeout(&self, now_ms: u64) -> Option<Duration> {
-    let session_wait = self.session.poll_timeout().map(|deadline| {
-      let remaining = deadline.saturating_sub(now_ms).max(1);
-      Duration::from_millis(remaining)
-    });
-    match (session_wait, self.options.read_timeout()) {
-      (Some(a), Some(b)) => Some(a.min(b)),
-      (Some(a), None) => Some(a),
-      (None, Some(b)) => Some(b),
-      (None, None) => None,
-    }
-  }
-
-  #[inline]
-  fn now_ms(&self) -> u64 {
-    u64::try_from(self.started_at.elapsed().as_millis()).unwrap_or(u64::MAX)
   }
 }
 
