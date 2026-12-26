@@ -20,7 +20,7 @@ use hypercurl::http::AsyncClient;
 use hypercurl::ws::AsyncClient as WsAsyncClient;
 use hypercurl::{
   explorer::{ActionTag, BlockHeight},
-  http::{Client, ClientError, ClientOptions, HttpOperation, Network, Url},
+  http::{Client, ClientError, ClientOptions, EncodedBody, HttpOperation, Network, Url},
   info::{
     CandleInterval, MarketIdentifier, OrderId, perps::PerpsMarketIdentifier, prediction::OutcomeId,
     spot::TokenIndex,
@@ -28,6 +28,7 @@ use hypercurl::{
   proto::{
     DecodeError,
     http::{
+      RawExplorerOp, RawInfoOp,
       explorer::{BlockDetails, TxDetails, UserDetails},
       info::{
         ActiveAssetData, AllBorrowLendReserveStates, AllMids, AllMidsWithDex, AllPerpMetas,
@@ -238,6 +239,37 @@ fn tier0_explorer_reads(
     Err(err) => record_failure(
       failures,
       &format!("POST /explorer txDetails({tx_hash:#x})"),
+      err,
+    ),
+  }
+  pace(EXPLORER_WEIGHT);
+
+  // Raw pre-encoded `/explorer` escape hatch (`RawExplorerOp`).
+  let raw_explorer_body = format!(r#"{{"type":"blockDetails","height":{block_height}}}"#);
+  match client.execute_op(RawExplorerOp::new(EncodedBody::from_string(
+    raw_explorer_body,
+  ))) {
+    Ok(resp) => {
+      let bytes = resp.into_data().into_inner();
+      if bytes.is_empty() {
+        record_failure(
+          failures,
+          "POST /explorer RawExplorerOp(blockDetails)",
+          "returned empty response body",
+        );
+      }
+    }
+    Err(err)
+      if discovered_block.is_none()
+        && err
+          .as_decode()
+          .is_some_and(|failed| matches!(failed.error(), DecodeError::Explorer(_))) =>
+    {
+      eprintln!("note: explorer fallback RawExplorerOp(blockDetails) returned explorer error");
+    }
+    Err(err) => record_failure(
+      failures,
+      &format!("POST /explorer RawExplorerOp(blockDetails:{block_height})"),
       err,
     ),
   }
@@ -953,6 +985,18 @@ fn tier0_public_rest_strict_serde() {
     "POST /info borrowLendUserState",
     &mut failures,
   );
+  pace(BorrowLendUserState::WEIGHT);
+
+  // Raw pre-encoded `/info` escape hatch (`RawInfoOp`).
+  if let Some(raw_mids) = run_op(
+    &client,
+    RawInfoOp::new(b"{\"type\":\"allMids\"}".as_slice()),
+    "POST /info RawInfoOp(allMids)",
+    &mut failures,
+  ) && let Err(err) = serde_json::from_slice::<hypercurl::info::AllMids>(&raw_mids)
+  {
+    record_failure(&mut failures, "POST /info RawInfoOp(allMids) decode", err);
+  }
 
   assert!(
     failures.is_empty(),
@@ -1057,6 +1101,17 @@ fn tier0_public_ws_sync_strict_serde() {
       WsEvent::Subscribed(sub) => {
         confirmed.insert(sub.subscription_type());
       }
+      WsEvent::Connected => {}
+      WsEvent::Disconnected(reason) => {
+        panic!("unexpected sync WS disconnect during public subscribe: {reason:?}");
+      }
+      WsEvent::Unreadable(unreadable) => {
+        panic!(
+          "sync WS unreadable frame under strict-serde: {} (raw={})",
+          unreadable.error(),
+          unreadable.text()
+        );
+      }
       WsEvent::ServerError(err) => {
         panic!("unexpected sync WS server error during public subscribe: {err}");
       }
@@ -1118,6 +1173,17 @@ fn tier0_public_ws_sync_strict_serde() {
       WsEvent::Unsubscribed(sub) if sub == bbo_sub => {
         saw_unsub = true;
       }
+      WsEvent::Connected => {}
+      WsEvent::Disconnected(reason) => {
+        panic!("unexpected sync WS disconnect during unsubscribe: {reason:?}");
+      }
+      WsEvent::Unreadable(unreadable) => {
+        panic!(
+          "sync WS unreadable frame awaiting unsubscribe ack: {} (raw={})",
+          unreadable.error(),
+          unreadable.text()
+        );
+      }
       WsEvent::ServerError(err) => {
         panic!("unexpected sync WS server error during unsubscribe: {err}");
       }
@@ -1170,6 +1236,17 @@ async fn tier0_public_ws_async_strict_serde() {
     match tokio::time::timeout(Duration::from_secs(5), events.recv()).await {
       Ok(Some(WsEvent::Subscribed(sub))) if sub == l2_book_sub => saw_sub = true,
       Ok(Some(WsEvent::Message(WsMessage::L2Book(_)))) => saw_book = true,
+      Ok(Some(WsEvent::Connected)) => {}
+      Ok(Some(WsEvent::Disconnected(reason))) => {
+        panic!("unexpected async WS disconnect: {reason:?}");
+      }
+      Ok(Some(WsEvent::Unreadable(unreadable))) => {
+        panic!(
+          "async WS unreadable frame under strict-serde: {} (raw={})",
+          unreadable.error(),
+          unreadable.text()
+        );
+      }
       Ok(Some(WsEvent::ServerError(err))) => {
         panic!("unexpected async WS server error: {err}");
       }
@@ -1192,6 +1269,17 @@ async fn tier0_public_ws_async_strict_serde() {
   while Instant::now() < unsub_deadline && !saw_unsub {
     match tokio::time::timeout(Duration::from_secs(5), events.recv()).await {
       Ok(Some(WsEvent::Unsubscribed(sub))) if sub == l2_book_sub => saw_unsub = true,
+      Ok(Some(WsEvent::Connected)) => {}
+      Ok(Some(WsEvent::Disconnected(reason))) => {
+        panic!("unexpected async WS disconnect during unsubscribe: {reason:?}");
+      }
+      Ok(Some(WsEvent::Unreadable(unreadable))) => {
+        panic!(
+          "async WS unreadable frame awaiting unsubscribe ack: {} (raw={})",
+          unreadable.error(),
+          unreadable.text()
+        );
+      }
       Ok(Some(WsEvent::ServerError(err))) => {
         panic!("unexpected async WS server error during unsubscribe: {err}");
       }
