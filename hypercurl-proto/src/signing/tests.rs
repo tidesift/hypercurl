@@ -2,10 +2,12 @@ use alloy_primitives::{Address, B128, B256, address, b256};
 use hypercurl_types::{
   Decimal,
   exchange::{
-    ApproveAgentAction, ApproveBuilderFeeAction, ExchangeAction, HyperliquidChain, OrderAction,
-    OrderType, OrderWire, SignatureChainId, Tif, UsdSendAction,
+    ApproveAgentAction, ApproveBuilderFeeAction, ExchangeAction, HyperliquidChain, MultiSigAction,
+    MultiSigPayload, NoopAction, OrderAction, OrderType, OrderWire, Signature, SignatureChainId,
+    Tif, UsdSendAction,
   },
 };
+use serde::Deserialize;
 
 use super::*;
 
@@ -134,4 +136,207 @@ fn local_signer_signs_recovers_and_redacts_debug() {
 
   assert!(LocalSigner::from_hex_str("not-hex").is_err());
   assert!(recover_address(digest, Signature::new(B256::ZERO, B256::ZERO, 99)).is_err());
+}
+
+fn decode_hex_bytes(hex: &str) -> Vec<u8> {
+  let raw = hex.strip_prefix("0x").unwrap_or(hex).as_bytes();
+  assert!(raw.len().is_multiple_of(2), "expected even hex length");
+  let nibble = |b: u8| -> u8 {
+    match b {
+      b'0'..=b'9' => b - b'0',
+      b'a'..=b'f' => b - b'a' + 10,
+      b'A'..=b'F' => b - b'A' + 10,
+      other => panic!("invalid hex byte {other}"),
+    }
+  };
+  raw
+    .chunks_exact(2)
+    .map(|pair| (nibble(pair[0]) << 4) | nibble(pair[1]))
+    .collect()
+}
+
+#[derive(Debug, Deserialize)]
+struct MultiSigFixtureFile {
+  cases: Vec<MultiSigFixtureCase>,
+}
+
+#[derive(Debug, Deserialize)]
+struct MultiSigFixtureCase {
+  name: String,
+  is_mainnet: bool,
+  signature_chain_id: SignatureChainId,
+  multi_sig_user: Address,
+  outer_signer: Address,
+  nonce: u64,
+  vault_address: Option<Address>,
+  expires_after: Option<u64>,
+  signatures_padded: Vec<serde_json::Value>,
+  signatures_wire: Vec<serde_json::Value>,
+  msgpack_hex: String,
+  multi_sig_action_hash: B256,
+  outer_signature: Signature,
+}
+
+#[test]
+fn signature_msgpack_uses_quantity_hex_and_round_trips() {
+  let samples = [
+    // One leading zero digit in both scalars.
+    Signature::new(
+      b256!("0x0a11111111111111111111111111111111111111111111111111111111111111"),
+      b256!("0x0b22222222222222222222222222222222222222222222222222222222222222"),
+      27,
+    ),
+    // Whole leading zero byte and zero scalar.
+    Signature::new(
+      b256!("0x00ab333333333333333333333333333333333333333333333333333333333333"),
+      B256::ZERO,
+      28,
+    ),
+    // No leading zero digits.
+    Signature::new(
+      b256!("0xab55555555555555555555555555555555555555555555555555555555555555"),
+      b256!("0xcd66666666666666666666666666666666666666666666666666666666666666"),
+      27,
+    ),
+  ];
+
+  for sig in samples {
+    let human_bytes = encode_action_msgpack(&sig).unwrap();
+    let compact_bytes = rmp_serde::to_vec_named(&sig).unwrap();
+    assert_eq!(
+      human_bytes, compact_bytes,
+      "Signature MessagePack bytes must be identical in human-readable and compact modes"
+    );
+
+    let decoded_compact: Signature = rmp_serde::from_slice(&compact_bytes).unwrap();
+    assert_eq!(decoded_compact, sig);
+
+    let mut de = rmp_serde::Deserializer::from_read_ref(&human_bytes).with_human_readable();
+    let decoded_human = Signature::deserialize(&mut de).unwrap();
+    assert_eq!(decoded_human, sig);
+    assert_eq!(encode_action_msgpack(&decoded_human).unwrap(), human_bytes);
+  }
+}
+
+#[test]
+fn multi_sig_msgpack_and_hashes_match_python_sdk_fixture() {
+  let raw = include_str!("../../tests/fixtures/multisig_msgpack.json");
+  let fixture: MultiSigFixtureFile =
+    serde_json::from_str(raw).expect("failed to parse multisig_msgpack.json");
+  assert_eq!(fixture.cases.len(), 3);
+
+  let signer = LocalSigner::from_hex_str(TEST_PRIVATE_KEY_HEX).unwrap();
+  assert_eq!(signer.address(), TEST_ADDRESS);
+
+  for case in &fixture.cases {
+    let from_padded: Vec<Signature> = case
+      .signatures_padded
+      .iter()
+      .map(|val| serde_json::from_value(val.clone()).unwrap())
+      .collect();
+    let from_wire: Vec<Signature> = case
+      .signatures_wire
+      .iter()
+      .map(|val| serde_json::from_value(val.clone()).unwrap())
+      .collect();
+    assert_eq!(
+      from_padded, from_wire,
+      "case `{}` padded vs stripped signature decode mismatch",
+      case.name
+    );
+
+    // Writing back must match the exact Python SDK wire JSON (leading zeros stripped).
+    let rewritten_wire: Vec<serde_json::Value> = from_padded
+      .iter()
+      .map(|sig| serde_json::to_value(sig).unwrap())
+      .collect();
+    assert_eq!(
+      rewritten_wire, case.signatures_wire,
+      "case `{}` JSON wire serialization mismatch",
+      case.name
+    );
+
+    let network = if case.is_mainnet {
+      Network::Mainnet
+    } else {
+      Network::Testnet
+    };
+    let inner_action = ExchangeAction::Noop(NoopAction);
+
+    // For SDK-signed cases, verify Rust's inner ECDSA signature matches Python SDK directly.
+    if case.name.starts_with("sdk_signed_") {
+      let inner_digest = multi_sig_l1_signing_hash(
+        case.multi_sig_user,
+        case.outer_signer,
+        &inner_action,
+        network,
+        case.nonce,
+        case.vault_address,
+        case.expires_after,
+      )
+      .unwrap();
+      let rust_inner_sig = signer.sign_digest(inner_digest).unwrap();
+      assert_eq!(
+        vec![rust_inner_sig],
+        from_wire,
+        "case `{}` inner ECDSA signature mismatch",
+        case.name
+      );
+    }
+
+    let action = MultiSigAction::new(
+      case.signature_chain_id,
+      from_wire,
+      MultiSigPayload::new(case.multi_sig_user, case.outer_signer, inner_action),
+    );
+
+    // Exact MessagePack byte parity with `hyperliquid-python-sdk`'s `msgpack.packb`.
+    let expected_msgpack = decode_hex_bytes(&case.msgpack_hex);
+    let actual_msgpack = encode_action_msgpack(&action).unwrap();
+    assert_eq!(
+      actual_msgpack, expected_msgpack,
+      "case `{}` MessagePack bytes mismatch",
+      case.name
+    );
+
+    // Read MessagePack back into `MultiSigAction` and write it back identically.
+    let mut de = rmp_serde::Deserializer::from_read_ref(&expected_msgpack).with_human_readable();
+    let decoded = MultiSigAction::<ExchangeAction>::deserialize(&mut de).unwrap();
+    assert_eq!(
+      decoded, action,
+      "case `{}` MessagePack decode mismatch",
+      case.name
+    );
+    assert_eq!(
+      encode_action_msgpack(&decoded).unwrap(),
+      expected_msgpack,
+      "case `{}` MessagePack round-trip mismatch",
+      case.name
+    );
+
+    // Exact `multiSigActionHash` and outer `SendMultiSig` ECDSA signature parity.
+    let actual_hash =
+      l1_action_hash(&action, case.nonce, case.vault_address, case.expires_after).unwrap();
+    assert_eq!(
+      actual_hash, case.multi_sig_action_hash,
+      "case `{}` multiSigActionHash mismatch",
+      case.name
+    );
+
+    let signed = signer
+      .sign_action(
+        ExchangeAction::MultiSig(Box::new(action)),
+        network,
+        case.nonce,
+        case.vault_address,
+        case.expires_after,
+      )
+      .unwrap();
+    assert_eq!(
+      signed.signature(),
+      case.outer_signature,
+      "case `{}` outer SendMultiSig signature mismatch",
+      case.name
+    );
+  }
 }

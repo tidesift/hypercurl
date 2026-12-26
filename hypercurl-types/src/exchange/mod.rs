@@ -148,7 +148,115 @@ const _: () = {
   }
 };
 
+#[cfg(feature = "serde")]
+mod signature_scalar_hex {
+  use core::fmt;
+
+  use alloy_primitives::B256;
+  use serde::{Deserializer, Serializer, de};
+
+  const HEX_LOWER: &[u8; 16] = b"0123456789abcdef";
+
+  fn format_scalar_hex<'a>(value: &B256, buf: &'a mut [u8; 66]) -> &'a str {
+    let bytes = value.as_slice();
+    let Some(first_nonzero) = bytes.iter().position(|&b| b != 0) else {
+      return "0x0";
+    };
+    buf[0] = b'0';
+    buf[1] = b'x';
+    let mut len = 2;
+    let first = bytes[first_nonzero];
+    if first >= 0x10 {
+      buf[len] = HEX_LOWER[(first >> 4) as usize];
+      len += 1;
+    }
+    buf[len] = HEX_LOWER[(first & 0x0f) as usize];
+    len += 1;
+    for &byte in &bytes[first_nonzero + 1..] {
+      buf[len] = HEX_LOWER[(byte >> 4) as usize];
+      buf[len + 1] = HEX_LOWER[(byte & 0x0f) as usize];
+      len += 2;
+    }
+    core::str::from_utf8(&buf[..len]).expect("ASCII hex digits are valid UTF-8")
+  }
+
+  fn hex_nibble(byte: u8) -> Option<u8> {
+    match byte {
+      b'0'..=b'9' => Some(byte - b'0'),
+      b'a'..=b'f' => Some(byte - b'a' + 10),
+      b'A'..=b'F' => Some(byte - b'A' + 10),
+      _ => None,
+    }
+  }
+
+  fn parse_scalar_hex(s: &str) -> Result<B256, &'static str> {
+    let Some(hex) = s.strip_prefix("0x") else {
+      return Err("expected a 0x-prefixed hexadecimal scalar");
+    };
+    let digits = hex.as_bytes();
+    if digits.is_empty() || digits.len() > 64 {
+      return Err("expected 1 to 64 hexadecimal digits after 0x");
+    }
+    let mut out = [0u8; 32];
+    let mut byte_idx = 32;
+    let mut i = digits.len();
+    while i > 0 {
+      let low = hex_nibble(digits[i - 1]).ok_or("invalid hexadecimal digit")?;
+      i -= 1;
+      let high = if i > 0 {
+        let h = hex_nibble(digits[i - 1]).ok_or("invalid hexadecimal digit")?;
+        i -= 1;
+        h
+      } else {
+        0
+      };
+      byte_idx -= 1;
+      out[byte_idx] = (high << 4) | low;
+    }
+    Ok(B256::from(out))
+  }
+
+  #[inline]
+  pub(super) fn serialize<S>(value: &B256, serializer: S) -> Result<S::Ok, S::Error>
+  where
+    S: Serializer,
+  {
+    let mut buf = [0u8; 66];
+    serializer.serialize_str(format_scalar_hex(value, &mut buf))
+  }
+
+  #[inline]
+  pub(super) fn deserialize<'de, D>(deserializer: D) -> Result<B256, D::Error>
+  where
+    D: Deserializer<'de>,
+  {
+    struct ScalarHexVisitor;
+
+    impl de::Visitor<'_> for ScalarHexVisitor {
+      type Value = B256;
+
+      fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("a 0x-prefixed hexadecimal scalar with 1 to 64 digits")
+      }
+
+      fn visit_str<E>(self, value: &str) -> Result<Self::Value, E>
+      where
+        E: de::Error,
+      {
+        parse_scalar_hex(value).map_err(E::custom)
+      }
+    }
+
+    deserializer.deserialize_str(ScalarHexVisitor)
+  }
+}
+
 /// Secp256k1 ECDSA signature in Hyperliquid's wire `(r, s, v)` format.
+///
+/// In both JSON and MessagePack, `r` and `s` serialize as `0x`-prefixed lowercase hexadecimal
+/// quantities without leading zeros (`"0x0"` for zero), matching Hyperliquid's official SDKs
+/// and `multiSig` action hashing. Deserialization accepts both stripped and zero-padded
+/// `0x`-prefixed hex strings of 1 to 64 digits.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
 #[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
@@ -156,9 +264,11 @@ const _: () = {
 pub struct Signature {
   /// The 32-byte `r` scalar.
   #[view(get(by = copy))]
+  #[cfg_attr(feature = "serde", serde(with = "signature_scalar_hex"))]
   r: B256,
   /// The 32-byte `s` scalar.
   #[view(get(by = copy))]
+  #[cfg_attr(feature = "serde", serde(with = "signature_scalar_hex"))]
   s: B256,
   /// The Ethereum recovery ID (`27` or `28`).
   v: u8,
