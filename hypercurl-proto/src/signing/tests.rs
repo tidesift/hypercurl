@@ -150,7 +150,9 @@ fn decode_hex_bytes(hex: &str) -> Vec<u8> {
     }
   };
   raw
-    .chunks_exact(2)
+    .as_chunks::<2>()
+    .0
+    .iter()
     .map(|pair| (nibble(pair[0]) << 4) | nibble(pair[1]))
     .collect()
 }
