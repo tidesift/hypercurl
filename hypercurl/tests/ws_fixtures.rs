@@ -24,6 +24,7 @@ fn umbrella_reexports_drive_full_ws_session_flow() {
   assert!(session.subscribe(Subscription::bbo(btc.clone())).unwrap());
   assert!(session.subscribe(Subscription::FastAssetCtxs).unwrap());
   session.handle_connected(1_000);
+  assert!(matches!(session.poll_event(), Some(WsEvent::Connected)));
 
   let sub1 = session.poll_transmit(1_000).unwrap();
   assert_eq!(sub1.kind(), WsOutboundKind::Subscribe);

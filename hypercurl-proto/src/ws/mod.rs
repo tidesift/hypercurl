@@ -54,7 +54,7 @@ pub use limits::{
 #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
 pub use session::{
   PostFailure, SubscriptionState, WsEvent, WsOutboundKind, WsOutboundMessage, WsPostFailure,
-  WsSession, WsSessionConfig, WsSessionError,
+  WsSession, WsSessionConfig, WsSessionError, WsUnreadable,
 };
 
 #[cfg(test)]

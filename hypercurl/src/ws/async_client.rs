@@ -1,4 +1,4 @@
-use core::time::Duration;
+use core::{fmt, time::Duration};
 use std::{collections::HashMap, sync::Arc};
 
 #[cfg(feature = "signing")]
@@ -245,7 +245,7 @@ impl<E> AsyncClient<E> {
   where
     C: AsyncWsConnector,
     C::Transport: AsyncWsTransport<Error = E>,
-    E: Send + 'static,
+    E: fmt::Display + Send + 'static,
   {
     let resolved = options.resolve()?;
     Self::connect_resolved(resolved, connector).await
@@ -259,7 +259,7 @@ impl<E> AsyncClient<E> {
   where
     C: AsyncWsConnector,
     C::Transport: AsyncWsTransport<Error = E>,
-    E: Send + 'static,
+    E: fmt::Display + Send + 'static,
   {
     let initial_transport = connector
       .connect(options.connect_options())
@@ -414,137 +414,131 @@ async fn run_driver<C, E>(
 ) where
   C: AsyncWsConnector,
   C::Transport: AsyncWsTransport<Error = E>,
-  E: Send + 'static,
+  E: fmt::Display + Send + 'static,
 {
   let started_at = Instant::now();
   let mut session = WsSession::new(options.session_config());
   session.handle_connected(0);
-  let mut transport = initial_transport;
+  let mut transport = Some(initial_transport);
   let mut pending_posts: HashMap<u64, oneshot::Sender<Result<WsRawPostResponse, WsError<E>>>> =
     HashMap::new();
 
-  loop {
-    let mut disconnected = false;
+  while let Some(mut active) = transport.take() {
+    let mut disconnect_reason: Option<String> = None;
+    let mut shutdown = false;
+    let mut close_reply: Option<oneshot::Sender<()>> = None;
 
-    if flush_async_outbound(&mut session, &mut transport, started_at)
-      .await
-      .is_err()
+    if let Err(err) = flush_async_outbound(&mut session, &mut active, started_at).await {
+      disconnect_reason = Some(err.to_string());
+    }
+
+    if disconnect_reason.is_none()
+      && drain_driver_events(&mut session, &mut pending_posts, &event_tx).await
     {
-      disconnected = true;
+      disconnect_reason = Some(format!(
+        "no pong for {} ms",
+        session.config().pong_timeout_ms()
+      ));
     }
 
-    if !disconnected && drain_driver_events(&mut session, &mut pending_posts, &event_tx).await {
-      disconnected = true;
+    if disconnect_reason.is_none() {
+      let sleep_deadline = session
+        .poll_timeout()
+        .map(|deadline_ms| started_at + Duration::from_millis(deadline_ms));
+
+      tokio::select! {
+        cmd = cmd_rx.recv() => {
+          match cmd {
+            Some(DriverCmd::Subscribe { subscription, reply }) => {
+              let res = session.subscribe(subscription).map_err(WsError::Session);
+              let _ = reply.send(res);
+            }
+            Some(DriverCmd::Unsubscribe { subscription, reply }) => {
+              let res = session.unsubscribe(&subscription).map_err(WsError::Session);
+              let _ = reply.send(res);
+            }
+            Some(DriverCmd::SendPing { reply }) => {
+              let res = session.send_ping().map_err(WsError::Session);
+              let _ = reply.send(res);
+            }
+            Some(DriverCmd::Post { payload, reply }) => {
+              let res = submit_raw_post(&mut session, elapsed_ms(started_at), payload)
+                .map_err(WsError::Session);
+              let _ = reply.send(res);
+            }
+            Some(DriverCmd::ExecutePost { payload, reply }) => {
+              match submit_raw_post(&mut session, elapsed_ms(started_at), payload) {
+                Ok(id) => {
+                  pending_posts.insert(id, reply);
+                }
+                Err(err) => {
+                  let _ = reply.send(Err(WsError::Session(err)));
+                }
+              }
+            }
+            Some(DriverCmd::Close { reply }) => {
+              shutdown = true;
+              close_reply = Some(reply);
+            }
+            None => {
+              shutdown = true;
+            }
+          }
+        }
+        frame_res = active.read_frame() => {
+          match frame_res {
+            Ok(Some(WsFrame::Text(text))) => {
+              let _ = session.handle_text_or_keep(elapsed_ms(started_at), &text);
+            }
+            Ok(Some(WsFrame::Ping(data))) => {
+              if let Err(err) = active.send_frame(WsFrame::Pong(data)).await {
+                disconnect_reason = Some(err.to_string());
+              }
+            }
+            Ok(Some(WsFrame::Pong(_) | WsFrame::Binary(_))) => {}
+            Ok(Some(WsFrame::Close) | None) => {
+              disconnect_reason = Some("closed by the server".to_owned());
+            }
+            Err(err) => {
+              disconnect_reason = Some(err.to_string());
+            }
+          }
+        }
+        _ = async {
+          match sleep_deadline {
+            Some(deadline) => tokio::time::sleep_until(deadline).await,
+            None => core::future::pending::<()>().await,
+          }
+        } => {
+          session.handle_timeout(elapsed_ms(started_at));
+        }
+      }
     }
 
-    if disconnected {
-      let _ = transport.close().await;
+    if shutdown {
+      let _ = active.close().await;
+      drop(active);
       session.handle_disconnected();
+      let _ = drain_driver_events(&mut session, &mut pending_posts, &event_tx).await;
+      if let Some(reply) = close_reply {
+        let _ = reply.send(());
+      }
+    } else if let Some(reason) = disconnect_reason {
+      // Drop the dead transport before reconnecting so the peer observes EOF and
+      // the previous socket is not held open across reconnect backoff.
+      let _ = active.close().await;
+      drop(active);
+      session.handle_disconnected_because(&reason);
       let _ = drain_driver_events(&mut session, &mut pending_posts, &event_tx).await;
 
       if let Some(new_transport) =
         reconnect_async(&options, &connector, &mut session, &mut cmd_rx).await
       {
-        transport = new_transport;
+        transport = Some(new_transport);
         session.handle_connected(elapsed_ms(started_at));
-        continue;
       }
-      break;
-    }
-
-    let sleep_deadline = session
-      .poll_timeout()
-      .map(|deadline_ms| started_at + Duration::from_millis(deadline_ms));
-
-    tokio::select! {
-      cmd = cmd_rx.recv() => {
-        match cmd {
-          Some(DriverCmd::Subscribe { subscription, reply }) => {
-            let res = session.subscribe(subscription).map_err(WsError::Session);
-            let _ = reply.send(res);
-          }
-          Some(DriverCmd::Unsubscribe { subscription, reply }) => {
-            let res = session.unsubscribe(&subscription).map_err(WsError::Session);
-            let _ = reply.send(res);
-          }
-          Some(DriverCmd::SendPing { reply }) => {
-            let res = session.send_ping().map_err(WsError::Session);
-            let _ = reply.send(res);
-          }
-          Some(DriverCmd::Post { payload, reply }) => {
-            let res = submit_raw_post(&mut session, elapsed_ms(started_at), payload)
-              .map_err(WsError::Session);
-            let _ = reply.send(res);
-          }
-          Some(DriverCmd::ExecutePost { payload, reply }) => {
-            match submit_raw_post(&mut session, elapsed_ms(started_at), payload) {
-              Ok(id) => {
-                pending_posts.insert(id, reply);
-              }
-              Err(err) => {
-                let _ = reply.send(Err(WsError::Session(err)));
-              }
-            }
-          }
-          Some(DriverCmd::Close { reply }) => {
-            let _ = transport.close().await;
-            session.handle_disconnected();
-            let _ = drain_driver_events(&mut session, &mut pending_posts, &event_tx).await;
-            let _ = reply.send(());
-            break;
-          }
-          None => {
-            let _ = transport.close().await;
-            session.handle_disconnected();
-            let _ = drain_driver_events(&mut session, &mut pending_posts, &event_tx).await;
-            break;
-          }
-        }
-      }
-      frame_res = transport.read_frame() => {
-        match frame_res {
-          Ok(Some(WsFrame::Text(text))) => {
-            let _ = session.handle_text(elapsed_ms(started_at), &text);
-          }
-          Ok(Some(WsFrame::Ping(data))) => {
-            if transport.send_frame(WsFrame::Pong(data)).await.is_err() {
-              let _ = transport.close().await;
-              session.handle_disconnected();
-              let _ = drain_driver_events(&mut session, &mut pending_posts, &event_tx).await;
-              if let Some(new_transport) =
-                reconnect_async(&options, &connector, &mut session, &mut cmd_rx).await
-              {
-                transport = new_transport;
-                session.handle_connected(elapsed_ms(started_at));
-              } else {
-                break;
-              }
-            }
-          }
-          Ok(Some(WsFrame::Pong(_) | WsFrame::Binary(_))) => {}
-          Ok(Some(WsFrame::Close) | None) | Err(_) => {
-            let _ = transport.close().await;
-            session.handle_disconnected();
-            let _ = drain_driver_events(&mut session, &mut pending_posts, &event_tx).await;
-            if let Some(new_transport) =
-              reconnect_async(&options, &connector, &mut session, &mut cmd_rx).await
-            {
-              transport = new_transport;
-              session.handle_connected(elapsed_ms(started_at));
-            } else {
-              break;
-            }
-          }
-        }
-      }
-      _ = async {
-        match sleep_deadline {
-          Some(deadline) => tokio::time::sleep_until(deadline).await,
-          None => core::future::pending::<()>().await,
-        }
-      } => {
-        session.handle_timeout(elapsed_ms(started_at));
-      }
+    } else {
+      transport = Some(active);
     }
   }
 }
