@@ -27,6 +27,7 @@ request, and `release.yml` publishes the released section as the GitHub Release 
 
 ### Fixed
 
+- Encode `Signature` scalars (`r` and `s`) as `0x`-prefixed lowercase hexadecimal quantities without leading zeros (`"0x0"` for zero) in both JSON and MessagePack while accepting both stripped and zero-padded `0x`-prefixed hex up to 64 digits on read; previously zero-padded scalars changed the `multiSig` action hash whenever an inner signature's `r` or `s` began with a zero hex digit, causing about one in five and a half multi-signature actions to be refused.
 - **Breaking:** Match live Hyperliquid `userFees` wire payloads under `strict-serde`: `StakingUserLink` now carries a singular `trading_user: Address` (`"tradingUser"`) instead of a list `trading_users` (`"tradingUsers"`), `StakingLink` now implements `Copy`, and `UserFees::fee_trial_escrow` is now `Option<Decimal>` (omitted on live responses in favor of `tokenToFeeTrialEscrow`).
 - Accept legacy positional-array explorer actions (`["PerpDexClassTransfer", ...]`) alongside standard object-encoded actions in `hypercurl_types::explorer::ActionTag` deserialization.
 

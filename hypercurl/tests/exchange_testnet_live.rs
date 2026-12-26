@@ -24,8 +24,8 @@ use hypercurl::{
     MultiSigAction, MultiSigPayload, NoopAction, NullPayload, OrderAction, OrderStatus, OrderType,
     OrderWire, PerpDeployAction, RegisterReferrerAction, ReserveRequestWeightAction,
     ScheduleCancelAction, SendAssetAction, SendToEvmWithDataAction, SetDisplayNameAction,
-    SetReferrerAction, SignatureChainId, SpotDeployAction, SpotDeployToken, SpotSendAction,
-    SpotUserAction, StakingLinkDisableTradingUserAction, SubAccountModifyAction,
+    SetReferrerAction, Signature, SignatureChainId, SpotDeployAction, SpotDeployToken,
+    SpotSendAction, SpotUserAction, StakingLinkDisableTradingUserAction, SubAccountModifyAction,
     SubAccountSpotTransferAction, SubAccountTransferAction, Tif, TokenDelegateAction,
     TopUpIsolatedOnlyMarginAction, TrailingStopAction, TrailingStopRetracement, TwapCancelAction,
     TwapOrderAction, TwapOrderStatus, TwapWire, UpdateIsolatedMarginAction, UpdateLeverageAction,
@@ -1089,6 +1089,86 @@ fn tier1_zero_secret_all_refused_actions() {
     failures.len(),
     failures.join("\n  - ")
   );
+}
+
+fn find_multi_sig_inner_sig(
+  signer: &LocalSigner,
+  multi_sig_user: Address,
+  start_nonce: u64,
+  want_leading_zero_r: bool,
+) -> (u64, Signature) {
+  let inner_action = ExchangeAction::Noop(NoopAction);
+  for offset in 0..1024u64 {
+    let nonce = start_nonce.saturating_add(offset);
+    let inner_digest = multi_sig_l1_signing_hash(
+      multi_sig_user,
+      signer.address(),
+      &inner_action,
+      Network::Testnet,
+      nonce,
+      None,
+      None,
+    )
+    .expect("multi_sig_l1_signing_hash");
+    let sig = signer
+      .sign_digest(inner_digest)
+      .expect("sign_digest for multiSig inner");
+    let r_leading_zero = sig.r()[0] < 0x10;
+    if r_leading_zero == want_leading_zero_r {
+      return (nonce, sig);
+    }
+  }
+  panic!(
+    "failed to find multiSig inner signature with leading_zero_r={want_leading_zero_r} within 1024 nonces"
+  );
+}
+
+/// Tier 1 (Zero-Secret): Verifies that Hyperliquid Testnet accepts the outer `multiSig` signature
+/// hash identically whether the inner signature's `r` begins with a leading zero hex digit or not,
+/// returning the exact refusal `Invalid multi-sig user` across ten consecutive rounds.
+#[test]
+#[ignore = "requires live Hyperliquid testnet network access"]
+fn tier1_zero_secret_multi_sig_leading_zero_inner_signature() {
+  let key = keccak256(b"hypercurl-testnet-multisig-leading-zero-v1");
+  let signer =
+    LocalSigner::from_bytes(key.as_ref()).expect("keccak256 digest is a valid secp256k1 scalar");
+  let dummy_multi_sig_user = address!("0x0000000000000000000000000000000000000001");
+  let exchange = Client::testnet_exchange();
+  let mut cursor = now_ms();
+
+  for round in 1..=10u32 {
+    for want_leading_zero_r in [true, false] {
+      let (nonce, inner_sig) =
+        find_multi_sig_inner_sig(&signer, dummy_multi_sig_user, cursor, want_leading_zero_r);
+      cursor = nonce.saturating_add(1);
+      assert_eq!(inner_sig.r()[0] < 0x10, want_leading_zero_r);
+
+      let action = ExchangeAction::MultiSig(Box::new(MultiSigAction::new(
+        SignatureChainId::ARBITRUM_SEPOLIA,
+        vec![inner_sig],
+        MultiSigPayload::new(
+          dummy_multi_sig_user,
+          signer.address(),
+          ExchangeAction::Noop(NoopAction),
+        ),
+      )));
+      let resp = exchange
+        .execute_action(&signer, action, nonce, None, None)
+        .expect("testnet HTTP request for multiSig failed")
+        .into_data()
+        .into_inner();
+      let err_msg = resp
+        .try_unwrap_err()
+        .expect("dummy multiSig user must be rejected by testnet");
+      assert_eq!(
+        err_msg.as_str(),
+        "Invalid multi-sig user",
+        "round {round}/10 (leading_zero_r={want_leading_zero_r}): expected `Invalid multi-sig user`, got `{err_msg}`"
+      );
+      eprintln!("multiSig round {round}/10 leading_zero_r={want_leading_zero_r}: `{err_msg}`");
+      thread::sleep(Duration::from_millis(200));
+    }
+  }
 }
 
 struct OrderCleanupGuard<'a> {

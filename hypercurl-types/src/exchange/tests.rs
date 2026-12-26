@@ -1,5 +1,5 @@
 #[cfg(feature = "serde")]
-use alloy_primitives::Address;
+use alloy_primitives::{Address, b256};
 use alloy_primitives::{B128, B256};
 
 use super::*;
@@ -109,4 +109,151 @@ fn exchange_response_and_action_wire_round_trip() {
   assert!(json.starts_with(r#"{"type":"usdSend""#));
   let decoded: ExchangeAction = serde_json::from_str(&json).unwrap();
   assert_eq!(decoded, usd_send);
+}
+
+#[cfg(feature = "serde")]
+#[test]
+fn signature_scalar_hex_serializes_without_leading_zeros() {
+  // One leading zero hex digit in both `r` and `s`.
+  let one_leading_zero = Signature::new(
+    b256!("0x0a11111111111111111111111111111111111111111111111111111111111111"),
+    b256!("0x0b22222222222222222222222222222222222222222222222222222222222222"),
+    27,
+  );
+  assert_eq!(
+    serde_json::to_string(&one_leading_zero).unwrap(),
+    r#"{"r":"0xa11111111111111111111111111111111111111111111111111111111111111","s":"0xb22222222222222222222222222222222222222222222222222222222222222","v":27}"#
+  );
+
+  // A whole leading zero byte in `r` and three leading zero hex digits in `s`.
+  let whole_zero_byte = Signature::new(
+    b256!("0x00ab333333333333333333333333333333333333333333333333333333333333"),
+    b256!("0x000c444444444444444444444444444444444444444444444444444444444444"),
+    28,
+  );
+  assert_eq!(
+    serde_json::to_string(&whole_zero_byte).unwrap(),
+    r#"{"r":"0xab333333333333333333333333333333333333333333333333333333333333","s":"0xc444444444444444444444444444444444444444444444444444444444444","v":28}"#
+  );
+
+  // Zero scalar -> `"0x0"`, single-nibble scalar -> `"0x1"`, and two-nibble scalar -> `"0x10"`.
+  let zero_and_one = Signature::new(
+    B256::ZERO,
+    b256!("0x0000000000000000000000000000000000000000000000000000000000000001"),
+    27,
+  );
+  assert_eq!(
+    serde_json::to_string(&zero_and_one).unwrap(),
+    r#"{"r":"0x0","s":"0x1","v":27}"#
+  );
+
+  let small_hex = Signature::new(
+    b256!("0x000000000000000000000000000000000000000000000000000000000000000f"),
+    b256!("0x0000000000000000000000000000000000000000000000000000000000000010"),
+    28,
+  );
+  assert_eq!(
+    serde_json::to_string(&small_hex).unwrap(),
+    r#"{"r":"0xf","s":"0x10","v":28}"#
+  );
+
+  // Full-width 64-hex-digit scalars with no leading zero digits.
+  let no_leading_zero = Signature::new(
+    b256!("0xab55555555555555555555555555555555555555555555555555555555555555"),
+    b256!("0xcd66666666666666666666666666666666666666666666666666666666666666"),
+    28,
+  );
+  assert_eq!(
+    serde_json::to_string(&no_leading_zero).unwrap(),
+    r#"{"r":"0xab55555555555555555555555555555555555555555555555555555555555555","s":"0xcd66666666666666666666666666666666666666666666666666666666666666","v":28}"#
+  );
+}
+
+#[cfg(feature = "serde")]
+#[test]
+fn signature_scalar_hex_reads_stripped_and_padded_and_writes_back_canonical() {
+  let cases = [
+    (
+      // One leading zero digit in `r`, whole zero byte in `s`.
+      Signature::new(
+        b256!("0x0a11111111111111111111111111111111111111111111111111111111111111"),
+        b256!("0x00bc222222222222222222222222222222222222222222222222222222222222"),
+        27,
+      ),
+      r#"{"r":"0x0a11111111111111111111111111111111111111111111111111111111111111","s":"0x00bc222222222222222222222222222222222222222222222222222222222222","v":27}"#,
+      r#"{"r":"0xa11111111111111111111111111111111111111111111111111111111111111","s":"0xbc222222222222222222222222222222222222222222222222222222222222","v":27}"#,
+    ),
+    (
+      // No leading zeros in `r` or `s` (uppercase input accepted and written back lowercase).
+      Signature::new(
+        b256!("0xab33333333333333333333333333333333333333333333333333333333333333"),
+        b256!("0xcd44444444444444444444444444444444444444444444444444444444444444"),
+        28,
+      ),
+      r#"{"r":"0xAB33333333333333333333333333333333333333333333333333333333333333","s":"0xCD44444444444444444444444444444444444444444444444444444444444444","v":28}"#,
+      r#"{"r":"0xab33333333333333333333333333333333333333333333333333333333333333","s":"0xcd44444444444444444444444444444444444444444444444444444444444444","v":28}"#,
+    ),
+    (
+      // Zero and partially padded small scalar.
+      Signature::new(
+        B256::ZERO,
+        b256!("0x0000000000000000000000000000000000000000000000000000000000000123"),
+        27,
+      ),
+      r#"{"r":"0x0000000000000000000000000000000000000000000000000000000000000000","s":"0x00123","v":27}"#,
+      r#"{"r":"0x0","s":"0x123","v":27}"#,
+    ),
+  ];
+
+  for (expected, padded_json, canonical_json) in cases {
+    let from_padded: Signature = serde_json::from_str(padded_json).unwrap();
+    assert_eq!(from_padded, expected);
+    let rewritten = serde_json::to_string(&from_padded).unwrap();
+    assert_eq!(rewritten, canonical_json);
+
+    let from_stripped: Signature = serde_json::from_str(canonical_json).unwrap();
+    assert_eq!(from_stripped, expected);
+    assert_eq!(
+      serde_json::to_string(&from_stripped).unwrap(),
+      canonical_json
+    );
+  }
+}
+
+#[cfg(feature = "serde")]
+#[test]
+fn signature_scalar_hex_rejects_malformed_inputs() {
+  let too_long_zeros = format!("0x{}", "0".repeat(65));
+  let too_long_ones = format!("0x{}", "1".repeat(65));
+  let missing_prefix_64 = "ab".repeat(32);
+
+  let bad_scalars = [
+    "",
+    "0x",
+    "0",
+    "1234",
+    missing_prefix_64.as_str(),
+    "0X1",
+    too_long_zeros.as_str(),
+    too_long_ones.as_str(),
+    "0x123g",
+    "0x 1",
+    "0x1 ",
+    "0x+1",
+    "0x-1",
+  ];
+
+  for bad in bad_scalars {
+    let bad_r = serde_json::json!({ "r": bad, "s": "0x1", "v": 27 });
+    assert!(
+      serde_json::from_value::<Signature>(bad_r).is_err(),
+      "expected `r = {bad:?}` to fail deserialization"
+    );
+
+    let bad_s = serde_json::json!({ "r": "0x1", "s": bad, "v": 27 });
+    assert!(
+      serde_json::from_value::<Signature>(bad_s).is_err(),
+      "expected `s = {bad:?}` to fail deserialization"
+    );
+  }
 }
