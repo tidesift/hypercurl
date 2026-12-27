@@ -678,7 +678,13 @@ impl WsSession {
   /// Respects [`WsSessionConfig::max_outbound_messages_per_minute`] when configured; if rate-limited,
   /// returns `None` and arms [`poll_timeout`](Self::poll_timeout) for the exact unblock instant.
   pub fn poll_transmit(&mut self, now_ms: u64) -> Option<WsOutboundMessage> {
-    if !self.connected || self.outbound.is_empty() {
+    if !self.connected {
+      return None;
+    }
+
+    self.expire_posts(now_ms);
+    if self.outbound.is_empty() {
+      self.outbound_blocked_until_ms = None;
       return None;
     }
 
@@ -767,26 +773,7 @@ impl WsSession {
       self.outbound_blocked_until_ms = None;
     }
 
-    if self.config.post_timeout_ms > 0 && !self.inflight_posts.is_empty() {
-      let timeout = self.config.post_timeout_ms;
-      let mut expired = Vec::new();
-      self.inflight_posts.retain(|&id, &mut sent_at| {
-        if sent_at.saturating_add(timeout) <= now_ms {
-          expired.push(id);
-          false
-        } else {
-          true
-        }
-      });
-      for id in expired {
-        self
-          .events
-          .push_back(WsEvent::PostFailed(WsPostFailure::new(
-            id,
-            PostFailure::TimedOut,
-          )));
-      }
-    }
+    self.expire_posts(now_ms);
 
     if let Some(sent_at) = self.pending_ping_sent_ms {
       if sent_at.saturating_add(self.config.pong_timeout_ms) <= now_ms {
@@ -802,6 +789,39 @@ impl WsSession {
         <= now_ms
     {
       self.queue_ping();
+    }
+  }
+
+  fn expire_posts(&mut self, now_ms: u64) {
+    let timeout = self.config.post_timeout_ms;
+    if timeout == 0 || self.inflight_posts.is_empty() {
+      return;
+    }
+
+    let mut expired = Vec::new();
+    self.inflight_posts.retain(|&id, &mut started_at| {
+      if started_at.saturating_add(timeout) <= now_ms {
+        expired.push(id);
+        false
+      } else {
+        true
+      }
+    });
+    if expired.is_empty() {
+      return;
+    }
+
+    self.outbound.retain(|message| match message.kind() {
+      WsOutboundKind::Post(id) => !expired.contains(&id),
+      _ => true,
+    });
+    for id in expired {
+      self
+        .events
+        .push_back(WsEvent::PostFailed(WsPostFailure::new(
+          id,
+          PostFailure::TimedOut,
+        )));
     }
   }
 

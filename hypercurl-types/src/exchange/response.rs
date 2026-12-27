@@ -275,6 +275,9 @@ pub enum ExchangeResponseData {
   TwapOrder(TwapOrderStatusData),
   /// TWAP cancellation response (`{"type":"twapCancel","data":{"status":...}}`).
   TwapCancel(TwapCancelStatusData),
+  /// Trailing-stop submission response containing the assigned order ID.
+  #[view(skip)]
+  TrailingStop(RestingOrderStatus),
   /// Sub-account creation response returning the created sub-account address.
   CreateSubAccount(Address),
   /// Vault creation response returning the created vault address.
