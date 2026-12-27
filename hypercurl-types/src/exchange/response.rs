@@ -34,9 +34,21 @@ const _: () = {
   use core::fmt;
   use serde::{
     Deserializer, Serializer,
-    de::{self, MapAccess, Visitor},
+    de::{MapAccess, Visitor, value::MapAccessDeserializer},
     ser::SerializeMap,
   };
+
+  // The response field is required even when the success payload is an Option.
+  #[derive(Deserialize)]
+  struct Required<D>(D);
+
+  #[derive(Deserialize)]
+  #[serde(tag = "status", content = "response", rename_all = "lowercase")]
+  #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+  enum ResponseEnvelope<D> {
+    Ok(Required<D>),
+    Err(Utf8Bytes),
+  }
 
   impl<D: Serialize> Serialize for ExchangeResponse<D> {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
@@ -72,64 +84,13 @@ const _: () = {
           f.write_str("a Hyperliquid /exchange response object with `status` and `response`")
         }
 
-        fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+        fn visit_map<A>(self, map: A) -> Result<Self::Value, A::Error>
         where
           A: MapAccess<'de>,
         {
-          let mut status: Option<Utf8Bytes> = None;
-          let mut ok_response: Option<D> = None;
-          let mut err_response: Option<Utf8Bytes> = None;
-
-          while let Some(key) = map.next_key::<Utf8Bytes>()? {
-            match key.as_str() {
-              "status" => {
-                if status.is_some() {
-                  return Err(de::Error::duplicate_field("status"));
-                }
-                status = Some(map.next_value()?);
-              }
-              "response" => match status.as_deref() {
-                Some("ok") => {
-                  if ok_response.is_some() {
-                    return Err(de::Error::duplicate_field("response"));
-                  }
-                  ok_response = Some(map.next_value()?);
-                }
-                Some("err") => {
-                  if err_response.is_some() {
-                    return Err(de::Error::duplicate_field("response"));
-                  }
-                  err_response = Some(map.next_value()?);
-                }
-                Some(other) => {
-                  return Err(de::Error::unknown_variant(other, &["ok", "err"]));
-                }
-                None => {
-                  return Err(de::Error::custom(
-                    "`status` field must appear before `response` in /exchange envelope",
-                  ));
-                }
-              },
-              #[cfg(feature = "strict-serde")]
-              other => {
-                return Err(de::Error::unknown_field(other, &["status", "response"]));
-              }
-              #[cfg(not(feature = "strict-serde"))]
-              _ => {
-                let _ = map.next_value::<de::IgnoredAny>()?;
-              }
-            }
-          }
-
-          match status.as_deref() {
-            Some("ok") => Ok(ExchangeResponse::Ok(
-              ok_response.ok_or_else(|| de::Error::missing_field("response"))?,
-            )),
-            Some("err") => Ok(ExchangeResponse::Err(
-              err_response.ok_or_else(|| de::Error::missing_field("response"))?,
-            )),
-            Some(other) => Err(de::Error::unknown_variant(other, &["ok", "err"])),
-            None => Err(de::Error::missing_field("status")),
+          match ResponseEnvelope::deserialize(MapAccessDeserializer::new(map))? {
+            ResponseEnvelope::Ok(Required(data)) => Ok(ExchangeResponse::Ok(data)),
+            ResponseEnvelope::Err(message) => Ok(ExchangeResponse::Err(message)),
           }
         }
       }

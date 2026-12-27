@@ -199,6 +199,21 @@ fn exchange_response_still_rejects_invalid_envelopes() {
 
 #[cfg(feature = "serde")]
 #[test]
+fn exchange_response_supports_borrowed_and_optional_payloads() {
+  let borrowed: ExchangeResponse<&str> =
+    serde_json::from_str(r#"{"response":"borrowed","status":"ok"}"#).unwrap();
+  assert_eq!(borrowed, ExchangeResponse::Ok("borrowed"));
+
+  let absent = r#"{"status":"ok"}"#;
+  assert!(serde_json::from_str::<ExchangeResponse<Option<String>>>(absent).is_err());
+  let null: ExchangeResponse<Option<String>> =
+    serde_json::from_str(r#"{"response":null,"status":"ok"}"#).unwrap();
+  assert_eq!(null, ExchangeResponse::Ok(None));
+  assert!(serde_json::from_str::<ExchangeResponse>(r#"["ok",{"type":"default"}]"#).is_err());
+}
+
+#[cfg(feature = "serde")]
+#[test]
 fn signature_scalar_hex_serializes_without_leading_zeros() {
   // One leading zero hex digit in both `r` and `s`.
   let one_leading_zero = Signature::new(
