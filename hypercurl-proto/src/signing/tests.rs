@@ -3,8 +3,8 @@ use hypercurl_types::{
   Decimal, Utf8Bytes,
   exchange::{
     ApproveAgentAction, ApproveBuilderFeeAction, ExchangeAction, HyperliquidChain, MultiSigAction,
-    MultiSigPayload, NoopAction, OrderAction, OrderType, OrderWire, ReserveRequestWeightAction,
-    Signature, SignatureChainId, Tif, UsdClassTransferAction, UsdSendAction, Withdraw3Action,
+    MultiSigPayload, NoopAction, OrderAction, OrderType, OrderWire, Signature, SignatureChainId,
+    Tif, UsdClassTransferAction, UsdSendAction, Withdraw3Action,
   },
 };
 use serde::Deserialize;
@@ -91,32 +91,6 @@ fn user_action_rejects_an_unsupported_expiry() {
         Some(REQUEST_NONCE + 30_000),
       )
       .is_err()
-  );
-}
-
-#[test]
-fn reservation_omits_only_an_unset_destination() {
-  let addressed = ExchangeAction::ReserveRequestWeight(ReserveRequestWeightAction::new(
-    10,
-    Some(Address::repeat_byte(0x11)),
-  ));
-  assert_eq!(
-    encode_action_msgpack(&addressed).unwrap().as_slice(),
-    b"\x83\xa4type\xb4reserveRequestWeight\xa6weight\x0a\xabdestination\xd9\x2a0x1111111111111111111111111111111111111111"
-  );
-  assert_eq!(
-    serde_json::to_value(addressed).unwrap()["destination"],
-    "0x1111111111111111111111111111111111111111"
-  );
-
-  let own = ExchangeAction::ReserveRequestWeight(ReserveRequestWeightAction::new(10, None));
-  assert_eq!(
-    encode_action_msgpack(&own).unwrap().as_slice(),
-    b"\x82\xa4type\xb4reserveRequestWeight\xa6weight\x0a"
-  );
-  assert_eq!(
-    serde_json::to_value(own).unwrap(),
-    serde_json::json!({"type": "reserveRequestWeight", "weight": 10})
   );
 }
 

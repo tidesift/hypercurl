@@ -486,12 +486,8 @@ pub struct ClaimRewardsAction;
 pub struct ReserveRequestWeightAction {
   /// The weight units to reserve.
   weight: u64,
-  /// Hyperliquid omits the destination from the action hash when it is unset.
+  /// The optional destination address.
   #[view(get(by = copy))]
-  #[cfg_attr(
-    feature = "serde",
-    serde(default, skip_serializing_if = "Option::is_none")
-  )]
   destination: Option<Address>,
 }
 
