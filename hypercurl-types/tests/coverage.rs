@@ -1394,6 +1394,11 @@ mod serde_coverage {
     let (f, tid) = twap_fill.into_parts();
     assert_eq!((f.tid().value(), tid.value()), (9, 77));
 
+    assert!(matches!(
+      serde_json::from_str::<ExchangeResponse>(r#"{"response":"x","status":"err"}"#).unwrap(),
+      ExchangeResponse::Err(message) if message == "x"
+    ));
+
     // ExchangeResponse serde errors
     for bad in [
       "123",
@@ -1401,7 +1406,7 @@ mod serde_coverage {
       r#"{"status":"ok","response":{"type":"default"},"response":{"type":"default"}}"#,
       r#"{"status":"err","response":"a","response":"b"}"#,
       r#"{"status":"weird","response":"x"}"#,
-      r#"{"response":"x","status":"err"}"#,
+      r#"{"response":"x","status":"err","status":"err"}"#,
       r#"{"status":"weird"}"#,
       r#"{}"#,
     ] {

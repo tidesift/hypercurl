@@ -113,6 +113,121 @@ fn exchange_response_and_action_wire_round_trip() {
 
 #[cfg(feature = "serde")]
 #[test]
+fn unsupported_fast_cancel_flags_are_rejected() {
+  let cases = [
+    (
+      r#"{"type":"cancel","cancels":[{"a":0,"o":42}]}"#,
+      r#"{"type":"cancel","cancels":[{"a":0,"o":42}],"f":true}"#,
+    ),
+    (
+      r#"{"type":"cancelByCloid","cancels":[{"asset":0,"cloid":"0x11111111111111111111111111111111"}]}"#,
+      r#"{"type":"cancelByCloid","cancels":[{"asset":0,"cloid":"0x11111111111111111111111111111111"}],"f":true}"#,
+    ),
+  ];
+
+  for (ordinary, fast) in cases {
+    let action: ExchangeAction = serde_json::from_str(ordinary).unwrap();
+    assert_eq!(
+      serde_json::to_value(action).unwrap(),
+      serde_json::from_str::<serde_json::Value>(ordinary).unwrap()
+    );
+    assert!(
+      serde_json::from_str::<ExchangeAction>(fast).is_err(),
+      "{fast}"
+    );
+  }
+}
+
+#[cfg(feature = "serde")]
+#[test]
+fn unsupported_builder_fee_split_is_rejected() {
+  let ordinary = r#"{"type":"order","orders":[{"a":0,"b":true,"p":"100","s":"1","r":false,"t":{"limit":{"tif":"Gtc"}}}],"grouping":"na","builder":{"b":"0x1111111111111111111111111111111111111111","f":10}}"#;
+  let split = r#"{"type":"order","orders":[{"a":0,"b":true,"p":"100","s":"1","r":false,"t":{"limit":{"tif":"Gtc"}}}],"grouping":"na","builder":{"b":"0x1111111111111111111111111111111111111111","f":10,"s":50000}}"#;
+
+  let action: ExchangeAction = serde_json::from_str(ordinary).unwrap();
+  assert_eq!(
+    serde_json::to_value(action).unwrap(),
+    serde_json::from_str::<serde_json::Value>(ordinary).unwrap()
+  );
+  assert!(serde_json::from_str::<ExchangeAction>(split).is_err());
+}
+
+#[cfg(feature = "serde")]
+#[test]
+fn exchange_response_decodes_in_either_field_order() {
+  let status_first = r#"{"status":"ok","response":{"type":"order","data":{"statuses":[{"resting":{"oid":42}},{"error":"Insufficient margin"}]}}}"#;
+  let response_first = r#"{"response":{"type":"order","data":{"statuses":[{"resting":{"oid":42}},{"error":"Insufficient margin"}]}},"status":"ok"}"#;
+  let first: ExchangeResponse = serde_json::from_str(status_first).unwrap();
+  let second: ExchangeResponse = serde_json::from_str(response_first).unwrap();
+  assert_eq!(first, second);
+  let statuses = second.unwrap_ok_ref().unwrap_order_ref().statuses();
+  assert_eq!(statuses[0].unwrap_resting_ref().oid().value(), 42);
+  assert_eq!(statuses[1].unwrap_error_ref(), "Insufficient margin");
+
+  let status_first: ExchangeResponse =
+    serde_json::from_str(r#"{"status":"err","response":"Invalid nonce"}"#).unwrap();
+  let response_first: ExchangeResponse =
+    serde_json::from_str(r#"{"response":"Invalid nonce","status":"err"}"#).unwrap();
+  assert_eq!(status_first, response_first);
+  assert_eq!(response_first.unwrap_err_ref(), "Invalid nonce");
+}
+
+#[cfg(feature = "serde")]
+#[test]
+fn exchange_response_still_rejects_invalid_envelopes() {
+  for invalid in [
+    r#"{"status":"ok"}"#,
+    r#"{"response":{"type":"default"}}"#,
+    r#"{"status":"ok","status":"ok","response":{"type":"default"}}"#,
+    r#"{"status":"ok","response":{"type":"default"},"response":{"type":"default"}}"#,
+    r#"{"response":{"type":"default"},"response":{"type":"default"},"status":"ok"}"#,
+    r#"{"status":"unknown","response":{"type":"default"}}"#,
+    r#"{"response":{"type":"default"},"status":"unknown"}"#,
+  ] {
+    assert!(
+      serde_json::from_str::<ExchangeResponse>(invalid).is_err(),
+      "{invalid}"
+    );
+  }
+
+  let with_extra = r#"{"response":{"type":"default"},"extra":true,"status":"ok"}"#;
+  #[cfg(feature = "strict-serde")]
+  assert!(serde_json::from_str::<ExchangeResponse>(with_extra).is_err());
+  #[cfg(not(feature = "strict-serde"))]
+  assert!(serde_json::from_str::<ExchangeResponse>(with_extra).is_ok());
+}
+
+#[cfg(feature = "serde")]
+#[test]
+fn exchange_response_rejects_non_string_success_status() {
+  let malformed = r#"{"status":{"ok":null},"response":{"type":"default"}}"#;
+  assert!(serde_json::from_str::<ExchangeResponse>(malformed).is_err());
+}
+
+#[cfg(feature = "serde")]
+#[test]
+fn exchange_response_rejects_non_string_error_status_after_response() {
+  let malformed = r#"{"response":"x","status":{"err":null}}"#;
+  assert!(serde_json::from_str::<ExchangeResponse>(malformed).is_err());
+}
+
+#[cfg(feature = "serde")]
+#[test]
+fn exchange_response_supports_borrowed_and_optional_payloads() {
+  let borrowed: ExchangeResponse<&str> =
+    serde_json::from_str(r#"{"response":"borrowed","status":"ok"}"#).unwrap();
+  assert_eq!(borrowed, ExchangeResponse::Ok("borrowed"));
+
+  let absent = r#"{"status":"ok"}"#;
+  assert!(serde_json::from_str::<ExchangeResponse<Option<String>>>(absent).is_err());
+  let null: ExchangeResponse<Option<String>> =
+    serde_json::from_str(r#"{"response":null,"status":"ok"}"#).unwrap();
+  assert_eq!(null, ExchangeResponse::Ok(None));
+  assert!(serde_json::from_str::<ExchangeResponse>(r#"["ok",{"type":"default"}]"#).is_err());
+}
+
+#[cfg(feature = "serde")]
+#[test]
 fn signature_scalar_hex_serializes_without_leading_zeros() {
   // One leading zero hex digit in both `r` and `s`.
   let one_leading_zero = Signature::new(

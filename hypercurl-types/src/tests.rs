@@ -78,3 +78,24 @@ fn utf8_bytes_serde_round_trip() {
   let long_decoded: Utf8Bytes = serde_json::from_str(&long_json).unwrap();
   assert_eq!(long_decoded.as_str(), long_text.as_str());
 }
+
+#[cfg(feature = "serde")]
+#[test]
+fn decimal_serde_rejects_inexact_strings_and_preserves_exact_values() {
+  for value in [
+    "0.12345678901234567890123456789",
+    "0.00000000000000000000000000001",
+  ] {
+    assert!(value.parse::<Decimal>().is_err());
+    let json = format!("\"{value}\"");
+    assert!(serde_json::from_str::<Decimal>(&json).is_err(), "{value}");
+  }
+
+  assert!(serde_json::from_str::<Decimal>("1.25").is_err());
+  for value in ["184467440737095.53125", "1.2300"] {
+    let json = format!("\"{value}\"");
+    let parsed: Decimal = serde_json::from_str(&json).unwrap();
+    assert_eq!(parsed.to_string(), value);
+    assert_eq!(serde_json::to_string(&parsed).unwrap(), json);
+  }
+}

@@ -351,6 +351,17 @@ fn execute_explorer<W: Write>(
 }
 
 fn build_order_action(args: &OrderArgs) -> Result<OrderAction, CliError> {
+  if args.tif.is_some() && args.trigger_px.is_some() {
+    return Err(CliError::InvalidArgument(Utf8Bytes::from_static(
+      "--tif cannot be combined with --trigger-px",
+    )));
+  }
+  if args.is_market && args.trigger_px.is_none() {
+    return Err(CliError::InvalidArgument(Utf8Bytes::from_static(
+      "--is-market requires --trigger-px",
+    )));
+  }
+
   let order_type = match (args.trigger_px, args.tpsl) {
     (Some(trigger_px), Some(tpsl)) => OrderType::trigger(args.is_market, trigger_px, tpsl.into()),
     (Some(_), None) => {
@@ -417,53 +428,45 @@ struct DryRunOutput<'a> {
   request: crate::exchange::ExchangeRequest<ExchangeAction>,
 }
 
-fn execute_exchange<W: Write>(
-  resolved: &ResolvedCliOptions,
+fn build_exchange_action(
   cmd: &ExchangeCommand,
-  now_ms: u64,
-  out: &mut W,
-) -> Result<(), CliError> {
-  let format = resolved.output();
-
-  if cmd.action().is_address() {
-    let signer = resolved.resolve_signer()?;
-    return write_json(
-      &AddressOutput {
-        address: signer.address(),
-      },
-      format,
-      out,
-    );
-  }
-
-  let signing = resolved.resolve_signing(now_ms)?;
-  let network = resolved.client().network();
+  network: crate::http::Network,
+  nonce: u64,
+  vault_address: Option<alloy_primitives::Address>,
+  expires_after: Option<u64>,
+) -> Result<
+  (
+    ExchangeAction,
+    u64,
+    Option<alloy_primitives::Address>,
+    Option<u64>,
+  ),
+  CliError,
+> {
   let chain = network.chain();
-  let nonce = signing.nonce();
-
-  let (action, effective_nonce, vault, expires) = match cmd.action() {
+  Ok(match cmd.action() {
     ExchangeSubcommand::Address => unreachable!("handled above"),
     ExchangeSubcommand::Order(args) => (
       ExchangeAction::Order(build_order_action(args)?),
       nonce,
-      signing.vault_address(),
-      signing.expires_after(),
+      vault_address,
+      expires_after,
     ),
     ExchangeSubcommand::Cancel(args) => (
       ExchangeAction::Cancel(CancelAction::new(vec![CancelWire::new(
         args.asset, args.oid,
       )])),
       nonce,
-      signing.vault_address(),
-      signing.expires_after(),
+      vault_address,
+      expires_after,
     ),
     ExchangeSubcommand::CancelByCloid(args) => (
       ExchangeAction::CancelByCloid(CancelByCloidAction::new(vec![CancelByCloidWire::new(
         args.asset, args.cloid,
       )])),
       nonce,
-      signing.vault_address(),
-      signing.expires_after(),
+      vault_address,
+      expires_after,
     ),
     ExchangeSubcommand::ScheduleCancel(args) => {
       let action = match args.time {
@@ -473,8 +476,8 @@ fn execute_exchange<W: Write>(
       (
         ExchangeAction::ScheduleCancel(action),
         nonce,
-        signing.vault_address(),
-        signing.expires_after(),
+        vault_address,
+        expires_after,
       )
     }
     ExchangeSubcommand::UpdateLeverage(args) => (
@@ -484,8 +487,8 @@ fn execute_exchange<W: Write>(
         args.leverage,
       )),
       nonce,
-      signing.vault_address(),
-      signing.expires_after(),
+      vault_address,
+      expires_after,
     ),
     ExchangeSubcommand::UpdateIsolatedMargin(args) => (
       ExchangeAction::UpdateIsolatedMargin(UpdateIsolatedMarginAction::new(
@@ -494,14 +497,14 @@ fn execute_exchange<W: Write>(
         args.ntli,
       )),
       nonce,
-      signing.vault_address(),
-      signing.expires_after(),
+      vault_address,
+      expires_after,
     ),
     ExchangeSubcommand::Noop => (
       ExchangeAction::Noop(NoopAction),
       nonce,
-      signing.vault_address(),
-      signing.expires_after(),
+      vault_address,
+      expires_after,
     ),
     ExchangeSubcommand::UsdSend(args) => (
       ExchangeAction::UsdSend(UsdSendAction::new(
@@ -584,7 +587,7 @@ fn execute_exchange<W: Write>(
       )),
       nonce,
       None,
-      None,
+      expires_after,
     ),
     ExchangeSubcommand::SetReferrer(args) => (
       ExchangeAction::SetReferrer(SetReferrerAction::new(Utf8Bytes::copy_from_str(
@@ -592,19 +595,44 @@ fn execute_exchange<W: Write>(
       ))),
       nonce,
       None,
-      None,
+      expires_after,
     ),
     ExchangeSubcommand::Raw(raw) => {
       let text = raw.load_text()?;
       let action: ExchangeAction = serde_json::from_str(&text)?;
-      (
-        action,
-        nonce,
-        signing.vault_address(),
-        signing.expires_after(),
-      )
+      (action, nonce, vault_address, expires_after)
     }
-  };
+  })
+}
+
+fn execute_exchange<W: Write>(
+  resolved: &ResolvedCliOptions,
+  cmd: &ExchangeCommand,
+  now_ms: u64,
+  out: &mut W,
+) -> Result<(), CliError> {
+  let format = resolved.output();
+
+  if cmd.action().is_address() {
+    let signer = resolved.resolve_signer()?;
+    return write_json(
+      &AddressOutput {
+        address: signer.address(),
+      },
+      format,
+      out,
+    );
+  }
+
+  let signing = resolved.resolve_signing(now_ms)?;
+  let network = resolved.client().network();
+  let (action, effective_nonce, vault, expires) = build_exchange_action(
+    cmd,
+    network,
+    signing.nonce(),
+    signing.vault_address(),
+    signing.expires_after(),
+  )?;
 
   let digest = action.signing_hash(network, effective_nonce, vault, expires)?;
   let signed = signing

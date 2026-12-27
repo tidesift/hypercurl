@@ -292,7 +292,7 @@ pub struct RawExplorerOp {
 
 impl RawExplorerOp {
   /// Default rate-limit weight assigned to `/explorer` operations.
-  pub const DEFAULT_WEIGHT: u32 = 1;
+  pub const DEFAULT_WEIGHT: u32 = 40;
 }
 
 impl HttpOperation for RawExplorerOp {

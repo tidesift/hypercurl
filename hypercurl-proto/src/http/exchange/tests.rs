@@ -104,3 +104,25 @@ fn exchange_op_encodes_signed_request_and_decodes_responses() {
     ExchangeResponse::Ok(ExchangeResponseData::Default)
   );
 }
+
+#[cfg(feature = "serde")]
+#[test]
+fn trailing_stop_success_decodes_and_round_trips_over_http() {
+  let body = br#"{"status":"ok","response":{"type":"trailingStop","data":{"oid":77738308}}}"#;
+  let response = decode_exchange_response::<ExchangeResponseData>(200, body).unwrap();
+  assert_eq!(
+    serde_json::to_value(response).unwrap(),
+    serde_json::json!({
+      "status": "ok",
+      "response": { "type": "trailingStop", "data": { "oid": 77738308 } }
+    })
+  );
+
+  assert!(
+    decode_exchange_response::<ExchangeResponseData>(
+      200,
+      br#"{"status":"ok","response":{"type":"trailingStop","data":{}}}"#,
+    )
+    .is_err()
+  );
+}

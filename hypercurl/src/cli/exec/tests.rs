@@ -6,13 +6,13 @@ use serde_json::Value;
 
 use crate::{
   cli::{
-    args::Cli,
-    exec::execute_with_layers,
+    args::{Cli, Command, ExchangeSubcommand},
+    exec::{build_exchange_action, build_order_action, execute_with_layers},
     options::{
       CliEnvOptions, CliFileOptions, ENV_BASE_URL, ENV_EXPIRES_IN, ENV_NETWORK, ENV_PRIVATE_KEY,
     },
   },
-  exchange::{ExchangeAction, ExchangeRequest},
+  exchange::{ExchangeAction, ExchangeRequest, OrderAction},
   http::Network,
   signing::{LocalSigner, SignableAction, recover_address},
 };
@@ -250,4 +250,129 @@ fn exchange_rejects_missing_private_key_and_incomplete_trigger_flags() {
   .unwrap();
   let err = execute_with_layers(&bad_trigger, None, None, FIXED_NOW_MS, &mut buf).unwrap_err();
   assert!(err.is_invalid_argument());
+}
+
+fn order_from_args(args: &[&str]) -> Result<OrderAction, crate::cli::error::CliError> {
+  let cli = Cli::try_parse_from(args).unwrap();
+  let Command::Exchange(command) = cli.command_ref() else {
+    panic!("expected exchange command");
+  };
+  let ExchangeSubcommand::Order(order) = command.action() else {
+    panic!("expected order command");
+  };
+  build_order_action(order)
+}
+
+#[test]
+fn order_flags_reject_incompatible_instructions() {
+  let base = [
+    "hypercurl",
+    "exchange",
+    "order",
+    "--asset",
+    "0",
+    "--side",
+    "sell",
+    "--price",
+    "60000",
+    "--size",
+    "0.01",
+  ];
+  let mut trigger_with_tif = base.to_vec();
+  trigger_with_tif.extend(["--trigger-px", "59000", "--tpsl", "sl", "--tif", "alo"]);
+  assert!(
+    order_from_args(&trigger_with_tif)
+      .unwrap_err()
+      .is_invalid_argument()
+  );
+
+  let mut market_without_trigger = base.to_vec();
+  market_without_trigger.push("--is-market");
+  assert!(
+    order_from_args(&market_without_trigger)
+      .unwrap_err()
+      .is_invalid_argument()
+  );
+
+  let mut alo = base.to_vec();
+  alo.extend(["--tif", "alo"]);
+  let alo = serde_json::to_value(order_from_args(&alo).unwrap()).unwrap();
+  assert_eq!(alo["orders"][0]["t"]["limit"]["tif"], "Alo");
+
+  let mut market_stop = base.to_vec();
+  market_stop.extend(["--trigger-px", "59000", "--tpsl", "sl", "--is-market"]);
+  let market_stop = serde_json::to_value(order_from_args(&market_stop).unwrap()).unwrap();
+  assert_eq!(market_stop["orders"][0]["t"]["trigger"]["isMarket"], true);
+  assert_eq!(
+    market_stop["orders"][0]["t"]["trigger"]["triggerPx"],
+    "59000"
+  );
+  assert_eq!(market_stop["orders"][0]["t"]["trigger"]["tpsl"], "sl");
+}
+
+fn check_l1_expiry_forwarding(action_args: &[&str], action_type: &str) {
+  let outer = "0x1111111111111111111111111111111111111111";
+  let cases: [(&[&str], Option<u64>); 3] = [
+    (&["--expires-in", "30s"], Some(1_700_000_030_000)),
+    (
+      &["--expires-after", "1700000060000"],
+      Some(1_700_000_060_000),
+    ),
+    (&[], None),
+  ];
+  for (expiration_flags, resolved_expiry) in cases {
+    let mut args = vec!["hypercurl", "exchange", "--vault-address", outer];
+    args.extend_from_slice(expiration_flags);
+    args.extend_from_slice(action_args);
+    let cli = Cli::try_parse_from(args).unwrap();
+    let resolved = cli.to_cli_options().unwrap().resolve().unwrap();
+    let Command::Exchange(command) = cli.command_ref() else {
+      panic!("expected exchange command");
+    };
+    let outer_address = resolved.signing().vault_address();
+    assert_eq!(outer_address, Some(outer.parse().unwrap()));
+    let (action, nonce, vault, expiry) = build_exchange_action(
+      command,
+      Network::Mainnet,
+      FIXED_NOW_MS,
+      outer_address,
+      resolved_expiry,
+    )
+    .unwrap();
+    assert_eq!(nonce, FIXED_NOW_MS);
+    assert_eq!(vault, None);
+    assert_eq!(expiry, resolved_expiry);
+
+    let action = serde_json::to_value(action).unwrap();
+    assert_eq!(action["type"], action_type);
+    if action_type == "vaultTransfer" {
+      assert_eq!(
+        action["vaultAddress"],
+        "0x2222222222222222222222222222222222222222"
+      );
+      assert_eq!(action["usd"], 1_000_000);
+      assert_eq!(action["isDeposit"], true);
+    } else {
+      assert_eq!(action["code"], "CODE42");
+    }
+  }
+}
+
+#[test]
+fn vault_transfer_forwards_resolved_expiry() {
+  check_l1_expiry_forwarding(
+    &[
+      "vault-transfer",
+      "--vault",
+      "0x2222222222222222222222222222222222222222",
+      "--usd",
+      "1000000",
+    ],
+    "vaultTransfer",
+  );
+}
+
+#[test]
+fn set_referrer_forwards_resolved_expiry() {
+  check_l1_expiry_forwarding(&["set-referrer", "--code", "CODE42"], "setReferrer");
 }

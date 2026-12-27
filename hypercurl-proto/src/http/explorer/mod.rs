@@ -9,7 +9,7 @@ use vitrina::View;
 #[cfg(feature = "serde")]
 use crate::{
   error::{DecodeError, EncodeError},
-  http::{DefaultJsonCodec, EncodedBody, HttpOperation, JsonCodec},
+  http::{DefaultJsonCodec, EncodedBody, HttpOperation, JsonCodec, RawExplorerOp},
   network::EndpointKind,
 };
 #[cfg(feature = "serde")]
@@ -123,7 +123,7 @@ where
   A: serde::de::DeserializeOwned,
 {
   const ENDPOINT: EndpointKind = EndpointKind::Explorer;
-  const WEIGHT: u32 = 1;
+  const WEIGHT: u32 = RawExplorerOp::DEFAULT_WEIGHT;
   type Output = Option<explorer::BlockDetails<A>>;
 
   #[inline]
@@ -211,7 +211,7 @@ where
   A: serde::de::DeserializeOwned,
 {
   const ENDPOINT: EndpointKind = EndpointKind::Explorer;
-  const WEIGHT: u32 = 1;
+  const WEIGHT: u32 = RawExplorerOp::DEFAULT_WEIGHT;
   type Output = Option<explorer::TxDetails<A>>;
 
   #[inline]
@@ -299,7 +299,7 @@ where
   A: serde::de::DeserializeOwned,
 {
   const ENDPOINT: EndpointKind = EndpointKind::Explorer;
-  const WEIGHT: u32 = 1;
+  const WEIGHT: u32 = RawExplorerOp::DEFAULT_WEIGHT;
   type Output = Option<explorer::UserDetails<A>>;
 
   #[inline]

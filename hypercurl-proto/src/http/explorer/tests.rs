@@ -7,6 +7,7 @@ fn explorer_ops_encode_requests_and_decode_envelopes() {
   let block_op = BlockDetails::<serde_json::Value>::new(300_000_000_u64);
   let block_req = block_op.encode_request().unwrap();
   assert_eq!(block_req.endpoint(), EndpointKind::Explorer);
+  assert_eq!(block_req.weight(), 40);
   assert_eq!(block_req.path(), "/explorer");
   assert_eq!(
     block_req.body_bytes(),
@@ -46,6 +47,7 @@ fn explorer_ops_encode_requests_and_decode_envelopes() {
   let hash = b256!("0xd1cd453424b3eb295e660418d54f930101005f5a5d0ce924c088dbda99877da2");
   let tx_op = TxDetails::<ActionTag>::new(hash);
   let tx_req = tx_op.encode_request().unwrap();
+  assert_eq!(tx_req.weight(), 40);
   assert_eq!(
     tx_req.body_bytes(),
     br#"{"type":"txDetails","hash":"0xd1cd453424b3eb295e660418d54f930101005f5a5d0ce924c088dbda99877da2"}"#
@@ -59,6 +61,7 @@ fn explorer_ops_encode_requests_and_decode_envelopes() {
   let user = address!("0x643b713c5c6b86f74c0bbd77d0fe257acc772801");
   let user_op = UserDetails::<ActionTag>::new(user);
   let user_req = user_op.encode_request().unwrap();
+  assert_eq!(user_req.weight(), 40);
   assert_eq!(
     user_req.body_bytes(),
     br#"{"type":"userDetails","user":"0x643b713c5c6b86f74c0bbd77d0fe257acc772801"}"#
