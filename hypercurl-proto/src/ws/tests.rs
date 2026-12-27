@@ -172,6 +172,44 @@ mod serde_tests {
   }
 
   #[test]
+  fn trailing_stop_success_decodes_and_round_trips_over_websocket() {
+    use alloy_primitives::B256;
+    use hypercurl_types::exchange::{ExchangeAction, ExchangeRequest, NoopAction, Signature};
+
+    use crate::http::exchange::ExchangeOp;
+
+    let request = ExchangeRequest::new(
+      ExchangeAction::Noop(NoopAction),
+      0,
+      Signature::new(B256::ZERO, B256::ZERO, 27),
+      None,
+      None,
+    );
+    let op: ExchangeOp<ExchangeAction> = ExchangeOp::for_action(request);
+    let message = decode_raw_ws_message(
+      r#"{"channel":"post","data":{"id":7,"response":{"type":"action","payload":{"status":"ok","response":{"type":"trailingStop","data":{"oid":77738308}}}}}}"#,
+    )
+    .unwrap();
+    let post = message.unwrap_post();
+    assert_eq!(post.id(), 7);
+    let response = decode_post_operation(&op, &post).unwrap();
+    assert_eq!(
+      serde_json::to_value(response).unwrap(),
+      serde_json::json!({
+        "status": "ok",
+        "response": { "type": "trailingStop", "data": { "oid": 77738308 } }
+      })
+    );
+
+    let invalid = decode_raw_ws_message(
+      r#"{"channel":"post","data":{"id":7,"response":{"type":"action","payload":{"status":"ok","response":{"type":"trailingStop","data":{}}}}}}"#,
+    )
+    .unwrap()
+    .unwrap_post();
+    assert!(decode_post_operation(&op, &invalid).is_err());
+  }
+
+  #[test]
   fn session_subscription_lifecycle_canonical_ack_and_reconnect_replay() {
     let mut session = WsSession::with_defaults();
     let sub_l2 = Subscription::l2(btc());
@@ -260,6 +298,7 @@ mod serde_tests {
       .with_max_subscriptions(3)
       .with_max_unique_users(2)
       .with_max_inflight_posts(1)
+      .with_post_timeout_ms(60_000)
       .with_outbound_rate_limit(2, 60_000);
     let mut session = WsSession::new(config);
 
@@ -310,9 +349,164 @@ mod serde_tests {
     ));
     assert_eq!(session.poll_transmit(10_000), None);
     let wake = session.poll_timeout().unwrap();
-    // 2 msgs / 60_000 ms => 30_000 ms per message -> unblock at 40_000 ms (or earlier post timeout).
+    // 2 msgs / 60_000 ms => 30_000 ms per message -> unblock at 40_000 ms.
     assert_eq!(wake, 40_000);
-    assert!(session.poll_transmit(40_000).is_some());
+    assert!(session.poll_transmit(39_999).is_none());
+    assert_eq!(
+      session.poll_transmit(40_000).unwrap().kind(),
+      WsOutboundKind::Post(id1)
+    );
+  }
+
+  fn session_with_spent_budget(post_timeout_ms: u64) -> WsSession {
+    let config = WsSessionConfig::public_default()
+      .with_ping_interval_ms(0)
+      .with_post_timeout_ms(post_timeout_ms)
+      .with_outbound_rate_limit(1, 100);
+    let mut session = WsSession::new(config);
+    session.handle_connected(0);
+    assert!(matches!(session.poll_event(), Some(WsEvent::Connected)));
+    assert!(session.subscribe(Subscription::FastAssetCtxs).unwrap());
+    assert_eq!(
+      session.poll_transmit(0).unwrap().kind(),
+      WsOutboundKind::Subscribe
+    );
+    session
+  }
+
+  #[test]
+  fn expired_queued_post_never_transmits_or_spends_budget() {
+    for timer_first in [true, false] {
+      for deadline_check in [10, 100] {
+        let mut session = session_with_spent_budget(10);
+        let expired = session.post_operation(0, &AllMids).unwrap();
+        assert!(session.poll_transmit(0).is_none());
+
+        if deadline_check == 10 {
+          if timer_first {
+            session.handle_timeout(10);
+          } else {
+            assert!(session.poll_transmit(10).is_none());
+          }
+          assert!(matches!(
+            session.poll_event(),
+            Some(WsEvent::PostFailed(failure))
+              if failure.id() == expired && failure.reason() == PostFailure::TimedOut
+          ));
+          assert_eq!(session.inflight_post_count(), 0);
+        }
+
+        let live = session.post_operation(95, &AllMids).unwrap();
+        if deadline_check == 100 && timer_first {
+          session.handle_timeout(100);
+        }
+        assert_eq!(
+          session.poll_transmit(100).unwrap().kind(),
+          WsOutboundKind::Post(live),
+          "timer_first={timer_first}, check={deadline_check}"
+        );
+        if deadline_check == 100 {
+          assert!(matches!(
+            session.poll_event(),
+            Some(WsEvent::PostFailed(failure))
+              if failure.id() == expired && failure.reason() == PostFailure::TimedOut
+          ));
+        }
+        assert!(session.poll_event().is_none());
+        assert_eq!(session.inflight_post_count(), 1);
+        assert_eq!(session.queued_outbound_count(), 0);
+      }
+    }
+  }
+
+  #[test]
+  fn removing_expired_posts_preserves_fifo_for_live_posts() {
+    let mut session = session_with_spent_budget(250);
+    let expired = session.post_operation(0, &AllMids).unwrap();
+    let first = session.post_operation(200, &AllMids).unwrap();
+    let second = session.post_operation(201, &AllMids).unwrap();
+    assert_eq!(
+      session.poll_transmit(300).unwrap().kind(),
+      WsOutboundKind::Post(first)
+    );
+    assert!(matches!(
+      session.poll_event(),
+      Some(WsEvent::PostFailed(failure))
+        if failure.id() == expired && failure.reason() == PostFailure::TimedOut
+    ));
+    assert_eq!(
+      session.poll_transmit(400).unwrap().kind(),
+      WsOutboundKind::Post(second)
+    );
+    assert!(session.poll_event().is_none());
+    assert_eq!(session.inflight_post_count(), 2);
+  }
+
+  #[test]
+  fn post_expiry_wins_a_tie_with_budget_refill() {
+    for timer_first in [true, false] {
+      let mut session = session_with_spent_budget(100);
+      let expired = session.post_operation(0, &AllMids).unwrap();
+      assert!(session.poll_transmit(0).is_none());
+      let live = session.post_operation(95, &AllMids).unwrap();
+      if timer_first {
+        session.handle_timeout(100);
+      }
+      assert_eq!(
+        session.poll_transmit(100).unwrap().kind(),
+        WsOutboundKind::Post(live)
+      );
+      assert!(matches!(
+        session.poll_event(),
+        Some(WsEvent::PostFailed(failure))
+          if failure.id() == expired && failure.reason() == PostFailure::TimedOut
+      ));
+      assert!(session.poll_event().is_none());
+      assert_eq!(session.inflight_post_count(), 1);
+      assert_eq!(session.queued_outbound_count(), 0);
+    }
+  }
+
+  #[test]
+  fn sent_late_replies_and_disabled_post_timeouts_remain_observable() {
+    let config = WsSessionConfig::public_default()
+      .with_ping_interval_ms(0)
+      .with_post_timeout_ms(10);
+    let mut session = WsSession::new(config);
+    session.handle_connected(0);
+    assert!(matches!(session.poll_event(), Some(WsEvent::Connected)));
+    let sent = session.post_operation(0, &AllMids).unwrap();
+    assert_eq!(
+      session.poll_transmit(0).unwrap().kind(),
+      WsOutboundKind::Post(sent)
+    );
+    session.handle_timeout(10);
+    assert!(matches!(
+      session.poll_event(),
+      Some(WsEvent::PostFailed(failure))
+        if failure.id() == sent && failure.reason() == PostFailure::TimedOut
+    ));
+    session
+      .handle_text(
+        11,
+        r#"{"channel":"post","data":{"id":1,"response":{"type":"info","payload":{"type":"allMids","data":{}}}}}"#,
+      )
+      .unwrap();
+    assert!(matches!(
+      session.poll_event(),
+      Some(WsEvent::PostResponse(response)) if response.id() == sent
+    ));
+    assert!(session.poll_event().is_none());
+
+    let mut session = session_with_spent_budget(0);
+    let pending = session.post_operation(0, &AllMids).unwrap();
+    session.handle_timeout(100);
+    assert_eq!(
+      session.poll_transmit(100).unwrap().kind(),
+      WsOutboundKind::Post(pending)
+    );
+    assert_eq!(session.inflight_post_count(), 1);
+    assert!(session.poll_event().is_none());
   }
 
   #[test]

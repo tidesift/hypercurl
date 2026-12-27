@@ -36,7 +36,7 @@ fn raw_operations_encode_and_decode() {
   let exp = RawExplorerOp::new(r#"{"type":"blockDetails","height":1}"#);
   let exp_req = encode_via_trait(&exp);
   assert_eq!(exp_req.endpoint(), EndpointKind::Explorer);
-  assert_eq!(exp_req.weight(), 1);
+  assert_eq!(exp_req.weight(), 40);
   assert_eq!(exp_req.path(), "/explorer");
   assert_eq!(
     exp_req.url(Network::Mainnet),
@@ -47,6 +47,15 @@ fn raw_operations_encode_and_decode() {
     "https://rpc.hyperliquid-testnet.xyz/explorer"
   );
   assert_eq!(exp.decode_response(200, b"null").unwrap(), b"null");
+  assert_eq!(
+    exp
+      .clone()
+      .with_weight(7)
+      .encode_request()
+      .unwrap()
+      .weight(),
+    7
+  );
   assert_eq!(
     ex.decode_response(500, b"boom").unwrap_err().status(),
     Some(500)

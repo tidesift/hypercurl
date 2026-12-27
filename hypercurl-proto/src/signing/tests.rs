@@ -1,15 +1,124 @@
 use alloy_primitives::{Address, B128, B256, address, b256};
 use hypercurl_types::{
-  Decimal,
+  Decimal, Utf8Bytes,
   exchange::{
     ApproveAgentAction, ApproveBuilderFeeAction, ExchangeAction, HyperliquidChain, MultiSigAction,
-    MultiSigPayload, NoopAction, OrderAction, OrderType, OrderWire, Signature, SignatureChainId,
-    Tif, UsdSendAction,
+    MultiSigPayload, NoopAction, OrderAction, OrderType, OrderWire, ReserveRequestWeightAction,
+    Signature, SignatureChainId, Tif, UsdClassTransferAction, UsdSendAction, Withdraw3Action,
   },
 };
 use serde::Deserialize;
 
 use super::*;
+
+const REQUEST_NONCE: u64 = 1_700_000_000_000;
+
+fn withdrawal() -> ExchangeAction {
+  ExchangeAction::Withdraw3(Withdraw3Action::new(
+    HyperliquidChain::Mainnet,
+    SignatureChainId::ARBITRUM_SEPOLIA,
+    Address::ZERO,
+    Decimal::ONE,
+    REQUEST_NONCE,
+  ))
+}
+
+#[test]
+fn withdrawal_time_must_match_request_nonce() {
+  let action = withdrawal();
+  assert!(
+    action
+      .signing_hash(Network::Mainnet, REQUEST_NONCE, None, None)
+      .is_ok()
+  );
+  assert!(
+    action
+      .signing_hash(Network::Mainnet, REQUEST_NONCE + 1, None, None)
+      .is_err()
+  );
+}
+
+#[test]
+fn transfer_nonce_must_match_request_nonce() {
+  let action = ExchangeAction::UsdClassTransfer(UsdClassTransferAction::new(
+    HyperliquidChain::Testnet,
+    SignatureChainId::ARBITRUM_MAINNET,
+    Utf8Bytes::from_static("1"),
+    true,
+    REQUEST_NONCE,
+  ));
+  assert!(
+    action
+      .signing_hash(Network::Testnet, REQUEST_NONCE, None, None)
+      .is_ok()
+  );
+  assert!(
+    action
+      .signing_hash(Network::Testnet, REQUEST_NONCE - 1, None, None)
+      .is_err()
+  );
+}
+
+#[test]
+fn user_action_chain_must_match_the_selected_network() {
+  let action = withdrawal();
+  assert!(
+    action
+      .signing_hash(Network::Mainnet, REQUEST_NONCE, None, None)
+      .is_ok()
+  );
+  assert!(
+    action
+      .signing_hash(Network::Testnet, REQUEST_NONCE, None, None)
+      .is_err()
+  );
+}
+
+#[test]
+fn user_action_rejects_an_unsupported_expiry() {
+  let action = withdrawal();
+  assert!(
+    action
+      .signing_hash(Network::Mainnet, REQUEST_NONCE, None, None)
+      .is_ok()
+  );
+  assert!(
+    action
+      .signing_hash(
+        Network::Mainnet,
+        REQUEST_NONCE,
+        None,
+        Some(REQUEST_NONCE + 30_000),
+      )
+      .is_err()
+  );
+}
+
+#[test]
+fn reservation_omits_only_an_unset_destination() {
+  let addressed = ExchangeAction::ReserveRequestWeight(ReserveRequestWeightAction::new(
+    10,
+    Some(Address::repeat_byte(0x11)),
+  ));
+  assert_eq!(
+    encode_action_msgpack(&addressed).unwrap().as_slice(),
+    b"\x83\xa4type\xb4reserveRequestWeight\xa6weight\x0a\xabdestination\xd9\x2a0x1111111111111111111111111111111111111111"
+  );
+  assert_eq!(
+    serde_json::to_value(addressed).unwrap()["destination"],
+    "0x1111111111111111111111111111111111111111"
+  );
+
+  let own = ExchangeAction::ReserveRequestWeight(ReserveRequestWeightAction::new(10, None));
+  assert_eq!(
+    encode_action_msgpack(&own).unwrap().as_slice(),
+    b"\x82\xa4type\xb4reserveRequestWeight\xa6weight\x0a"
+  );
+  assert_eq!(
+    serde_json::to_value(own).unwrap(),
+    serde_json::json!({"type": "reserveRequestWeight", "weight": 10})
+  );
+}
 
 // Well-known Hardhat/Foundry test account #0 private key (public test vector only).
 const TEST_PRIVATE_KEY_HEX: &str =
