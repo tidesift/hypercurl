@@ -199,6 +199,20 @@ fn exchange_response_still_rejects_invalid_envelopes() {
 
 #[cfg(feature = "serde")]
 #[test]
+fn exchange_response_rejects_non_string_success_status() {
+  let malformed = r#"{"status":{"ok":null},"response":{"type":"default"}}"#;
+  assert!(serde_json::from_str::<ExchangeResponse>(malformed).is_err());
+}
+
+#[cfg(feature = "serde")]
+#[test]
+fn exchange_response_rejects_non_string_error_status_after_response() {
+  let malformed = r#"{"response":"x","status":{"err":null}}"#;
+  assert!(serde_json::from_str::<ExchangeResponse>(malformed).is_err());
+}
+
+#[cfg(feature = "serde")]
+#[test]
 fn exchange_response_supports_borrowed_and_optional_payloads() {
   let borrowed: ExchangeResponse<&str> =
     serde_json::from_str(r#"{"response":"borrowed","status":"ok"}"#).unwrap();
