@@ -38,6 +38,11 @@ pub enum SigningError {
   #[error("failed to encode L1 action as canonical MsgPack: {0}")]
   MsgPack(#[from] rmp_serde::encode::Error),
 
+  /// The request envelope is incompatible with its user-signed action.
+  #[view(skip)]
+  #[error("invalid user-signed action envelope: {0}")]
+  InvalidUserEnvelope(&'static str),
+
   /// The provided private key bytes or hex string were invalid.
   #[error("invalid secp256k1 private key")]
   InvalidPrivateKey,
@@ -706,24 +711,46 @@ impl SignableAction for ExchangeAction {
     vault_address: Option<Address>,
     expires_after: Option<u64>,
   ) -> Result<B256, SigningError> {
+    // User actions carry their own Hyperliquid network and timestamp. The wallet's
+    // signatureChainId is independent of the selected Hyperliquid network.
+    let user_digest =
+      |action: &dyn UserSignedAction, chain: HyperliquidChain, embedded_nonce: u64| {
+        if chain != network.chain() {
+          return Err(SigningError::InvalidUserEnvelope(
+            "hyperliquidChain does not match the selected network",
+          ));
+        }
+        if embedded_nonce != nonce {
+          return Err(SigningError::InvalidUserEnvelope(
+            "action time or nonce does not match the request nonce",
+          ));
+        }
+        if expires_after.is_some() {
+          return Err(SigningError::InvalidUserEnvelope(
+            "expiresAfter is unsupported",
+          ));
+        }
+        Ok(action.user_signed_digest())
+      };
+
     match self {
-      Self::UsdSend(a) => Ok(a.user_signed_digest()),
-      Self::SpotSend(a) => Ok(a.user_signed_digest()),
-      Self::Withdraw3(a) => Ok(a.user_signed_digest()),
-      Self::UsdClassTransfer(a) => Ok(a.user_signed_digest()),
-      Self::SendAsset(a) => Ok(a.user_signed_digest()),
-      Self::SendToEvmWithData(a) => Ok(a.user_signed_digest()),
-      Self::ApproveAgent(a) => Ok(a.user_signed_digest()),
-      Self::ApproveBuilderFee(a) => Ok(a.user_signed_digest()),
-      Self::CDeposit(a) => Ok(a.user_signed_digest()),
-      Self::CWithdraw(a) => Ok(a.user_signed_digest()),
-      Self::TokenDelegate(a) => Ok(a.user_signed_digest()),
-      Self::ConvertToMultiSigUser(a) => Ok(a.user_signed_digest()),
-      Self::UserDexAbstraction(a) => Ok(a.user_signed_digest()),
-      Self::UserSetAbstraction(a) => Ok(a.user_signed_digest()),
-      Self::UserPortfolioMargin(a) => Ok(a.user_signed_digest()),
-      Self::LinkStakingUser(a) => Ok(a.user_signed_digest()),
-      Self::StakingLinkDisableTradingUser(a) => Ok(a.user_signed_digest()),
+      Self::UsdSend(a) => user_digest(a, a.hyperliquid_chain(), a.time()),
+      Self::SpotSend(a) => user_digest(a, a.hyperliquid_chain(), a.time()),
+      Self::Withdraw3(a) => user_digest(a, a.hyperliquid_chain(), a.time()),
+      Self::UsdClassTransfer(a) => user_digest(a, a.hyperliquid_chain(), a.nonce()),
+      Self::SendAsset(a) => user_digest(a, a.hyperliquid_chain(), a.nonce()),
+      Self::SendToEvmWithData(a) => user_digest(a, a.hyperliquid_chain(), a.nonce()),
+      Self::ApproveAgent(a) => user_digest(a, a.hyperliquid_chain(), a.nonce()),
+      Self::ApproveBuilderFee(a) => user_digest(a, a.hyperliquid_chain(), a.nonce()),
+      Self::CDeposit(a) => user_digest(a, a.hyperliquid_chain(), a.nonce()),
+      Self::CWithdraw(a) => user_digest(a, a.hyperliquid_chain(), a.nonce()),
+      Self::TokenDelegate(a) => user_digest(a, a.hyperliquid_chain(), a.nonce()),
+      Self::ConvertToMultiSigUser(a) => user_digest(a, a.hyperliquid_chain(), a.nonce()),
+      Self::UserDexAbstraction(a) => user_digest(a, a.hyperliquid_chain(), a.nonce()),
+      Self::UserSetAbstraction(a) => user_digest(a, a.hyperliquid_chain(), a.nonce()),
+      Self::UserPortfolioMargin(a) => user_digest(a, a.hyperliquid_chain(), a.nonce()),
+      Self::LinkStakingUser(a) => user_digest(a, a.hyperliquid_chain(), a.nonce()),
+      Self::StakingLinkDisableTradingUser(a) => user_digest(a, a.hyperliquid_chain(), a.nonce()),
       Self::MultiSig(a) => {
         let multi_sig_action_hash =
           l1_action_hash(a.as_ref(), nonce, vault_address, expires_after)?;

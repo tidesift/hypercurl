@@ -189,6 +189,12 @@ fn user_signed_eip712_digests_match_python_sdk_reference_vectors() {
     user_signed_signing_hash(&usd_send),
     b256!("0x3d9af7a0ac85a053f6eb5d94f2e58203c2eac17a6201d6822ab360a7162a83fa")
   );
+  assert_eq!(
+    ExchangeAction::UsdSend(usd_send)
+      .signing_hash(Network::Mainnet, 1_700_000_000_000, None, None)
+      .unwrap(),
+    b256!("0x3d9af7a0ac85a053f6eb5d94f2e58203c2eac17a6201d6822ab360a7162a83fa")
+  );
 
   let builder_fee = ApproveBuilderFeeAction::new(
     HyperliquidChain::Mainnet,
@@ -211,6 +217,12 @@ fn user_signed_eip712_digests_match_python_sdk_reference_vectors() {
   );
   assert_eq!(
     user_signed_signing_hash(&approve_agent),
+    b256!("0xd02539e2846e722a9290ed80384cbdd6a69f7dc52d1c20111fa4032984a12fe6")
+  );
+  assert_eq!(
+    ExchangeAction::ApproveAgent(approve_agent)
+      .signing_hash(Network::Testnet, 42, None, None)
+      .unwrap(),
     b256!("0xd02539e2846e722a9290ed80384cbdd6a69f7dc52d1c20111fa4032984a12fe6")
   );
 }
