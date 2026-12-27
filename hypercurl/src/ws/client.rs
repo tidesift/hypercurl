@@ -34,6 +34,8 @@ pub struct Client<C: SyncWsConnector> {
   transport: Option<C::Transport>,
   session: WsSession,
   started_at: Instant,
+  #[cfg(test)]
+  now_ms_override: Option<u64>,
   deferred_events: VecDeque<WsEvent>,
   pending_error: Option<<C::Transport as SyncWsTransport>::Error>,
   closed: bool,
@@ -104,6 +106,8 @@ impl<C: SyncWsConnector> Client<C> {
       transport: Some(transport),
       session,
       started_at,
+      #[cfg(test)]
+      now_ms_override: None,
       deferred_events: VecDeque::new(),
       pending_error: None,
       closed: false,
@@ -191,14 +195,17 @@ impl<C: SyncWsConnector> Client<C> {
   }
 
   fn flush_outbound(&mut self) -> Result<(), WsError<<C::Transport as SyncWsTransport>::Error>> {
-    let Some(transport) = self.transport.as_mut() else {
+    if self.transport.is_none() {
       return Ok(());
-    };
-    let started_at = self.started_at;
-    while let Some(msg) = self
-      .session
-      .poll_transmit(u64::try_from(started_at.elapsed().as_millis()).unwrap_or(u64::MAX))
-    {
+    }
+    loop {
+      let now_ms = self.now_ms();
+      let Some(msg) = self.session.poll_transmit(now_ms) else {
+        break;
+      };
+      let Some(transport) = self.transport.as_mut() else {
+        break;
+      };
       send_outbound_frame(transport, msg).map_err(WsError::Transport)?;
     }
     Ok(())
@@ -251,6 +258,10 @@ impl<C: SyncWsConnector> Client<C> {
 
   #[inline]
   fn now_ms(&self) -> u64 {
+    #[cfg(test)]
+    if let Some(now_ms) = self.now_ms_override {
+      return now_ms;
+    }
     u64::try_from(self.started_at.elapsed().as_millis()).unwrap_or(u64::MAX)
   }
 }
@@ -435,3 +446,6 @@ fn send_outbound_frame<T: SyncWsTransport>(
 ) -> Result<(), T::Error> {
   transport.send_frame(WsFrame::Text(msg.into_string()))
 }
+
+#[cfg(test)]
+mod tests;
