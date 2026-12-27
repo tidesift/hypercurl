@@ -136,7 +136,7 @@ impl<C: SyncWsConnector> Client<C> {
   ) -> Result<bool, WsError<<C::Transport as SyncWsTransport>::Error>> {
     let added = self.session.subscribe(subscription)?;
     if added {
-      self.flush_outbound()?;
+      self.flush_outbound_direct()?;
     }
     Ok(added)
   }
@@ -148,7 +148,7 @@ impl<C: SyncWsConnector> Client<C> {
   ) -> Result<bool, WsError<<C::Transport as SyncWsTransport>::Error>> {
     let removed = self.session.unsubscribe(subscription)?;
     if removed {
-      self.flush_outbound()?;
+      self.flush_outbound_direct()?;
     }
     Ok(removed)
   }
@@ -157,7 +157,7 @@ impl<C: SyncWsConnector> Client<C> {
   pub fn send_ping(&mut self) -> Result<bool, WsError<<C::Transport as SyncWsTransport>::Error>> {
     let queued = self.session.send_ping()?;
     if queued {
-      self.flush_outbound()?;
+      self.flush_outbound_direct()?;
     }
     Ok(queued)
   }
@@ -170,7 +170,7 @@ impl<C: SyncWsConnector> Client<C> {
   ) -> Result<u64, WsError<<C::Transport as SyncWsTransport>::Error>> {
     let now_ms = self.now_ms();
     let id = self.session.post_operation(now_ms, op)?;
-    self.flush_outbound()?;
+    self.flush_outbound_direct()?;
     Ok(id)
   }
 
@@ -209,6 +209,36 @@ impl<C: SyncWsConnector> Client<C> {
       send_outbound_frame(transport, msg).map_err(WsError::Transport)?;
     }
     Ok(())
+  }
+
+  fn flush_outbound_direct(
+    &mut self,
+  ) -> Result<(), WsError<<C::Transport as SyncWsTransport>::Error>> {
+    match self.flush_outbound() {
+      Err(WsError::Transport(err)) => {
+        self.on_connection_loss(None, None);
+        Err(WsError::Transport(err))
+      }
+      other => other,
+    }
+  }
+
+  fn on_connection_loss(
+    &mut self,
+    reason: Option<&str>,
+    cause: Option<<C::Transport as SyncWsTransport>::Error>,
+  ) {
+    if let Some(mut transport) = self.transport.take() {
+      let _ = transport.close();
+    }
+    match reason {
+      Some(reason) => self.session.handle_disconnected_because(reason),
+      None => self.session.handle_disconnected(),
+    }
+    self.pending_error = cause;
+    if !self.options.reconnect_policy().is_enabled() {
+      self.closed = true;
+    }
   }
 
   fn reconnect_or_fail(
@@ -263,6 +293,15 @@ impl<C: SyncWsConnector> Client<C> {
       return now_ms;
     }
     u64::try_from(self.started_at.elapsed().as_millis()).unwrap_or(u64::MAX)
+  }
+
+  fn take_session_event(&mut self) -> Option<WsEvent> {
+    let event = self.session.poll_event()?;
+    if matches!(event, WsEvent::HeartbeatTimeout) {
+      let reason = format!("no pong for {} ms", self.session.config().pong_timeout_ms());
+      self.on_connection_loss(Some(&reason), None);
+    }
+    Some(event)
   }
 }
 
@@ -346,12 +385,7 @@ where
     &mut self,
   ) -> Result<WsEvent, WsError<<C::Transport as SyncWsTransport>::Error>> {
     loop {
-      if let Some(ev) = self.session.poll_event() {
-        if matches!(ev, WsEvent::HeartbeatTimeout) {
-          let reason = format!("no pong for {} ms", self.session.config().pong_timeout_ms());
-          self.on_connection_loss(&reason, None);
-          return Ok(ev);
-        }
+      if let Some(ev) = self.take_session_event() {
         return Ok(ev);
       }
 
@@ -369,7 +403,7 @@ where
           match err {
             WsError::Transport(t_err) => {
               let reason = t_err.to_string();
-              self.on_connection_loss(&reason, Some(t_err));
+              self.on_connection_loss(Some(&reason), Some(t_err));
             }
             other => return Err(other),
           }
@@ -377,15 +411,29 @@ where
         continue;
       }
 
+      let now_ms = self.now_ms();
+      if self
+        .session
+        .poll_timeout()
+        .is_some_and(|deadline| deadline <= now_ms)
+      {
+        self.session.handle_timeout(now_ms);
+        continue;
+      }
+
       if let Err(err) = self.flush_outbound() {
         match err {
           WsError::Transport(t_err) => {
             let reason = t_err.to_string();
-            self.on_connection_loss(&reason, Some(t_err));
+            self.on_connection_loss(Some(&reason), Some(t_err));
             continue;
           }
           other => return Err(other),
         }
+      }
+
+      if let Some(ev) = self.take_session_event() {
+        return Ok(ev);
       }
 
       let now_ms = self.now_ms();
@@ -405,12 +453,12 @@ where
             && let Err(err) = transport.send_frame(WsFrame::Pong(payload))
           {
             let reason = err.to_string();
-            self.on_connection_loss(&reason, Some(err));
+            self.on_connection_loss(Some(&reason), Some(err));
           }
         }
         Ok(Some(WsFrame::Pong(_) | WsFrame::Binary(_))) => {}
         Ok(Some(WsFrame::Close)) => {
-          self.on_connection_loss("closed by the server", None);
+          self.on_connection_loss(Some("closed by the server"), None);
         }
         Ok(None) => {
           let now_ms = self.now_ms();
@@ -418,24 +466,9 @@ where
         }
         Err(err) => {
           let reason = err.to_string();
-          self.on_connection_loss(&reason, Some(err));
+          self.on_connection_loss(Some(&reason), Some(err));
         }
       }
-    }
-  }
-
-  fn on_connection_loss(
-    &mut self,
-    reason: &str,
-    cause: Option<<C::Transport as SyncWsTransport>::Error>,
-  ) {
-    if let Some(mut transport) = self.transport.take() {
-      let _ = transport.close();
-    }
-    self.session.handle_disconnected_because(reason);
-    self.pending_error = cause;
-    if !self.options.reconnect_policy().is_enabled() {
-      self.closed = true;
     }
   }
 }

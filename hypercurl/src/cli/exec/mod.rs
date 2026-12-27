@@ -351,6 +351,17 @@ fn execute_explorer<W: Write>(
 }
 
 fn build_order_action(args: &OrderArgs) -> Result<OrderAction, CliError> {
+  if args.tif.is_some() && args.trigger_px.is_some() {
+    return Err(CliError::InvalidArgument(Utf8Bytes::from_static(
+      "--tif cannot be combined with --trigger-px",
+    )));
+  }
+  if args.is_market && args.trigger_px.is_none() {
+    return Err(CliError::InvalidArgument(Utf8Bytes::from_static(
+      "--is-market requires --trigger-px",
+    )));
+  }
+
   let order_type = match (args.trigger_px, args.tpsl) {
     (Some(trigger_px), Some(tpsl)) => OrderType::trigger(args.is_market, trigger_px, tpsl.into()),
     (Some(_), None) => {
@@ -576,7 +587,7 @@ fn build_exchange_action(
       )),
       nonce,
       None,
-      None,
+      expires_after,
     ),
     ExchangeSubcommand::SetReferrer(args) => (
       ExchangeAction::SetReferrer(SetReferrerAction::new(Utf8Bytes::copy_from_str(
@@ -584,7 +595,7 @@ fn build_exchange_action(
       ))),
       nonce,
       None,
-      None,
+      expires_after,
     ),
     ExchangeSubcommand::Raw(raw) => {
       let text = raw.load_text()?;

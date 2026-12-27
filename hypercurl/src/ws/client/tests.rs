@@ -240,7 +240,7 @@ fn direct_operations_do_not_require_transport_error_formatting() {
     client.subscribe(Subscription::FastAssetCtxs),
     Ok(true)
   ));
-  assert!(matches!(client.post_operation(&AllMids), Ok(_)));
+  assert!(client.post_operation(&AllMids).is_ok());
   assert!(matches!(client.send_ping(), Ok(true)));
   assert!(matches!(
     client.unsubscribe(&Subscription::FastAssetCtxs),
