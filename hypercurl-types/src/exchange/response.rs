@@ -34,9 +34,50 @@ const _: () = {
   use core::fmt;
   use serde::{
     Deserializer, Serializer,
-    de::{MapAccess, Visitor, value::MapAccessDeserializer},
+    de::{
+      DeserializeSeed, MapAccess, Visitor,
+      value::{MapAccessDeserializer, StrDeserializer},
+    },
     ser::SerializeMap,
   };
+
+  struct StringStatusMap<A> {
+    inner: A,
+    is_status: bool,
+  }
+
+  impl<'de, A: MapAccess<'de>> MapAccess<'de> for StringStatusMap<A> {
+    type Error = A::Error;
+
+    fn next_key_seed<K>(&mut self, seed: K) -> Result<Option<K::Value>, Self::Error>
+    where
+      K: DeserializeSeed<'de>,
+    {
+      let Some(key) = self.inner.next_key::<Utf8Bytes>()? else {
+        return Ok(None);
+      };
+      self.is_status = key.as_str() == "status";
+      seed
+        .deserialize(StrDeserializer::<A::Error>::new(key.as_str()))
+        .map(Some)
+    }
+
+    fn next_value_seed<V>(&mut self, seed: V) -> Result<V::Value, Self::Error>
+    where
+      V: DeserializeSeed<'de>,
+    {
+      if self.is_status {
+        let tag = self.inner.next_value::<Utf8Bytes>()?;
+        seed.deserialize(StrDeserializer::<A::Error>::new(tag.as_str()))
+      } else {
+        self.inner.next_value_seed(seed)
+      }
+    }
+
+    fn size_hint(&self) -> Option<usize> {
+      self.inner.size_hint()
+    }
+  }
 
   // The response field is required even when the success payload is an Option.
   #[derive(Deserialize)]
@@ -88,6 +129,10 @@ const _: () = {
         where
           A: MapAccess<'de>,
         {
+          let map = StringStatusMap {
+            inner: map,
+            is_status: false,
+          };
           match ResponseEnvelope::deserialize(MapAccessDeserializer::new(map))? {
             ResponseEnvelope::Ok(Required(data)) => Ok(ExchangeResponse::Ok(data)),
             ResponseEnvelope::Err(message) => Ok(ExchangeResponse::Err(message)),
