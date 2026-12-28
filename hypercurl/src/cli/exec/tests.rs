@@ -136,6 +136,105 @@ fn exchange_help_warns_against_retrying_a_batch_from_exit_status() {
   assert!(help.contains("retrying the whole batch"));
 }
 
+fn action_with_expiry(
+  action_args: &[&str],
+  expiry_flags: &[&str],
+  resolved_expiry: Option<u64>,
+) -> Result<(ExchangeAction, u64, Option<Address>, Option<u64>), crate::cli::CliError> {
+  let mut args = vec!["hypercurl", "exchange"];
+  args.extend_from_slice(expiry_flags);
+  args.extend_from_slice(action_args);
+  let cli = Cli::try_parse_from(args).unwrap();
+  let Command::Exchange(command) = cli.command_ref() else {
+    panic!("expected exchange command");
+  };
+  build_exchange_action(
+    command,
+    Network::Mainnet,
+    FIXED_NOW_MS,
+    None,
+    resolved_expiry,
+  )
+}
+
+#[test]
+fn user_actions_reject_explicit_expiry_and_ignore_inherited_expiry() {
+  let address = "0x1111111111111111111111111111111111111111";
+  let raw_usd = r#"{"type":"usdSend","hyperliquidChain":"Mainnet","signatureChainId":"0xa4b1","destination":"0x1111111111111111111111111111111111111111","amount":"1","time":1700000000000}"#;
+  let raw_class = r#"{"type":"usdClassTransfer","hyperliquidChain":"Mainnet","signatureChainId":"0xa4b1","amount":"1","toPerp":true,"nonce":1700000000000}"#;
+  let actions: &[&[&str]] = &[
+    &["usd-send", "--destination", address, "--amount", "1"],
+    &[
+      "spot-send",
+      "--destination",
+      address,
+      "--token",
+      "USDC",
+      "--amount",
+      "1",
+    ],
+    &["withdraw", "--destination", address, "--amount", "1"],
+    &["usd-class-transfer", "--amount", "1"],
+    &["approve-agent", "--agent-address", address],
+    &[
+      "approve-builder-fee",
+      "--builder",
+      address,
+      "--max-fee-rate",
+      "0.01%",
+    ],
+    &["raw", raw_usd],
+    &["raw", raw_class],
+  ];
+  let file = CliFileOptions::from_json_str(r#"{"expiresIn":"30s"}"#).unwrap();
+  let cli = Cli::try_parse_from(["hypercurl", "exchange", "noop"]).unwrap();
+  let resolved =
+    crate::cli::options::CliOptions::from_layers(Some(file), None, cli.to_cli_options().unwrap())
+      .resolve()
+      .unwrap();
+  let inherited = FIXED_NOW_MS + resolved.signing().expires_in().unwrap().as_millis() as u64;
+  assert_eq!(inherited, 1_700_000_030_000);
+
+  for action in actions {
+    let (_, nonce, _, expires) = action_with_expiry(action, &[], Some(inherited)).unwrap();
+    assert_eq!(nonce, FIXED_NOW_MS, "{action:?}");
+    assert_eq!(expires, None, "{action:?}");
+    assert_eq!(action_with_expiry(action, &[], None).unwrap().3, None);
+    for flags in [
+      &["--expires-in", "30s"][..],
+      &["--expires-after", "1700000030000"][..],
+    ] {
+      let err = action_with_expiry(action, flags, Some(inherited)).unwrap_err();
+      assert!(err.is_invalid_argument(), "{action:?}: {err}");
+    }
+  }
+}
+
+#[test]
+fn l1_and_multisig_actions_keep_resolved_expiry() {
+  let multi = r#"{"type":"multiSig","signatureChainId":"0xa4b1","signatures":[],"payload":{"multiSigUser":"0x1111111111111111111111111111111111111111","outerSigner":"0x2222222222222222222222222222222222222222","action":{"type":"noop"}}}"#;
+  for action in [&["noop"][..], &["raw", multi][..]] {
+    assert_eq!(
+      action_with_expiry(action, &[], Some(1_700_000_030_000))
+        .unwrap()
+        .3,
+      Some(1_700_000_030_000)
+    );
+    assert_eq!(action_with_expiry(action, &[], None).unwrap().3, None);
+    for flags in [
+      &["--expires-in", "30s"][..],
+      &["--expires-after", "1700000030000"][..],
+    ] {
+      assert_eq!(
+        action_with_expiry(action, flags, Some(1_700_000_030_000))
+          .unwrap()
+          .3,
+        Some(1_700_000_030_000)
+      );
+    }
+  }
+}
+
 #[test]
 fn endpoints_subcommand_honors_cli_over_env_over_file_precedence() {
   let file = CliFileOptions::from_json_str(

@@ -476,7 +476,7 @@ fn build_exchange_action(
   CliError,
 > {
   let chain = network.chain();
-  Ok(match cmd.action() {
+  let (action, nonce, vault_address, mut expires_after) = match cmd.action() {
     ExchangeSubcommand::Address => unreachable!("handled above"),
     ExchangeSubcommand::Order(args) => (
       ExchangeAction::Order(build_order_action(args)?),
@@ -634,7 +634,18 @@ fn build_exchange_action(
       let action: ExchangeAction = serde_json::from_str(&text)?;
       (action, nonce, vault_address, expires_after)
     }
-  })
+  };
+
+  if action.is_user_signed() && !matches!(&action, ExchangeAction::MultiSig(_)) {
+    if cmd.signing().expires_after().is_some() || cmd.signing().expires_in().is_some() {
+      return Err(CliError::InvalidArgument(Utf8Bytes::from_static(
+        "--expires-in and --expires-after are not supported for user-signed actions",
+      )));
+    }
+    expires_after = None;
+  }
+
+  Ok((action, nonce, vault_address, expires_after))
 }
 
 fn execute_exchange<W: Write>(
