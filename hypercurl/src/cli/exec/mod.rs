@@ -19,10 +19,11 @@ use crate::{
   },
   exchange::{
     ApproveAgentAction, ApproveBuilderFeeAction, BuilderFee, CancelAction, CancelByCloidAction,
-    CancelByCloidWire, CancelWire, ExchangeAction, NoopAction, OrderAction, OrderGrouping,
-    OrderType, OrderWire, ScheduleCancelAction, SetReferrerAction, SpotSendAction, Tif,
-    UpdateIsolatedMarginAction, UpdateLeverageAction, UsdClassTransferAction, UsdSendAction,
-    VaultTransferAction, Withdraw3Action,
+    CancelByCloidWire, CancelStatus, CancelWire, ExchangeAction, ExchangeResponse,
+    ExchangeResponseData, NoopAction, OrderAction, OrderGrouping, OrderStatus, OrderType,
+    OrderWire, ScheduleCancelAction, SetReferrerAction, SpotSendAction, Tif, TwapCancelStatus,
+    TwapOrderStatus, UpdateIsolatedMarginAction, UpdateLeverageAction, UsdClassTransferAction,
+    UsdSendAction, VaultTransferAction, Withdraw3Action,
   },
   explorer::ActionTag,
   info::{L2BookRequest, UserFillsRequest},
@@ -80,6 +81,37 @@ fn write_json<T: Serialize, W: Write>(
   }
   out.write_all(b"\n")?;
   Ok(())
+}
+
+fn write_exchange_response<W: Write>(
+  response: &ExchangeResponse,
+  format: OutputFormat,
+  out: &mut W,
+) -> Result<(), CliError> {
+  write_json(response, format, out)?;
+  let rejected = match response {
+    ExchangeResponse::Err(_) => true,
+    ExchangeResponse::Ok(ExchangeResponseData::Order(data)) => data
+      .statuses()
+      .iter()
+      .any(|status| matches!(status, OrderStatus::Error(_))),
+    ExchangeResponse::Ok(ExchangeResponseData::Cancel(data)) => data
+      .statuses()
+      .iter()
+      .any(|status| matches!(status, CancelStatus::Error(_))),
+    ExchangeResponse::Ok(ExchangeResponseData::TwapOrder(data)) => {
+      matches!(data.status(), TwapOrderStatus::Error(_))
+    }
+    ExchangeResponse::Ok(ExchangeResponseData::TwapCancel(data)) => {
+      matches!(data.status(), TwapCancelStatus::Error(_))
+    }
+    ExchangeResponse::Ok(_) => false,
+  };
+  if rejected {
+    Err(CliError::ExchangeRejected)
+  } else {
+    Ok(())
+  }
 }
 
 fn current_timestamp_ms() -> u64 {
@@ -652,7 +684,7 @@ fn execute_exchange<W: Write>(
 
   let client = resolved.build_client().exchange();
   let response = client.send_signed_action(signed)?.into_data().into_inner();
-  write_json(&response, format, out)
+  write_exchange_response(&response, format, out)
 }
 
 #[cfg(test)]

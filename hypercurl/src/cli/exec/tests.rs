@@ -36,6 +36,107 @@ fn run_with_layers(
 }
 
 #[test]
+fn exchange_response_preserves_every_status_before_reporting_rejection() {
+  use crate::{cli::options::OutputFormat, exchange::ExchangeResponse};
+
+  let cases = [
+    (
+      r#"{"status":"ok","response":{"type":"order","data":{"statuses":[{"resting":{"oid":42}},{"error":"rejected"}]}}}"#,
+      true,
+    ),
+    (
+      r#"{"status":"ok","response":{"type":"cancel","data":{"statuses":["success",{"error":"missing"}]}}}"#,
+      true,
+    ),
+    (r#"{"status":"err","response":"denied"}"#, true),
+    (
+      r#"{"status":"ok","response":{"type":"twapOrder","data":{"status":{"error":"rejected"}}}}"#,
+      true,
+    ),
+    (
+      r#"{"status":"ok","response":{"type":"twapCancel","data":{"status":{"error":"missing"}}}}"#,
+      true,
+    ),
+    (
+      r#"{"status":"ok","response":{"type":"order","data":{"statuses":[{"resting":{"oid":42}},"waitingForFill","waitingForTrigger"]}}}"#,
+      false,
+    ),
+    (
+      r#"{"status":"ok","response":{"type":"cancel","data":{"statuses":["success"]}}}"#,
+      false,
+    ),
+    (
+      r#"{"status":"ok","response":{"type":"twapOrder","data":{"status":{"running":{"twapId":77}}}}}"#,
+      false,
+    ),
+    (
+      r#"{"status":"ok","response":{"type":"twapCancel","data":{"status":"success"}}}"#,
+      false,
+    ),
+    (r#"{"status":"ok","response":{"type":"default"}}"#, false),
+  ];
+
+  for format in [OutputFormat::Compact, OutputFormat::Pretty] {
+    for (json, rejected) in cases {
+      let response: ExchangeResponse = serde_json::from_str(json).unwrap();
+      let mut out = Vec::new();
+      let result = super::write_exchange_response(&response, format, &mut out);
+      assert_eq!(
+        matches!(result, Err(crate::cli::CliError::ExchangeRejected)),
+        rejected,
+        "{json}"
+      );
+      assert_eq!(
+        serde_json::from_slice::<Value>(&out).unwrap(),
+        serde_json::from_str::<Value>(json).unwrap(),
+        "{json}"
+      );
+      assert_eq!(out.last(), Some(&b'\n'));
+    }
+  }
+}
+
+#[test]
+fn exchange_response_propagates_output_error_before_rejection() {
+  struct FailingWriter;
+  impl std::io::Write for FailingWriter {
+    fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+      Err(std::io::Error::other("output failed"))
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+      Ok(())
+    }
+  }
+
+  let response = serde_json::from_str(r#"{"status":"err","response":"denied"}"#).unwrap();
+  let result = super::write_exchange_response(
+    &response,
+    crate::cli::options::OutputFormat::Compact,
+    &mut FailingWriter,
+  );
+  assert!(result.is_err());
+  assert!(!matches!(
+    result,
+    Err(crate::cli::CliError::ExchangeRejected)
+  ));
+}
+
+#[test]
+fn exchange_help_warns_against_retrying_a_batch_from_exit_status() {
+  use clap::CommandFactory;
+
+  let mut command = Cli::command();
+  let help = command
+    .find_subcommand_mut("exchange")
+    .unwrap()
+    .render_long_help()
+    .to_string();
+  assert!(help.contains("nonzero exit"));
+  assert!(help.contains("retrying the whole batch"));
+}
+
+#[test]
 fn endpoints_subcommand_honors_cli_over_env_over_file_precedence() {
   let file = CliFileOptions::from_json_str(
     r#"{

@@ -118,6 +118,10 @@ pub enum CliError {
   #[error("{0}")]
   InvalidArgument(Utf8Bytes),
 
+  /// The exchange rejected the action or at least one item in a batch.
+  #[error("exchange rejected the action or part of the batch; inspect the complete response")]
+  ExchangeRejected,
+
   /// Reading a config/payload file or writing CLI output failed.
   #[error(transparent)]
   Io(#[from] std::io::Error),

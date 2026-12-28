@@ -256,6 +256,7 @@ pub enum Command {
   Explorer(ExplorerCommand),
 
   /// Sign and submit (or `--dry-run` inspect) `POST /exchange` actions.
+  #[command(after_help = "A nonzero exit alone never authorizes retrying the whole batch.")]
   Exchange(ExchangeCommand),
 }
 
