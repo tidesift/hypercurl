@@ -236,13 +236,16 @@ mod serde_tests {
     let mut connected = 0;
     while let Some(event) = session.poll_event() {
       match event {
-        WsEvent::PostFailed(failure) => failures.push(failure.id()),
+        WsEvent::PostFailed(failure) => failures.push((failure.id(), failure.reason())),
         WsEvent::Connected => connected += 1,
         WsEvent::Disconnected(_) => {}
         other => panic!("unexpected event: {other:?}"),
       }
     }
-    assert_eq!(failures, [sent, queued]);
+    assert_eq!(
+      failures,
+      [(sent, PostFailure::Unknown), (queued, PostFailure::NotSent)]
+    );
     assert_eq!(connected, 1);
     assert_eq!(
       session.poll_transmit(10).unwrap().kind(),
@@ -322,7 +325,7 @@ mod serde_tests {
     assert!(matches!(
       session.poll_event(),
       Some(WsEvent::PostFailed(failure))
-        if failure.id() == post_id && failure.reason() == PostFailure::Disconnected
+        if failure.id() == post_id && failure.reason() == PostFailure::Unknown
     ));
 
     // Reconnect replays `l2` automatically and does NOT replay `bbo`.
@@ -417,6 +420,85 @@ mod serde_tests {
   }
 
   #[test]
+  fn queued_post_cancellation_and_uncorrelated_answers_do_not_transmit() {
+    let mut session = session_with_spent_budget(1_000);
+    let queued = session.post_operation(0, &AllMids).unwrap();
+    let answer = r#"{"channel":"post","data":{"id":1,"response":{"type":"info","payload":{"type":"allMids","data":{}}}}}"#;
+    session.handle_text_or_keep(1, answer).unwrap();
+    assert!(matches!(
+      session.poll_event_with_raw(),
+      Some((WsEvent::PostResponse(response), None)) if response.id() == queued
+    ));
+    assert_eq!(session.inflight_post_count(), 1);
+    assert!(session.cancel_queued_post(queued));
+    assert!(!session.cancel_queued_post(queued));
+    assert!(matches!(
+      session.poll_event(),
+      Some(WsEvent::PostFailed(failure))
+        if failure.id() == queued && failure.reason() == PostFailure::NotSent
+    ));
+    assert!(session.poll_transmit(100).is_none());
+    assert!(session.poll_event().is_none());
+    assert_eq!(session.inflight_post_count(), 0);
+  }
+
+  #[test]
+  fn malformed_correlated_reply_keeps_the_original_frame() {
+    let config = WsSessionConfig::public_default()
+      .with_ping_interval_ms(0)
+      .with_outbound_rate_limit(0, 100);
+    let mut session = WsSession::new(config);
+    session.handle_connected(0);
+    assert!(matches!(session.poll_event(), Some(WsEvent::Connected)));
+    let id = session.post_operation(0, &AllMids).unwrap();
+    assert_eq!(
+      session.poll_transmit(0).unwrap().kind(),
+      WsOutboundKind::Post(id)
+    );
+    assert!(!session.cancel_queued_post(id));
+    let raw =
+      r#"{ "data": { "id": 1, "response": {"type":"newKind", "payload":{}} }, "channel":"post" }"#;
+    session.handle_text_or_keep(1, raw).unwrap();
+    assert!(matches!(
+      session.poll_event(),
+      Some(WsEvent::PostFailed(failure))
+        if failure.id() == id
+          && failure.reason() == PostFailure::Unknown
+          && failure.raw_response() == Some(raw)
+    ));
+    assert_eq!(session.inflight_post_count(), 0);
+    assert!(session.poll_event().is_none());
+
+    let unmatched =
+      r#"{"channel":"post","data":{"id":99,"response":{"type":"newKind","payload":{}}}}"#;
+    session.handle_text_or_keep(2, unmatched).unwrap();
+    assert!(matches!(
+      session.poll_event(),
+      Some(WsEvent::Unreadable(unreadable)) if unreadable.text() == unmatched
+    ));
+  }
+
+  #[test]
+  fn correlated_response_retains_frame_for_typed_decoding() {
+    let mut session = WsSession::with_defaults();
+    session.handle_connected(0);
+    assert!(matches!(session.poll_event(), Some(WsEvent::Connected)));
+    let id = session.post_operation(0, &AllMids).unwrap();
+    assert_eq!(
+      session.poll_transmit(0).unwrap().kind(),
+      WsOutboundKind::Post(id)
+    );
+    let raw = r#"{ "channel":"post", "data":{"id":1,"response":{"type":"info","payload":{"type":"allMids","data":{}}}} }"#;
+    session.handle_text(1, raw).unwrap();
+    assert!(matches!(
+      session.poll_event_with_raw(),
+      Some((WsEvent::PostResponse(response), Some(frame)))
+        if response.id() == id && frame == raw
+    ));
+    assert_eq!(session.inflight_post_count(), 0);
+  }
+
+  #[test]
   fn expired_queued_post_never_transmits_or_spends_budget() {
     for timer_first in [true, false] {
       for deadline_check in [10, 100] {
@@ -433,7 +515,7 @@ mod serde_tests {
           assert!(matches!(
             session.poll_event(),
             Some(WsEvent::PostFailed(failure))
-              if failure.id() == expired && failure.reason() == PostFailure::TimedOut
+              if failure.id() == expired && failure.reason() == PostFailure::NotSent
           ));
           assert_eq!(session.inflight_post_count(), 0);
         }
@@ -451,7 +533,7 @@ mod serde_tests {
           assert!(matches!(
             session.poll_event(),
             Some(WsEvent::PostFailed(failure))
-              if failure.id() == expired && failure.reason() == PostFailure::TimedOut
+              if failure.id() == expired && failure.reason() == PostFailure::NotSent
           ));
         }
         assert!(session.poll_event().is_none());
@@ -474,7 +556,7 @@ mod serde_tests {
     assert!(matches!(
       session.poll_event(),
       Some(WsEvent::PostFailed(failure))
-        if failure.id() == expired && failure.reason() == PostFailure::TimedOut
+        if failure.id() == expired && failure.reason() == PostFailure::NotSent
     ));
     assert_eq!(
       session.poll_transmit(400).unwrap().kind(),
@@ -501,7 +583,7 @@ mod serde_tests {
       assert!(matches!(
         session.poll_event(),
         Some(WsEvent::PostFailed(failure))
-          if failure.id() == expired && failure.reason() == PostFailure::TimedOut
+          if failure.id() == expired && failure.reason() == PostFailure::NotSent
       ));
       assert!(session.poll_event().is_none());
       assert_eq!(session.inflight_post_count(), 1);
@@ -526,7 +608,7 @@ mod serde_tests {
     assert!(matches!(
       session.poll_event(),
       Some(WsEvent::PostFailed(failure))
-        if failure.id() == sent && failure.reason() == PostFailure::TimedOut
+        if failure.id() == sent && failure.reason() == PostFailure::Unknown
     ));
     session
       .handle_text(
@@ -587,7 +669,7 @@ mod serde_tests {
     assert!(matches!(
       session.poll_event(),
       Some(WsEvent::PostFailed(failure))
-        if failure.id() == id && failure.reason() == PostFailure::TimedOut
+        if failure.id() == id && failure.reason() == PostFailure::Unknown
     ));
     assert_eq!(session.inflight_post_count(), 0);
     assert_eq!(session.poll_timeout(), Some(70_000));
@@ -638,7 +720,7 @@ mod serde_tests {
     assert!(matches!(
       session.poll_event(),
       Some(WsEvent::PostFailed(failure))
-        if failure.id() == post_id && failure.reason() == PostFailure::Disconnected
+        if failure.id() == post_id && failure.reason() == PostFailure::Unknown
     ));
     assert!(session.poll_event().is_none());
   }

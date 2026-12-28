@@ -380,11 +380,11 @@ mod sync_mock_tests {
 
   #[test]
   fn ws_error_post_failed_carries_structured_payload() {
-    let failure = WsPostFailure::new(42, PostFailure::TimedOut);
-    let err: WsError<&'static str> = WsError::from(failure);
+    let failure = WsPostFailure::new(42, PostFailure::Unknown);
+    let err: WsError<&'static str> = WsError::from(failure.clone());
     assert_eq!(err.as_post_failed(), Some(&failure));
     assert_eq!(err.unwrap_post_failed_ref().id(), 42);
-    assert_eq!(err.unwrap_post_failed_ref().reason(), PostFailure::TimedOut);
+    assert_eq!(err.unwrap_post_failed_ref().reason(), PostFailure::Unknown);
     assert!(err.to_string().contains("42"));
   }
 }

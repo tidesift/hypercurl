@@ -329,7 +329,7 @@ mod core_coverage {
       assert!(pd_err.as_session().is_none());
       assert!(pd_err.map_transport(|n| n + 1).is_post_decode());
 
-      let pf_err: WsError<u32> = WsError::PostFailed(WsPostFailure::new(1, PostFailure::TimedOut));
+      let pf_err: WsError<u32> = WsError::PostFailed(WsPostFailure::new(1, PostFailure::Unknown));
       assert!(pf_err.as_post_failed().is_some());
       assert!(pf_err.map_transport(|n| n + 1).is_post_failed());
     }

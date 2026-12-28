@@ -133,7 +133,12 @@ fn direct_post_flush_failure_disconnects_and_never_sends_later_posts() {
   while let Some(event) = client.try_next_event() {
     match event {
       WsEvent::PostFailed(failure) => {
-        assert_eq!(failure.reason(), PostFailure::Disconnected);
+        let expected = if failure.id() == 1 {
+          PostFailure::Unknown
+        } else {
+          PostFailure::NotSent
+        };
+        assert_eq!(failure.reason(), expected);
         failed.push(failure.id());
       }
       _ => panic!("unexpected event after disconnect"),
@@ -174,7 +179,7 @@ fn due_post_failure_is_delivered_before_reading_an_unrelated_frame() {
   assert!(matches!(
     client.next_event(),
     Ok(WsEvent::PostFailed(failure))
-      if failure.id() == id && failure.reason() == PostFailure::TimedOut
+      if failure.id() == id && failure.reason() == PostFailure::Unknown
   ));
   assert_eq!(state.lock().unwrap().reads, 0);
   assert!(matches!(

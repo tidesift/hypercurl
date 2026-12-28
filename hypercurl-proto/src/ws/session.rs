@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use alloy_primitives::Address;
 use hypercurl_types::ws::{Subscription, SubscriptionMethod, WsMessage};
 use packvec::{Utf8Bytes, format_utf8bytes};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use vitrina::View;
 
 use super::{
@@ -38,7 +38,7 @@ pub struct WsSessionConfig {
   /// The duration (ms) to wait for a pong before emitting [`WsEvent::HeartbeatTimeout`].
   #[view(with(const, attrs(inline)))]
   pong_timeout_ms: u64,
-  /// The duration (ms) before an unanswered `post` fails with [`PostFailure::TimedOut`] (`0` disables).
+  /// The duration (ms) before an unanswered `post` fails (`0` disables).
   #[view(with(const, attrs(inline)))]
   post_timeout_ms: u64,
   /// The maximum number of concurrent subscriptions tracked by this session.
@@ -147,24 +147,60 @@ impl WsOutboundMessage {
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
 #[view(view = copy, as_str(attrs(inline)), display, is(attrs(inline)))]
 pub enum PostFailure {
-  /// The WebSocket transport disconnected before a response arrived.
-  #[view(str = "disconnected")]
-  Disconnected,
-  /// The request exceeded [`WsSessionConfig::post_timeout_ms`] without a response.
-  #[view(str = "timed out")]
-  TimedOut,
+  /// The request was removed before it was handed to the transport.
+  #[view(str = "not sent")]
+  NotSent,
+  /// The request was handed to the transport but its outcome is not known.
+  #[view(str = "unknown")]
+  Unknown,
 }
 
 /// Local failure details for an inflight `"method": "post"` request carried by
 /// [`WsEvent::PostFailed`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, thiserror::Error, View)]
-#[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, thiserror::Error)]
 #[error("WebSocket post request {id} failed: {reason}")]
 pub struct WsPostFailure {
   /// The client correlation ID of the failed `post` request.
   id: u64,
-  /// The local failure reason (`Disconnected` or `TimedOut`).
+  /// Whether the request was handed to the transport.
   reason: PostFailure,
+  /// An undecodable correlated response, if one arrived.
+  raw_response: Option<Utf8Bytes>,
+}
+
+impl WsPostFailure {
+  /// Creates a failure without an exchange response.
+  pub const fn new(id: u64, reason: PostFailure) -> Self {
+    Self {
+      id,
+      reason,
+      raw_response: None,
+    }
+  }
+
+  /// Creates an uncertain failure with the original correlated response frame.
+  pub fn unknown_with_response(id: u64, raw_response: &str) -> Self {
+    Self {
+      id,
+      reason: PostFailure::Unknown,
+      raw_response: Some(Utf8Bytes::copy_from_str(raw_response)),
+    }
+  }
+
+  /// Returns the post correlation ID.
+  pub const fn id(&self) -> u64 {
+    self.id
+  }
+
+  /// Returns the request's disposition.
+  pub const fn reason(&self) -> PostFailure {
+    self.reason
+  }
+
+  /// Returns the original correlated response frame, when one could not be decoded.
+  pub fn raw_response(&self) -> Option<&str> {
+    self.raw_response.as_ref().map(Utf8Bytes::as_str)
+  }
 }
 
 /// A WebSocket text frame that could not be decoded, carried by [`WsEvent::Unreadable`].
@@ -265,14 +301,30 @@ pub struct WsSession {
   subscriptions: HashMap<Subscription, SubscriptionState>,
   subscription_order: Vec<Subscription>,
   next_post_id: u64,
-  inflight_posts: BTreeMap<u64, u64>,
+  inflight_posts: BTreeMap<u64, InflightPost>,
   outbound: VecDeque<WsOutboundMessage>,
-  events: VecDeque<WsEvent>,
+  events: VecDeque<(WsEvent, Option<String>)>,
   outbound_budget: Option<RateLimitBudget>,
   outbound_blocked_until_ms: Option<u64>,
   last_inbound_ms: u64,
   ping_queued: bool,
   pending_ping_sent_ms: Option<u64>,
+}
+
+#[derive(Debug, Copy, Clone)]
+struct InflightPost {
+  admitted_at: u64,
+  handed_off: bool,
+}
+
+impl InflightPost {
+  const fn failure(self) -> PostFailure {
+    if self.handed_off {
+      PostFailure::Unknown
+    } else {
+      PostFailure::NotSent
+    }
+  }
 }
 
 impl WsSession {
@@ -376,13 +428,16 @@ impl WsSession {
   /// any unsubscriptions that were pending prior to disconnect, and automatically re-queues
   /// `"method": "subscribe"` frames for every desired subscription in FIFO order.
   pub fn handle_connected(&mut self, now_ms: u64) {
+    if self.connected || !self.inflight_posts.is_empty() {
+      self.disconnect(None);
+    }
     self.connected = true;
     self.last_inbound_ms = now_ms;
     self.ping_queued = false;
     self.pending_ping_sent_ms = None;
     self.outbound.clear();
     self.outbound_blocked_until_ms = None;
-    self.events.push_back(WsEvent::Connected);
+    self.push_event(WsEvent::Connected);
 
     if self.config.max_outbound_messages_per_minute > 0 && self.outbound_budget.is_none() {
       self.outbound_budget = Some(RateLimitBudget::new(
@@ -416,7 +471,7 @@ impl WsSession {
   /// Notifies the session that the WebSocket transport has disconnected.
   ///
   /// When the session was connected, queues [`WsEvent::Disconnected`] with `None` before failing
-  /// every inflight `"method": "post"` request with [`PostFailure::Disconnected`]. Drops queued
+  /// every inflight `"method": "post"` according to its handoff state. Drops queued
   /// outbound frames and pending unsubscriptions, and marks remaining desired subscriptions as
   /// [`SubscriptionState::PendingSubscribe`] so they will replay on the next
   /// [`handle_connected`](Self::handle_connected).
@@ -438,17 +493,12 @@ impl WsSession {
     self.outbound_blocked_until_ms = None;
 
     if was_connected {
-      self.events.push_back(WsEvent::Disconnected(reason));
+      self.push_event(WsEvent::Disconnected(reason));
     }
 
     let inflight = core::mem::take(&mut self.inflight_posts);
-    for (id, _) in inflight {
-      self
-        .events
-        .push_back(WsEvent::PostFailed(WsPostFailure::new(
-          id,
-          PostFailure::Disconnected,
-        )));
+    for (id, post) in inflight {
+      self.push_event(WsEvent::PostFailed(WsPostFailure::new(id, post.failure())));
     }
 
     self
@@ -600,6 +650,31 @@ impl WsSession {
     Ok(self.commit_post(id, now_ms, frame))
   }
 
+  /// Cancels a queued post before handoff and emits its [`PostFailure::NotSent`] outcome.
+  ///
+  /// Returns `false` if the ID is not pending or the transport has already received the frame.
+  pub fn cancel_queued_post(&mut self, id: u64) -> bool {
+    if !self
+      .inflight_posts
+      .get(&id)
+      .is_some_and(|post| !post.handed_off)
+    {
+      return false;
+    }
+    self.inflight_posts.remove(&id);
+    self
+      .outbound
+      .retain(|message| message.kind() != WsOutboundKind::Post(id));
+    if self.outbound.is_empty() {
+      self.outbound_blocked_until_ms = None;
+    }
+    self.push_event(WsEvent::PostFailed(WsPostFailure::new(
+      id,
+      PostFailure::NotSent,
+    )));
+    true
+  }
+
   /// Ingests an inbound WebSocket UTF-8 JSON text frame received at `now_ms`.
   #[inline]
   pub fn handle_text(&mut self, now_ms: u64, text: &str) -> Result<(), WsSessionError> {
@@ -612,7 +687,7 @@ impl WsSession {
     match self.handle_text(now_ms, text) {
       Ok(()) => Ok(()),
       Err(WsSessionError::Decode(err)) => {
-        self.events.push_back(WsEvent::Unreadable(WsUnreadable::new(
+        self.push_event(WsEvent::Unreadable(WsUnreadable::new(
           Utf8Bytes::copy_from_str(text),
           format_utf8bytes!("{err}"),
         )));
@@ -625,7 +700,25 @@ impl WsSession {
   /// Ingests an inbound WebSocket UTF-8 JSON payload received as raw bytes at `now_ms`.
   pub fn handle_bytes(&mut self, now_ms: u64, bytes: &[u8]) -> Result<(), WsSessionError> {
     self.last_inbound_ms = now_ms;
-    let msg = decode_raw_ws_message_bytes(bytes)?;
+    let msg = match decode_raw_ws_message_bytes(bytes) {
+      Ok(msg) => msg,
+      Err(err) => {
+        if let Some(id) = correlated_post_id(bytes)
+          && self
+            .inflight_posts
+            .get(&id)
+            .is_some_and(|post| post.handed_off)
+          && let Ok(text) = core::str::from_utf8(bytes)
+        {
+          self.inflight_posts.remove(&id);
+          self.push_event(WsEvent::PostFailed(WsPostFailure::unknown_with_response(
+            id, text,
+          )));
+          return Ok(());
+        }
+        return Err(err.into());
+      }
+    };
 
     match msg {
       WsMessage::Pong => {
@@ -634,7 +727,7 @@ impl WsSession {
           .take()
           .map(|sent| now_ms.saturating_sub(sent));
         self.ping_queued = false;
-        self.events.push_back(WsEvent::Pong(rtt_ms));
+        self.push_event(WsEvent::Pong(rtt_ms));
       }
       WsMessage::SubscriptionResponse(resp) => {
         let (method, sub) = resp.into_parts();
@@ -646,7 +739,7 @@ impl WsSession {
             {
               *state = SubscriptionState::Active;
             }
-            self.events.push_back(WsEvent::Subscribed(canon));
+            self.push_event(WsEvent::Subscribed(canon));
           }
           SubscriptionMethod::Unsubscribe => {
             if self.subscriptions.get(&canon).copied()
@@ -654,19 +747,26 @@ impl WsSession {
             {
               self.remove_subscription(&canon);
             }
-            self.events.push_back(WsEvent::Unsubscribed(canon));
+            self.push_event(WsEvent::Unsubscribed(canon));
           }
         }
       }
       WsMessage::Post(post) => {
-        self.inflight_posts.remove(&post.id());
-        self.events.push_back(WsEvent::PostResponse(post));
+        let matched = self
+          .inflight_posts
+          .get(&post.id())
+          .is_some_and(|pending| pending.handed_off);
+        if matched {
+          self.inflight_posts.remove(&post.id());
+        }
+        let raw = matched.then(|| String::from_utf8_lossy(bytes).into_owned());
+        self.events.push_back((WsEvent::PostResponse(post), raw));
       }
       WsMessage::Error(err) => {
-        self.events.push_back(WsEvent::ServerError(err));
+        self.push_event(WsEvent::ServerError(err));
       }
       other => {
-        self.events.push_back(WsEvent::Message(other));
+        self.push_event(WsEvent::Message(other));
       }
     }
 
@@ -706,9 +806,17 @@ impl WsSession {
     }
 
     let msg = self.outbound.pop_front()?;
-    if msg.kind() == WsOutboundKind::Ping {
-      self.ping_queued = false;
-      self.pending_ping_sent_ms = Some(now_ms);
+    match msg.kind() {
+      WsOutboundKind::Ping => {
+        self.ping_queued = false;
+        self.pending_ping_sent_ms = Some(now_ms);
+      }
+      WsOutboundKind::Post(id) => {
+        if let Some(post) = self.inflight_posts.get_mut(&id) {
+          post.handed_off = true;
+        }
+      }
+      _ => {}
     }
     Some(msg)
   }
@@ -716,6 +824,14 @@ impl WsSession {
   /// Pops the next application event from the FIFO event queue.
   #[inline]
   pub fn poll_event(&mut self) -> Option<WsEvent> {
+    self.poll_event_with_raw().map(|(event, _)| event)
+  }
+
+  /// Pops an event and the original frame for a response correlated to a handed-off post.
+  ///
+  /// Unmatched and late responses have no correlated frame in this return value and remain
+  /// observable as [`WsEvent::PostResponse`].
+  pub fn poll_event_with_raw(&mut self) -> Option<(WsEvent, Option<String>)> {
     self.events.pop_front()
   }
 
@@ -752,8 +868,8 @@ impl WsSession {
     }
 
     if self.config.post_timeout_ms > 0 {
-      for &sent_at in self.inflight_posts.values() {
-        consider(sent_at.saturating_add(self.config.post_timeout_ms));
+      for post in self.inflight_posts.values() {
+        consider(post.admitted_at.saturating_add(self.config.post_timeout_ms));
       }
     }
 
@@ -779,7 +895,7 @@ impl WsSession {
       if sent_at.saturating_add(self.config.pong_timeout_ms) <= now_ms {
         self.pending_ping_sent_ms = None;
         self.last_inbound_ms = now_ms;
-        self.events.push_back(WsEvent::HeartbeatTimeout);
+        self.push_event(WsEvent::HeartbeatTimeout);
       }
     } else if !self.ping_queued
       && self.config.ping_interval_ms > 0
@@ -799,9 +915,9 @@ impl WsSession {
     }
 
     let mut expired = Vec::new();
-    self.inflight_posts.retain(|&id, &mut started_at| {
-      if started_at.saturating_add(timeout) <= now_ms {
-        expired.push(id);
+    self.inflight_posts.retain(|&id, post| {
+      if post.admitted_at.saturating_add(timeout) <= now_ms {
+        expired.push((id, post.failure()));
         false
       } else {
         true
@@ -812,16 +928,11 @@ impl WsSession {
     }
 
     self.outbound.retain(|message| match message.kind() {
-      WsOutboundKind::Post(id) => !expired.contains(&id),
+      WsOutboundKind::Post(id) => !expired.iter().any(|(expired_id, _)| *expired_id == id),
       _ => true,
     });
-    for id in expired {
-      self
-        .events
-        .push_back(WsEvent::PostFailed(WsPostFailure::new(
-          id,
-          PostFailure::TimedOut,
-        )));
+    for (id, reason) in expired {
+      self.push_event(WsEvent::PostFailed(WsPostFailure::new(id, reason)));
     }
   }
 
@@ -839,7 +950,13 @@ impl WsSession {
 
   fn commit_post(&mut self, id: u64, now_ms: u64, payload: String) -> u64 {
     self.next_post_id = self.next_post_id.wrapping_add(1).max(1);
-    self.inflight_posts.insert(id, now_ms);
+    self.inflight_posts.insert(
+      id,
+      InflightPost {
+        admitted_at: now_ms,
+        handed_off: false,
+      },
+    );
     self
       .outbound
       .push_back(WsOutboundMessage::new(WsOutboundKind::Post(id), payload));
@@ -858,4 +975,24 @@ impl WsSession {
     self.subscriptions.remove(canon);
     self.subscription_order.retain(|s| s != canon);
   }
+
+  fn push_event(&mut self, event: WsEvent) {
+    self.events.push_back((event, None));
+  }
+}
+
+fn correlated_post_id(bytes: &[u8]) -> Option<u64> {
+  #[derive(Deserialize)]
+  struct Envelope<'a> {
+    channel: &'a str,
+    data: Correlation,
+  }
+
+  #[derive(Deserialize)]
+  struct Correlation {
+    id: u64,
+  }
+
+  let envelope: Envelope<'_> = serde_json::from_slice(bytes).ok()?;
+  (envelope.channel == "post").then_some(envelope.data.id)
 }
