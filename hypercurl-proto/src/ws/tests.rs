@@ -210,6 +210,48 @@ mod serde_tests {
   }
 
   #[test]
+  fn replacing_a_connection_resolves_posts_and_replays_only_subscriptions() {
+    let config = WsSessionConfig::public_default()
+      .with_ping_interval_ms(0)
+      .with_outbound_rate_limit(0, 100);
+    let mut session = WsSession::new(config);
+    session.handle_connected(0);
+    assert!(matches!(session.poll_event(), Some(WsEvent::Connected)));
+
+    assert!(session.subscribe(Subscription::FastAssetCtxs).unwrap());
+    assert_eq!(
+      session.poll_transmit(0).unwrap().kind(),
+      WsOutboundKind::Subscribe
+    );
+    let sent = session.post_operation(0, &AllMids).unwrap();
+    assert_eq!(
+      session.poll_transmit(0).unwrap().kind(),
+      WsOutboundKind::Post(sent)
+    );
+    let queued = session.post_operation(0, &AllMids).unwrap();
+
+    session.handle_connected(10);
+    assert_eq!(session.inflight_post_count(), 0);
+    let mut failures = Vec::new();
+    let mut connected = 0;
+    while let Some(event) = session.poll_event() {
+      match event {
+        WsEvent::PostFailed(failure) => failures.push(failure.id()),
+        WsEvent::Connected => connected += 1,
+        WsEvent::Disconnected(_) => {}
+        other => panic!("unexpected event: {other:?}"),
+      }
+    }
+    assert_eq!(failures, [sent, queued]);
+    assert_eq!(connected, 1);
+    assert_eq!(
+      session.poll_transmit(10).unwrap().kind(),
+      WsOutboundKind::Subscribe
+    );
+    assert!(session.poll_transmit(10).is_none());
+  }
+
+  #[test]
   fn session_subscription_lifecycle_canonical_ack_and_reconnect_replay() {
     let mut session = WsSession::with_defaults();
     let sub_l2 = Subscription::l2(btc());

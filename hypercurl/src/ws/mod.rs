@@ -64,3 +64,6 @@ pub use async_client::{AsyncClient, AsyncClientHandle, WsAsyncClientError, WsEve
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(all(test, feature = "tokio-tungstenite"))]
+mod async_tests;
