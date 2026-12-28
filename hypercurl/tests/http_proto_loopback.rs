@@ -802,6 +802,33 @@ mod async_client_tests {
   };
 
   #[tokio::test]
+  async fn open_orders_rejects_rate_limited_empty_list() {
+    use alloy_primitives::Address;
+
+    let (url, server) = spawn_single_response_server("200 OK", b"[]");
+    let response = AsyncClient::with_url(url)
+      .info()
+      .open_orders(Address::ZERO)
+      .await
+      .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(response.into_data().into_inner().is_empty());
+    let _ = server.join().unwrap();
+
+    let (url, server) = spawn_single_response_server_with_headers(
+      "429 Too Many Requests",
+      &[("Retry-After", "7")],
+      b"[]",
+    );
+    let result = AsyncClient::with_url(url)
+      .info()
+      .open_orders(Address::ZERO)
+      .await;
+    let _ = server.join().unwrap();
+    assert!(result.is_err(), "a rate-limited reply must not be accepted");
+  }
+
+  #[tokio::test]
   async fn async_client_executes_typed_and_quirky_info_ops() {
     // 1. perpDexs leading-null wire format + static JSON fast path.
     let (url, server) = spawn_single_response_server("200 OK", b"[null]");
