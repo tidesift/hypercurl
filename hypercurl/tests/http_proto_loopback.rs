@@ -183,6 +183,74 @@ fn assert_header(captured: &CapturedRequest, name: &str, expected: &str) {
   assert_eq!(found, Some(expected), "header {name} mismatch");
 }
 
+struct ExchangeFixture {
+  fail_encode: bool,
+}
+
+impl hypercurl::http::HttpOperation for ExchangeFixture {
+  const ENDPOINT: hypercurl::http::EndpointKind = hypercurl::http::EndpointKind::Exchange;
+  const WEIGHT: u32 = 1;
+  type Output = hypercurl::exchange::ExchangeResponse;
+
+  fn encode_body(&self) -> Result<hypercurl::http::EncodedBody, hypercurl::proto::EncodeError> {
+    if self.fail_encode {
+      Err(hypercurl::proto::EncodeError::InvalidInput(
+        "invalid fixture",
+      ))
+    } else {
+      Ok(hypercurl::http::EncodedBody::from_static_str(
+        r#"{"action":"fixture"}"#,
+      ))
+    }
+  }
+
+  fn decode_response(&self, status: u16, body: &[u8]) -> Result<Self::Output, DecodeError> {
+    hypercurl::http::decode_exchange_response(status, body)
+  }
+}
+
+fn assert_malformed_exchange<T>(err: &hypercurl::http::Error<T>, body: &[u8]) {
+  use hypercurl::http::RequestDisposition;
+
+  assert_eq!(err.disposition(), RequestDisposition::Unknown);
+  assert_eq!(err.status(), Some(200));
+  let failed = err.as_decode().unwrap();
+  assert!(failed.error().is_json());
+  assert_eq!(failed.response().version(), http::Version::HTTP_11);
+  assert_eq!(failed.response().body(), body);
+  assert_eq!(
+    failed
+      .response()
+      .header_str(&HeaderName::from_static("x-answer")),
+    Some("observed")
+  );
+}
+
+fn assert_exchange_batch(response: hypercurl::exchange::ExchangeResponse) {
+  let data = response.unwrap_ok().unwrap_order();
+  let statuses = data.statuses();
+  assert_eq!(statuses.len(), 3);
+  assert_eq!(statuses[0].unwrap_resting_ref().oid().value(), 42);
+  assert_eq!(statuses[1].unwrap_error_ref(), "insufficient margin");
+  assert_eq!(statuses[2].unwrap_filled_ref().oid().value(), 73);
+}
+
+const MALFORMED_EXCHANGE: &[u8] =
+  br#"{"status":"ok","response":{"type":"trailingStop","data":{}}}"#;
+const REJECTED_EXCHANGE: &[u8] = br#"{"status":"err","response":"invalid order"}"#;
+const MIXED_EXCHANGE: &[u8] = br#"{"status":"ok","response":{"type":"order","data":{"statuses":[{"resting":{"oid":42}},{"error":"insufficient margin"},{"filled":{"totalSz":"1","avgPx":"100","oid":73}}]}}}"#;
+
+fn spawn_dropped_response_server() -> (String, thread::JoinHandle<()>) {
+  let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+  let url = format!("http://{}/exchange", listener.local_addr().unwrap());
+  let server = thread::spawn(move || {
+    let (mut stream, _) = listener.accept().unwrap();
+    let mut buf = [0u8; 1024];
+    assert!(stream.read(&mut buf).unwrap() > 0);
+  });
+  (url, server)
+}
+
 #[cfg(feature = "ureq")]
 mod client_tests {
   use super::*;
@@ -190,6 +258,70 @@ mod client_tests {
     http::{Client, ClientError, Response},
     proto::http::RawExchangeOp,
   };
+
+  #[test]
+  fn exchange_failures_and_answers_keep_their_outcomes() {
+    use hypercurl::http::RequestDisposition;
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let client = Client::with_url(format!(
+      "http://{}/exchange",
+      listener.local_addr().unwrap()
+    ));
+    let err = client
+      .execute_op(ExchangeFixture { fail_encode: true })
+      .unwrap_err();
+    assert_eq!(err.disposition(), RequestDisposition::NotSent);
+    assert!(err.as_encode().is_some());
+    assert_eq!(
+      listener.accept().unwrap_err().kind(),
+      std::io::ErrorKind::WouldBlock
+    );
+
+    let err = Client::with_url("not a valid url")
+      .execute_op(ExchangeFixture { fail_encode: false })
+      .unwrap_err();
+    assert_eq!(err.disposition(), RequestDisposition::NotSent);
+    assert!(err.as_transport().is_some());
+
+    let (url, server) = spawn_single_response_server_with_headers(
+      "200 OK",
+      &[("X-Answer", "observed")],
+      MALFORMED_EXCHANGE,
+    );
+    let err = Client::with_url(url)
+      .execute_op(ExchangeFixture { fail_encode: false })
+      .unwrap_err();
+    assert_malformed_exchange(&err, MALFORMED_EXCHANGE);
+    let _ = server.join().unwrap();
+
+    let (url, server) = spawn_dropped_response_server();
+    let err = Client::with_url(url)
+      .execute_op(ExchangeFixture { fail_encode: false })
+      .unwrap_err();
+    assert_eq!(err.disposition(), RequestDisposition::Unknown);
+    assert!(err.as_transport().is_some());
+    server.join().unwrap();
+
+    let (url, server) = spawn_single_response_server("200 OK", REJECTED_EXCHANGE);
+    let answer = Client::with_url(url)
+      .execute_op(ExchangeFixture { fail_encode: false })
+      .unwrap()
+      .into_data()
+      .into_inner();
+    assert_eq!(answer.unwrap_err_ref(), "invalid order");
+    let _ = server.join().unwrap();
+
+    let (url, server) = spawn_single_response_server("200 OK", MIXED_EXCHANGE);
+    let answer = Client::with_url(url)
+      .execute_op(ExchangeFixture { fail_encode: false })
+      .unwrap()
+      .into_data()
+      .into_inner();
+    assert_exchange_batch(answer);
+    let _ = server.join().unwrap();
+  }
 
   #[test]
   fn client_executes_typed_and_quirky_info_ops() {
@@ -826,6 +958,254 @@ mod async_client_tests {
       .await;
     let _ = server.join().unwrap();
     assert!(result.is_err(), "a rate-limited reply must not be accepted");
+  }
+
+  #[tokio::test]
+  async fn exchange_failures_and_answers_keep_their_outcomes() {
+    use hypercurl::http::RequestDisposition;
+
+    struct InvalidJson;
+    impl serde::Serialize for InvalidJson {
+      fn serialize<S>(&self, _: S) -> Result<S::Ok, S::Error>
+      where
+        S: serde::Serializer,
+      {
+        Err(serde::ser::Error::custom("cannot encode"))
+      }
+    }
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let client = AsyncClient::with_url(format!(
+      "http://{}/exchange",
+      listener.local_addr().unwrap()
+    ));
+    let err = client
+      .execute_op(ExchangeFixture { fail_encode: true })
+      .await
+      .unwrap_err();
+    assert_eq!(err.disposition(), RequestDisposition::NotSent);
+    assert!(err.as_encode().is_some());
+    assert_eq!(
+      listener.accept().unwrap_err().kind(),
+      std::io::ErrorKind::WouldBlock
+    );
+
+    let err = AsyncClient::with_url(format!(
+      "http://{}/exchange",
+      listener.local_addr().unwrap()
+    ))
+    .send_json::<_, serde_json::Value>(Request::json(InvalidJson))
+    .await
+    .unwrap_err();
+    assert_eq!(err.disposition(), RequestDisposition::NotSent);
+    assert!(err.as_transport().is_some());
+    assert_eq!(
+      listener.accept().unwrap_err().kind(),
+      std::io::ErrorKind::WouldBlock
+    );
+
+    let err = AsyncClient::with_url("not a valid url")
+      .execute_op(ExchangeFixture { fail_encode: false })
+      .await
+      .unwrap_err();
+    assert_eq!(err.disposition(), RequestDisposition::NotSent);
+    assert!(err.as_transport().is_some());
+
+    let (url, server) = spawn_single_response_server_with_headers(
+      "200 OK",
+      &[("X-Answer", "observed")],
+      MALFORMED_EXCHANGE,
+    );
+    let err = AsyncClient::with_url(url)
+      .execute_op(ExchangeFixture { fail_encode: false })
+      .await
+      .unwrap_err();
+    assert_malformed_exchange(&err, MALFORMED_EXCHANGE);
+    let _ = server.join().unwrap();
+
+    let (url, server) = spawn_dropped_response_server();
+    let err = AsyncClient::with_url(url)
+      .execute_op(ExchangeFixture { fail_encode: false })
+      .await
+      .unwrap_err();
+    assert_eq!(err.disposition(), RequestDisposition::Unknown);
+    assert!(err.as_transport().is_some());
+    server.join().unwrap();
+
+    let (url, server) = spawn_single_response_server("200 OK", REJECTED_EXCHANGE);
+    let answer = AsyncClient::with_url(url)
+      .execute_op(ExchangeFixture { fail_encode: false })
+      .await
+      .unwrap()
+      .into_data()
+      .into_inner();
+    assert_eq!(answer.unwrap_err_ref(), "invalid order");
+    let _ = server.join().unwrap();
+
+    let (url, server) = spawn_single_response_server("200 OK", MIXED_EXCHANGE);
+    let answer = AsyncClient::with_url(url)
+      .execute_op(ExchangeFixture { fail_encode: false })
+      .await
+      .unwrap()
+      .into_data()
+      .into_inner();
+    assert_exchange_batch(answer);
+    let _ = server.join().unwrap();
+  }
+
+  #[tokio::test]
+  async fn convenience_read_and_custom_requests_preserve_failed_responses() {
+    use alloy_primitives::Address;
+    use std::time::Duration;
+
+    for body in [b"<html>rate limited</html>".as_slice(), b"[]".as_slice()] {
+      let (url, server) = spawn_single_response_server_with_headers(
+        "429 Too Many Requests",
+        &[("Retry-After", "7")],
+        body,
+      );
+      let err = AsyncClient::with_url(url)
+        .info()
+        .open_orders(Address::ZERO)
+        .await
+        .unwrap_err();
+      let failed = err.as_decode().unwrap();
+      assert_eq!(err.status(), Some(429));
+      assert_eq!(failed.response().version(), http::Version::HTTP_11);
+      assert_eq!(
+        failed.response().retry_after(),
+        Some(Duration::from_secs(7))
+      );
+      assert_eq!(failed.response().body(), body);
+      let _ = server.join().unwrap();
+    }
+
+    let (url, server) = spawn_single_response_server_with_headers(
+      "429 Too Many Requests",
+      &[("Retry-After", "7")],
+      b"[]",
+    );
+    let err = AsyncClient::with_url(url)
+      .send::<_, Vec<hypercurl::info::BasicOpenOrder>>(Request::json(serde_json::json!({
+        "custom": true
+      })))
+      .await
+      .unwrap_err();
+    assert_eq!(err.status(), Some(429));
+    assert_eq!(err.as_decode().unwrap().response().body(), b"[]");
+    assert_eq!(
+      err.as_decode().unwrap().response().retry_after_secs(),
+      Some(7)
+    );
+    assert_eq!(server.join().unwrap().body, br#"{"custom":true}"#);
+
+    let (url, server) = spawn_single_response_server_with_headers(
+      "429 Too Many Requests",
+      &[("Retry-After", "7")],
+      b"<html>limited</html>",
+    );
+    let err = AsyncClient::with_url(url)
+      .send_json::<_, serde_json::Value>(Request::raw(reqwest::Body::from("custom body")))
+      .await
+      .unwrap_err();
+    assert_eq!(err.status(), Some(429));
+    assert_eq!(
+      err.as_decode().unwrap().response().body(),
+      b"<html>limited</html>"
+    );
+    assert_eq!(
+      err.as_decode().unwrap().response().retry_after_secs(),
+      Some(7)
+    );
+    assert_eq!(server.join().unwrap().body, b"custom body");
+
+    let (url, server) = spawn_single_response_server("200 OK", b"[]");
+    let response = AsyncClient::with_url(url)
+      .send::<_, Vec<hypercurl::info::BasicOpenOrder>>(Request::raw("{}"))
+      .await
+      .unwrap();
+    assert!(response.into_data().into_inner().is_empty());
+    let _ = server.join().unwrap();
+
+    let (url, server) = spawn_single_response_server("200 OK", br#"{"custom":true}"#);
+    let response = AsyncClient::with_url(url)
+      .send_json::<_, serde_json::Value>(Request::raw(reqwest::Body::from("{}")))
+      .await
+      .unwrap()
+      .into_data()
+      .into_inner();
+    assert_eq!(response["custom"], true);
+    let _ = server.join().unwrap();
+
+    let (url, server) = spawn_single_response_server_with_headers(
+      "200 OK",
+      &[("X-Answer", "observed")],
+      br#"{"type":"error","message":"unknown block"}"#,
+    );
+    let err = AsyncClient::with_url(url)
+      .explorer()
+      .block_details(1u64)
+      .await
+      .unwrap_err();
+    assert_eq!(err.status(), Some(200));
+    let failed = err.as_decode().unwrap();
+    assert!(failed.error().is_explorer());
+    assert_eq!(
+      failed.response().body(),
+      br#"{"type":"error","message":"unknown block"}"#
+    );
+    assert_eq!(
+      failed
+        .response()
+        .header_str(&HeaderName::from_static("x-answer")),
+      Some("observed")
+    );
+    let _ = server.join().unwrap();
+  }
+
+  #[tokio::test]
+  async fn convenience_reads_keep_arguments_and_typed_null_responses() {
+    use alloy_primitives::Address;
+
+    let (url, server) = spawn_single_response_server("200 OK", b"[]");
+    let result = AsyncClient::with_url(url)
+      .info()
+      .open_orders_with_dex(Address::ZERO, "alpha")
+      .await
+      .unwrap();
+    assert!(result.into_data().into_inner().is_empty());
+    assert_eq!(
+      server.join().unwrap().body,
+      br#"{"type":"openOrders","user":"0x0000000000000000000000000000000000000000","dex":"alpha"}"#
+    );
+
+    let (url, server) = spawn_single_response_server("500 Internal Server Error", b"null");
+    let result = AsyncClient::with_url(url)
+      .info()
+      .meta_and_asset_ctxs_with_dex("unknown")
+      .await
+      .unwrap();
+    assert_eq!(result.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    assert!(result.into_data().into_inner().is_none());
+    assert_eq!(
+      server.join().unwrap().body,
+      br#"{"type":"metaAndAssetCtxs","dex":"unknown"}"#
+    );
+
+    let (url, server) = spawn_single_response_server("200 OK", br#"{"status":"unknownOid"}"#);
+    let status = AsyncClient::with_url(url)
+      .info()
+      .order_status(Address::ZERO, 42u64)
+      .await
+      .unwrap()
+      .into_data()
+      .into_inner();
+    assert!(status.is_unknown_oid());
+    assert_eq!(
+      server.join().unwrap().body,
+      br#"{"type":"orderStatus","user":"0x0000000000000000000000000000000000000000","oid":42}"#
+    );
   }
 
   #[tokio::test]

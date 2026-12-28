@@ -1,4 +1,8 @@
-pub use error::Error;
+//! HTTP clients invoke their configured transport once for each request. The transport's
+//! own retry and redirect policies still apply, including those of a caller-supplied client
+//! or agent. Configure those policies explicitly when submitting exchange actions.
+
+pub use error::{Error, RequestDisposition};
 #[cfg(feature = "sonic-rs")]
 #[cfg_attr(docsrs, doc(cfg(feature = "sonic-rs")))]
 pub use hypercurl_proto::http::SonicJson;

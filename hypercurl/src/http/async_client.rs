@@ -2,7 +2,7 @@ use core::marker::PhantomData;
 use std::sync::Arc;
 
 use alloy_primitives::{Address, B128, B256};
-use hypercurl_proto::http::{exchange as exchange_ops, explorer as explorer_ops};
+use hypercurl_proto::http::{exchange as exchange_ops, explorer as explorer_ops, info as info_ops};
 #[cfg(feature = "signing")]
 use hypercurl_proto::signing::{SignableAction, Signer};
 use reqwest::{Body, Client as HttpClient, IntoUrl, RequestBuilder};
@@ -15,9 +15,9 @@ use crate::{
 
 use super::*;
 
-type Result<T> = core::result::Result<T, reqwest::Error>;
+type Result<T> = core::result::Result<T, AsyncClientError>;
 
-/// Error returned by [`AsyncClient::execute_op`] and [`AsyncClient::send_op`].
+/// Error returned by [`AsyncClient`] operations.
 pub type AsyncClientError = Error<reqwest::Error>;
 
 mod body_sealed {
@@ -1159,7 +1159,7 @@ where
 {
   /// Sends a meta request to retrieve perpetuals metadata.
   pub async fn meta(&self) -> Result<Response<perps::Meta>> {
-    self.send(Request::post(InfoRequest::Meta(None))).await
+    self.execute_op(info_ops::Meta).await
   }
 
   /// Sends a request to retrieve perpetuals metadata scoped to a specific HIP-3 DEX.
@@ -1168,20 +1168,18 @@ where
     D: AsRef<str>,
   {
     self
-      .send(Request::post(InfoRequest::Meta(Some(dex.as_ref()))))
+      .execute_op(info_ops::MetaWithDex::new(dex.as_ref()))
       .await
   }
 
   /// Sends a request to retrieve perpetuals metadata across the native DEX and all HIP-3 DEXs.
   pub async fn all_perp_metas(&self) -> Result<Response<Vec<perps::Meta>>> {
-    self.send(Request::post(InfoRequest::AllPerpMetas)).await
+    self.execute_op(info_ops::AllPerpMetas).await
   }
 
   /// Sends a request to retrieve the meta and asset contexts.
   pub async fn meta_and_asset_ctxs(&self) -> Result<Response<perps::MetaAndAssetContexts>> {
-    self
-      .send(Request::post(InfoRequest::MetaAndAssetCtxs(None)))
-      .await
+    self.execute_op(info_ops::MetaAndAssetCtxs).await
   }
 
   /// Sends a request to retrieve the meta and asset contexts for a specific HIP-3 DEX.
@@ -1193,15 +1191,13 @@ where
     D: AsRef<str>,
   {
     self
-      .send(Request::post(InfoRequest::MetaAndAssetCtxs(Some(
-        dex.as_ref(),
-      ))))
+      .execute_op(info_ops::MetaAndAssetCtxsWithDex::new(dex.as_ref()))
       .await
   }
 
   /// Sends a request to retrieve the perpetual DEXs.
   pub async fn perp_dexs(&self) -> Result<Response<Vec<perps::Dex>>> {
-    self.send(Request::post(InfoRequest::PerpDexs)).await
+    self.execute_op(info_ops::PerpDexs).await
   }
 
   /// Sends a request to retrieve the status of a perpetual DEX.
@@ -1210,7 +1206,7 @@ where
     D: AsRef<str>,
   {
     self
-      .send(Request::post(InfoRequest::PerpDexStatus(dex.as_ref())))
+      .execute_op(info_ops::PerpDexStatus::new(dex.as_ref()))
       .await
   }
 
@@ -1220,7 +1216,7 @@ where
     D: AsRef<str>,
   {
     self
-      .send(Request::post(InfoRequest::PerpDexLimits(dex.as_ref())))
+      .execute_op(info_ops::PerpDexLimits::new(dex.as_ref()))
       .await
   }
 
@@ -1230,22 +1226,20 @@ where
     C: AsRef<str>,
   {
     self
-      .send(Request::post(InfoRequest::PerpAnnotation(coin.as_ref())))
+      .execute_op(info_ops::PerpAnnotation::new(coin.as_ref()))
       .await
   }
 
   /// Sends a request to retrieve category labels for all annotated perpetual coins.
   pub async fn perp_categories(&self) -> Result<Response<Vec<perps::CoinCategory>>> {
-    self.send(Request::post(InfoRequest::PerpCategories)).await
+    self.execute_op(info_ops::PerpCategories).await
   }
 
   /// Sends a request to retrieve concise annotation metadata for all annotated perpetual coins.
   pub async fn perp_concise_annotations(
     &self,
   ) -> Result<Response<Vec<perps::CoinConciseAnnotation>>> {
-    self
-      .send(Request::post(InfoRequest::PerpConciseAnnotations))
-      .await
+    self.execute_op(info_ops::PerpConciseAnnotations).await
   }
 
   /// Sends a request to retrieve historical funding rates for a perpetual market.
@@ -1258,17 +1252,13 @@ where
     C: AsRef<str>,
   {
     self
-      .send(Request::post(InfoRequest::FundingHistory(
-        info::FundingHistoryRequest::new(coin.as_ref(), range),
-      )))
+      .execute_op(info_ops::FundingHistory::new(coin.as_ref(), range))
       .await
   }
 
   /// Sends a request to retrieve predicted funding rates across venues.
   pub async fn predicted_fundings(&self) -> Result<Response<Vec<perps::CoinPredictedFundings>>> {
-    self
-      .send(Request::post(InfoRequest::PredictedFundings))
-      .await
+    self.execute_op(info_ops::PredictedFundings).await
   }
 
   /// Sends a request to retrieve a user's historical perpetual funding payments.
@@ -1278,9 +1268,7 @@ where
     range: impl Into<info::TimeRange>,
   ) -> Result<Response<Vec<perps::UserFundingUpdate>>> {
     self
-      .send(Request::post(InfoRequest::UserFunding(
-        info::UserFundingRequest::new(user, range),
-      )))
+      .execute_op(info_ops::UserFunding::new(user, range))
       .await
   }
 
@@ -1292,9 +1280,7 @@ where
     range: impl Into<info::TimeRange>,
   ) -> Result<Response<Vec<info::UserNonFundingLedgerUpdate>>> {
     self
-      .send(Request::post(InfoRequest::UserNonFundingLedgerUpdates(
-        info::UserNonFundingLedgerUpdatesRequest::new(user, range),
-      )))
+      .execute_op(info_ops::UserNonFundingLedgerUpdates::new(user, range))
       .await
   }
 
@@ -1302,9 +1288,7 @@ where
   pub async fn perps_at_open_interest_cap(
     &self,
   ) -> Result<Response<Vec<perps::PerpsMarketIdentifier>>> {
-    self
-      .send(Request::post(InfoRequest::PerpsAtOpenInterestCap(None)))
-      .await
+    self.execute_op(info_ops::PerpsAtOpenInterestCap).await
   }
 
   /// Sends a request to retrieve perpetual coins currently at their open interest caps for a specific HIP-3 DEX.
@@ -1316,9 +1300,7 @@ where
     D: AsRef<str>,
   {
     self
-      .send(Request::post(InfoRequest::PerpsAtOpenInterestCap(Some(
-        dex.as_ref(),
-      ))))
+      .execute_op(info_ops::PerpsAtOpenInterestCapWithDex::new(dex.as_ref()))
       .await
   }
 
@@ -1328,9 +1310,7 @@ where
     user: Address,
   ) -> Result<Response<perps::ClearinghouseState>> {
     self
-      .send(Request::post(InfoRequest::ClearinghouseState(
-        info::ClearinghouseStateRequest::new(user),
-      )))
+      .execute_op(info_ops::ClearinghouseState::new(user))
       .await
   }
 
@@ -1344,47 +1324,37 @@ where
     D: AsRef<str>,
   {
     self
-      .send(Request::post(InfoRequest::ClearinghouseState(
-        info::ClearinghouseStateRequest::with_dex(user, dex.as_ref()),
-      )))
+      .execute_op(info_ops::ClearinghouseState::with_dex(user, dex.as_ref()))
       .await
   }
 
   /// Sends a request to retrieve the spot metadata.
   pub async fn spot_meta(&self) -> Result<Response<spot::Meta>> {
-    self.send(Request::post(InfoRequest::SpotMeta)).await
+    self.execute_op(info_ops::SpotMeta).await
   }
 
   /// Sends a request to retrieve the spot metadata and asset contexts.
   pub async fn spot_meta_and_asset_ctxs(&self) -> Result<Response<spot::MetaAndAssetContexts>> {
-    self
-      .send(Request::post(InfoRequest::SpotMetaAndAssetCtxs))
-      .await
+    self.execute_op(info_ops::SpotMetaAndAssetCtxs).await
   }
 
   /// Sends a request to retrieve the perps pair deploy auction status.
   pub async fn perp_deploy_auction_status(
     &self,
   ) -> Result<Response<perps::PairDeployAuctionStatus>> {
-    self
-      .send(Request::post(InfoRequest::PerpDeployAuctionStatus))
-      .await
+    self.execute_op(info_ops::PerpDeployAuctionStatus).await
   }
 
   /// Sends a request to retrieve the spot pair deploy auction status.
   pub async fn spot_pair_deploy_auction_status(
     &self,
   ) -> Result<Response<spot::PairDeployAuctionStatus>> {
-    self
-      .send(Request::post(InfoRequest::SpotPairDeployAuctionStatus))
-      .await
+    self.execute_op(info_ops::SpotPairDeployAuctionStatus).await
   }
 
   /// Sends a request to retrieve the spot deploy state for a specific user.
   pub async fn spot_deploy_state(&self, user: Address) -> Result<Response<spot::DeployState>> {
-    self
-      .send(Request::post(InfoRequest::SpotDeployState(user)))
-      .await
+    self.execute_op(info_ops::SpotDeployState::new(user)).await
   }
 
   /// Sends a request to retrieve the spot clearing house state.
@@ -1393,7 +1363,7 @@ where
     user: Address,
   ) -> Result<Response<spot::ClearinghouseState>> {
     self
-      .send(Request::post(InfoRequest::SpotClearinghouseState(user)))
+      .execute_op(info_ops::SpotClearinghouseState::new(user))
       .await
   }
 
@@ -1403,7 +1373,7 @@ where
     outcome: prediction::OutcomeId,
   ) -> Result<Response<Option<prediction::SettledOutcome>>> {
     self
-      .send(Request::post(InfoRequest::SettledOutcome(outcome)))
+      .execute_op(info_ops::SettledOutcome::new(outcome))
       .await
   }
 
@@ -1416,9 +1386,7 @@ where
     V: AsRef<str>,
   {
     self
-      .send(Request::post(InfoRequest::OutcomeDeployerLimits(
-        venue.as_ref(),
-      )))
+      .execute_op(info_ops::OutcomeDeployerLimits::new(venue.as_ref()))
       .await
   }
 
@@ -1427,32 +1395,28 @@ where
     &self,
     token_id: B128,
   ) -> Result<Response<Option<spot::TokenDetails>>> {
-    self
-      .send(Request::post(InfoRequest::TokenDetails(token_id)))
-      .await
+    self.execute_op(info_ops::TokenDetails::new(token_id)).await
   }
 
   /// Sends a request to retrieve the outcome templates.
   pub async fn outcome_templates(&self) -> Result<Response<Vec<prediction::OutcomeTemplate>>> {
-    self
-      .send(Request::post(InfoRequest::OutcomeTemplates))
-      .await
+    self.execute_op(info_ops::OutcomeTemplates).await
   }
 
   /// Sends a request to retrieve the outcome meta.
   pub async fn outcome_meta(&self) -> Result<Response<prediction::OutcomeMeta>> {
-    self.send(Request::post(InfoRequest::OutcomeMeta)).await
+    self.execute_op(info_ops::OutcomeMeta).await
   }
 
   /// Sends a request to check if the current user is a VIP.
   pub async fn is_vip(&self, user: Address) -> Result<Response<bool>> {
-    self.send(Request::post(InfoRequest::IsVip(user))).await
+    self.execute_op(info_ops::IsVip::new(user)).await
   }
 
   /// Sends a request to retrieve all mid prices for a specific DEX.
   pub async fn all_mids(&self, dex: impl AsRef<str>) -> Result<Response<Option<info::AllMids>>> {
     self
-      .send(Request::post(InfoRequest::AllMids(Some(dex.as_ref()))))
+      .execute_op(info_ops::AllMidsWithDex::new(dex.as_ref()))
       .await
   }
 
@@ -1461,9 +1425,7 @@ where
   where
     C: AsRef<str>,
   {
-    self
-      .l2_book_with_options(info::L2BookRequest::new(coin.as_ref()))
-      .await
+    self.execute_op(info_ops::L2Book::new(coin.as_ref())).await
   }
 
   /// Sends a request to retrieve an L2 order book snapshot with custom aggregation options.
@@ -1471,7 +1433,7 @@ where
     &self,
     req: info::L2BookRequest<'_>,
   ) -> Result<Response<Option<info::L2Book>>> {
-    self.send(Request::post(InfoRequest::L2Book(req))).await
+    self.execute_op(info_ops::L2Book::from_request(req)).await
   }
 
   /// Sends a request to retrieve OHLCV candlestick bars for a coin and interval over `range`.
@@ -1485,19 +1447,17 @@ where
     C: AsRef<str>,
   {
     self
-      .send(Request::post(InfoRequest::CandleSnapshot(
-        info::CandleSnapshotRequest::new(coin.as_ref(), interval, range),
-      )))
+      .execute_op(info_ops::CandleSnapshot::new(
+        coin.as_ref(),
+        interval,
+        range,
+      ))
       .await
   }
 
   /// Sends a request to retrieve a user's resting open orders on the default DEX (including spot).
   pub async fn open_orders(&self, user: Address) -> Result<Response<Vec<info::BasicOpenOrder>>> {
-    self
-      .send(Request::post(InfoRequest::OpenOrders(
-        info::OpenOrdersRequest::new(user),
-      )))
-      .await
+    self.execute_op(info_ops::OpenOrders::new(user)).await
   }
 
   /// Sends a request to retrieve a user's resting open orders for a specific HIP-3 DEX.
@@ -1510,9 +1470,7 @@ where
     D: AsRef<str>,
   {
     self
-      .send(Request::post(InfoRequest::OpenOrders(
-        info::OpenOrdersRequest::with_dex(user, dex.as_ref()),
-      )))
+      .execute_op(info_ops::OpenOrders::with_dex(user, dex.as_ref()))
       .await
   }
 
@@ -1522,9 +1480,7 @@ where
     user: Address,
   ) -> Result<Response<Vec<info::FrontendOpenOrder>>> {
     self
-      .send(Request::post(InfoRequest::FrontendOpenOrders(
-        info::FrontendOpenOrdersRequest::new(user),
-      )))
+      .execute_op(info_ops::FrontendOpenOrders::new(user))
       .await
   }
 
@@ -1538,9 +1494,7 @@ where
     D: AsRef<str>,
   {
     self
-      .send(Request::post(InfoRequest::FrontendOpenOrders(
-        info::FrontendOpenOrdersRequest::with_dex(user, dex.as_ref()),
-      )))
+      .execute_op(info_ops::FrontendOpenOrders::with_dex(user, dex.as_ref()))
       .await
   }
 
@@ -1549,9 +1503,7 @@ where
     &self,
     user: Address,
   ) -> Result<Response<Vec<info::HistoricalOrder>>> {
-    self
-      .send(Request::post(InfoRequest::HistoricalOrders(user)))
-      .await
+    self.execute_op(info_ops::HistoricalOrders::new(user)).await
   }
 
   /// Sends a request to query the status of an individual order by `oid` or `cloid`.
@@ -1560,18 +1512,12 @@ where
     user: Address,
     oid: impl Into<info::OrderLookupId>,
   ) -> Result<Response<info::OrderStatusResponse>> {
-    self
-      .send(Request::post(InfoRequest::OrderStatus(
-        info::OrderStatusRequest::new(user, oid),
-      )))
-      .await
+    self.execute_op(info_ops::OrderStatus::new(user, oid)).await
   }
 
   /// Sends a request to retrieve a user's recent trade fills.
   pub async fn user_fills(&self, user: Address) -> Result<Response<Vec<info::UserFill>>> {
-    self
-      .user_fills_with_options(info::UserFillsRequest::new(user))
-      .await
+    self.execute_op(info_ops::UserFills::new(user)).await
   }
 
   /// Sends a request to retrieve a user's recent trade fills with explicit options.
@@ -1579,7 +1525,9 @@ where
     &self,
     req: info::UserFillsRequest,
   ) -> Result<Response<Vec<info::UserFill>>> {
-    self.send(Request::post(InfoRequest::UserFills(req))).await
+    self
+      .execute_op(info_ops::UserFills::from_request(req))
+      .await
   }
 
   /// Sends a request to retrieve a user's trade fills within `range`.
@@ -1589,7 +1537,7 @@ where
     range: impl Into<info::TimeRange>,
   ) -> Result<Response<Vec<info::UserFill>>> {
     self
-      .user_fills_by_time_with_options(info::UserFillsByTimeRequest::new(user, range))
+      .execute_op(info_ops::UserFillsByTime::new(user, range))
       .await
   }
 
@@ -1599,7 +1547,7 @@ where
     req: info::UserFillsByTimeRequest,
   ) -> Result<Response<Vec<info::UserFill>>> {
     self
-      .send(Request::post(InfoRequest::UserFillsByTime(req)))
+      .execute_op(info_ops::UserFillsByTime::from_request(req))
       .await
   }
 
@@ -1609,7 +1557,7 @@ where
     user: Address,
   ) -> Result<Response<Vec<info::TwapSliceFill>>> {
     self
-      .send(Request::post(InfoRequest::UserTwapSliceFills(user)))
+      .execute_op(info_ops::UserTwapSliceFills::new(user))
       .await
   }
 
@@ -1623,40 +1571,34 @@ where
     C: AsRef<str>,
   {
     self
-      .send(Request::post(InfoRequest::ActiveAssetData(
-        info::ActiveAssetDataRequest::new(user, coin.as_ref()),
-      )))
+      .execute_op(info_ops::ActiveAssetData::new(user, coin.as_ref()))
       .await
   }
 
   /// Sends a request to query a user's API rate-limit budget and usage.
   pub async fn user_rate_limit(&self, user: Address) -> Result<Response<info::UserRateLimit>> {
-    self
-      .send(Request::post(InfoRequest::UserRateLimit(user)))
-      .await
+    self.execute_op(info_ops::UserRateLimit::new(user)).await
   }
 
   /// Sends a request to query the account role classification for an address.
   pub async fn user_role(&self, user: Address) -> Result<Response<info::UserRole>> {
-    self.send(Request::post(InfoRequest::UserRole(user))).await
+    self.execute_op(info_ops::UserRole::new(user)).await
   }
 
   /// Sends a request to query a user's fee rates, volume history, schedule, and discounts.
   pub async fn user_fees(&self, user: Address) -> Result<Response<info::UserFees>> {
-    self.send(Request::post(InfoRequest::UserFees(user))).await
+    self.execute_op(info_ops::UserFees::new(user)).await
   }
 
   /// Sends a request to query a user's account abstraction mode.
   pub async fn user_abstraction(&self, user: Address) -> Result<Response<info::UserAbstraction>> {
-    self
-      .send(Request::post(InfoRequest::UserAbstraction(user)))
-      .await
+    self.execute_op(info_ops::UserAbstraction::new(user)).await
   }
 
   /// Sends a request to query a user's legacy HIP-3 DEX abstraction state.
   pub async fn user_dex_abstraction(&self, user: Address) -> Result<Response<Option<bool>>> {
     self
-      .send(Request::post(InfoRequest::UserDexAbstraction(user)))
+      .execute_op(info_ops::UserDexAbstraction::new(user))
       .await
   }
 
@@ -1668,9 +1610,7 @@ where
     &self,
     user: Address,
   ) -> Result<Response<Option<info::UserStarState>>> {
-    self
-      .send(Request::post(InfoRequest::UserStarState(user)))
-      .await
+    self.execute_op(info_ops::UserStarState::new(user)).await
   }
 
   /// Sends a request to query the maximum builder fee approved by `user` for `builder`.
@@ -1680,17 +1620,13 @@ where
     builder: Address,
   ) -> Result<Response<info::BuilderFeeRate>> {
     self
-      .send(Request::post(InfoRequest::MaxBuilderFee(
-        info::MaxBuilderFeeRequest::new(user, builder),
-      )))
+      .execute_op(info_ops::MaxBuilderFee::new(user, builder))
       .await
   }
 
   /// Sends a request to query the list of builder addresses approved by `user`.
   pub async fn approved_builders(&self, user: Address) -> Result<Response<Vec<Address>>> {
-    self
-      .send(Request::post(InfoRequest::ApprovedBuilders(user)))
-      .await
+    self.execute_op(info_ops::ApprovedBuilders::new(user)).await
   }
 
   /// Sends a request to retrieve a user's trading sub-accounts.
@@ -1698,14 +1634,12 @@ where
     &self,
     user: Address,
   ) -> Result<Response<Option<Vec<info::SubAccount>>>> {
-    self
-      .send(Request::post(InfoRequest::SubAccounts(user)))
-      .await
+    self.execute_op(info_ops::SubAccounts::new(user)).await
   }
 
   /// Sends a request to query a user's referral information and builder rewards.
   pub async fn referral(&self, user: Address) -> Result<Response<info::ReferralInfo>> {
-    self.send(Request::post(InfoRequest::Referral(user))).await
+    self.execute_op(info_ops::Referral::new(user)).await
   }
 
   /// Sends a request to query a user's historical portfolio account values, PnL, and volume.
@@ -1713,7 +1647,7 @@ where
     &self,
     user: Address,
   ) -> Result<Response<Vec<info::PortfolioPeriodEntry>>> {
-    self.send(Request::post(InfoRequest::Portfolio(user))).await
+    self.execute_op(info_ops::Portfolio::new(user)).await
   }
 
   /// Sends a request to retrieve a user's active equity deposits across vaults.
@@ -1722,7 +1656,7 @@ where
     user: Address,
   ) -> Result<Response<Vec<info::VaultEquity>>> {
     self
-      .send(Request::post(InfoRequest::UserVaultEquities(user)))
+      .execute_op(info_ops::UserVaultEquities::new(user))
       .await
   }
 
@@ -1732,9 +1666,7 @@ where
     vault_address: Address,
   ) -> Result<Response<Option<info::VaultDetails>>> {
     self
-      .send(Request::post(InfoRequest::VaultDetails(
-        info::VaultDetailsRequest::new(vault_address),
-      )))
+      .execute_op(info_ops::VaultDetails::new(vault_address))
       .await
   }
 
@@ -1745,24 +1677,18 @@ where
     user: Address,
   ) -> Result<Response<Option<info::VaultDetails>>> {
     self
-      .send(Request::post(InfoRequest::VaultDetails(
-        info::VaultDetailsRequest::with_user(vault_address, user),
-      )))
+      .execute_op(info_ops::VaultDetails::with_user(vault_address, user))
       .await
   }
 
   /// Sends a request to query a user's active staking delegations.
   pub async fn delegations(&self, user: Address) -> Result<Response<Vec<info::Delegation>>> {
-    self
-      .send(Request::post(InfoRequest::Delegations(user)))
-      .await
+    self.execute_op(info_ops::Delegations::new(user)).await
   }
 
   /// Sends a request to query a user's staking balance summary.
   pub async fn delegator_summary(&self, user: Address) -> Result<Response<info::DelegatorSummary>> {
-    self
-      .send(Request::post(InfoRequest::DelegatorSummary(user)))
-      .await
+    self.execute_op(info_ops::DelegatorSummary::new(user)).await
   }
 
   /// Sends a request to query a user's staking delegation, deposit, and withdrawal history.
@@ -1770,9 +1696,7 @@ where
     &self,
     user: Address,
   ) -> Result<Response<Vec<info::DelegatorHistoryUpdate>>> {
-    self
-      .send(Request::post(InfoRequest::DelegatorHistory(user)))
-      .await
+    self.execute_op(info_ops::DelegatorHistory::new(user)).await
   }
 
   /// Sends a request to query a user's historical staking rewards.
@@ -1780,9 +1704,7 @@ where
     &self,
     user: Address,
   ) -> Result<Response<Vec<info::DelegatorReward>>> {
-    self
-      .send(Request::post(InfoRequest::DelegatorRewards(user)))
-      .await
+    self.execute_op(info_ops::DelegatorRewards::new(user)).await
   }
 
   /// Sends a request to query a user's borrow/lend positions and margin health.
@@ -1791,7 +1713,7 @@ where
     user: Address,
   ) -> Result<Response<info::BorrowLendUserState>> {
     self
-      .send(Request::post(InfoRequest::BorrowLendUserState(user)))
+      .execute_op(info_ops::BorrowLendUserState::new(user))
       .await
   }
 
@@ -1801,7 +1723,7 @@ where
     token: spot::TokenIndex,
   ) -> Result<Response<info::BorrowLendReserveState>> {
     self
-      .send(Request::post(InfoRequest::BorrowLendReserveState(token)))
+      .execute_op(info_ops::BorrowLendReserveState::new(token))
       .await
   }
 
@@ -1809,9 +1731,7 @@ where
   pub async fn all_borrow_lend_reserve_states(
     &self,
   ) -> Result<Response<Vec<info::BorrowLendReserveStateEntry>>> {
-    self
-      .send(Request::post(InfoRequest::AllBorrowLendReserveStates))
-      .await
+    self.execute_op(info_ops::AllBorrowLendReserveStates).await
   }
 }
 
@@ -1855,10 +1775,11 @@ where
         .url
         .clone()
         .into_url()
-        .map_err(Error::Transport)?
+        .map_err(Error::Request)?
         .as_str()
         .to_owned()
     };
+    let target_url = target_url.into_url().map_err(Error::Request)?.to_string();
 
     if !parts.headers.contains_key(::http::header::CONTENT_TYPE) {
       parts.headers.insert(
@@ -1897,7 +1818,9 @@ where
     ResponseData<O>: DeserializeOwned,
   {
     self
-      .execute(req, |resp| resp.json::<ResponseData<O>>())
+      .execute(req, |status, body| {
+        hypercurl_proto::http::decode_response_data::<O>(status, body).map(ResponseData::new)
+      })
       .await
   }
 
@@ -1911,17 +1834,16 @@ where
     O: DeserializeOwned,
   {
     self
-      .execute(req, |resp| async move {
-        resp.json::<O>().await.map(ResponseData::new)
+      .execute(req, |status, body| {
+        hypercurl_proto::http::decode_json_response::<O>(status, body).map(ResponseData::new)
       })
       .await
   }
 
-  async fn execute<B, O, F, Fut>(&self, req: Request<B>, decode: F) -> Result<Response<O>>
+  async fn execute<B, O, F>(&self, req: Request<B>, decode: F) -> Result<Response<O>>
   where
     B: IntoReqwestBody,
-    F: FnOnce(reqwest::Response) -> Fut,
-    Fut: core::future::Future<Output = Result<ResponseData<O>>>,
+    F: FnOnce(u16, &[u8]) -> core::result::Result<ResponseData<O>, hypercurl_proto::DecodeError>,
   {
     use core::mem::take;
 
@@ -1957,22 +1879,23 @@ where
       builder = builder.headers(parts.headers);
     }
 
-    builder = body.apply(builder);
+    let request = body.apply(builder).build().map_err(Error::Request)?;
+    let mut resp = self
+      .transport
+      .client()
+      .execute(request)
+      .await
+      .map_err(Error::Transport)?;
 
-    let mut resp = builder.send().await?;
-
+    let remote_addr = resp.remote_addr();
     let headers = take(resp.headers_mut());
     let extensions = take(resp.extensions_mut());
     let version = resp.version();
     let status = resp.status();
-    let remote_addr = resp.remote_addr();
-
-    let data = decode(resp).await?;
-
-    let mut ret = ::http::Response::new(data);
-    *ret.headers_mut() = headers;
-    *ret.version_mut() = version;
-    *ret.status_mut() = status;
+    let bytes = resp.bytes().await.map_err(Error::Transport)?;
+    let raw_resp =
+      RawHttpResponse::new(status, version, headers, bytes.to_vec()).with_remote_addr(remote_addr);
+    let mut ret = raw_resp.decode_with(|resp| decode(resp.status_code(), resp.body()))?;
     *ret.extensions_mut() = extensions;
 
     Ok(Response::new(ret).with_remote_addr(remote_addr))

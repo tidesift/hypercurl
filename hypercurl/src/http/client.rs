@@ -1025,6 +1025,14 @@ where
     } else {
       self.url.as_ref().to_owned()
     };
+    let uri: ::http::Uri = target_url
+      .parse()
+      .map_err(|err: ::http::uri::InvalidUri| Error::Request(ureq::Error::Http(err.into())))?;
+    if !matches!(uri.scheme_str(), Some("http" | "https")) || uri.authority().is_none() {
+      return Err(Error::Request(ureq::Error::BadUri(format!(
+        "invalid HTTP URI: {uri}"
+      ))));
+    }
 
     if !parts.headers.contains_key(::http::header::CONTENT_TYPE) {
       parts.headers.insert(

@@ -4,6 +4,16 @@ use hypercurl_proto::{DecodeError, EncodeError};
 use tidecurl_transport::FailedResponse;
 use vitrina::View;
 
+/// Whether a failed HTTP request was handed to the transport.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum RequestDisposition {
+  /// The request failed locally before it was handed to the transport.
+  NotSent,
+  /// The request was handed to the transport, but no usable answer was received.
+  Unknown,
+}
+
 /// Error returned by an HTTP transport adapter executing an
 /// [`HttpOperation`](super::HttpOperation).
 #[derive(Debug, thiserror::Error, View)]
@@ -25,6 +35,10 @@ pub enum Error<T> {
   #[error(transparent)]
   Signing(#[from] SigningError),
 
+  /// Constructing the HTTP request failed before it was handed to the transport.
+  #[error(transparent)]
+  Request(T),
+
   /// The underlying HTTP transport failed (DNS, TLS, connection, timeout, or invalid URI).
   #[error(transparent)]
   Transport(T),
@@ -38,6 +52,20 @@ pub enum Error<T> {
 }
 
 impl<T> Error<T> {
+  /// Returns whether the request was handed to the transport.
+  ///
+  /// An undecodable exchange response is unknown even when an HTTP status was received.
+  /// The disposition does not itself authorize retrying a request.
+  #[inline]
+  pub const fn disposition(&self) -> RequestDisposition {
+    match self {
+      Self::Encode(_) | Self::Request(_) => RequestDisposition::NotSent,
+      #[cfg(feature = "signing")]
+      Self::Signing(_) => RequestDisposition::NotSent,
+      Self::Transport(_) | Self::Decode(_) => RequestDisposition::Unknown,
+    }
+  }
+
   /// Returns the request encoding error if this is [`Error::Encode`].
   #[inline(always)]
   pub const fn as_encode(&self) -> Option<&EncodeError> {
@@ -58,11 +86,11 @@ impl<T> Error<T> {
     }
   }
 
-  /// Returns the transport error if this is [`Error::Transport`].
+  /// Returns the transport or local request-construction error, if present.
   #[inline(always)]
   pub const fn as_transport(&self) -> Option<&T> {
     match self {
-      Self::Transport(err) => Some(err),
+      Self::Request(err) | Self::Transport(err) => Some(err),
       _ => None,
     }
   }
