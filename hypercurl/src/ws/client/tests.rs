@@ -118,10 +118,16 @@ fn direct_post_flush_failure_disconnects_and_never_sends_later_posts() {
 
   client.now_ms_override = Some(100);
   state.lock().unwrap().fail_next_write = true;
+  let Err(error) = client.post_operation(&AllMids) else {
+    panic!("second post must fail when the first write fails");
+  };
   assert!(matches!(
-    client.post_operation(&AllMids),
-    Err(WsError::Transport(MockError("write failed")))
+    error.as_transport(),
+    Some(MockError("write failed"))
   ));
+  let failure = error.as_post_failed().unwrap();
+  assert_eq!(failure.id(), 2);
+  assert_eq!(failure.reason(), PostFailure::NotSent);
   assert!(!client.session().is_connected());
   assert_eq!(client.session().inflight_post_count(), 0);
   assert_eq!(client.session().queued_outbound_count(), 0);
@@ -133,18 +139,13 @@ fn direct_post_flush_failure_disconnects_and_never_sends_later_posts() {
   while let Some(event) = client.try_next_event() {
     match event {
       WsEvent::PostFailed(failure) => {
-        let expected = if failure.id() == 1 {
-          PostFailure::Unknown
-        } else {
-          PostFailure::NotSent
-        };
-        assert_eq!(failure.reason(), expected);
+        assert_eq!(failure.reason(), PostFailure::Unknown);
         failed.push(failure.id());
       }
       _ => panic!("unexpected event after disconnect"),
     }
   }
-  assert_eq!(failed, [1, 2]);
+  assert_eq!(failed, [1]);
 
   client.now_ms_override = Some(200);
   assert!(matches!(client.next_event(), Ok(WsEvent::Connected)));
@@ -155,6 +156,160 @@ fn direct_post_flush_failure_disconnects_and_never_sends_later_posts() {
   assert!(matches!(&state.writes[0], (1, WsFrame::Text(text)) if text.contains("subscribe")));
   assert!(matches!(&state.writes[1], (1, WsFrame::Text(text)) if text.contains(r#""id":1"#)));
   assert!(matches!(&state.writes[2], (2, WsFrame::Text(text)) if text.contains("subscribe")));
+}
+
+#[test]
+fn failed_initiating_write_retains_the_transport_cause_and_id() {
+  let state = Arc::new(Mutex::new(MockState::default()));
+  let options = WsOptions::mainnet().with_reconnect_policy(ReconnectPolicy::disabled());
+  let mut client = client_with_clock(options, &state);
+  state.lock().unwrap().fail_next_write = true;
+
+  let Err(error) = client.post_operation(&AllMids) else {
+    panic!("the write must fail");
+  };
+  assert!(matches!(
+    error.as_transport(),
+    Some(MockError("write failed"))
+  ));
+  let failure = error.as_post_failed().unwrap();
+  assert_eq!(failure.id(), 1);
+  assert_eq!(failure.reason(), PostFailure::Unknown);
+  assert!(matches!(
+    client.try_next_event(),
+    Some(WsEvent::Disconnected(_))
+  ));
+  assert!(client.try_next_event().is_none());
+  assert_eq!(state.lock().unwrap().writes.len(), 1);
+}
+
+#[test]
+fn malformed_or_mismatched_post_replies_are_unknown_with_raw_frame() {
+  for raw in [
+    r#"{ "channel":"post", "data":{"id":1,"response":{"type":"info","payload":{"type":"allMids","data":[]}}}}"#,
+    r#"{ "channel":"post", "data":{"id":1,"response":{"type":"action","payload":{"status":"ok","response":{"type":"trailingStop","data":{}}}}}}"#,
+  ] {
+    let state = Arc::new(Mutex::new(MockState::default()));
+    state
+      .lock()
+      .unwrap()
+      .inbound
+      .push_back(WsFrame::Text(raw.to_owned()));
+    let options = WsOptions::mainnet().with_reconnect_policy(ReconnectPolicy::disabled());
+    let mut client = client_with_clock(options, &state);
+    let Err(error) = client.execute_op(&AllMids) else {
+      panic!("undecodable or mismatched response must fail");
+    };
+    let failure = error.as_post_failed().unwrap();
+    assert_eq!(failure.id(), 1);
+    assert_eq!(failure.reason(), PostFailure::Unknown);
+    assert_eq!(failure.raw_response(), Some(raw));
+  }
+}
+
+#[test]
+fn explicit_server_error_remains_a_server_answer() {
+  let state = Arc::new(Mutex::new(MockState::default()));
+  state.lock().unwrap().inbound.push_back(WsFrame::Text(
+    r#"{"channel":"post","data":{"id":1,"response":{"type":"error","payload":"denied"}}}"#
+      .to_owned(),
+  ));
+  let options = WsOptions::mainnet().with_reconnect_policy(ReconnectPolicy::disabled());
+  let mut client = client_with_clock(options, &state);
+  assert!(matches!(
+    client.execute_op(&AllMids),
+    Err(WsError::PostDecode(WsPostDecodeError::ServerError(message))) if message == "denied"
+  ));
+}
+
+#[test]
+fn receive_only_client_sends_idle_ping_and_detects_silence() {
+  use std::sync::mpsc::{self, Receiver, Sender};
+
+  struct IdleTransport {
+    incoming: Receiver<WsFrame>,
+    incoming_tx: Sender<WsFrame>,
+    sent: Arc<Mutex<Vec<WsFrame>>>,
+    answer_ping: bool,
+  }
+
+  impl SyncWsTransport for IdleTransport {
+    type Error = MockError;
+
+    fn send_frame(&mut self, frame: WsFrame) -> Result<(), Self::Error> {
+      let is_ping = matches!(&frame, WsFrame::Text(text) if text == r#"{"method":"ping"}"#);
+      self.sent.lock().unwrap().push(frame);
+      if is_ping && self.answer_ping {
+        self
+          .incoming_tx
+          .send(WsFrame::Text(r#"{"channel":"pong"}"#.to_owned()))
+          .unwrap();
+      }
+      Ok(())
+    }
+
+    fn read_frame(&mut self, timeout: Option<Duration>) -> Result<Option<WsFrame>, Self::Error> {
+      match self.incoming.recv_timeout(timeout.unwrap()) {
+        Ok(frame) => Ok(Some(frame)),
+        Err(mpsc::RecvTimeoutError::Timeout) => Ok(None),
+        Err(mpsc::RecvTimeoutError::Disconnected) => Err(MockError("channel closed")),
+      }
+    }
+
+    fn close(&mut self) -> Result<(), Self::Error> {
+      Ok(())
+    }
+  }
+
+  struct IdleConnector(Mutex<Option<IdleTransport>>);
+  impl SyncWsConnector for IdleConnector {
+    type Transport = IdleTransport;
+
+    fn connect(&self, _: &ResolvedWsConnectOptions) -> Result<Self::Transport, MockError> {
+      self
+        .0
+        .lock()
+        .unwrap()
+        .take()
+        .ok_or(MockError("no connection"))
+    }
+  }
+
+  for answer_ping in [true, false] {
+    let (incoming_tx, incoming) = mpsc::channel();
+    let sent = Arc::new(Mutex::new(Vec::new()));
+    let transport = IdleTransport {
+      incoming,
+      incoming_tx,
+      sent: Arc::clone(&sent),
+      answer_ping,
+    };
+    let options = WsOptions::mainnet()
+      .with_reconnect_policy(ReconnectPolicy::disabled())
+      .with_session_config(
+        WsSessionConfig::public_default()
+          .with_ping_interval_ms(10)
+          .with_pong_timeout_ms(5),
+      );
+    let Ok(mut client) =
+      Client::connect_with_connector(&options, IdleConnector(Mutex::new(Some(transport))))
+    else {
+      panic!("mock connection failed");
+    };
+    assert!(matches!(client.next_event(), Ok(WsEvent::Connected)));
+    if answer_ping {
+      assert!(matches!(client.next_event(), Ok(WsEvent::Pong(Some(_)))));
+    } else {
+      assert!(matches!(client.next_event(), Ok(WsEvent::HeartbeatTimeout)));
+      assert!(matches!(
+        client.next_event(),
+        Ok(WsEvent::Disconnected(Some(reason))) if reason == "no pong for 5 ms"
+      ));
+    }
+    let frames = sent.lock().unwrap();
+    assert_eq!(frames.len(), 1);
+    assert!(matches!(&frames[0], WsFrame::Text(text) if text == r#"{"method":"ping"}"#));
+  }
 }
 
 #[test]

@@ -28,6 +28,9 @@ pub const OFFICIAL_WS_ENDPOINT: &str = hypercurl_proto::OFFICIAL_MAINNET_WS_URL;
 pub const OFFICIAL_WS_TESTNET_ENDPOINT: &str = hypercurl_proto::OFFICIAL_TESTNET_WS_URL;
 
 pub use error::WsError;
+#[cfg(feature = "serde")]
+#[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+pub use error::WsPostTransportError;
 pub use hypercurl_proto::ws::*;
 pub use hypercurl_types::ws::*;
 pub use options::{ResolvedWsOptions, WsOptions, WsOptionsError};

@@ -5,7 +5,10 @@ use std::{collections::VecDeque, time::Instant};
 use alloy_primitives::Address;
 use hypercurl_proto::{
   HttpOperation,
-  ws::{WsEvent, WsOutboundMessage, WsRawPostResponse, WsSession, decode_post_operation},
+  ws::{
+    WsEvent, WsOutboundMessage, WsPostDecodeError, WsPostFailure, WsRawPostResponse, WsSession,
+    decode_post_operation,
+  },
 };
 #[cfg(feature = "signing")]
 use hypercurl_proto::{
@@ -16,7 +19,10 @@ use hypercurl_proto::{
 use hypercurl_types::exchange::ExchangeResponse;
 use hypercurl_types::ws::Subscription;
 
-use super::{ResolvedWsOptions, SyncWsConnector, SyncWsTransport, WsError, WsFrame, WsOptions};
+use super::{
+  ResolvedWsOptions, SyncWsConnector, SyncWsTransport, WsError, WsFrame, WsOptions,
+  WsPostTransportError,
+};
 #[cfg(feature = "tungstenite")]
 use super::{TungsteniteConnector, TungsteniteTransport};
 
@@ -170,7 +176,27 @@ impl<C: SyncWsConnector> Client<C> {
   ) -> Result<u64, WsError<<C::Transport as SyncWsTransport>::Error>> {
     let now_ms = self.now_ms();
     let id = self.session.post_operation(now_ms, op)?;
-    self.flush_outbound_direct()?;
+    if let Err(err) = self.flush_outbound() {
+      return match err {
+        WsError::Transport(cause) => {
+          self.on_connection_loss(None, None);
+          let mut initiating_failure = None;
+          while let Some(event) = self.session.poll_event() {
+            match event {
+              WsEvent::PostFailed(failure) if failure.id() == id => {
+                initiating_failure = Some(failure);
+              }
+              event => self.deferred_events.push_back(event),
+            }
+          }
+          let failure = initiating_failure.expect("admitted post has a disconnect outcome");
+          Err(WsError::PostTransport(WsPostTransportError::new(
+            failure, cause,
+          )))
+        }
+        other => Err(other),
+      };
+    }
     Ok(id)
   }
 
@@ -295,13 +321,13 @@ impl<C: SyncWsConnector> Client<C> {
     u64::try_from(self.started_at.elapsed().as_millis()).unwrap_or(u64::MAX)
   }
 
-  fn take_session_event(&mut self) -> Option<WsEvent> {
-    let event = self.session.poll_event()?;
+  fn take_session_event(&mut self) -> Option<(WsEvent, Option<String>)> {
+    let (event, raw) = self.session.poll_event_with_raw()?;
     if matches!(event, WsEvent::HeartbeatTimeout) {
       let reason = format!("no pong for {} ms", self.session.config().pong_timeout_ms());
       self.on_connection_loss(Some(&reason), None);
     }
-    Some(event)
+    Some((event, raw))
   }
 }
 
@@ -320,8 +346,14 @@ where
     op: &Op,
   ) -> Result<Op::Output, WsError<<C::Transport as SyncWsTransport>::Error>> {
     let id = self.post_operation(op)?;
-    let response = self.wait_for_post_response(id)?;
-    decode_post_operation(op, &response).map_err(WsError::PostDecode)
+    let (response, raw) = self.wait_for_post_response(id)?;
+    match decode_post_operation(op, &response) {
+      Ok(output) => Ok(output),
+      Err(err @ WsPostDecodeError::ServerError(_)) => Err(WsError::PostDecode(err)),
+      Err(_) => Err(WsError::PostFailed(WsPostFailure::unknown_with_response(
+        id, &raw,
+      ))),
+    }
   }
 
   /// Signs a Hyperliquid `/exchange` action and executes it synchronously over WebSocket `post`.
@@ -362,28 +394,30 @@ where
     if let Some(ev) = self.deferred_events.pop_front() {
       return Ok(ev);
     }
-    self.pump_next_session_event()
+    self.pump_next_session_event().map(|(event, _)| event)
   }
 
   fn wait_for_post_response(
     &mut self,
     target_id: u64,
-  ) -> Result<WsRawPostResponse, WsError<<C::Transport as SyncWsTransport>::Error>> {
+  ) -> Result<(WsRawPostResponse, String), WsError<<C::Transport as SyncWsTransport>::Error>> {
     loop {
-      let ev = self.pump_next_session_event()?;
-      match ev {
-        WsEvent::PostResponse(resp) if resp.id() == target_id => return Ok(resp),
-        WsEvent::PostFailed(failure) if failure.id() == target_id => {
+      let (event, raw) = self.pump_next_session_event()?;
+      match (event, raw) {
+        (WsEvent::PostResponse(resp), Some(raw)) if resp.id() == target_id => {
+          return Ok((resp, raw));
+        }
+        (WsEvent::PostFailed(failure), _) if failure.id() == target_id => {
           return Err(WsError::PostFailed(failure));
         }
-        other => self.deferred_events.push_back(other),
+        (other, _) => self.deferred_events.push_back(other),
       }
     }
   }
 
   fn pump_next_session_event(
     &mut self,
-  ) -> Result<WsEvent, WsError<<C::Transport as SyncWsTransport>::Error>> {
+  ) -> Result<(WsEvent, Option<String>), WsError<<C::Transport as SyncWsTransport>::Error>> {
     loop {
       if let Some(ev) = self.take_session_event() {
         return Ok(ev);

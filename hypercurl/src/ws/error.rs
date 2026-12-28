@@ -8,6 +8,37 @@ use vitrina::View;
 
 use super::WsOptionsError;
 
+/// A direct post submission failed while writing a frame to the transport.
+#[cfg(feature = "serde")]
+#[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+#[derive(Debug, thiserror::Error)]
+#[error("{failure}: {cause}")]
+pub struct WsPostTransportError<T> {
+  failure: WsPostFailure,
+  cause: T,
+}
+
+#[cfg(feature = "serde")]
+impl<T> WsPostTransportError<T> {
+  pub(crate) fn new(failure: WsPostFailure, cause: T) -> Self {
+    Self { failure, cause }
+  }
+
+  /// Returns the initiating post's ID and disposition.
+  pub const fn failure(&self) -> &WsPostFailure {
+    &self.failure
+  }
+
+  /// Returns the original transport error.
+  pub const fn cause(&self) -> &T {
+    &self.cause
+  }
+
+  fn into_parts(self) -> (WsPostFailure, T) {
+    (self.failure, self.cause)
+  }
+}
+
 /// Error returned by a WebSocket client or transport adapter.
 #[derive(Debug, thiserror::Error, View)]
 #[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
@@ -68,6 +99,17 @@ pub enum WsError<T> {
   /// Underlying WebSocket transport failure (DNS, TCP, TLS, handshake, or I/O).
   #[error(transparent)]
   Transport(T),
+
+  /// A post submission failed during a direct write, retaining its ID, disposition and cause.
+  #[cfg(feature = "serde")]
+  #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+  #[view(
+    is(attrs(cfg_attr(docsrs, doc(cfg(feature = "serde"))))),
+    unwrap(attrs(cfg_attr(docsrs, doc(cfg(feature = "serde"))))),
+    try_unwrap(attrs(cfg_attr(docsrs, doc(cfg(feature = "serde")))))
+  )]
+  #[error(transparent)]
+  PostTransport(WsPostTransportError<T>),
 
   /// The WebSocket connection closed and reconnection is disabled or exhausted.
   #[error("WebSocket connection closed")]
@@ -144,6 +186,8 @@ impl<T> WsError<T> {
   pub const fn as_transport(&self) -> Option<&T> {
     match self {
       Self::Transport(err) => Some(err),
+      #[cfg(feature = "serde")]
+      Self::PostTransport(err) => Some(err.cause()),
       _ => None,
     }
   }
@@ -155,6 +199,7 @@ impl<T> WsError<T> {
   pub const fn as_post_failed(&self) -> Option<&WsPostFailure> {
     match self {
       Self::PostFailed(failure) => Some(failure),
+      Self::PostTransport(err) => Some(err.failure()),
       _ => None,
     }
   }
@@ -173,6 +218,11 @@ impl<T> WsError<T> {
       Self::Signing(err) => WsError::Signing(err),
       Self::InvalidHandshakeRequest(err) => WsError::InvalidHandshakeRequest(err),
       Self::Transport(err) => WsError::Transport(f(err)),
+      #[cfg(feature = "serde")]
+      Self::PostTransport(err) => {
+        let (failure, cause) = err.into_parts();
+        WsError::PostTransport(WsPostTransportError::new(failure, f(cause)))
+      }
       Self::Closed => WsError::Closed,
       #[cfg(feature = "serde")]
       Self::PostFailed(failure) => WsError::PostFailed(failure),
