@@ -376,3 +376,130 @@ fn vault_transfer_forwards_resolved_expiry() {
 fn set_referrer_forwards_resolved_expiry() {
   check_l1_expiry_forwarding(&["set-referrer", "--code", "CODE42"], "setReferrer");
 }
+
+#[test]
+fn raw_exchange_rejects_unknown_dropped_or_altered_fields_before_signing() {
+  let cases: [(&str, &str, &str); 11] = [
+    (
+      "fast cancel action flag",
+      r#"{"type":"cancel","cancels":[{"a":0,"o":42}],"f":true}"#,
+      "$.f",
+    ),
+    (
+      "fast cancel wire flag",
+      r#"{"type":"cancel","cancels":[{"a":0,"o":42,"f":true}]}"#,
+      "$.cancels[0].f",
+    ),
+    (
+      "fast cancel wire flag on second item",
+      r#"{"type":"cancel","cancels":[{"a":0,"o":41},{"a":0,"o":42,"f":true}]}"#,
+      "$.cancels[1].f",
+    ),
+    (
+      "fast cancel wire flag on multiple items",
+      r#"{"type":"cancel","cancels":[{"a":0,"o":41,"f":true},{"a":0,"o":42,"f":true}]}"#,
+      "$.cancels[0].f",
+    ),
+    (
+      "fast cancelByCloid action flag",
+      r#"{"type":"cancelByCloid","cancels":[{"asset":0,"cloid":"0x11111111111111111111111111111111"}],"f":true}"#,
+      "$.f",
+    ),
+    (
+      "fast cancelByCloid wire flag",
+      r#"{"type":"cancelByCloid","cancels":[{"asset":0,"cloid":"0x11111111111111111111111111111111","f":true}]}"#,
+      "$.cancels[0].f",
+    ),
+    (
+      "sub-builder share",
+      r#"{"type":"order","orders":[{"a":0,"b":true,"p":"100","s":"1","r":false,"t":{"limit":{"tif":"Gtc"}}}],"grouping":"na","builder":{"b":"0x1111111111111111111111111111111111111111","f":10,"s":50000}}"#,
+      "$.builder.s",
+    ),
+    (
+      "misspelled reduceOnly on order",
+      r#"{"type":"order","orders":[{"a":0,"b":true,"p":"100","s":"1","r":false,"reduceOnly":true,"t":{"limit":{"tif":"Gtc"}}}],"grouping":"na"}"#,
+      "$.orders[0].reduceOnly",
+    ),
+    (
+      "nested unknown limit field",
+      r#"{"type":"order","orders":[{"a":0,"b":true,"p":"100","s":"1","r":false,"t":{"limit":{"tif":"Gtc","postOnly":true}}}],"grouping":"na"}"#,
+      "$.orders[0].t.limit.postOnly",
+    ),
+    (
+      "dropped explicit null optional field",
+      r#"{"type":"order","orders":[{"a":0,"b":true,"p":"100","s":"1","r":false,"t":{"limit":{"tif":"Gtc"}}}],"grouping":"na","builder":null}"#,
+      "$.builder",
+    ),
+    (
+      "altered decimal string value",
+      r#"{"type":"order","orders":[{"a":0,"b":true,"p":"00100","s":"1","r":false,"t":{"limit":{"tif":"Gtc"}}}],"grouping":"na"}"#,
+      "$.orders[0].p",
+    ),
+  ];
+
+  for (label, payload, expected_path) in cases {
+    let cli = Cli::try_parse_from([
+      "hypercurl",
+      "exchange",
+      "--private-key",
+      TEST_KEY,
+      "--nonce",
+      "1700000000999",
+      "--dry-run",
+      "raw",
+      payload,
+    ])
+    .unwrap();
+    let mut buf = Vec::new();
+    let err = match execute_with_layers(&cli, None, None, FIXED_NOW_MS, &mut buf) {
+      Err(err) => err,
+      Ok(()) => panic!("{label} must be rejected"),
+    };
+    assert!(
+      buf.is_empty(),
+      "{label}: rejected raw action must not emit signed output"
+    );
+    assert!(
+      err.is_invalid_argument(),
+      "{label}: expected InvalidArgument, got {err:?}"
+    );
+    let msg = err.to_string();
+    assert!(
+      msg.contains(expected_path),
+      "{label}: error `{msg}` must name path `{expected_path}`"
+    );
+  }
+}
+
+#[test]
+fn raw_exchange_accepts_valid_order_cancel_and_plain_builder() {
+  let expected_signer = LocalSigner::from_hex_str(TEST_KEY).unwrap().address();
+  let cases = [
+    r#"{"type":"order","orders":[{"a":0,"b":true,"p":"95000.5","s":"0.01","r":false,"t":{"limit":{"tif":"Gtc"}}}],"grouping":"na"}"#,
+    r#"{"type":"order","orders":[{"a":0,"b":true,"p":"95000.5","s":"0.01","r":true,"t":{"limit":{"tif":"Alo"}}}],"grouping":"na","builder":{"b":"0xAb5801a7D398351b8bE11C439e05C5B3259aeC9B","f":10}}"#,
+    r#"{"type":"cancel","cancels":[{"a":0,"o":42}]}"#,
+    r#"{"type":"cancelByCloid","cancels":[{"asset":0,"cloid":"0x11111111111111111111111111111111"}]}"#,
+    r#"{"type":"reserveRequestWeight","weight":1,"destination":null}"#,
+  ];
+
+  for payload in cases {
+    let out = run_args(&[
+      "hypercurl",
+      "exchange",
+      "--private-key",
+      TEST_KEY,
+      "--nonce",
+      "1700000000999",
+      "--dry-run",
+      "raw",
+      payload,
+    ]);
+    let digest: B256 = serde_json::from_value(out["digest"].clone()).unwrap();
+    let req: ExchangeRequest<ExchangeAction> =
+      serde_json::from_value(out["request"].clone()).unwrap();
+    assert_eq!(
+      recover_address(digest, req.signature()).unwrap(),
+      expected_signer
+    );
+  }
+}
