@@ -190,9 +190,5 @@ fn endpoint_options_serde_preserves_omission_and_strict_serde() {
   assert_eq!(decoded, custom);
 
   let extra = serde_json::from_str::<EndpointOptions>(r#"{"network":"mainnet","unknown":true}"#);
-  if cfg!(feature = "strict-serde") {
-    assert!(extra.is_err());
-  } else {
-    assert_eq!(extra.unwrap(), EndpointOptions::mainnet());
-  }
+  assert!(extra.is_err());
 }

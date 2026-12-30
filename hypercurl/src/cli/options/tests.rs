@@ -74,13 +74,9 @@ fn file_options_serde_preserves_omission_null_friendly_durations_and_strict_serd
   assert_eq!(round_tripped["connectTimeout"], "1s 500ms");
   assert_eq!(round_tripped["expiresIn"], "45s");
 
-  // Unknown field rejected under strict-serde.
+  // Unknown configuration fields are always rejected.
   let unknown = CliFileOptions::from_json_str(r#"{"unknownField": true}"#);
-  if cfg!(feature = "strict-serde") {
-    assert!(unknown.is_err());
-  } else {
-    assert!(unknown.is_ok());
-  }
+  assert!(unknown.is_err());
 }
 
 #[test]

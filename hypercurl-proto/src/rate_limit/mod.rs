@@ -16,8 +16,10 @@ pub const DEFAULT_WINDOW_MS: u64 = 60_000;
   with(const, attrs(inline))
 )]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
-#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+#[cfg_attr(
+  feature = "serde",
+  serde(rename_all = "camelCase", deny_unknown_fields)
+)]
 pub struct RateLimitConfig {
   /// Maximum weight permitted per window.
   pub max_weight: u32,

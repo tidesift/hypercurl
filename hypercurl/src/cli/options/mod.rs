@@ -186,8 +186,7 @@ fn parse_network_str(raw: &str) -> Result<Network, &'static str> {
 /// `expiresIn`) use `jiff::fmt::friendly` compact formatting (e.g., `"5s"`, `"1500ms"`, `"1m 30s"`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, View)]
 #[view(get(const, attrs(inline)))]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CliFileOptions {
   /// The configured network override, if present in the file.
   #[serde(default, skip_serializing_if = "Option::is_none")]

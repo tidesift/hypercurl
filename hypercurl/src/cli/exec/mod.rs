@@ -5,7 +5,7 @@ use std::{
   time::{SystemTime, UNIX_EPOCH},
 };
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
   Utf8Bytes,
@@ -428,6 +428,228 @@ struct DryRunOutput<'a> {
   request: crate::exchange::ExchangeRequest<ExchangeAction>,
 }
 
+fn format_json_path_key(parent: &str, key: &str) -> String {
+  let is_ident = !key.is_empty()
+    && key
+      .bytes()
+      .enumerate()
+      .all(|(i, b)| b.is_ascii_alphabetic() || b == b'_' || (i > 0 && b.is_ascii_digit()));
+  if is_ident {
+    format!("{parent}.{key}")
+  } else {
+    format!("{parent}[{key:?}]")
+  }
+}
+
+fn is_hex_case_equivalent(input: &str, output: &str) -> bool {
+  input.len() == output.len()
+    && output.len() > 2
+    && output.starts_with("0x")
+    && input.starts_with("0x")
+    && output.as_bytes()[2..]
+      .iter()
+      .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+    && input.eq_ignore_ascii_case(output)
+}
+
+fn validate_roundtrip_value(
+  input: &serde_json::Value,
+  output: &serde_json::Value,
+  path: &str,
+) -> Result<(), CliError> {
+  match (input, output) {
+    (serde_json::Value::Object(in_map), serde_json::Value::Object(out_map)) => {
+      for (key, in_val) in in_map {
+        let child_path = format_json_path_key(path, key);
+        let Some(out_val) = out_map.get(key) else {
+          return Err(CliError::InvalidArgument(crate::cli::utf8_from_string(
+            format!("raw exchange action contains unsupported or dropped field `{child_path}`"),
+          )));
+        };
+        validate_roundtrip_value(in_val, out_val, &child_path)?;
+      }
+      Ok(())
+    }
+    (serde_json::Value::Array(in_arr), serde_json::Value::Array(out_arr)) => {
+      if in_arr.len() != out_arr.len() {
+        return Err(CliError::InvalidArgument(crate::cli::utf8_from_string(
+          format!(
+            "raw exchange action array length changed at `{path}`: input has {} item(s), serialized has {}",
+            in_arr.len(),
+            out_arr.len()
+          ),
+        )));
+      }
+      for (idx, (in_item, out_item)) in in_arr.iter().zip(out_arr.iter()).enumerate() {
+        let child_path = format!("{path}[{idx}]");
+        validate_roundtrip_value(in_item, out_item, &child_path)?;
+      }
+      Ok(())
+    }
+    (serde_json::Value::String(in_s), serde_json::Value::String(out_s))
+      if in_s == out_s || is_hex_case_equivalent(in_s, out_s) =>
+    {
+      Ok(())
+    }
+    (in_val, out_val) if in_val == out_val => Ok(()),
+    _ => Err(CliError::InvalidArgument(crate::cli::utf8_from_string(
+      format!("raw exchange action value changed at `{path}` during serialization"),
+    ))),
+  }
+}
+
+fn parse_serde_unknown_field(msg: &str) -> Option<&str> {
+  let rest = msg.strip_prefix("unknown field `")?;
+  if let Some(field) = rest.strip_suffix("`, there are no fields") {
+    return Some(field);
+  }
+  let (field, _) = rest.split_once("`, expected ")?;
+  Some(field)
+}
+
+#[derive(Clone)]
+enum PathStep {
+  Key(String),
+  Index(usize),
+}
+
+fn collect_key_paths(
+  value: &serde_json::Value,
+  target_key: &str,
+  current: &mut Vec<PathStep>,
+  out: &mut Vec<Vec<PathStep>>,
+) {
+  match value {
+    serde_json::Value::Object(map) => {
+      if map.contains_key(target_key) {
+        out.push(current.clone());
+      }
+      for (k, v) in map {
+        current.push(PathStep::Key(k.clone()));
+        collect_key_paths(v, target_key, current, out);
+        current.pop();
+      }
+    }
+    serde_json::Value::Array(items) => {
+      for (idx, item) in items.iter().enumerate() {
+        current.push(PathStep::Index(idx));
+        collect_key_paths(item, target_key, current, out);
+        current.pop();
+      }
+    }
+    _ => {}
+  }
+}
+
+fn format_json_path(steps: &[PathStep], leaf_key: &str) -> String {
+  use core::fmt::Write as _;
+
+  let mut path = String::from("$");
+  for step in steps {
+    match step {
+      PathStep::Key(k) => path = format_json_path_key(&path, k),
+      PathStep::Index(i) => {
+        let _ = write!(path, "[{i}]");
+      }
+    }
+  }
+  format_json_path_key(&path, leaf_key)
+}
+
+fn map_at_path_mut<'a>(
+  root: &'a mut serde_json::Value,
+  steps: &[PathStep],
+) -> Option<&'a mut serde_json::Map<String, serde_json::Value>> {
+  let mut cursor = root;
+  for step in steps {
+    cursor = match (cursor, step) {
+      (serde_json::Value::Object(map), PathStep::Key(k)) => map.get_mut(k)?,
+      (serde_json::Value::Array(arr), PathStep::Index(i)) => arr.get_mut(*i)?,
+      _ => return None,
+    };
+  }
+  cursor.as_object_mut()
+}
+
+fn rename_map_key(
+  map: &mut serde_json::Map<String, serde_json::Value>,
+  from_key: &str,
+  to_key: &str,
+) {
+  let replaced = core::mem::take(map)
+    .into_iter()
+    .map(|(k, v)| {
+      if k == from_key {
+        (to_key.to_owned(), v)
+      } else {
+        (k, v)
+      }
+    })
+    .collect();
+  *map = replaced;
+}
+
+fn locate_unknown_field_path(input: &serde_json::Value) -> Option<String> {
+  let baseline_msg = ExchangeAction::deserialize(input).err()?.to_string();
+  let field = parse_serde_unknown_field(&baseline_msg)?;
+  let old_prefix = format!("unknown field `{field}`");
+
+  let mut candidates = Vec::new();
+  let mut current = Vec::new();
+  collect_key_paths(input, field, &mut current, &mut candidates);
+
+  let mut patched = input.clone();
+  for steps in candidates {
+    let probe = {
+      let Some(map) = map_at_path_mut(&mut patched, &steps) else {
+        continue;
+      };
+      // Immediate lexicographical successor of `field`, preserving map iteration order.
+      let mut candidate = format!("{field}\0");
+      while map.contains_key(&candidate) {
+        candidate.push('\0');
+      }
+      rename_map_key(map, field, &candidate);
+      candidate
+    };
+
+    let expected_msg = baseline_msg.replacen(&old_prefix, &format!("unknown field `{probe}`"), 1);
+    let matched = match ExchangeAction::deserialize(&patched) {
+      Err(err) => err.to_string() == expected_msg,
+      Ok(_) => false,
+    };
+
+    if let Some(map) = map_at_path_mut(&mut patched, &steps) {
+      rename_map_key(map, &probe, field);
+    }
+
+    if matched {
+      return Some(format_json_path(&steps, field));
+    }
+  }
+  None
+}
+
+fn parse_raw_exchange_action(text: &str) -> Result<ExchangeAction, CliError> {
+  let input: serde_json::Value = serde_json::from_str(text)?;
+  let action: ExchangeAction = match serde_json::from_str(text) {
+    Ok(action) => action,
+    Err(err) => {
+      if err.to_string().starts_with("unknown field `")
+        && let Some(path) = locate_unknown_field_path(&input)
+      {
+        return Err(CliError::InvalidArgument(crate::cli::utf8_from_string(
+          format!("raw exchange action contains unsupported or dropped field `{path}`"),
+        )));
+      }
+      return Err(CliError::Json(err));
+    }
+  };
+  let output = serde_json::to_value(&action)?;
+  validate_roundtrip_value(&input, &output, "$")?;
+  Ok(action)
+}
+
 fn build_exchange_action(
   cmd: &ExchangeCommand,
   network: crate::http::Network,
@@ -599,7 +821,7 @@ fn build_exchange_action(
     ),
     ExchangeSubcommand::Raw(raw) => {
       let text = raw.load_text()?;
-      let action: ExchangeAction = serde_json::from_str(&text)?;
+      let action = parse_raw_exchange_action(&text)?;
       (action, nonce, vault_address, expires_after)
     }
   })

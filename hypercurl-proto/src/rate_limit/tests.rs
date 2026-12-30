@@ -18,3 +18,15 @@ fn consumes_refills_and_respects_retry_after() {
   assert_eq!(budget.try_consume(64_000, 2), Err(3_000));
   assert_eq!(budget.try_consume(67_000, 2), Ok(()));
 }
+
+#[cfg(feature = "serde")]
+#[test]
+fn rate_limit_config_rejects_unknown_fields() {
+  let valid: RateLimitConfig =
+    serde_json::from_str(r#"{"maxWeight":1200,"windowMs":60000}"#).unwrap();
+  assert_eq!(valid, RateLimitConfig::public_default());
+
+  let extra =
+    serde_json::from_str::<RateLimitConfig>(r#"{"maxWeight":1200,"windowMs":60000,"extra":1}"#);
+  assert!(extra.is_err());
+}

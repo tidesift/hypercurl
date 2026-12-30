@@ -98,8 +98,10 @@ pub enum EndpointConfigError {
   get(const, attrs(inline))
 )]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
-#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+#[cfg_attr(
+  feature = "serde",
+  serde(rename_all = "camelCase", deny_unknown_fields)
+)]
 pub struct EndpointOptions {
   /// The target Hyperliquid [`Network`].
   #[view(set(const, attrs(inline)), with(const, attrs(inline)))]
