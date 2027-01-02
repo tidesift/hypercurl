@@ -177,6 +177,7 @@ fn verify_live_mainnet_ws_capture_corpus_if_present() {
                 });
               }
             }
+            _ => {}
           }
         }
         _ => {}

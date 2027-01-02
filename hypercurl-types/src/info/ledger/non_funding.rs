@@ -6,8 +6,7 @@ use vitrina::View;
 
 use super::LedgerUpdate;
 use crate::{
-  Decimal, ImmutableSlice, IntoUtf8Bytes, Utf8Bytes,
-  error::ParseLiquidationLeverageTypeError,
+  Decimal, ImmutableSlice, IntoUtf8Bytes, UnknownMessage, Utf8Bytes,
   info::{
     TokenSymbol,
     perps::{DexName, PerpsMarketIdentifier},
@@ -186,32 +185,46 @@ const _: () = {
 };
 
 /// Margin leverage mode reported on a [`LiquidationDelta`] (`"Cross"` or `"Isolated"`).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
-#[view(view = copy, as_str(attrs(inline)), display, is(attrs(inline)))]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Display, View)]
+#[view(is(attrs(inline)))]
+#[display("{}", self.as_str())]
 #[non_exhaustive]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "serde", serde(rename_all = "PascalCase"))]
 pub enum LiquidationLeverageType {
   /// Cross-margin liquidation (`"Cross"`).
   Cross,
   /// Isolated-margin liquidation (`"Isolated"`).
   Isolated,
+  /// A liquidation leverage type not yet explicitly modeled by this crate.
+  Other(Utf8Bytes),
 }
 
 impl LiquidationLeverageType {
-  fn from_str_inner<S>(src: S) -> Result<Self, ParseLiquidationLeverageTypeError>
+  /// Returns the wire-format liquidation leverage type string.
+  #[inline(always)]
+  pub fn as_str(&self) -> &str {
+    match self {
+      Self::Cross => "Cross",
+      Self::Isolated => "Isolated",
+      Self::Other(s) => s.as_str(),
+    }
+  }
+
+  fn from_str_inner<S>(src: S) -> Self
   where
     S: IntoUtf8Bytes,
   {
     match src.as_ref() {
-      "Cross" => Ok(Self::Cross),
-      "Isolated" => Ok(Self::Isolated),
-      _ => Err(ParseLiquidationLeverageTypeError(src.into_utf8_bytes())),
+      "Cross" => Self::Cross,
+      "Isolated" => Self::Isolated,
+      _ => Self::Other(src.into_utf8_bytes()),
     }
   }
 }
 
-closed_str_enum_impls!(LiquidationLeverageType, ParseLiquidationLeverageTypeError);
+crate::info::open_str_enum_impls!(
+  LiquidationLeverageType,
+  "a liquidation leverage type string"
+);
 
 /// Operation kind reported on a [`BorrowLendDelta`].
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Display, View)]
@@ -661,7 +674,10 @@ pub enum NonFundingLedgerDelta {
   /// Native borrow/lend operation (`"borrowLend"`).
   BorrowLend(BorrowLendDelta),
   /// A ledger delta `"type"` not recognized by this version of the crate.
-  Other(Utf8Bytes),
+  ///
+  /// When deserialized standalone via `serde::Deserialize`, [`UnknownMessage::raw`] holds the
+  /// delta object written anew as JSON.
+  Other(UnknownMessage),
 }
 
 impl NonFundingLedgerDelta {
@@ -688,34 +704,27 @@ impl NonFundingLedgerDelta {
       Self::VaultLeaderCommission(_) => "vaultLeaderCommission",
       Self::ActivateDexAbstraction(_) => "activateDexAbstraction",
       Self::BorrowLend(_) => "borrowLend",
-      Self::Other(other) => other.as_str(),
+      Self::Other(unknown) => unknown.name(),
     }
   }
 }
 
 #[cfg(feature = "serde")]
 const _: () = {
-  use serde::{Deserialize, Deserializer, Serialize, Serializer, ser::SerializeStruct};
+  #[cfg(not(feature = "strict-serde"))]
+  use crate::utils::serde::unknown_json::unknown_from_map_entries;
+  use serde::{
+    Deserialize, Deserializer, Serialize, Serializer,
+    de::{
+      Error, MapAccess, Visitor,
+      value::{MapAccessDeserializer, MapDeserializer},
+    },
+    ser::SerializeStruct,
+  };
+  use tidecurl_utils::serde_ext::BufferedValue;
 
   macro_rules! known_deltas {
     ($(($variant:ident, $ty:ty, $wire:literal)),+ $(,)?) => {
-      #[derive(Deserialize)]
-      #[serde(tag = "type")]
-      enum KnownDelta {
-        $(
-          #[serde(rename = $wire)]
-          $variant($ty),
-        )+
-      }
-
-      impl From<KnownDelta> for NonFundingLedgerDelta {
-        fn from(delta: KnownDelta) -> Self {
-          match delta {
-            $(KnownDelta::$variant(v) => Self::$variant(v),)+
-          }
-        }
-      }
-
       #[derive(Serialize)]
       #[serde(tag = "type")]
       enum KnownDeltaRef<'a> {
@@ -732,17 +741,80 @@ const _: () = {
         {
           match self {
             $(Self::$variant(v) => KnownDeltaRef::$variant(v).serialize(serializer),)+
-            Self::Other(kind) => {
+            Self::Other(unknown) => {
               let mut state = serializer.serialize_struct("NonFundingLedgerDelta", 1)?;
-              state.serialize_field("type", kind)?;
+              state.serialize_field("type", unknown.name())?;
               state.end()
             }
           }
         }
       }
 
-      #[cfg(not(feature = "strict-serde"))]
+      #[cfg(feature = "strict-serde")]
       const KNOWN_DELTA_TYPES: &[&str] = &[$($wire),+];
+
+      fn deserialize_after_type<'de, A>(
+        kind: Utf8Bytes,
+        #[allow(unused_mut)] mut map: A,
+      ) -> Result<NonFundingLedgerDelta, A::Error>
+      where
+        A: MapAccess<'de>,
+      {
+        match kind.as_str() {
+          $(
+            $wire => <$ty>::deserialize(MapAccessDeserializer::new(map))
+              .map(NonFundingLedgerDelta::$variant),
+          )+
+          _ => {
+            #[cfg(feature = "strict-serde")]
+            return Err(Error::unknown_variant(kind.as_str(), KNOWN_DELTA_TYPES));
+            #[cfg(not(feature = "strict-serde"))]
+            {
+              let mut entries = vec![(
+                BufferedValue::Str(String::from("type")),
+                BufferedValue::Str(kind.as_str().to_owned()),
+              )];
+              while let Some((k, v)) = map.next_entry::<Utf8Bytes, BufferedValue>()? {
+                entries.push((BufferedValue::Str(k.as_str().to_owned()), v));
+              }
+              Ok(NonFundingLedgerDelta::Other(unknown_from_map_entries(
+                kind, entries,
+              )))
+            }
+          }
+        }
+      }
+
+      fn deserialize_from_entries<E>(
+        kind: Utf8Bytes,
+        entries: Vec<(BufferedValue, BufferedValue)>,
+      ) -> Result<NonFundingLedgerDelta, E>
+      where
+        E: Error,
+      {
+        match kind.as_str() {
+          $(
+            $wire => {
+              let rest = entries
+                .into_iter()
+                .filter(|(k, _)| !matches!(k, BufferedValue::Str(s) if s == "type"));
+              <$ty>::deserialize(MapAccessDeserializer::new(MapDeserializer::new(rest)))
+                .map(NonFundingLedgerDelta::$variant)
+            }
+          )+
+          _ => {
+            #[cfg(feature = "strict-serde")]
+            {
+              let _ = entries;
+              Err(Error::unknown_variant(kind.as_str(), KNOWN_DELTA_TYPES))
+            }
+            #[cfg(not(feature = "strict-serde"))]
+            Ok(NonFundingLedgerDelta::Other(unknown_from_map_entries(
+              kind, entries,
+            )))
+          }
+        }
+      }
     };
   }
 
@@ -788,78 +860,62 @@ const _: () = {
     (BorrowLend, BorrowLendDelta, "borrowLend"),
   );
 
-  #[cfg(not(feature = "strict-serde"))]
-  struct UnknownKind(Utf8Bytes);
-
-  #[cfg(not(feature = "strict-serde"))]
-  impl<'de> Deserialize<'de> for UnknownKind {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-      D: Deserializer<'de>,
-    {
-      use serde::de::{Error, Visitor};
-
-      struct UnknownKindVisitor;
-
-      impl Visitor<'_> for UnknownKindVisitor {
-        type Value = UnknownKind;
-
-        fn expecting(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-          formatter.write_str("an unrecognized non-funding ledger delta type")
-        }
-
-        fn visit_str<E: Error>(self, value: &str) -> Result<Self::Value, E> {
-          if KNOWN_DELTA_TYPES.contains(&value) {
-            Err(Error::custom("known ledger delta type failed to parse"))
-          } else {
-            Ok(UnknownKind(Utf8Bytes::copy_from_str(value)))
-          }
-        }
-
-        fn visit_string<E: Error>(self, value: String) -> Result<Self::Value, E> {
-          if KNOWN_DELTA_TYPES.contains(&value.as_str()) {
-            Err(Error::custom("known ledger delta type failed to parse"))
-          } else {
-            Ok(UnknownKind(crate::utf8_from_string(value)))
-          }
-        }
-      }
-
-      deserializer.deserialize_str(UnknownKindVisitor)
-    }
-  }
-
-  #[cfg(not(feature = "strict-serde"))]
-  #[derive(Deserialize)]
-  struct UnknownDelta {
-    #[serde(rename = "type")]
-    kind: UnknownKind,
-  }
-
-  #[cfg(not(feature = "strict-serde"))]
-  #[derive(Deserialize)]
-  #[serde(untagged)]
-  enum WireDelta {
-    Known(Box<KnownDelta>),
-    Unknown(UnknownDelta),
-  }
-
   impl<'de> Deserialize<'de> for NonFundingLedgerDelta {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
       D: Deserializer<'de>,
     {
-      #[cfg(feature = "strict-serde")]
-      {
-        KnownDelta::deserialize(deserializer).map(Self::from)
-      }
-      #[cfg(not(feature = "strict-serde"))]
-      {
-        match WireDelta::deserialize(deserializer)? {
-          WireDelta::Known(known) => Ok(Self::from(*known)),
-          WireDelta::Unknown(unknown) => Ok(Self::Other(unknown.kind.0)),
+      struct DeltaVisitor;
+
+      impl<'de> Visitor<'de> for DeltaVisitor {
+        type Value = NonFundingLedgerDelta;
+
+        fn expecting(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+          formatter.write_str("a non-funding ledger delta object with a `type` discriminator")
+        }
+
+        fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+        where
+          A: MapAccess<'de>,
+        {
+          let Some(first_key) = map.next_key::<Utf8Bytes>()? else {
+            return Err(Error::missing_field("type"));
+          };
+
+          if first_key.as_str() == "type" {
+            let kind: Utf8Bytes = map.next_value()?;
+            return deserialize_after_type(kind, map);
+          }
+
+          let first_val: BufferedValue = map.next_value()?;
+          let mut entries = vec![(BufferedValue::Str(first_key.as_str().to_owned()), first_val)];
+          let mut kind: Option<Utf8Bytes> = None;
+
+          while let Some(key) = map.next_key::<Utf8Bytes>()? {
+            if key.as_str() == "type" {
+              if kind.is_some() {
+                return Err(Error::duplicate_field("type"));
+              }
+              let k: Utf8Bytes = map.next_value()?;
+              entries.push((
+                BufferedValue::Str(String::from("type")),
+                BufferedValue::Str(k.as_str().to_owned()),
+              ));
+              kind = Some(k);
+            } else {
+              let v: BufferedValue = map.next_value()?;
+              entries.push((BufferedValue::Str(key.as_str().to_owned()), v));
+            }
+          }
+
+          let Some(kind) = kind else {
+            return Err(Error::missing_field("type"));
+          };
+          deserialize_from_entries(kind, entries)
         }
       }
+
+      deserializer.deserialize_map(DeltaVisitor)
     }
   }
 };

@@ -6,8 +6,7 @@ use serde::{Deserialize, Serialize};
 use vitrina::View;
 
 use crate::{
-  Decimal, ImmutableSlice, IntoUtf8Bytes, Utf8Bytes, error::ParseOrderSideError,
-  info::MarketIdentifier,
+  Decimal, ImmutableSlice, IntoUtf8Bytes, UnknownMessage, Utf8Bytes, info::MarketIdentifier,
 };
 
 numeric_value!(
@@ -42,21 +41,30 @@ impl From<u64> for OrderLookupId {
 }
 
 /// Direction of an order or fill on the order book (`"B"` for bid/buy, `"A"` for ask/sell).
-#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, View)]
-#[view(view = copy, as_str(attrs(inline)), display, is(attrs(inline)))]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Display, View)]
+#[view(is(attrs(inline)))]
+#[display("{}", self.as_str())]
+#[non_exhaustive]
 pub enum OrderSide {
   /// Bid / buy side (`"B"`).
-  #[view(str = "B")]
-  #[cfg_attr(feature = "serde", serde(rename = "B"))]
   Bid,
   /// Ask / sell side (`"A"`).
-  #[view(str = "A")]
-  #[cfg_attr(feature = "serde", serde(rename = "A"))]
   Ask,
+  /// An order side string not yet explicitly modeled by this crate.
+  Other(Utf8Bytes),
 }
 
 impl OrderSide {
+  /// Returns the wire-format order side string.
+  #[inline(always)]
+  pub fn as_str(&self) -> &str {
+    match self {
+      Self::Bid => "B",
+      Self::Ask => "A",
+      Self::Other(s) => s.as_str(),
+    }
+  }
+
   /// Returns `true` if this is the buy (`"B"`) side.
   #[inline(always)]
   pub const fn is_buy(&self) -> bool {
@@ -69,19 +77,19 @@ impl OrderSide {
     matches!(self, Self::Ask)
   }
 
-  fn from_str_inner<S>(src: S) -> Result<Self, ParseOrderSideError>
+  fn from_str_inner<S>(src: S) -> Self
   where
     S: IntoUtf8Bytes,
   {
     match src.as_ref() {
-      "B" => Ok(Self::Bid),
-      "A" => Ok(Self::Ask),
-      _ => Err(ParseOrderSideError(src.into_utf8_bytes())),
+      "B" => Self::Bid,
+      "A" => Self::Ask,
+      _ => Self::Other(src.into_utf8_bytes()),
     }
   }
 }
 
-closed_str_enum_impls!(OrderSide, ParseOrderSideError);
+open_str_enum_impls!(OrderSide, "an order side string");
 
 /// Human-readable order type reported by `frontendOpenOrders`, `historicalOrders`, and `orderStatus`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Display, View)]
@@ -476,6 +484,11 @@ pub enum OrderStatusResponse {
   Order(Box<HistoricalOrder>),
   /// No order matching the supplied `oid` or `cloid` was found (`{"status": "unknownOid"}`).
   UnknownOid,
+  /// An `orderStatus` response `"status"` not recognized by this version of the crate.
+  ///
+  /// When deserialized standalone via `serde::Deserialize`, [`UnknownMessage::raw`] holds the
+  /// response object written anew as JSON.
+  Other(UnknownMessage),
 }
 
 impl From<HistoricalOrder> for OrderStatusResponse {
@@ -486,21 +499,21 @@ impl From<HistoricalOrder> for OrderStatusResponse {
 }
 
 impl OrderStatusResponse {
-  /// Returns a reference to the matched [`HistoricalOrder`], or `None` if `UnknownOid`.
+  /// Returns a reference to the matched [`HistoricalOrder`], or `None` if `UnknownOid` or `Other`.
   #[inline(always)]
   pub fn order(&self) -> Option<&HistoricalOrder> {
     match self {
       Self::Order(order) => Some(order),
-      Self::UnknownOid => None,
+      Self::UnknownOid | Self::Other(_) => None,
     }
   }
 
-  /// Consumes the response and returns the matched [`HistoricalOrder`], or `None` if `UnknownOid`.
+  /// Consumes the response and returns the matched [`HistoricalOrder`], or `None` if `UnknownOid` or `Other`.
   #[inline(always)]
   pub fn into_order(self) -> Option<HistoricalOrder> {
     match self {
       Self::Order(order) => Some(*order),
-      Self::UnknownOid => None,
+      Self::UnknownOid | Self::Other(_) => None,
     }
   }
 }
@@ -508,12 +521,13 @@ impl OrderStatusResponse {
 #[cfg(feature = "serde")]
 const _: () = {
   #[cfg(not(feature = "strict-serde"))]
-  use serde::de::IgnoredAny;
+  use crate::utils::serde::unknown_json::unknown_from_map_entries;
   use serde::{
     Deserialize, Deserializer, Serialize, Serializer,
     de::{Error, MapAccess, Visitor},
     ser::SerializeStruct,
   };
+  use tidecurl_utils::serde_ext::{BufferedDeserializer, BufferedValue};
 
   impl Serialize for OrderStatusResponse {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
@@ -530,6 +544,11 @@ const _: () = {
         Self::UnknownOid => {
           let mut state = serializer.serialize_struct("OrderStatusResponse", 1)?;
           state.serialize_field("status", "unknownOid")?;
+          state.end()
+        }
+        Self::Other(unknown) => {
+          let mut state = serializer.serialize_struct("OrderStatusResponse", 1)?;
+          state.serialize_field("status", unknown.name())?;
           state.end()
         }
       }
@@ -556,6 +575,9 @@ const _: () = {
         {
           let mut status: Option<Utf8Bytes> = None;
           let mut order: Option<Box<HistoricalOrder>> = None;
+          let mut buffered_order: Option<BufferedValue> = None;
+          #[cfg(not(feature = "strict-serde"))]
+          let mut extra_entries: Vec<(BufferedValue, BufferedValue)> = Vec::new();
 
           while let Some(key) = map.next_key::<Utf8Bytes>()? {
             match key.as_str() {
@@ -563,38 +585,85 @@ const _: () = {
                 if status.is_some() {
                   return Err(Error::duplicate_field("status"));
                 }
-                status = Some(map.next_value()?);
+                let st: Utf8Bytes = map.next_value()?;
+                #[cfg(feature = "strict-serde")]
+                if !matches!(st.as_str(), "order" | "unknownOid") {
+                  return Err(Error::unknown_variant(
+                    st.as_str(),
+                    &["order", "unknownOid"],
+                  ));
+                }
+                status = Some(st);
               }
               "order" => {
-                if order.is_some() {
+                if order.is_some() || buffered_order.is_some() {
                   return Err(Error::duplicate_field("order"));
                 }
-                order = Some(map.next_value()?);
+                match status.as_deref() {
+                  Some("order") => order = Some(map.next_value()?),
+                  Some("unknownOid") => {
+                    return Err(Error::custom("unexpected `order` field for `unknownOid`"));
+                  }
+                  _ => buffered_order = Some(map.next_value()?),
+                }
               }
               #[cfg(feature = "strict-serde")]
               unknown => {
                 return Err(Error::unknown_field(unknown, &["status", "order"]));
               }
               #[cfg(not(feature = "strict-serde"))]
-              _ => {
-                let _ = map.next_value::<IgnoredAny>()?;
-              }
+              other_key => match status.as_deref() {
+                Some("order" | "unknownOid") => {
+                  let _ = map.next_value::<serde::de::IgnoredAny>()?;
+                }
+                _ => {
+                  let val: BufferedValue = map.next_value()?;
+                  extra_entries.push((BufferedValue::Str(other_key.to_owned()), val));
+                }
+              },
             }
           }
 
-          match status.as_deref() {
-            Some("order") => {
-              let order = order.ok_or_else(|| Error::missing_field("order"))?;
+          match status {
+            None => Err(Error::missing_field("status")),
+            Some(st) if st.as_str() == "order" => {
+              let order = match (order, buffered_order) {
+                (Some(o), _) => o,
+                (None, Some(buf)) => {
+                  Box::<HistoricalOrder>::deserialize(BufferedDeserializer::<A::Error>::new(buf))?
+                }
+                (None, None) => return Err(Error::missing_field("order")),
+              };
               Ok(OrderStatusResponse::Order(order))
             }
-            Some("unknownOid") => {
-              if order.is_some() {
+            Some(st) if st.as_str() == "unknownOid" => {
+              if order.is_some() || buffered_order.is_some() {
                 return Err(Error::custom("unexpected `order` field for `unknownOid`"));
               }
               Ok(OrderStatusResponse::UnknownOid)
             }
-            Some(other) => Err(Error::unknown_variant(other, &["order", "unknownOid"])),
-            None => Err(Error::missing_field("status")),
+            Some(st) => {
+              #[cfg(feature = "strict-serde")]
+              return Err(Error::unknown_variant(
+                st.as_str(),
+                &["order", "unknownOid"],
+              ));
+              #[cfg(not(feature = "strict-serde"))]
+              {
+                let mut entries = Vec::with_capacity(2 + extra_entries.len());
+                entries.push((
+                  BufferedValue::Str(String::from("status")),
+                  BufferedValue::Str(st.as_str().to_owned()),
+                ));
+                if let Some(buf) = buffered_order {
+                  entries.push((BufferedValue::Str(String::from("order")), buf));
+                }
+                entries.extend(extra_entries);
+                Ok(OrderStatusResponse::Other(unknown_from_map_entries(
+                  st, entries,
+                )))
+              }
+            }
           }
         }
       }

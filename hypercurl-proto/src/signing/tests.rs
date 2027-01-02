@@ -437,3 +437,87 @@ fn multi_sig_msgpack_and_hashes_match_python_sdk_fixture() {
     );
   }
 }
+
+#[test]
+fn reserve_request_weight_and_fast_cancel_msgpack_omit_unset_fields() {
+  use hypercurl_types::exchange::{
+    BuilderFee, CancelAction, CancelWire, ModifyAction, OrderGrouping, ReserveRequestWeightAction,
+    SubBuilderFee,
+  };
+
+  // ReserveRequestWeight with `destination: None` omits `"destination"` from MsgPack bytes.
+  let without_dest =
+    ExchangeAction::ReserveRequestWeight(ReserveRequestWeightAction::new(100, None));
+  let mp_without = encode_action_msgpack(&without_dest).unwrap();
+  assert!(
+    !mp_without
+      .windows(b"destination".len())
+      .any(|w| w == b"destination"),
+    "unset destination must be omitted from L1 MsgPack hashing"
+  );
+  let with_dest = ExchangeAction::ReserveRequestWeight(ReserveRequestWeightAction::new(
+    100,
+    Some(address!("0x1111111111111111111111111111111111111111")),
+  ));
+  let mp_with = encode_action_msgpack(&with_dest).unwrap();
+  assert!(
+    mp_with
+      .windows(b"destination".len())
+      .any(|w| w == b"destination"),
+    "set destination must be included in L1 MsgPack hashing"
+  );
+  assert_ne!(
+    l1_action_hash(&without_dest, 1, None, None).unwrap(),
+    l1_action_hash(&with_dest, 1, None, None).unwrap()
+  );
+
+  // `CancelAction` with `f: Some(false)` hashes identically to `f: None` (omits `"f"`).
+  let cancel_none = ExchangeAction::Cancel(CancelAction::new(vec![CancelWire::new(0, 1)]));
+  let cancel_false =
+    ExchangeAction::Cancel(CancelAction::new(vec![CancelWire::new(0, 1)]).with_fast(false));
+  let cancel_true =
+    ExchangeAction::Cancel(CancelAction::new(vec![CancelWire::new(0, 1)]).with_fast(true));
+  assert_eq!(
+    encode_action_msgpack(&cancel_none).unwrap(),
+    encode_action_msgpack(&cancel_false).unwrap()
+  );
+  assert_ne!(
+    encode_action_msgpack(&cancel_none).unwrap(),
+    encode_action_msgpack(&cancel_true).unwrap()
+  );
+
+  // `ModifyAction` with `a: Some(false)` hashes identically to `a: None`.
+  let wire = OrderWire::new(
+    0,
+    true,
+    "100".parse::<Decimal>().unwrap(),
+    "1".parse::<Decimal>().unwrap(),
+    false,
+    OrderType::limit(Tif::Gtc),
+  );
+  let mod_none = ExchangeAction::Modify(ModifyAction::new(1u64, wire));
+  let mod_false = ExchangeAction::Modify(ModifyAction::new(1u64, wire).with_a(false));
+  let mod_true = ExchangeAction::Modify(ModifyAction::new(1u64, wire).with_a(true));
+  assert_eq!(
+    encode_action_msgpack(&mod_none).unwrap(),
+    encode_action_msgpack(&mod_false).unwrap()
+  );
+  assert_ne!(
+    encode_action_msgpack(&mod_none).unwrap(),
+    encode_action_msgpack(&mod_true).unwrap()
+  );
+
+  // Priority grouping & sub-builder splits encode cleanly into canonical MsgPack.
+  let priority_order = ExchangeAction::Order(
+    OrderAction::new(vec![wire])
+      .with_grouping(OrderGrouping::Priority(12_345))
+      .with_builder(
+        BuilderFee::new(address!("0x1111111111111111111111111111111111111111"), 10)
+          .with_sub_builders(vec![SubBuilderFee::new(
+            address!("0x2222222222222222222222222222222222222222"),
+            50_000,
+          )]),
+      ),
+  );
+  assert!(l1_action_hash(&priority_order, 42, None, None).is_ok());
+}

@@ -621,18 +621,44 @@ mod serde_tests {
   }
 
   #[test]
-  fn an_unknown_channel_is_kept() {
+  fn an_unknown_channel_preserves_exact_wire_octets_and_unreadable_is_kept() {
     let mut session = WsSession::with_defaults();
     session.handle_connected(1_000);
     assert!(matches!(session.poll_event(), Some(WsEvent::Connected)));
 
-    let raw = r#"{"channel":"new","data":{}}"#;
-    session.handle_text_or_keep(1_050, raw).unwrap();
+    // Unknown channel: exact whole-frame octets in `WsMessage::Other` by default;
+    // rejected -> `WsEvent::Unreadable` under `strict-serde`.
+    let unknown_raw = r#"{ "channel" : "new" , "data" : { "secret" : "tok" } }"#;
+    session.handle_text_or_keep(1_050, unknown_raw).unwrap();
+    #[cfg(feature = "strict-serde")]
+    {
+      let unreadable = session.poll_event().unwrap().unwrap_unreadable();
+      assert_eq!(unreadable.text(), unknown_raw);
+      assert!(!unreadable.error().is_empty());
+      assert!(matches!(
+        session.handle_text(1_060, unknown_raw),
+        Err(WsSessionError::Decode(_))
+      ));
+    }
+    #[cfg(not(feature = "strict-serde"))]
+    {
+      let msg = session.poll_event().unwrap().unwrap_message();
+      let other = msg.unwrap_other();
+      assert_eq!(other.name(), "new");
+      assert_eq!(other.raw(), unknown_raw.as_bytes());
+      let dbg = format!("{other:?}");
+      assert!(dbg.contains("new"));
+      assert!(!dbg.contains("tok"));
+    }
+
+    // Known channel with malformed payload ALWAYS fails decode and becomes `Unreadable`.
+    let bad_known = r#"{"channel":"bbo","data":{"coin":123}}"#;
+    session.handle_text_or_keep(1_075, bad_known).unwrap();
     let unreadable = session.poll_event().unwrap().unwrap_unreadable();
-    assert_eq!(unreadable.text(), raw);
+    assert_eq!(unreadable.text(), bad_known);
     assert!(!unreadable.error().is_empty());
     let cloned = unreadable.clone();
-    assert_eq!(cloned.into_text().as_str(), raw);
+    assert_eq!(cloned.into_text().as_str(), bad_known);
     assert!(!unreadable.into_error().is_empty());
 
     // Subsequent valid frames decode normally.
@@ -649,16 +675,35 @@ mod serde_tests {
 
     // Direct `handle_text` still returns the decode error without queuing an event.
     assert!(matches!(
-      session.handle_text(1_150, raw),
+      session.handle_text(1_150, bad_known),
       Err(WsSessionError::Decode(_))
     ));
     assert!(session.poll_event().is_none());
 
     // Large unreadable payloads are kept whole without truncation.
-    let large = format!(r#"{{"channel":"new","data":"{}"}}"#, "x".repeat(1_024));
+    let large = format!(r#"{{"channel":"bbo","data":"{}"}}"#, "x".repeat(1_024));
     session.handle_text_or_keep(1_200, &large).unwrap();
     let kept = session.poll_event().unwrap().unwrap_unreadable();
     assert_eq!(kept.text(), large.as_str());
+
+    // Unknown `post` response body preserves exact response object octets by default
+    // and fails under `strict-serde`.
+    let unknown_post =
+      r#"{"channel":"post","data":{"id":99,"response":{"type":"futurePost","payload":{"x":1}}}}"#;
+    let decoded_post = decode_raw_ws_message(unknown_post);
+    #[cfg(feature = "strict-serde")]
+    assert!(decoded_post.is_err());
+    #[cfg(not(feature = "strict-serde"))]
+    {
+      let post = decoded_post.unwrap().unwrap_post();
+      let other = post.response().unwrap_other_ref();
+      assert_eq!(other.name(), "futurePost");
+      assert_eq!(other.raw(), br#"{"type":"futurePost","payload":{"x":1}}"#);
+      assert!(matches!(
+        decode_post_operation(&AllMids, &post),
+        Err(WsPostDecodeError::UnknownResponse(u)) if u.name() == "futurePost"
+      ));
+    }
   }
 
   #[test]
@@ -667,7 +712,7 @@ mod serde_tests {
     session.handle_connected(0);
     assert!(matches!(session.poll_event(), Some(WsEvent::Connected)));
 
-    let raw = r#"{"channel":"new","data":{}}"#;
+    let raw = r#"{"channel":"bbo","data":{"coin":123}}"#;
     for step in 1..=6u64 {
       let now_ms = step * 10_000;
       session.handle_timeout(now_ms);

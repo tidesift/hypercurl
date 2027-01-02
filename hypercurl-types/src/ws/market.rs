@@ -7,7 +7,7 @@ use vitrina::View;
 
 use super::PatchField;
 use crate::{
-  Decimal, ImmutableSlice, Utf8Bytes,
+  Decimal, ImmutableSlice, UnknownMessage, Utf8Bytes,
   info::{
     AllMids, L2Book, L2Level, MarketIdentifier, OrderSide, TradeId,
     perps::{self, ImpactPrices, PerpsMarketIdentifier},
@@ -184,17 +184,19 @@ impl WsL2Diff {
 /// an uncompressed [`WsL2Diff`] (`"u"`), or a base64 + raw-DEFLATE compressed diff (`"c"`).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
 #[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[non_exhaustive]
 pub enum WsL2 {
   /// Initial L2 book snapshot with up to 20 levels per side (wire key `"s"`).
-  #[cfg_attr(feature = "serde", serde(rename = "s"))]
   Snapshot(L2Book),
   /// Uncompressed incremental diff (wire key `"u"`).
-  #[cfg_attr(feature = "serde", serde(rename = "u"))]
   UncompressedDiff(WsL2Diff),
   /// Base64-encoded raw DEFLATE (RFC 1951) compressed [`WsL2Diff`] JSON (wire key `"c"`).
-  #[cfg_attr(feature = "serde", serde(rename = "c"))]
   CompressedDiff(String),
+  /// An L2 payload variant not recognized by this version of the crate.
+  ///
+  /// When deserialized standalone via `serde::Deserialize`, [`UnknownMessage::raw`] holds the
+  /// payload value written anew as JSON.
+  Other(UnknownMessage),
 }
 
 /// Real-time perpetual asset context delivered on `"channel": "activeAssetCtx"`.
@@ -506,8 +508,6 @@ impl core::ops::Deref for WsSac {
 #[derive(Debug, Clone, PartialEq, Eq, View)]
 #[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[non_exhaustive]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 pub enum WsOutcomeMetaUpdate {
   /// A new HIP-4 prediction outcome was created (`"outcomeCreated"`).
   OutcomeCreated(Outcome),
@@ -517,16 +517,220 @@ pub enum WsOutcomeMetaUpdate {
   QuestionUpdated(OutcomeQuestion),
   /// A prediction question settled (`"questionSettled"`).
   QuestionSettled(QuestionId),
+  /// An outcome metadata update variant not recognized by this version of the crate.
+  ///
+  /// When deserialized standalone via `serde::Deserialize`, [`UnknownMessage::raw`] holds the
+  /// update value written anew as JSON.
+  Other(UnknownMessage),
 }
 
 #[cfg(feature = "serde")]
 const _: () = {
+  #[cfg(not(feature = "strict-serde"))]
+  use crate::utils::serde::unknown_json::{unknown_from_buffered, unknown_from_map_entries};
   use core::fmt;
   use serde::{
     Deserializer, Serializer,
-    de::{MapAccess, Visitor},
+    de::{Error, IgnoredAny, MapAccess, Visitor},
     ser::SerializeMap,
   };
+  #[cfg(not(feature = "strict-serde"))]
+  use tidecurl_utils::serde_ext::BufferedValue;
+
+  impl Serialize for WsL2 {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+      S: Serializer,
+    {
+      match self {
+        Self::Snapshot(v) => {
+          let mut map = serializer.serialize_map(Some(1))?;
+          map.serialize_entry("s", v)?;
+          map.end()
+        }
+        Self::UncompressedDiff(v) => {
+          let mut map = serializer.serialize_map(Some(1))?;
+          map.serialize_entry("u", v)?;
+          map.end()
+        }
+        Self::CompressedDiff(v) => {
+          let mut map = serializer.serialize_map(Some(1))?;
+          map.serialize_entry("c", v)?;
+          map.end()
+        }
+        Self::Other(unknown) => serializer.serialize_str(unknown.name()),
+      }
+    }
+  }
+
+  impl<'de> Deserialize<'de> for WsL2 {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+      D: Deserializer<'de>,
+    {
+      const KNOWN: &[&str] = &["s", "u", "c"];
+
+      struct WsL2Visitor;
+
+      impl<'de> Visitor<'de> for WsL2Visitor {
+        type Value = WsL2;
+
+        fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+          formatter.write_str("an externally tagged L2 payload object (`s`, `u`, or `c`)")
+        }
+
+        fn visit_str<E: Error>(self, value: &str) -> Result<Self::Value, E> {
+          if KNOWN.contains(&value) {
+            return Err(Error::custom(format_args!(
+              "L2 variant `{value}` requires a payload object"
+            )));
+          }
+          #[cfg(feature = "strict-serde")]
+          return Err(Error::unknown_variant(value, KNOWN));
+          #[cfg(not(feature = "strict-serde"))]
+          Ok(WsL2::Other(unknown_from_buffered(
+            Utf8Bytes::copy_from_str(value),
+            &BufferedValue::Str(value.to_owned()),
+          )))
+        }
+
+        fn visit_map<M: MapAccess<'de>>(self, mut map: M) -> Result<Self::Value, M::Error> {
+          let Some(key) = map.next_key::<Utf8Bytes>()? else {
+            return Err(Error::custom("empty WsL2 object"));
+          };
+          let parsed = match key.as_str() {
+            "s" => WsL2::Snapshot(map.next_value()?),
+            "u" => WsL2::UncompressedDiff(map.next_value()?),
+            "c" => WsL2::CompressedDiff(map.next_value()?),
+            _ => {
+              #[cfg(feature = "strict-serde")]
+              return Err(Error::unknown_variant(key.as_str(), KNOWN));
+              #[cfg(not(feature = "strict-serde"))]
+              {
+                let first_val: BufferedValue = map.next_value()?;
+                let mut entries = vec![(BufferedValue::Str(key.as_str().to_owned()), first_val)];
+                while let Some((k, v)) = map.next_entry::<Utf8Bytes, BufferedValue>()? {
+                  entries.push((BufferedValue::Str(k.as_str().to_owned()), v));
+                }
+                return Ok(WsL2::Other(unknown_from_map_entries(key, entries)));
+              }
+            }
+          };
+          if map.next_key::<IgnoredAny>()?.is_some() {
+            return Err(Error::custom("expected single-entry WsL2 object"));
+          }
+          Ok(parsed)
+        }
+      }
+
+      deserializer.deserialize_any(WsL2Visitor)
+    }
+  }
+
+  impl Serialize for WsOutcomeMetaUpdate {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+      S: Serializer,
+    {
+      match self {
+        Self::OutcomeCreated(v) => {
+          let mut map = serializer.serialize_map(Some(1))?;
+          map.serialize_entry("outcomeCreated", v)?;
+          map.end()
+        }
+        Self::OutcomeSettled(v) => {
+          let mut map = serializer.serialize_map(Some(1))?;
+          map.serialize_entry("outcomeSettled", v)?;
+          map.end()
+        }
+        Self::QuestionUpdated(v) => {
+          let mut map = serializer.serialize_map(Some(1))?;
+          map.serialize_entry("questionUpdated", v)?;
+          map.end()
+        }
+        Self::QuestionSettled(v) => {
+          let mut map = serializer.serialize_map(Some(1))?;
+          map.serialize_entry("questionSettled", v)?;
+          map.end()
+        }
+        Self::Other(unknown) => serializer.serialize_str(unknown.name()),
+      }
+    }
+  }
+
+  impl<'de> Deserialize<'de> for WsOutcomeMetaUpdate {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+      D: Deserializer<'de>,
+    {
+      const KNOWN: &[&str] = &[
+        "outcomeCreated",
+        "outcomeSettled",
+        "questionUpdated",
+        "questionSettled",
+      ];
+
+      struct WsOutcomeMetaUpdateVisitor;
+
+      impl<'de> Visitor<'de> for WsOutcomeMetaUpdateVisitor {
+        type Value = WsOutcomeMetaUpdate;
+
+        fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+          formatter.write_str("an externally tagged outcome metadata update object")
+        }
+
+        fn visit_str<E: Error>(self, value: &str) -> Result<Self::Value, E> {
+          if KNOWN.contains(&value) {
+            return Err(Error::custom(format_args!(
+              "outcomeMetaUpdates variant `{value}` requires a payload object"
+            )));
+          }
+          #[cfg(feature = "strict-serde")]
+          return Err(Error::unknown_variant(value, KNOWN));
+          #[cfg(not(feature = "strict-serde"))]
+          Ok(WsOutcomeMetaUpdate::Other(unknown_from_buffered(
+            Utf8Bytes::copy_from_str(value),
+            &BufferedValue::Str(value.to_owned()),
+          )))
+        }
+
+        fn visit_map<M: MapAccess<'de>>(self, mut map: M) -> Result<Self::Value, M::Error> {
+          let Some(key) = map.next_key::<Utf8Bytes>()? else {
+            return Err(Error::custom("empty WsOutcomeMetaUpdate object"));
+          };
+          let parsed = match key.as_str() {
+            "outcomeCreated" => WsOutcomeMetaUpdate::OutcomeCreated(map.next_value()?),
+            "outcomeSettled" => WsOutcomeMetaUpdate::OutcomeSettled(map.next_value()?),
+            "questionUpdated" => WsOutcomeMetaUpdate::QuestionUpdated(map.next_value()?),
+            "questionSettled" => WsOutcomeMetaUpdate::QuestionSettled(map.next_value()?),
+            _ => {
+              #[cfg(feature = "strict-serde")]
+              return Err(Error::unknown_variant(key.as_str(), KNOWN));
+              #[cfg(not(feature = "strict-serde"))]
+              {
+                let first_val: BufferedValue = map.next_value()?;
+                let mut entries = vec![(BufferedValue::Str(key.as_str().to_owned()), first_val)];
+                while let Some((k, v)) = map.next_entry::<Utf8Bytes, BufferedValue>()? {
+                  entries.push((BufferedValue::Str(k.as_str().to_owned()), v));
+                }
+                return Ok(WsOutcomeMetaUpdate::Other(unknown_from_map_entries(
+                  key, entries,
+                )));
+              }
+            }
+          };
+          if map.next_key::<IgnoredAny>()?.is_some() {
+            return Err(Error::custom(
+              "expected single-entry WsOutcomeMetaUpdate object",
+            ));
+          }
+          Ok(parsed)
+        }
+      }
+
+      deserializer.deserialize_any(WsOutcomeMetaUpdateVisitor)
+    }
+  }
 
   impl Serialize for WsFastAssetCtxs {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>

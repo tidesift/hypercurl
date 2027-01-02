@@ -11,6 +11,9 @@ request, and `release.yml` publishes the released section as the GitHub Release 
 
 ### Added
 
+- Add `Bytes`, `UnknownMessage`, and `WireWord` re-exports from `tidecurl-utils` in `hypercurl-types` and `hypercurl`, and forward `strict-serde` to `tidecurl-utils/strict-serde`.
+- Add `OrderGrouping::Priority(u64)` (`{"p": u64}`), `SubBuilderFee`, `BuilderFee::sub_builders` (`s`), `CancelAction::fast` (`f`), and `CancelByCloidAction::fast` (`f`) to support Hyperliquid priority fees, sub-builder fee splits, and fast cancels.
+- Add `WsPostDecodeError::UnknownResponse(UnknownMessage)` to `hypercurl-proto::ws`.
 - Add `WsEvent::Connected`, `WsEvent::Disconnected(Option<Utf8Bytes>)`, `WsEvent::Unreadable(WsUnreadable)`, and `WsUnreadable` to `hypercurl-proto::ws` (re-exported by `hypercurl::ws`), alongside `WsSession::handle_disconnected_because` and `WsSession::handle_text_or_keep`.
 - Emit `WsEvent::Connected` and `WsEvent::Disconnected(Some(...))` (carrying `"closed by the server"`, the transport error text, or `"no pong for <timeout> ms"`) from both `hypercurl::ws::Client` and `hypercurl::ws::AsyncClient`, including before closing when reconnection is disabled.
 - Add `RequestedStakingLink`, `StakingLink::Requested`, `TokenFeeTrialEscrowEntry`, `UserFees::token_to_fee_trial_escrow`, `UserFees::token_to_fee_trial_escrow_ref`, `UserFees::last_finished_trial`, and optional `trial_min_account_value` on `VipFeeTier` and `MakerFeeTier` to match live Hyperliquid `userFees` responses.
@@ -19,6 +22,11 @@ request, and `release.yml` publishes the released section as the GitHub Release 
 
 ### Changed
 
+- **Breaking:** Make receive-side wire models open to unknown future variants by default while preserving strict rejection under `strict-serde`:
+  - `Candle::interval` now holds `WireWord<CandleInterval>` while outbound `CandleInterval` remains closed.
+  - `GrowthMode`, `MarginMode`, `LiquidationLeverageType`, `ValueFormat`, and `OrderSide` are now `#[non_exhaustive]` open enums with `Other(Utf8Bytes)` (removing `ParseGrowthModeError`, `ParseMarginModeError`, `ParseLiquidationLeverageTypeError`, `ParseValueFormatError`, and `ParseOrderSideError`).
+  - Tagged receive unions (`TemplateRole`, `OrderStatusResponse`, `NonFundingLedgerDelta`, `PositionLeverage`, `AssetPosition`, `UserRole`, `StakingLink`, `ReferrerState`, `VaultRelationship`, `DelegatorDelta`, `OrderStatus`, `CancelStatus`, `TwapOrderStatus`, `TwapCancelStatus`, `ExchangeResponseData`, `WsL2`, `DecodedWsL2`, `WsOutcomeMetaUpdate`, `WsUserEvent`, `WsPostResponseBody`, and `WsMessage`) are now `#[non_exhaustive]` with `Other(UnknownMessage)`; `PositionLeverage::value`, `AssetPosition::position`, and `AssetPosition::into_position` now return `Option<...>`.
+  - Outbound exchange and WebSocket request structs now enforce `#[serde(deny_unknown_fields)]` unconditionally under `serde`.
 - **Breaking:** `hypercurl::ws::Client::next_event` now returns `Ok(WsEvent::Unreadable(_))` instead of `Err(WsError::Session(WsSessionError::Decode(_)))` when an inbound WebSocket text frame cannot be decoded, matching `hypercurl::ws::AsyncClient`.
 - **Breaking:** `hypercurl::ws::Client` event-pumping methods (`next_event`, `execute_op`, `execute_signed_action`) and `hypercurl::ws::AsyncClient` connection constructors (`connect_with_connector`, `connect_resolved`) now require the transport error type to implement `core::fmt::Display` so disconnect reasons can be formatted.
 - **Breaking:** `hypercurl::http::Error::Decode` now holds `FailedResponse<DecodeError>` instead of a bare `DecodeError`, preserving the full HTTP status, version, headers (including `Retry-After`), and raw body on every decode failure. Bare `DecodeError` no longer converts directly into `Error`; `Error::as_decode()` now returns `Option<&FailedResponse<DecodeError>>`, and `Error::status()` now returns `Some(status)` for every failed HTTP response (not only `DecodeError::HttpStatus`) and is no longer `const fn`.
@@ -27,6 +35,8 @@ request, and `release.yml` publishes the released section as the GitHub Release 
 
 ### Fixed
 
+- **Breaking:** Match live Hyperliquid REST and WebSocket schemas on optional fields: `FillLiquidation::liquidated_user`, `Outcome::quote_token`, and `ActiveAssetData::mark_px` are now `Option<...>` and omitted when unset.
+- Omit `false` on `ModifyAction::a`, `BatchModifyAction::a`, `CancelAction::f`, `CancelByCloidAction::f`, and `SpotDeployGenesis::no_hyperliquidity`, and omit unset `ReserveRequestWeightAction::destination` so L1 MessagePack action hashes match Hyperliquid's signing rules.
 - Encode `Signature` scalars (`r` and `s`) as `0x`-prefixed lowercase hexadecimal quantities without leading zeros (`"0x0"` for zero) in both JSON and MessagePack while accepting both stripped and zero-padded `0x`-prefixed hex up to 64 digits on read; previously zero-padded scalars changed the `multiSig` action hash whenever an inner signature's `r` or `s` began with a zero hex digit, causing about one in five and a half multi-signature actions to be refused.
 - **Breaking:** Match live Hyperliquid `userFees` wire payloads under `strict-serde`: `StakingUserLink` now carries a singular `trading_user: Address` (`"tradingUser"`) instead of a list `trading_users` (`"tradingUsers"`), `StakingLink` now implements `Copy`, and `UserFees::fee_trial_escrow` is now `Option<Decimal>` (omitted on live responses in favor of `tokenToFeeTrialEscrow`).
 - Accept legacy positional-array explorer actions (`["PerpDexClassTransfer", ...]`) alongside standard object-encoded actions in `hypercurl_types::explorer::ActionTag` deserialization.

@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use vitrina::View;
 
 use crate::{
-  Decimal, ImmutableSlice, IntoUtf8Bytes, Utf8Bytes,
+  Decimal, ImmutableSlice, IntoUtf8Bytes, UnknownMessage, Utf8Bytes,
   info::{
     BasicOpenOrder, FrontendOpenOrder, HistoricalOrder, LedgerUpdate, MarketIdentifier,
     NonFundingLedgerDelta, OrderId, OrderSide, OrderStatusKind, TwapId, TwapSliceFill, UserFill,
@@ -205,8 +205,6 @@ pub struct WsNonUserCancel {
 #[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
 #[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[non_exhaustive]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 pub enum WsUserEvent {
   /// One or more executed fills (`"fills"`).
   Fills(ImmutableSlice<UserFill>),
@@ -216,7 +214,122 @@ pub enum WsUserEvent {
   Liquidation(WsLiquidation),
   /// Exchange-initiated cancellations (`"nonUserCancel"`).
   NonUserCancel(ImmutableSlice<WsNonUserCancel>),
+  /// A user event variant not recognized by this version of the crate.
+  ///
+  /// When deserialized standalone via `serde::Deserialize`, [`UnknownMessage::raw`] holds the
+  /// event value written anew as JSON.
+  Other(UnknownMessage),
 }
+
+#[cfg(feature = "serde")]
+const _: () = {
+  #[cfg(not(feature = "strict-serde"))]
+  use crate::utils::serde::unknown_json::{unknown_from_buffered, unknown_from_map_entries};
+  use core::fmt;
+  use serde::{
+    Deserializer, Serializer,
+    de::{Error, IgnoredAny, MapAccess, Visitor},
+    ser::SerializeMap,
+  };
+  #[cfg(not(feature = "strict-serde"))]
+  use tidecurl_utils::serde_ext::BufferedValue;
+
+  const KNOWN: &[&str] = &["fills", "funding", "liquidation", "nonUserCancel"];
+
+  impl Serialize for WsUserEvent {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+      S: Serializer,
+    {
+      match self {
+        Self::Fills(v) => {
+          let mut map = serializer.serialize_map(Some(1))?;
+          map.serialize_entry("fills", v)?;
+          map.end()
+        }
+        Self::Funding(v) => {
+          let mut map = serializer.serialize_map(Some(1))?;
+          map.serialize_entry("funding", v)?;
+          map.end()
+        }
+        Self::Liquidation(v) => {
+          let mut map = serializer.serialize_map(Some(1))?;
+          map.serialize_entry("liquidation", v)?;
+          map.end()
+        }
+        Self::NonUserCancel(v) => {
+          let mut map = serializer.serialize_map(Some(1))?;
+          map.serialize_entry("nonUserCancel", v)?;
+          map.end()
+        }
+        Self::Other(unknown) => serializer.serialize_str(unknown.name()),
+      }
+    }
+  }
+
+  impl<'de> Deserialize<'de> for WsUserEvent {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+      D: Deserializer<'de>,
+    {
+      struct WsUserEventVisitor;
+
+      impl<'de> Visitor<'de> for WsUserEventVisitor {
+        type Value = WsUserEvent;
+
+        fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+          formatter.write_str("an externally tagged user event object")
+        }
+
+        fn visit_str<E: Error>(self, value: &str) -> Result<Self::Value, E> {
+          if KNOWN.contains(&value) {
+            return Err(Error::custom(format_args!(
+              "user event `{value}` requires a payload object"
+            )));
+          }
+          #[cfg(feature = "strict-serde")]
+          return Err(Error::unknown_variant(value, KNOWN));
+          #[cfg(not(feature = "strict-serde"))]
+          Ok(WsUserEvent::Other(unknown_from_buffered(
+            Utf8Bytes::copy_from_str(value),
+            &BufferedValue::Str(value.to_owned()),
+          )))
+        }
+
+        fn visit_map<M: MapAccess<'de>>(self, mut map: M) -> Result<Self::Value, M::Error> {
+          let Some(key) = map.next_key::<Utf8Bytes>()? else {
+            return Err(Error::custom("empty WsUserEvent object"));
+          };
+          let parsed = match key.as_str() {
+            "fills" => WsUserEvent::Fills(map.next_value()?),
+            "funding" => WsUserEvent::Funding(map.next_value()?),
+            "liquidation" => WsUserEvent::Liquidation(map.next_value()?),
+            "nonUserCancel" => WsUserEvent::NonUserCancel(map.next_value()?),
+            _ => {
+              #[cfg(feature = "strict-serde")]
+              return Err(Error::unknown_variant(key.as_str(), KNOWN));
+              #[cfg(not(feature = "strict-serde"))]
+              {
+                let first_val: BufferedValue = map.next_value()?;
+                let mut entries = vec![(BufferedValue::Str(key.as_str().to_owned()), first_val)];
+                while let Some((k, v)) = map.next_entry::<Utf8Bytes, BufferedValue>()? {
+                  entries.push((BufferedValue::Str(k.as_str().to_owned()), v));
+                }
+                return Ok(WsUserEvent::Other(unknown_from_map_entries(key, entries)));
+              }
+            }
+          };
+          if map.next_key::<IgnoredAny>()?.is_some() {
+            return Err(Error::custom("expected single-entry WsUserEvent object"));
+          }
+          Ok(parsed)
+        }
+      }
+
+      deserializer.deserialize_any(WsUserEventVisitor)
+    }
+  }
+};
 
 /// Single-DEX perpetual clearinghouse state delivered on `"channel": "clearinghouseState"`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, View)]

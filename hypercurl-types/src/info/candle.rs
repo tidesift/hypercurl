@@ -5,7 +5,9 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use vitrina::View;
 
-use crate::{Decimal, IntoUtf8Bytes, error::ParseCandleIntervalError, info::MarketIdentifier};
+use crate::{
+  Decimal, IntoUtf8Bytes, WireWord, error::ParseCandleIntervalError, info::MarketIdentifier,
+};
 
 /// Supported candlestick timeframe intervals for the `candleSnapshot` info endpoint.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, View)]
@@ -145,8 +147,9 @@ pub struct Candle {
   #[cfg_attr(feature = "serde", serde(rename = "s"))]
   coin: MarketIdentifier,
   /// The candle timeframe interval (wire field `"i"`).
+  #[view(get(by = ref))]
   #[cfg_attr(feature = "serde", serde(rename = "i"))]
-  interval: CandleInterval,
+  interval: WireWord<CandleInterval>,
   /// The opening price (wire field `"o"`).
   #[cfg_attr(feature = "serde", serde(rename = "o"))]
   open: Decimal,

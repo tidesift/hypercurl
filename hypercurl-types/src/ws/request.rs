@@ -115,8 +115,7 @@ mod serde_impls {
   }
 
   #[derive(Deserialize)]
-  #[serde(tag = "method", rename_all = "camelCase")]
-  #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+  #[serde(tag = "method", rename_all = "camelCase", deny_unknown_fields)]
   enum WsRequestWire<I, A> {
     Subscribe {
       subscription: Subscription,
@@ -124,7 +123,7 @@ mod serde_impls {
     Unsubscribe {
       subscription: Subscription,
     },
-    Ping,
+    Ping {},
     Post {
       id: u64,
       request: WsPostRequest<I, A>,
@@ -158,7 +157,7 @@ mod serde_impls {
       Ok(match wire {
         WsRequestWire::Subscribe { subscription } => Self::Subscribe(subscription),
         WsRequestWire::Unsubscribe { subscription } => Self::Unsubscribe(subscription),
-        WsRequestWire::Ping => Self::Ping,
+        WsRequestWire::Ping {} => Self::Ping,
         WsRequestWire::Post { id, request } => Self::Post(WsPostPayload { id, request }),
       })
     }

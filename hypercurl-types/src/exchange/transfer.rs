@@ -482,12 +482,16 @@ pub struct ClaimRewardsAction;
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
 #[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct ReserveRequestWeightAction {
   /// The weight units to reserve.
   weight: u64,
-  /// The optional destination address.
+  /// The optional destination address; omitted in wire encoding and L1 MsgPack hashing when unset.
   #[view(get(by = copy))]
+  #[cfg_attr(
+    feature = "serde",
+    serde(default, skip_serializing_if = "Option::is_none")
+  )]
   destination: Option<Address>,
 }
 

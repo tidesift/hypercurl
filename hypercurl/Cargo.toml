@@ -14,11 +14,17 @@ exclude = ["/tests/"]
 [features]
 default = []
 
-serde = ["hypercurl-types/serde", "hypercurl-proto/serde", "dep:serde"]
+serde = [
+  "hypercurl-types/serde",
+  "hypercurl-proto/serde",
+  "tidecurl-utils?/serde",
+  "dep:serde",
+]
 strict-serde = [
   "serde",
   "hypercurl-types/strict-serde",
   "hypercurl-proto/strict-serde",
+  "tidecurl-utils?/strict-serde",
 ]
 sonic-rs = ["serde", "hypercurl-proto/sonic-rs"]
 signing = ["serde", "hypercurl-proto/signing", "dep:alloy-primitives"]

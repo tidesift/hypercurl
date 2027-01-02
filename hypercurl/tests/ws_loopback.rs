@@ -242,6 +242,7 @@ mod sync_loopback {
                 book.apply_diff(&diff).unwrap();
               }
             }
+            _ => {}
           }
           #[cfg(not(feature = "deflate"))]
           {
@@ -517,6 +518,7 @@ mod async_loopback {
                 book.apply_diff(&diff).unwrap();
               }
             }
+            _ => {}
           }
           #[cfg(not(feature = "deflate"))]
           {

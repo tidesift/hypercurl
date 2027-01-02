@@ -73,22 +73,41 @@ fn keyword_pairs_preserve_all_seven_format_spellings() {
 #[test]
 fn malformed_roles_sides_and_keyword_pairs_are_rejected() {
   for role in [
-    json!("unknown"),
     json!({"questionOutcome": {}}),
     json!({"standaloneOutcome": {"sideNames": ["Yes"]}}),
     json!({"standaloneOutcome": {"sideNames": ["Yes", "No", "Maybe"]}}),
   ] {
     assert!(serde_json::from_value::<OutcomeTemplate>(template(role, json!([]))).is_err());
   }
-  for keywords in [
-    json!([["key", "unknown"]]),
-    json!([["key"]]),
-    json!([["key", "date", "extra"]]),
-  ] {
+  let unknown_role =
+    serde_json::from_value::<OutcomeTemplate>(template(json!("unknown"), json!([])));
+  #[cfg(feature = "strict-serde")]
+  assert!(unknown_role.is_err());
+  #[cfg(not(feature = "strict-serde"))]
+  {
+    let parsed = unknown_role.unwrap();
+    assert!(parsed.role().is_other());
+    assert_eq!(parsed.role().unwrap_other_ref().name(), "unknown");
+  }
+
+  for keywords in [json!([["key"]]), json!([["key", "date", "extra"]])] {
     assert!(
       serde_json::from_value::<OutcomeTemplate>(template(json!("question"), keywords)).is_err()
     );
   }
+  let unknown_kw = serde_json::from_value::<OutcomeTemplate>(template(
+    json!("question"),
+    json!([["key", "unknown"]]),
+  ));
+  #[cfg(feature = "strict-serde")]
+  assert!(unknown_kw.is_err());
+  #[cfg(not(feature = "strict-serde"))]
+  {
+    let parsed = unknown_kw.unwrap();
+    assert!(parsed.keywords_ref()[0].format().is_other());
+    assert_eq!(parsed.keywords_ref()[0].format().as_str(), "unknown");
+  }
+
   let empty: Vec<OutcomeTemplate> = serde_json::from_str("[]").unwrap();
   assert!(empty.is_empty());
 }
@@ -111,11 +130,29 @@ fn response_data_for_template_vectors_preserves_array_shape() {
   assert!(empty.as_inner().is_empty());
   assert_eq!(serde_json::to_value(empty).unwrap(), json!([]));
 
-  let invalid = json!([
+  let unknown_fmt = json!([
     template(json!("question"), json!([])),
     template(json!("question"), json!([["key", "unknown"]]))
   ]);
-  assert!(serde_json::from_value::<ResponseData<Vec<OutcomeTemplate>>>(invalid).is_err());
+  let res = serde_json::from_value::<ResponseData<Vec<OutcomeTemplate>>>(unknown_fmt);
+  #[cfg(feature = "strict-serde")]
+  assert!(res.is_err());
+  #[cfg(not(feature = "strict-serde"))]
+  {
+    let templates = res.unwrap();
+    assert_eq!(templates.as_inner().len(), 2);
+    assert!(
+      templates.as_inner()[1].keywords_ref()[0]
+        .format()
+        .is_other()
+    );
+  }
+
+  let malformed = json!([
+    template(json!("question"), json!([])),
+    template(json!("question"), json!([["key"]]))
+  ]);
+  assert!(serde_json::from_value::<ResponseData<Vec<OutcomeTemplate>>>(malformed).is_err());
 }
 
 #[cfg(any(feature = "reqwest", feature = "ureq"))]

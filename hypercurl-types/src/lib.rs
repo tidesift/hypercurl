@@ -12,6 +12,20 @@ mod immutable_slice;
 pub use decimal::Decimal;
 pub use immutable_slice::ImmutableSlice;
 pub use packvec::Utf8Bytes;
+pub use tidecurl_utils::{Bytes, UnknownMessage, WireWord};
+
+#[cfg(all(feature = "serde", not(feature = "strict-serde")))]
+#[inline]
+pub(crate) fn bytes_from_vec(v: Vec<u8>) -> Bytes {
+  #[cfg(target_has_atomic = "ptr")]
+  {
+    Bytes::from(v)
+  }
+  #[cfg(not(target_has_atomic = "ptr"))]
+  {
+    Bytes::copy_from_slice(v.as_slice())
+  }
+}
 
 #[inline]
 pub(crate) fn utf8_from_string(s: String) -> Utf8Bytes {

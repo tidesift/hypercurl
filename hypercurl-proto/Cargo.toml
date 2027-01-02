@@ -15,12 +15,17 @@ default = []
 
 serde = [
   "hypercurl-types/serde",
+  "tidecurl-utils/serde",
   "dep:serde",
   "dep:serde_json",
   "packvec/serde",
   "url/serde",
 ]
-strict-serde = ["serde", "hypercurl-types/strict-serde"]
+strict-serde = [
+  "serde",
+  "hypercurl-types/strict-serde",
+  "tidecurl-utils/strict-serde",
+]
 sonic-rs = ["serde", "dep:sonic-rs"]
 signing = ["serde", "dep:k256", "dep:rmp-serde"]
 deflate = ["serde", "tidecurl-utils/base64", "dep:miniz_oxide"]

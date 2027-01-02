@@ -1141,6 +1141,7 @@ fn tier0_public_ws_sync_strict_serde() {
               book.apply_diff(&diff).expect("apply l2 diff failed");
             }
           }
+          _ => {}
         }
         #[cfg(not(feature = "deflate"))]
         {

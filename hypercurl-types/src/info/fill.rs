@@ -155,9 +155,13 @@ open_str_enum_impls!(FillLiquidationMethod, "a fill liquidation method string");
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub struct FillLiquidation {
-  /// The address of the liquidated user.
-  #[view(get(by = ref))]
-  liquidated_user: Address,
+  /// The address of the liquidated user, when reported (`liquidatedUser?: string`).
+  #[view(get(by = as_ref))]
+  #[cfg_attr(
+    feature = "serde",
+    serde(default, skip_serializing_if = "Option::is_none")
+  )]
+  liquidated_user: Option<Address>,
   /// The mark price at the time of liquidation.
   mark_px: Decimal,
   /// The liquidation execution mechanism (`"market"` or `"backstop"`).

@@ -6,7 +6,8 @@ use serde::{Deserialize, Serialize};
 use vitrina::View;
 
 use crate::{
-  Decimal, ImmutableSlice, IntoUtf8Bytes, Utf8Bytes, error::ParseVaultFollowerUserError,
+  Decimal, ImmutableSlice, IntoUtf8Bytes, UnknownMessage, Utf8Bytes,
+  error::ParseVaultFollowerUserError,
 };
 
 /// Time window label in `portfolio` and `vaultDetails.portfolio` responses.
@@ -273,6 +274,11 @@ pub enum VaultRelationship {
   /// Child strategy vault managed under a parent vault
   /// (`{"type": "child", "data": {"parentAddress": "0x..."}}`).
   Child(ChildVaultRelationship),
+  /// A vault relationship `"type"` not recognized by this version of the crate.
+  ///
+  /// When deserialized standalone via `serde::Deserialize`, [`UnknownMessage::raw`] holds the
+  /// relationship object written anew as JSON.
+  Other(UnknownMessage),
 }
 
 /// Detailed metadata, performance history, and followers returned by `vaultDetails`.
@@ -398,15 +404,9 @@ const _: () = {
     }
   }
 
-  #[derive(Deserialize)]
-  #[serde(rename_all = "camelCase")]
-  #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
-  struct AnyRelationshipData {
-    #[serde(default)]
-    child_addresses: Option<ImmutableSlice<Address>>,
-    #[serde(default)]
-    parent_address: Option<Address>,
-  }
+  #[cfg(not(feature = "strict-serde"))]
+  use crate::utils::serde::unknown_json::unknown_from_map_entries;
+  use tidecurl_utils::serde_ext::{BufferedDeserializer, BufferedValue};
 
   impl Serialize for VaultRelationship {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
@@ -431,6 +431,11 @@ const _: () = {
           state.serialize_field("data", child)?;
           state.end()
         }
+        Self::Other(unknown) => {
+          let mut state = serializer.serialize_struct("VaultRelationship", 1)?;
+          state.serialize_field("type", unknown.name())?;
+          state.end()
+        }
       }
     }
   }
@@ -440,6 +445,9 @@ const _: () = {
     where
       D: Deserializer<'de>,
     {
+      #[cfg(feature = "strict-serde")]
+      const KNOWN: &[&str] = &["normal", "parent", "child"];
+
       struct VaultRelationshipVisitor;
 
       impl<'de> Visitor<'de> for VaultRelationshipVisitor {
@@ -454,7 +462,11 @@ const _: () = {
           A: MapAccess<'de>,
         {
           let mut kind: Option<Utf8Bytes> = None;
-          let mut data: Option<AnyRelationshipData> = None;
+          let mut parent: Option<ParentVaultRelationship> = None;
+          let mut child: Option<ChildVaultRelationship> = None;
+          let mut buffered_data: Option<BufferedValue> = None;
+          #[cfg(not(feature = "strict-serde"))]
+          let mut extra_entries: Vec<(BufferedValue, BufferedValue)> = Vec::new();
 
           while let Some(key) = map.next_key::<Utf8Bytes>()? {
             match key.as_str() {
@@ -462,65 +474,92 @@ const _: () = {
                 if kind.is_some() {
                   return Err(Error::duplicate_field("type"));
                 }
-                kind = Some(map.next_value()?);
+                let k: Utf8Bytes = map.next_value()?;
+                #[cfg(feature = "strict-serde")]
+                if !KNOWN.contains(&k.as_str()) {
+                  return Err(Error::unknown_variant(k.as_str(), KNOWN));
+                }
+                kind = Some(k);
               }
               "data" => {
-                if data.is_some() {
+                if parent.is_some() || child.is_some() || buffered_data.is_some() {
                   return Err(Error::duplicate_field("data"));
                 }
-                data = Some(map.next_value()?);
+                match kind.as_deref() {
+                  Some("normal") => {
+                    return Err(Error::custom(
+                      "unexpected `data` field for `normal` vault relationship",
+                    ));
+                  }
+                  Some("parent") => parent = Some(map.next_value()?),
+                  Some("child") => child = Some(map.next_value()?),
+                  _ => buffered_data = Some(map.next_value()?),
+                }
               }
               #[cfg(feature = "strict-serde")]
               unknown => return Err(Error::unknown_field(unknown, &["type", "data"])),
               #[cfg(not(feature = "strict-serde"))]
-              _ => {
-                let _ = map.next_value::<IgnoredAny>()?;
-              }
+              other_key => match kind.as_deref() {
+                Some("normal" | "parent" | "child") => {
+                  let _ = map.next_value::<IgnoredAny>()?;
+                }
+                _ => {
+                  let val: BufferedValue = map.next_value()?;
+                  extra_entries.push((BufferedValue::Str(other_key.to_owned()), val));
+                }
+              },
             }
           }
 
-          match kind.as_deref() {
-            Some("normal") => {
-              if data.is_some() {
+          match kind {
+            None => Err(Error::missing_field("type")),
+            Some(k) if k.as_str() == "normal" => {
+              if buffered_data.is_some() {
                 return Err(Error::custom(
                   "unexpected `data` field for `normal` vault relationship",
                 ));
               }
               Ok(VaultRelationship::Normal)
             }
-            Some("parent") => {
-              let data = data.ok_or_else(|| Error::missing_field("data"))?;
-              if data.parent_address.is_some() {
-                return Err(Error::custom(
-                  "unexpected `parentAddress` field for `parent` vault relationship",
-                ));
-              }
-              let child_addresses = data
-                .child_addresses
-                .ok_or_else(|| Error::missing_field("childAddresses"))?;
-              Ok(VaultRelationship::Parent(ParentVaultRelationship {
-                child_addresses,
-              }))
+            Some(k) if k.as_str() == "parent" => {
+              let data = match (parent, buffered_data) {
+                (Some(p), _) => p,
+                (None, Some(buf)) => {
+                  ParentVaultRelationship::deserialize(BufferedDeserializer::<A::Error>::new(buf))?
+                }
+                (None, None) => return Err(Error::missing_field("data")),
+              };
+              Ok(VaultRelationship::Parent(data))
             }
-            Some("child") => {
-              let data = data.ok_or_else(|| Error::missing_field("data"))?;
-              if data.child_addresses.is_some() {
-                return Err(Error::custom(
-                  "unexpected `childAddresses` field for `child` vault relationship",
-                ));
-              }
-              let parent_address = data
-                .parent_address
-                .ok_or_else(|| Error::missing_field("parentAddress"))?;
-              Ok(VaultRelationship::Child(ChildVaultRelationship {
-                parent_address,
-              }))
+            Some(k) if k.as_str() == "child" => {
+              let data = match (child, buffered_data) {
+                (Some(c), _) => c,
+                (None, Some(buf)) => {
+                  ChildVaultRelationship::deserialize(BufferedDeserializer::<A::Error>::new(buf))?
+                }
+                (None, None) => return Err(Error::missing_field("data")),
+              };
+              Ok(VaultRelationship::Child(data))
             }
-            Some(other) => Err(Error::unknown_variant(
-              other,
-              &["normal", "parent", "child"],
-            )),
-            None => Err(Error::missing_field("type")),
+            Some(k) => {
+              #[cfg(feature = "strict-serde")]
+              return Err(Error::unknown_variant(k.as_str(), KNOWN));
+              #[cfg(not(feature = "strict-serde"))]
+              {
+                let mut entries = Vec::with_capacity(2 + extra_entries.len());
+                entries.push((
+                  BufferedValue::Str(String::from("type")),
+                  BufferedValue::Str(k.as_str().to_owned()),
+                ));
+                if let Some(buf) = buffered_data {
+                  entries.push((BufferedValue::Str(String::from("data")), buf));
+                }
+                entries.extend(extra_entries);
+                Ok(VaultRelationship::Other(unknown_from_map_entries(
+                  k, entries,
+                )))
+              }
+            }
           }
         }
       }

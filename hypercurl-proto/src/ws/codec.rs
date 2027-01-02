@@ -1,8 +1,13 @@
 //! Sans-I/O JSON wire encoders and decoders for Hyperliquid Core's WebSocket API.
 
-use hypercurl_types::ws::{
-  PING_REQUEST_BODY, Subscription, WsMessage, WsPostInfoPayload, WsPostResponse,
-  WsPostResponseBody, WsRequest,
+#[cfg(not(feature = "strict-serde"))]
+use hypercurl_types::Bytes;
+use hypercurl_types::{
+  UnknownMessage,
+  ws::{
+    PING_REQUEST_BODY, Subscription, WsMessage, WsPostInfoPayload, WsPostResponse,
+    WsPostResponseBody, WsRequest,
+  },
 };
 use packvec::Utf8Bytes;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -46,6 +51,10 @@ pub enum WsPostDecodeError {
   /// The response kind (`info` vs `action`) did not match the target [`HttpOperation::ENDPOINT`].
   #[error(transparent)]
   UnexpectedResponseKind(#[from] UnexpectedPostResponseKind),
+
+  /// The server returned an unrecognized WebSocket `post` response `"type"`.
+  #[error("unknown WebSocket post response type `{}`", .0.name())]
+  UnknownResponse(UnknownMessage),
 
   /// Decoding the inner response payload via [`HttpOperation::decode_response`] failed.
   #[error(transparent)]
@@ -247,7 +256,7 @@ pub fn decode_raw_ws_message_bytes_with<C: JsonCodec>(
   struct RawPostEnvelope<'a> {
     id: u64,
     #[serde(borrow)]
-    response: RawPostBody<'a>,
+    response: &'a RawValue,
   }
 
   #[derive(Deserialize)]
@@ -255,78 +264,111 @@ pub fn decode_raw_ws_message_bytes_with<C: JsonCodec>(
   struct RawPostBody<'a> {
     #[serde(rename = "type")]
     kind: Utf8Bytes,
-    #[serde(borrow)]
-    payload: &'a RawValue,
+    #[serde(borrow, default)]
+    payload: Option<&'a RawValue>,
   }
 
   let env: RawEnvelope<'_> = serde_json::from_slice(bytes)?;
   if env.channel.as_str() == "pong" {
     return Ok(WsMessage::Pong);
   }
-  let data = env.data.ok_or(DecodeError::UnexpectedResponse(
-    "missing `data` field in WebSocket message",
-  ))?;
-  let raw_bytes = data.get().as_bytes();
+
+  fn require_data(data: Option<&RawValue>) -> Result<&[u8], DecodeError> {
+    data
+      .map(|raw| raw.get().as_bytes())
+      .ok_or(DecodeError::UnexpectedResponse(
+        "missing `data` field in WebSocket message",
+      ))
+  }
 
   let msg = match env.channel.as_str() {
-    "subscriptionResponse" => WsMessage::SubscriptionResponse(C::from_slice(raw_bytes)?),
+    "subscriptionResponse" => {
+      WsMessage::SubscriptionResponse(C::from_slice(require_data(env.data)?)?)
+    }
     "post" => {
-      let post: RawPostEnvelope<'_> = serde_json::from_slice(raw_bytes)?;
-      let body = match post.response.kind.as_str() {
+      let post: RawPostEnvelope<'_> = serde_json::from_slice(require_data(env.data)?)?;
+      let post_body: RawPostBody<'_> = serde_json::from_str(post.response.get())?;
+      let body = match post_body.kind.as_str() {
         "info" => {
-          let info: WsPostInfoPayload<Box<RawValue>> =
-            serde_json::from_str(post.response.payload.get())?;
+          let payload = post_body.payload.ok_or(DecodeError::UnexpectedResponse(
+            "missing `payload` field in WebSocket `post` response",
+          ))?;
+          let info: WsPostInfoPayload<Box<RawValue>> = serde_json::from_str(payload.get())?;
           WsPostResponseBody::Info(info)
         }
-        "action" => WsPostResponseBody::Action(post.response.payload.to_owned()),
+        "action" => {
+          let payload = post_body.payload.ok_or(DecodeError::UnexpectedResponse(
+            "missing `payload` field in WebSocket `post` response",
+          ))?;
+          WsPostResponseBody::Action(payload.to_owned())
+        }
         "error" => {
-          let err: Utf8Bytes = serde_json::from_str(post.response.payload.get())?;
+          let payload = post_body.payload.ok_or(DecodeError::UnexpectedResponse(
+            "missing `payload` field in WebSocket `post` response",
+          ))?;
+          let err: Utf8Bytes = serde_json::from_str(payload.get())?;
           WsPostResponseBody::Error(err)
         }
         _ => {
+          #[cfg(feature = "strict-serde")]
           return Err(DecodeError::UnexpectedResponse(
             "unknown `post` response type (expected `info`, `action`, or `error`)",
           ));
+          #[cfg(not(feature = "strict-serde"))]
+          WsPostResponseBody::Other(UnknownMessage::new(
+            post_body.kind,
+            Bytes::copy_from_slice(post.response.get().as_bytes()),
+          ))
         }
       };
       WsMessage::Post(WsPostResponse::new(post.id, body))
     }
-    "error" => WsMessage::Error(C::from_slice(raw_bytes)?),
-    "allMids" => WsMessage::AllMids(C::from_slice(raw_bytes)?),
-    "bbo" => WsMessage::Bbo(C::from_slice(raw_bytes)?),
-    "l2Book" => WsMessage::L2Book(C::from_slice(raw_bytes)?),
-    "l2" => WsMessage::L2(C::from_slice(raw_bytes)?),
-    "trades" => WsMessage::Trades(C::from_slice(raw_bytes)?),
-    "candle" => WsMessage::Candle(C::from_slice(raw_bytes)?),
-    "activeAssetCtx" => WsMessage::ActiveAssetCtx(C::from_slice(raw_bytes)?),
-    "activeSpotAssetCtx" => WsMessage::ActiveSpotAssetCtx(C::from_slice(raw_bytes)?),
-    "allDexsAssetCtxs" => WsMessage::AllDexsAssetCtxs(C::from_slice(raw_bytes)?),
-    "fastAssetCtxs" => WsMessage::FastAssetCtxs(C::from_slice(raw_bytes)?),
-    "pac" => WsMessage::Pac(C::from_slice(raw_bytes)?),
-    "sac" => WsMessage::Sac(C::from_slice(raw_bytes)?),
-    "outcomeMetaUpdates" => WsMessage::OutcomeMetaUpdates(C::from_slice(raw_bytes)?),
-    "notification" => WsMessage::Notification(C::from_slice(raw_bytes)?),
-    "webData3" => WsMessage::WebData3(C::from_slice(raw_bytes)?),
-    "clearinghouseState" => WsMessage::ClearinghouseState(C::from_slice(raw_bytes)?),
-    "allDexsClearinghouseState" => WsMessage::AllDexsClearinghouseState(C::from_slice(raw_bytes)?),
-    "openOrders" => WsMessage::OpenOrders(C::from_slice(raw_bytes)?),
-    "spotState" => WsMessage::SpotState(C::from_slice(raw_bytes)?),
-    "orderUpdates" => WsMessage::OrderUpdates(C::from_slice(raw_bytes)?),
-    "user" => WsMessage::User(C::from_slice(raw_bytes)?),
-    "userFills" => WsMessage::UserFills(C::from_slice(raw_bytes)?),
-    "userFundings" => WsMessage::UserFundings(C::from_slice(raw_bytes)?),
-    "userNonFundingLedgerUpdates" => {
-      WsMessage::UserNonFundingLedgerUpdates(C::from_slice(raw_bytes)?)
+    "error" => WsMessage::Error(C::from_slice(require_data(env.data)?)?),
+    "allMids" => WsMessage::AllMids(C::from_slice(require_data(env.data)?)?),
+    "bbo" => WsMessage::Bbo(C::from_slice(require_data(env.data)?)?),
+    "l2Book" => WsMessage::L2Book(C::from_slice(require_data(env.data)?)?),
+    "l2" => WsMessage::L2(C::from_slice(require_data(env.data)?)?),
+    "trades" => WsMessage::Trades(C::from_slice(require_data(env.data)?)?),
+    "candle" => WsMessage::Candle(C::from_slice(require_data(env.data)?)?),
+    "activeAssetCtx" => WsMessage::ActiveAssetCtx(C::from_slice(require_data(env.data)?)?),
+    "activeSpotAssetCtx" => WsMessage::ActiveSpotAssetCtx(C::from_slice(require_data(env.data)?)?),
+    "allDexsAssetCtxs" => WsMessage::AllDexsAssetCtxs(C::from_slice(require_data(env.data)?)?),
+    "fastAssetCtxs" => WsMessage::FastAssetCtxs(C::from_slice(require_data(env.data)?)?),
+    "pac" => WsMessage::Pac(C::from_slice(require_data(env.data)?)?),
+    "sac" => WsMessage::Sac(C::from_slice(require_data(env.data)?)?),
+    "outcomeMetaUpdates" => WsMessage::OutcomeMetaUpdates(C::from_slice(require_data(env.data)?)?),
+    "notification" => WsMessage::Notification(C::from_slice(require_data(env.data)?)?),
+    "webData3" => WsMessage::WebData3(C::from_slice(require_data(env.data)?)?),
+    "clearinghouseState" => WsMessage::ClearinghouseState(C::from_slice(require_data(env.data)?)?),
+    "allDexsClearinghouseState" => {
+      WsMessage::AllDexsClearinghouseState(C::from_slice(require_data(env.data)?)?)
     }
-    "activeAssetData" => WsMessage::ActiveAssetData(C::from_slice(raw_bytes)?),
-    "twapStates" => WsMessage::TwapStates(C::from_slice(raw_bytes)?),
-    "userTwapSliceFills" => WsMessage::UserTwapSliceFills(C::from_slice(raw_bytes)?),
-    "userTwapHistory" => WsMessage::UserTwapHistory(C::from_slice(raw_bytes)?),
-    "userHistoricalOrders" => WsMessage::UserHistoricalOrders(C::from_slice(raw_bytes)?),
+    "openOrders" => WsMessage::OpenOrders(C::from_slice(require_data(env.data)?)?),
+    "spotState" => WsMessage::SpotState(C::from_slice(require_data(env.data)?)?),
+    "orderUpdates" => WsMessage::OrderUpdates(C::from_slice(require_data(env.data)?)?),
+    "user" => WsMessage::User(C::from_slice(require_data(env.data)?)?),
+    "userFills" => WsMessage::UserFills(C::from_slice(require_data(env.data)?)?),
+    "userFundings" => WsMessage::UserFundings(C::from_slice(require_data(env.data)?)?),
+    "userNonFundingLedgerUpdates" => {
+      WsMessage::UserNonFundingLedgerUpdates(C::from_slice(require_data(env.data)?)?)
+    }
+    "activeAssetData" => WsMessage::ActiveAssetData(C::from_slice(require_data(env.data)?)?),
+    "twapStates" => WsMessage::TwapStates(C::from_slice(require_data(env.data)?)?),
+    "userTwapSliceFills" => WsMessage::UserTwapSliceFills(C::from_slice(require_data(env.data)?)?),
+    "userTwapHistory" => WsMessage::UserTwapHistory(C::from_slice(require_data(env.data)?)?),
+    "userHistoricalOrders" => {
+      WsMessage::UserHistoricalOrders(C::from_slice(require_data(env.data)?)?)
+    }
     _ => {
+      #[cfg(feature = "strict-serde")]
       return Err(DecodeError::UnexpectedResponse(
         "unknown Hyperliquid WebSocket channel",
       ));
+      #[cfg(not(feature = "strict-serde"))]
+      WsMessage::Other(UnknownMessage::new(
+        env.channel,
+        Bytes::copy_from_slice(bytes),
+      ))
     }
   };
 
@@ -381,5 +423,9 @@ pub fn decode_post_operation<Op: HttpOperation + ?Sized>(
       op.decode_response(200, raw.get().as_bytes())
         .map_err(WsPostDecodeError::Decode)
     }
+    WsPostResponseBody::Other(unknown) => Err(WsPostDecodeError::UnknownResponse(unknown.clone())),
+    _ => Err(WsPostDecodeError::Decode(DecodeError::UnexpectedResponse(
+      "unsupported WebSocket post response variant",
+    ))),
   }
 }

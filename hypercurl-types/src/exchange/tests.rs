@@ -113,43 +113,260 @@ fn exchange_response_and_action_wire_round_trip() {
 
 #[cfg(feature = "serde")]
 #[test]
-fn unsupported_fast_cancel_flags_are_rejected() {
+fn fast_cancel_and_modify_flags_omit_false_and_reject_unknown_fields() {
   let cases = [
     (
       r#"{"type":"cancel","cancels":[{"a":0,"o":42}]}"#,
       r#"{"type":"cancel","cancels":[{"a":0,"o":42}],"f":true}"#,
+      r#"{"type":"cancel","cancels":[{"a":0,"o":42}],"f":false}"#,
+      r#"{"type":"cancel","cancels":[{"a":0,"o":42}],"extra":1}"#,
     ),
     (
       r#"{"type":"cancelByCloid","cancels":[{"asset":0,"cloid":"0x11111111111111111111111111111111"}]}"#,
       r#"{"type":"cancelByCloid","cancels":[{"asset":0,"cloid":"0x11111111111111111111111111111111"}],"f":true}"#,
+      r#"{"type":"cancelByCloid","cancels":[{"asset":0,"cloid":"0x11111111111111111111111111111111"}],"f":false}"#,
+      r#"{"type":"cancelByCloid","cancels":[{"asset":0,"cloid":"0x11111111111111111111111111111111"}],"extra":1}"#,
     ),
   ];
 
-  for (ordinary, fast) in cases {
+  for (ordinary, fast_true, fast_false, unknown_field) in cases {
     let action: ExchangeAction = serde_json::from_str(ordinary).unwrap();
     assert_eq!(
-      serde_json::to_value(action).unwrap(),
+      serde_json::to_value(&action).unwrap(),
       serde_json::from_str::<serde_json::Value>(ordinary).unwrap()
     );
+
+    let fast: ExchangeAction = serde_json::from_str(fast_true).unwrap();
+    assert_eq!(
+      serde_json::to_value(&fast).unwrap(),
+      serde_json::from_str::<serde_json::Value>(fast_true).unwrap()
+    );
+
+    // Passing `f: false` must never re-serialize `"f": false` (Hyperliquid rejects hashed `f: false`).
+    let false_action: ExchangeAction = serde_json::from_str(fast_false).unwrap();
+    assert_eq!(
+      serde_json::to_value(&false_action).unwrap(),
+      serde_json::from_str::<serde_json::Value>(ordinary).unwrap()
+    );
+
+    // Outbound actions always reject unknown fields even without `strict-serde`.
     assert!(
-      serde_json::from_str::<ExchangeAction>(fast).is_err(),
-      "{fast}"
+      serde_json::from_str::<ExchangeAction>(unknown_field).is_err(),
+      "{unknown_field}"
     );
   }
+
+  let cancel_false = CancelAction::new(vec![CancelWire::new(0, 42)]).with_fast(false);
+  assert!(
+    !serde_json::to_string(&cancel_false)
+      .unwrap()
+      .contains("\"f\"")
+  );
+  let cancel_cloid_false =
+    CancelByCloidAction::new(vec![CancelByCloidWire::new(0, B128::repeat_byte(0x11))])
+      .with_fast(false);
+  assert!(
+    !serde_json::to_string(&cancel_cloid_false)
+      .unwrap()
+      .contains("\"f\"")
+  );
+
+  // `ModifyAction.a` and `BatchModifyAction.a` never serialize `"a": false`.
+  let wire = OrderWire::new(
+    0,
+    true,
+    "100".parse::<Decimal>().unwrap(),
+    "1".parse::<Decimal>().unwrap(),
+    false,
+    OrderType::limit(Tif::Gtc),
+  );
+  let modify_false = ModifyAction::new(42u64, wire).with_a(false);
+  let modify_val = serde_json::to_value(modify_false).unwrap();
+  assert!(modify_val.get("a").is_none());
+  let modify_true = ModifyAction::new(42u64, wire).with_a(true);
+  assert_eq!(serde_json::to_value(modify_true).unwrap()["a"], true);
+
+  let batch_false = BatchModifyAction::new(vec![ModifyWire::new(42u64, wire)]).with_a(false);
+  assert!(
+    serde_json::to_value(&batch_false)
+      .unwrap()
+      .get("a")
+      .is_none()
+  );
+  let batch_true = BatchModifyAction::new(vec![ModifyWire::new(42u64, wire)]).with_a(true);
+  assert_eq!(serde_json::to_value(&batch_true).unwrap()["a"], true);
 }
 
 #[cfg(feature = "serde")]
 #[test]
-fn unsupported_builder_fee_split_is_rejected() {
+fn builder_fee_sub_builders_priority_grouping_reserve_and_genesis_round_trip() {
   let ordinary = r#"{"type":"order","orders":[{"a":0,"b":true,"p":"100","s":"1","r":false,"t":{"limit":{"tif":"Gtc"}}}],"grouping":"na","builder":{"b":"0x1111111111111111111111111111111111111111","f":10}}"#;
-  let split = r#"{"type":"order","orders":[{"a":0,"b":true,"p":"100","s":"1","r":false,"t":{"limit":{"tif":"Gtc"}}}],"grouping":"na","builder":{"b":"0x1111111111111111111111111111111111111111","f":10,"s":50000}}"#;
+  let with_subs = r#"{"type":"order","orders":[{"a":0,"b":true,"p":"100","s":"1","r":false,"t":{"limit":{"tif":"Gtc"}}}],"grouping":{"p":12345},"builder":{"b":"0x1111111111111111111111111111111111111111","f":10,"s":[{"b":"0x2222222222222222222222222222222222222222","s":50000}]}}"#;
+  let bad_split = r#"{"type":"order","orders":[{"a":0,"b":true,"p":"100","s":"1","r":false,"t":{"limit":{"tif":"Gtc"}}}],"grouping":"na","builder":{"b":"0x1111111111111111111111111111111111111111","f":10,"s":50000}}"#;
 
   let action: ExchangeAction = serde_json::from_str(ordinary).unwrap();
   assert_eq!(
-    serde_json::to_value(action).unwrap(),
+    serde_json::to_value(&action).unwrap(),
     serde_json::from_str::<serde_json::Value>(ordinary).unwrap()
   );
-  assert!(serde_json::from_str::<ExchangeAction>(split).is_err());
+
+  let priority_action: ExchangeAction = serde_json::from_str(with_subs).unwrap();
+  let order_action = priority_action.unwrap_order_ref();
+  assert_eq!(order_action.grouping(), OrderGrouping::Priority(12345));
+  assert_eq!(order_action.grouping().to_string(), r#"{"p":12345}"#);
+  let builder = order_action.builder().unwrap();
+  assert_eq!(builder.sub_builders().unwrap().len(), 1);
+  assert_eq!(builder.sub_builders().unwrap()[0].share(), 50_000);
+  assert_eq!(
+    serde_json::to_value(&priority_action).unwrap(),
+    serde_json::from_str::<serde_json::Value>(with_subs).unwrap()
+  );
+
+  assert!(serde_json::from_str::<ExchangeAction>(bad_split).is_err());
+
+  // `ReserveRequestWeightAction`: omits `destination` when unset; accepts explicit `null` or address.
+  let reserve_none = ReserveRequestWeightAction::new(1000, None);
+  let reserve_val =
+    serde_json::to_value(ExchangeAction::ReserveRequestWeight(reserve_none)).unwrap();
+  assert_eq!(
+    reserve_val,
+    serde_json::json!({"type": "reserveRequestWeight", "weight": 1000})
+  );
+  let from_null: ExchangeAction =
+    serde_json::from_str(r#"{"type":"reserveRequestWeight","weight":1000,"destination":null}"#)
+      .unwrap();
+  assert_eq!(
+    from_null,
+    ExchangeAction::ReserveRequestWeight(reserve_none)
+  );
+  let from_omitted: ExchangeAction =
+    serde_json::from_str(r#"{"type":"reserveRequestWeight","weight":1000}"#).unwrap();
+  assert_eq!(
+    from_omitted,
+    ExchangeAction::ReserveRequestWeight(reserve_none)
+  );
+  assert!(
+    serde_json::from_str::<ExchangeAction>(
+      r#"{"type":"reserveRequestWeight","weight":1000,"extra":1}"#
+    )
+    .is_err()
+  );
+
+  // `SpotDeployGenesis`: `noHyperliquidity` optional on read and omitted when `false`.
+  let genesis_omitted: ExchangeAction =
+    serde_json::from_str(r#"{"type":"spotDeploy","genesis":{"token":1,"maxSupply":"1000"}}"#)
+      .unwrap();
+  assert_eq!(
+    serde_json::to_value(&genesis_omitted).unwrap(),
+    serde_json::json!({"type": "spotDeploy", "genesis": {"token": 1, "maxSupply": "1000"}})
+  );
+  let genesis_true: ExchangeAction = serde_json::from_str(
+    r#"{"type":"spotDeploy","genesis":{"token":1,"maxSupply":"1000","noHyperliquidity":true}}"#,
+  )
+  .unwrap();
+  assert_eq!(
+    serde_json::to_value(&genesis_true).unwrap(),
+    serde_json::json!({"type": "spotDeploy", "genesis": {"token": 1, "maxSupply": "1000", "noHyperliquidity": true}})
+  );
+}
+
+#[cfg(feature = "serde")]
+#[test]
+fn exchange_response_open_receive_matrix() {
+  // Unknown ExchangeResponseData type -> Other(UnknownMessage) by default, error under strict-serde.
+  let unknown_resp = serde_json::from_str::<ExchangeResponse>(
+    r#"{"status":"ok","response":{"type":"futureAction","data":{"id":7}}}"#,
+  );
+  #[cfg(feature = "strict-serde")]
+  assert!(unknown_resp.is_err());
+  #[cfg(not(feature = "strict-serde"))]
+  {
+    let data = unknown_resp.unwrap().unwrap_ok();
+    let other = data.unwrap_other();
+    assert_eq!(other.name(), "futureAction");
+    assert_eq!(
+      serde_json::from_slice::<serde_json::Value>(other.raw()).unwrap(),
+      serde_json::json!({"type": "futureAction", "data": {"id": 7}})
+    );
+  }
+  // Known ExchangeResponseData type with malformed data stays an error.
+  assert!(
+    serde_json::from_str::<ExchangeResponse>(
+      r#"{"status":"ok","response":{"type":"order","data":{"statuses":"bad"}}}"#
+    )
+    .is_err()
+  );
+
+  // Unknown item inside `OrderStatuses` / `CancelStatuses` does not break sibling items.
+  let mixed_orders = serde_json::from_str::<ExchangeResponse>(
+    r#"{"status":"ok","response":{"type":"order","data":{"statuses":[{"resting":{"oid":1}},"futureStatus",{"futureObj":{"a":1}},"waitingForFill"]}}}"#,
+  );
+  let mixed_cancels = serde_json::from_str::<ExchangeResponse>(
+    r#"{"status":"ok","response":{"type":"cancel","data":{"statuses":["success",{"futureCancel":true}]}}}"#,
+  );
+  let unknown_twap = serde_json::from_str::<ExchangeResponse>(
+    r#"{"status":"ok","response":{"type":"twapOrder","data":{"status":{"queued":{"pos":3}}}}}"#,
+  );
+  let unknown_twap_cancel = serde_json::from_str::<ExchangeResponse>(
+    r#"{"status":"ok","response":{"type":"twapCancel","data":{"status":"pending"}}}"#,
+  );
+  #[cfg(feature = "strict-serde")]
+  {
+    assert!(mixed_orders.is_err());
+    assert!(mixed_cancels.is_err());
+    assert!(unknown_twap.is_err());
+    assert!(unknown_twap_cancel.is_err());
+  }
+  #[cfg(not(feature = "strict-serde"))]
+  {
+    let statuses = mixed_orders
+      .unwrap()
+      .unwrap_ok()
+      .unwrap_order()
+      .into_statuses();
+    assert_eq!(statuses.len(), 4);
+    assert!(statuses[0].is_resting());
+    assert_eq!(statuses[1].unwrap_other_ref().name(), "futureStatus");
+    assert_eq!(statuses[2].unwrap_other_ref().name(), "futureObj");
+    assert!(statuses[3].is_waiting_for_fill());
+
+    let cancels = mixed_cancels
+      .unwrap()
+      .unwrap_ok()
+      .unwrap_cancel()
+      .into_statuses();
+    assert_eq!(cancels.len(), 2);
+    assert!(cancels[0].is_success());
+    assert_eq!(cancels[1].unwrap_other_ref().name(), "futureCancel");
+
+    assert_eq!(
+      unknown_twap
+        .unwrap()
+        .unwrap_ok()
+        .unwrap_twap_order()
+        .status()
+        .unwrap_other_ref()
+        .name(),
+      "queued"
+    );
+    assert_eq!(
+      unknown_twap_cancel
+        .unwrap()
+        .unwrap_ok()
+        .unwrap_twap_cancel()
+        .status()
+        .unwrap_other_ref()
+        .name(),
+      "pending"
+    );
+  }
+  // Known status variant with malformed inner payload stays an error.
+  assert!(
+    serde_json::from_str::<ExchangeResponse>(
+      r#"{"status":"ok","response":{"type":"order","data":{"statuses":[{"resting":{}}]}}}"#
+    )
+    .is_err()
+  );
 }
 
 #[cfg(feature = "serde")]

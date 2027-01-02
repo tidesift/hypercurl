@@ -1653,7 +1653,9 @@ fn tier2_testnet_cleanup() {
     .into_data()
     .into_inner();
   for ap in ch.asset_positions_ref() {
-    let pos = ap.position();
+    let Some(pos) = ap.position() else {
+      continue;
+    };
     let szi = *pos.szi();
     if szi == Decimal::ZERO {
       continue;
@@ -1744,7 +1746,7 @@ fn tier2_testnet_snapshot_before() {
     .into_data()
     .into_inner();
   let orig_is_cross = active.leverage().is_cross();
-  let orig_lev = active.leverage().value().value();
+  let orig_lev = active.leverage().value().unwrap().value();
 
   let state = LiveRunState {
     balance_before_usdc: Some(balance_before.normalize().to_string()),
@@ -1804,7 +1806,8 @@ fn tier2_testnet_verify_after() {
     let pos_count = ch
       .asset_positions_ref()
       .iter()
-      .filter(|ap| *ap.position().szi() != Decimal::ZERO)
+      .filter_map(|ap| ap.position())
+      .filter(|pos| *pos.szi() != Decimal::ZERO)
       .count();
     (pos_count == 0 && orders.is_empty()).then_some(())
   });
@@ -1818,7 +1821,8 @@ fn tier2_testnet_verify_after() {
   let open_positions = ch
     .asset_positions_ref()
     .iter()
-    .filter(|ap| *ap.position().szi() != Decimal::ZERO)
+    .filter_map(|ap| ap.position())
+    .filter(|pos| *pos.szi() != Decimal::ZERO)
     .count();
   let open_orders = info
     .open_orders(query_addr)
@@ -1837,7 +1841,7 @@ fn tier2_testnet_verify_after() {
       Some((tracked.is_cross, tracked.leverage)),
       Some((
         active.leverage().is_cross(),
-        active.leverage().value().value(),
+        active.leverage().value().unwrap().value(),
       )),
     )
   } else {
@@ -1958,7 +1962,7 @@ async fn tier2_testnet_agent_do_and_undo_and_refused() {
     .into_data()
     .into_inner();
   let orig_is_cross = orig_active.leverage().is_cross();
-  let orig_lev = orig_active.leverage().value().value();
+  let orig_lev = orig_active.leverage().value().unwrap().value();
 
   // 3. `UpdateLeverage`: toggle to safe alternate cross leverage, verify, then restore.
   let max_lev_u32 = u32::from(max_lev).max(1);
@@ -2486,7 +2490,8 @@ async fn tier2_testnet_agent_do_and_undo_and_refused() {
   let open_pos_after = ch_after_refusals
     .asset_positions_ref()
     .iter()
-    .filter(|ap| *ap.position().szi() != Decimal::ZERO)
+    .filter_map(|ap| ap.position())
+    .filter(|pos| *pos.szi() != Decimal::ZERO)
     .count();
   assert_eq!(
     open_pos_after, 0,
@@ -2524,8 +2529,9 @@ fn select_liquid_testnet_perp(
     state
       .asset_positions_ref()
       .iter()
-      .find(|ap| ap.position().coin_ref() == coin)
-      .map(|ap| *ap.position().szi())
+      .filter_map(|ap| ap.position())
+      .find(|pos| pos.coin_ref() == coin)
+      .map(|pos| *pos.szi())
       .unwrap_or(Decimal::ZERO)
   };
 
@@ -2667,7 +2673,7 @@ async fn tier2_testnet_agent_pay_a_little() {
     .into_data()
     .into_inner();
   let orig_is_cross = orig_active.leverage().is_cross();
-  let orig_lev = orig_active.leverage().value().value();
+  let orig_lev = orig_active.leverage().value().unwrap().value();
 
   // Switch to isolated 5x so `UpdateIsolatedMargin` can be exercised on the live position.
   let iso_lev = 5u32.min(u32::from(market.max_leverage).max(1));
@@ -2773,8 +2779,9 @@ async fn tier2_testnet_agent_pay_a_little() {
       .into_inner();
     ch.asset_positions_ref()
       .iter()
-      .find(|ap| ap.position().coin_ref() == market.coin)
-      .filter(|ap| *ap.position().szi() == expected_szi_after_open)
+      .filter_map(|ap| ap.position())
+      .find(|pos| pos.coin_ref() == market.coin)
+      .filter(|pos| *pos.szi() == expected_szi_after_open)
       .cloned()
   })
   .unwrap_or_else(|| {
@@ -2783,9 +2790,9 @@ async fn tier2_testnet_agent_pay_a_little() {
       market.coin
     )
   });
-  assert!(open_pos.position().entry_px().is_some());
-  assert!(*open_pos.position().position_value() > Decimal::ZERO);
-  assert!(*open_pos.position().margin_used() > Decimal::ZERO);
+  assert!(open_pos.entry_px().is_some());
+  assert!(*open_pos.position_value() > Decimal::ZERO);
+  assert!(*open_pos.margin_used() > Decimal::ZERO);
 
   // 3. `UpdateIsolatedMargin`: add +$0.10 (100_000 micro-USD) then remove -$0.10.
   let add_margin_resp = exchange
@@ -2868,7 +2875,7 @@ async fn tier2_testnet_agent_pay_a_little() {
   });
   for fill in &open_fills {
     assert_eq!(fill.coin().to_string(), market.coin);
-    assert_eq!(fill.side(), OrderSide::Bid);
+    assert_eq!(fill.side(), &OrderSide::Bid);
     assert!(fill.crossed(), "IOC open fill should be crossed (taker)");
     assert_eq!(fill.cloid(), Some(&open_cloid));
     assert!(*fill.px() > Decimal::ZERO);
@@ -2974,7 +2981,7 @@ async fn tier2_testnet_agent_pay_a_little() {
   });
   for fill in &close_fills {
     assert_eq!(fill.coin().to_string(), market.coin);
-    assert_eq!(fill.side(), OrderSide::Ask);
+    assert_eq!(fill.side(), &OrderSide::Ask);
     assert!(fill.crossed(), "IOC close fill should be crossed (taker)");
     assert_eq!(fill.cloid(), Some(&close_cloid));
     assert!(*fill.px() > Decimal::ZERO);
@@ -3013,8 +3020,9 @@ async fn tier2_testnet_agent_pay_a_little() {
     let szi = ch
       .asset_positions_ref()
       .iter()
-      .find(|ap| ap.position().coin_ref() == market.coin)
-      .map(|ap| *ap.position().szi())
+      .filter_map(|ap| ap.position())
+      .find(|pos| pos.coin_ref() == market.coin)
+      .map(|pos| *pos.szi())
       .unwrap_or(Decimal::ZERO);
     (szi == market.start_szi).then_some(())
   });
@@ -3077,6 +3085,7 @@ async fn tier2_testnet_agent_pay_a_little() {
         TwapOrderStatus::Error(err) => {
           panic!("twapOrder rejected: {}", redact_addresses(err))
         }
+        other => panic!("unexpected twapOrder status: {other:?}"),
       },
       other => panic!("unexpected twapOrder response: {other:?}"),
     };
@@ -3121,8 +3130,9 @@ async fn tier2_testnet_agent_pay_a_little() {
     let twap_szi = ch_after_twap
       .asset_positions_ref()
       .iter()
-      .find(|ap| ap.position().coin_ref() == market.coin)
-      .map(|ap| *ap.position().szi())
+      .filter_map(|ap| ap.position())
+      .find(|pos| pos.coin_ref() == market.coin)
+      .map(|pos| *pos.szi())
       .unwrap_or(Decimal::ZERO);
     if twap_szi != Decimal::ZERO {
       close_position_to_flat(
@@ -3147,8 +3157,8 @@ async fn tier2_testnet_agent_pay_a_little() {
         let szi = ch
           .asset_positions_ref()
           .iter()
-          .find(|ap| ap.position().coin_ref() == market.coin)
-          .map(|ap| *ap.position().szi())
+          .find(|ap| ap.position().is_some_and(|p| p.coin_ref() == market.coin))
+          .and_then(|ap| ap.position().map(|p| *p.szi()))
           .unwrap_or(Decimal::ZERO);
         (szi == Decimal::ZERO).then_some(())
       });

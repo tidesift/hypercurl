@@ -54,6 +54,9 @@ rust_2018_idioms = "warn"
 single_use_lifetimes = "warn"
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(docsrs)'] }
 
+[patch.crates-io]
+tidecurl-utils = { git = "https://github.com/tidesift/tidecurl.git", rev = "1774d974ab9b06ab8a1292d9a24070b84c51b97a" }
+
 [profile.bench]
 opt-level = 3
 debug = false
