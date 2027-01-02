@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use vitrina::View;
 
 use crate::{
-  Decimal, ImmutableSlice, IntoUtf8Bytes, Utf8Bytes,
+  Decimal, ImmutableSlice, IntoUtf8Bytes, UnknownMessage, Utf8Bytes,
   info::{perps, spot},
 };
 
@@ -66,7 +66,7 @@ pub struct SubAccountRole {
 }
 
 /// Account classification returned by the `userRole` info endpoint.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, From, View)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, From, View)]
 #[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[non_exhaustive]
 pub enum UserRole {
@@ -82,18 +82,24 @@ pub enum UserRole {
   /// Trading sub-account belonging to a master account
   /// (`{"role": "subAccount", "data": {"master": "0x..."}}`).
   SubAccount(SubAccountRole),
+  /// A user role `"role"` not recognized by this version of the crate.
+  ///
+  /// When deserialized standalone via `serde::Deserialize`, [`UnknownMessage::raw`] holds the
+  /// role object written anew as JSON.
+  Other(UnknownMessage),
 }
 
 impl UserRole {
   /// Returns the wire `"role"` discriminator string.
   #[inline(always)]
-  pub const fn role_str(&self) -> &'static str {
+  pub fn role_str(&self) -> &str {
     match self {
       Self::Missing => "missing",
       Self::User => "user",
       Self::Agent(_) => "agent",
       Self::Vault => "vault",
       Self::SubAccount(_) => "subAccount",
+      Self::Other(unknown) => unknown.name(),
     }
   }
 
@@ -318,7 +324,7 @@ pub struct StakingUserLink {
 }
 
 /// Staking-to-trading account link reported inside [`UserFees`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, From, View)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, From, View)]
 #[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[non_exhaustive]
 pub enum StakingLink {
@@ -331,6 +337,11 @@ pub enum StakingLink {
   /// This address is a staking account linked to a trading account
   /// (`{"type": "stakingUser", "tradingUser": "0x..."}`).
   StakingUser(StakingUserLink),
+  /// A staking link `"type"` not recognized by this version of the crate.
+  ///
+  /// When deserialized standalone via `serde::Deserialize`, [`UnknownMessage::raw`] holds the
+  /// staking link object written anew as JSON.
+  Other(UnknownMessage),
 }
 
 crate::utils::array_key_value_newtype!(
@@ -557,6 +568,11 @@ pub enum ReferrerState {
   NeedToTrade(NeedToTradeReferrerState),
   /// Referral code creation/program is disabled for this user (`{"stage": "disabled"}`).
   Disabled,
+  /// A referrer state `"stage"` not recognized by this version of the crate.
+  ///
+  /// When deserialized standalone via `serde::Deserialize`, [`UnknownMessage::raw`] holds the
+  /// referrer state object written anew as JSON.
+  Other(UnknownMessage),
 }
 
 /// Historical referral reward entry inside [`ReferralInfo::reward_history`].
@@ -640,21 +656,18 @@ pub struct ReferralInfo {
 #[cfg(feature = "serde")]
 const _: () = {
   #[cfg(not(feature = "strict-serde"))]
+  use crate::utils::serde::unknown_json::unknown_from_map_entries;
+  #[cfg(not(feature = "strict-serde"))]
   use serde::de::IgnoredAny;
   use serde::{
     Deserialize, Deserializer, Serialize, Serializer,
-    de::{Error, MapAccess, Visitor},
+    de::{
+      Error, MapAccess, Visitor,
+      value::{MapAccessDeserializer, MapDeserializer},
+    },
     ser::SerializeStruct,
   };
-
-  #[derive(Deserialize)]
-  #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
-  struct AnyRoleData {
-    #[serde(default)]
-    user: Option<Address>,
-    #[serde(default)]
-    master: Option<Address>,
-  }
+  use tidecurl_utils::serde_ext::{BufferedDeserializer, BufferedValue};
 
   impl Serialize for UserRole {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
@@ -679,6 +692,11 @@ const _: () = {
           state.serialize_field("data", sub_account)?;
           state.end()
         }
+        Self::Other(unknown) => {
+          let mut state = serializer.serialize_struct("UserRole", 1)?;
+          state.serialize_field("role", unknown.name())?;
+          state.end()
+        }
       }
     }
   }
@@ -688,6 +706,9 @@ const _: () = {
     where
       D: Deserializer<'de>,
     {
+      #[cfg(feature = "strict-serde")]
+      const KNOWN: &[&str] = &["missing", "user", "agent", "vault", "subAccount"];
+
       struct UserRoleVisitor;
 
       impl<'de> Visitor<'de> for UserRoleVisitor {
@@ -702,7 +723,11 @@ const _: () = {
           A: MapAccess<'de>,
         {
           let mut role: Option<Utf8Bytes> = None;
-          let mut data: Option<AnyRoleData> = None;
+          let mut agent: Option<AgentRole> = None;
+          let mut sub_account: Option<SubAccountRole> = None;
+          let mut buffered_data: Option<BufferedValue> = None;
+          #[cfg(not(feature = "strict-serde"))]
+          let mut extra_entries: Vec<(BufferedValue, BufferedValue)> = Vec::new();
 
           while let Some(key) = map.next_key::<Utf8Bytes>()? {
             match key.as_str() {
@@ -710,65 +735,104 @@ const _: () = {
                 if role.is_some() {
                   return Err(Error::duplicate_field("role"));
                 }
-                role = Some(map.next_value()?);
+                let r: Utf8Bytes = map.next_value()?;
+                #[cfg(feature = "strict-serde")]
+                if !KNOWN.contains(&r.as_str()) {
+                  return Err(Error::unknown_variant(r.as_str(), KNOWN));
+                }
+                role = Some(r);
               }
               "data" => {
-                if data.is_some() {
+                if agent.is_some() || sub_account.is_some() || buffered_data.is_some() {
                   return Err(Error::duplicate_field("data"));
                 }
-                data = Some(map.next_value()?);
+                match role.as_deref() {
+                  Some("missing") => {
+                    return Err(Error::custom("unexpected `data` field for role `missing`"));
+                  }
+                  Some("user") => {
+                    return Err(Error::custom("unexpected `data` field for role `user`"));
+                  }
+                  Some("vault") => {
+                    return Err(Error::custom("unexpected `data` field for role `vault`"));
+                  }
+                  Some("agent") => agent = Some(map.next_value()?),
+                  Some("subAccount") => sub_account = Some(map.next_value()?),
+                  _ => buffered_data = Some(map.next_value()?),
+                }
               }
               #[cfg(feature = "strict-serde")]
               unknown => return Err(Error::unknown_field(unknown, &["role", "data"])),
               #[cfg(not(feature = "strict-serde"))]
-              _ => {
-                let _ = map.next_value::<IgnoredAny>()?;
-              }
+              other_key => match role.as_deref() {
+                Some("missing" | "user" | "agent" | "vault" | "subAccount") => {
+                  let _ = map.next_value::<IgnoredAny>()?;
+                }
+                _ => {
+                  let val: BufferedValue = map.next_value()?;
+                  extra_entries.push((BufferedValue::Str(other_key.to_owned()), val));
+                }
+              },
             }
           }
 
-          match role.as_deref() {
-            Some("missing") => {
-              if data.is_some() {
+          match role {
+            None => Err(Error::missing_field("role")),
+            Some(r) if r.as_str() == "missing" => {
+              if buffered_data.is_some() {
                 return Err(Error::custom("unexpected `data` field for role `missing`"));
               }
               Ok(UserRole::Missing)
             }
-            Some("user") => {
-              if data.is_some() {
+            Some(r) if r.as_str() == "user" => {
+              if buffered_data.is_some() {
                 return Err(Error::custom("unexpected `data` field for role `user`"));
               }
               Ok(UserRole::User)
             }
-            Some("vault") => {
-              if data.is_some() {
+            Some(r) if r.as_str() == "vault" => {
+              if buffered_data.is_some() {
                 return Err(Error::custom("unexpected `data` field for role `vault`"));
               }
               Ok(UserRole::Vault)
             }
-            Some("agent") => {
-              let data = data.ok_or_else(|| Error::missing_field("data"))?;
-              if data.master.is_some() {
-                return Err(Error::custom("unexpected `master` field for role `agent`"));
-              }
-              let user = data.user.ok_or_else(|| Error::missing_field("user"))?;
-              Ok(UserRole::Agent(AgentRole { user }))
+            Some(r) if r.as_str() == "agent" => {
+              let data = match (agent, buffered_data) {
+                (Some(a), _) => a,
+                (None, Some(buf)) => {
+                  AgentRole::deserialize(BufferedDeserializer::<A::Error>::new(buf))?
+                }
+                (None, None) => return Err(Error::missing_field("data")),
+              };
+              Ok(UserRole::Agent(data))
             }
-            Some("subAccount") => {
-              let data = data.ok_or_else(|| Error::missing_field("data"))?;
-              if data.user.is_some() {
-                return Err(Error::custom(
-                  "unexpected `user` field for role `subAccount`",
+            Some(r) if r.as_str() == "subAccount" => {
+              let data = match (sub_account, buffered_data) {
+                (Some(s), _) => s,
+                (None, Some(buf)) => {
+                  SubAccountRole::deserialize(BufferedDeserializer::<A::Error>::new(buf))?
+                }
+                (None, None) => return Err(Error::missing_field("data")),
+              };
+              Ok(UserRole::SubAccount(data))
+            }
+            Some(r) => {
+              #[cfg(feature = "strict-serde")]
+              return Err(Error::unknown_variant(r.as_str(), KNOWN));
+              #[cfg(not(feature = "strict-serde"))]
+              {
+                let mut entries = Vec::with_capacity(2 + extra_entries.len());
+                entries.push((
+                  BufferedValue::Str(String::from("role")),
+                  BufferedValue::Str(r.as_str().to_owned()),
                 ));
+                if let Some(buf) = buffered_data {
+                  entries.push((BufferedValue::Str(String::from("data")), buf));
+                }
+                entries.extend(extra_entries);
+                Ok(UserRole::Other(unknown_from_map_entries(r, entries)))
               }
-              let master = data.master.ok_or_else(|| Error::missing_field("master"))?;
-              Ok(UserRole::SubAccount(SubAccountRole { master }))
             }
-            Some(other) => Err(Error::unknown_variant(
-              other,
-              &["missing", "user", "agent", "vault", "subAccount"],
-            )),
-            None => Err(Error::missing_field("role")),
           }
         }
       }
@@ -801,6 +865,11 @@ const _: () = {
           state.serialize_field("tradingUser", link.trading_user())?;
           state.end()
         }
+        Self::Other(unknown) => {
+          let mut state = serializer.serialize_struct("StakingLink", 1)?;
+          state.serialize_field("type", unknown.name())?;
+          state.end()
+        }
       }
     }
   }
@@ -810,6 +879,9 @@ const _: () = {
     where
       D: Deserializer<'de>,
     {
+      #[cfg(feature = "strict-serde")]
+      const KNOWN: &[&str] = &["requested", "tradingUser", "stakingUser"];
+
       struct StakingLinkVisitor;
 
       impl<'de> Visitor<'de> for StakingLinkVisitor {
@@ -823,97 +895,97 @@ const _: () = {
         where
           A: MapAccess<'de>,
         {
+          let Some(first_key) = map.next_key::<Utf8Bytes>()? else {
+            return Err(Error::missing_field("type"));
+          };
+
+          if first_key.as_str() == "type" {
+            let kind: Utf8Bytes = map.next_value()?;
+            return match kind.as_str() {
+              "requested" => RequestedStakingLink::deserialize(MapAccessDeserializer::new(map))
+                .map(StakingLink::Requested),
+              "tradingUser" => TradingUserLink::deserialize(MapAccessDeserializer::new(map))
+                .map(StakingLink::TradingUser),
+              "stakingUser" => StakingUserLink::deserialize(MapAccessDeserializer::new(map))
+                .map(StakingLink::StakingUser),
+              _ => {
+                #[cfg(feature = "strict-serde")]
+                return Err(Error::unknown_variant(kind.as_str(), KNOWN));
+                #[cfg(not(feature = "strict-serde"))]
+                {
+                  let mut entries = vec![(
+                    BufferedValue::Str(String::from("type")),
+                    BufferedValue::Str(kind.as_str().to_owned()),
+                  )];
+                  while let Some((k, v)) = map.next_entry::<Utf8Bytes, BufferedValue>()? {
+                    entries.push((BufferedValue::Str(k.as_str().to_owned()), v));
+                  }
+                  Ok(StakingLink::Other(unknown_from_map_entries(kind, entries)))
+                }
+              }
+            };
+          }
+
+          let first_val: BufferedValue = map.next_value()?;
+          let mut entries = vec![(BufferedValue::Str(first_key.as_str().to_owned()), first_val)];
           let mut kind: Option<Utf8Bytes> = None;
-          let mut staking_user: Option<Address> = None;
-          let mut trading_user: Option<Address> = None;
 
           while let Some(key) = map.next_key::<Utf8Bytes>()? {
-            match key.as_str() {
-              "type" => {
-                if kind.is_some() {
-                  return Err(Error::duplicate_field("type"));
-                }
-                kind = Some(map.next_value()?);
+            if key.as_str() == "type" {
+              if kind.is_some() {
+                return Err(Error::duplicate_field("type"));
               }
-              "stakingUser" => {
-                if staking_user.is_some() {
-                  return Err(Error::duplicate_field("stakingUser"));
-                }
-                staking_user = Some(map.next_value()?);
-              }
-              "tradingUser" => {
-                if trading_user.is_some() {
-                  return Err(Error::duplicate_field("tradingUser"));
-                }
-                trading_user = Some(map.next_value()?);
-              }
-              #[cfg(feature = "strict-serde")]
-              unknown => {
-                return Err(Error::unknown_field(
-                  unknown,
-                  &["type", "stakingUser", "tradingUser"],
-                ));
-              }
-              #[cfg(not(feature = "strict-serde"))]
-              _ => {
-                let _ = map.next_value::<IgnoredAny>()?;
-              }
+              let k: Utf8Bytes = map.next_value()?;
+              entries.push((
+                BufferedValue::Str(String::from("type")),
+                BufferedValue::Str(k.as_str().to_owned()),
+              ));
+              kind = Some(k);
+            } else {
+              let v: BufferedValue = map.next_value()?;
+              entries.push((BufferedValue::Str(key.as_str().to_owned()), v));
             }
           }
 
-          match kind.as_deref() {
-            Some("requested") => {
-              if trading_user.is_some() {
-                return Err(Error::custom(
-                  "unexpected `tradingUser` field for `requested` stakingLink",
-                ));
-              }
-              let staking_user = staking_user.ok_or_else(|| Error::missing_field("stakingUser"))?;
-              Ok(StakingLink::Requested(RequestedStakingLink {
-                staking_user,
-              }))
+          let Some(kind) = kind else {
+            return Err(Error::missing_field("type"));
+          };
+          match kind.as_str() {
+            "requested" => {
+              let rest = entries
+                .into_iter()
+                .filter(|(k, _)| !matches!(k, BufferedValue::Str(s) if s == "type"));
+              RequestedStakingLink::deserialize(MapAccessDeserializer::new(MapDeserializer::new(
+                rest,
+              )))
+              .map(StakingLink::Requested)
             }
-            Some("tradingUser") => {
-              if trading_user.is_some() {
-                return Err(Error::custom(
-                  "unexpected `tradingUser` field for `tradingUser` stakingLink",
-                ));
-              }
-              let staking_user = staking_user.ok_or_else(|| Error::missing_field("stakingUser"))?;
-              Ok(StakingLink::TradingUser(TradingUserLink { staking_user }))
+            "tradingUser" => {
+              let rest = entries
+                .into_iter()
+                .filter(|(k, _)| !matches!(k, BufferedValue::Str(s) if s == "type"));
+              TradingUserLink::deserialize(MapAccessDeserializer::new(MapDeserializer::new(rest)))
+                .map(StakingLink::TradingUser)
             }
-            Some("stakingUser") => {
-              if staking_user.is_some() {
-                return Err(Error::custom(
-                  "unexpected `stakingUser` field for `stakingUser` stakingLink",
-                ));
-              }
-              let trading_user = trading_user.ok_or_else(|| Error::missing_field("tradingUser"))?;
-              Ok(StakingLink::StakingUser(StakingUserLink { trading_user }))
+            "stakingUser" => {
+              let rest = entries
+                .into_iter()
+                .filter(|(k, _)| !matches!(k, BufferedValue::Str(s) if s == "type"));
+              StakingUserLink::deserialize(MapAccessDeserializer::new(MapDeserializer::new(rest)))
+                .map(StakingLink::StakingUser)
             }
-            Some(other) => Err(Error::unknown_variant(
-              other,
-              &["requested", "tradingUser", "stakingUser"],
-            )),
-            None => Err(Error::missing_field("type")),
+            _ => {
+              #[cfg(feature = "strict-serde")]
+              return Err(Error::unknown_variant(kind.as_str(), KNOWN));
+              #[cfg(not(feature = "strict-serde"))]
+              Ok(StakingLink::Other(unknown_from_map_entries(kind, entries)))
+            }
           }
         }
       }
 
       deserializer.deserialize_map(StakingLinkVisitor)
     }
-  }
-
-  #[derive(Deserialize)]
-  #[serde(rename_all = "camelCase")]
-  #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
-  struct AnyReferrerData {
-    #[serde(default)]
-    code: Option<Utf8Bytes>,
-    #[serde(default)]
-    referral_states: Option<ImmutableSlice<ReferredUserState>>,
-    #[serde(default)]
-    required: Option<Decimal>,
   }
 
   impl Serialize for ReferrerState {
@@ -944,6 +1016,11 @@ const _: () = {
           state.serialize_field("stage", "disabled")?;
           state.end()
         }
+        Self::Other(unknown) => {
+          let mut state = serializer.serialize_struct("ReferrerState", 1)?;
+          state.serialize_field("stage", unknown.name())?;
+          state.end()
+        }
       }
     }
   }
@@ -953,6 +1030,9 @@ const _: () = {
     where
       D: Deserializer<'de>,
     {
+      #[cfg(feature = "strict-serde")]
+      const KNOWN: &[&str] = &["ready", "needToCreateCode", "needToTrade", "disabled"];
+
       struct ReferrerStateVisitor;
 
       impl<'de> Visitor<'de> for ReferrerStateVisitor {
@@ -967,7 +1047,11 @@ const _: () = {
           A: MapAccess<'de>,
         {
           let mut stage: Option<Utf8Bytes> = None;
-          let mut data: Option<AnyReferrerData> = None;
+          let mut ready: Option<ReadyReferrerState> = None;
+          let mut need_to_trade: Option<NeedToTradeReferrerState> = None;
+          let mut buffered_data: Option<BufferedValue> = None;
+          #[cfg(not(feature = "strict-serde"))]
+          let mut extra_entries: Vec<(BufferedValue, BufferedValue)> = Vec::new();
 
           while let Some(key) = map.next_key::<Utf8Bytes>()? {
             match key.as_str() {
@@ -975,75 +1059,103 @@ const _: () = {
                 if stage.is_some() {
                   return Err(Error::duplicate_field("stage"));
                 }
-                stage = Some(map.next_value()?);
+                let st: Utf8Bytes = map.next_value()?;
+                #[cfg(feature = "strict-serde")]
+                if !KNOWN.contains(&st.as_str()) {
+                  return Err(Error::unknown_variant(st.as_str(), KNOWN));
+                }
+                stage = Some(st);
               }
               "data" => {
-                if data.is_some() {
+                if ready.is_some() || need_to_trade.is_some() || buffered_data.is_some() {
                   return Err(Error::duplicate_field("data"));
                 }
-                data = Some(map.next_value()?);
+                match stage.as_deref() {
+                  Some("ready") => ready = Some(map.next_value()?),
+                  Some("needToTrade") => need_to_trade = Some(map.next_value()?),
+                  Some("needToCreateCode") => {
+                    return Err(Error::custom(
+                      "unexpected `data` field for stage `needToCreateCode`",
+                    ));
+                  }
+                  Some("disabled") => {
+                    return Err(Error::custom(
+                      "unexpected `data` field for stage `disabled`",
+                    ));
+                  }
+                  _ => buffered_data = Some(map.next_value()?),
+                }
               }
               #[cfg(feature = "strict-serde")]
               unknown => return Err(Error::unknown_field(unknown, &["stage", "data"])),
               #[cfg(not(feature = "strict-serde"))]
-              _ => {
-                let _ = map.next_value::<IgnoredAny>()?;
-              }
+              other_key => match stage.as_deref() {
+                Some("ready" | "needToCreateCode" | "needToTrade" | "disabled") => {
+                  let _ = map.next_value::<IgnoredAny>()?;
+                }
+                _ => {
+                  let val: BufferedValue = map.next_value()?;
+                  extra_entries.push((BufferedValue::Str(other_key.to_owned()), val));
+                }
+              },
             }
           }
 
-          match stage.as_deref() {
-            Some("ready") => {
-              let data = data.ok_or_else(|| Error::missing_field("data"))?;
-              if data.required.is_some() {
-                return Err(Error::custom(
-                  "unexpected `required` field for stage `ready`",
-                ));
-              }
-              let code = data.code.ok_or_else(|| Error::missing_field("code"))?;
-              let referral_states = data
-                .referral_states
-                .ok_or_else(|| Error::missing_field("referralStates"))?;
-              Ok(ReferrerState::Ready(ReadyReferrerState {
-                code,
-                referral_states,
-              }))
+          match stage {
+            None => Err(Error::missing_field("stage")),
+            Some(st) if st.as_str() == "ready" => {
+              let data = match (ready, buffered_data) {
+                (Some(r), _) => r,
+                (None, Some(buf)) => {
+                  ReadyReferrerState::deserialize(BufferedDeserializer::<A::Error>::new(buf))?
+                }
+                (None, None) => return Err(Error::missing_field("data")),
+              };
+              Ok(ReferrerState::Ready(data))
             }
-            Some("needToCreateCode") => {
-              if data.is_some() {
+            Some(st) if st.as_str() == "needToCreateCode" => {
+              if buffered_data.is_some() {
                 return Err(Error::custom(
                   "unexpected `data` field for stage `needToCreateCode`",
                 ));
               }
               Ok(ReferrerState::NeedToCreateCode)
             }
-            Some("needToTrade") => {
-              let data = data.ok_or_else(|| Error::missing_field("data"))?;
-              if data.code.is_some() || data.referral_states.is_some() {
-                return Err(Error::custom(
-                  "unexpected `code`/`referralStates` field for stage `needToTrade`",
-                ));
-              }
-              let required = data
-                .required
-                .ok_or_else(|| Error::missing_field("required"))?;
-              Ok(ReferrerState::NeedToTrade(NeedToTradeReferrerState {
-                required,
-              }))
+            Some(st) if st.as_str() == "needToTrade" => {
+              let data = match (need_to_trade, buffered_data) {
+                (Some(n), _) => n,
+                (None, Some(buf)) => {
+                  NeedToTradeReferrerState::deserialize(BufferedDeserializer::<A::Error>::new(buf))?
+                }
+                (None, None) => return Err(Error::missing_field("data")),
+              };
+              Ok(ReferrerState::NeedToTrade(data))
             }
-            Some("disabled") => {
-              if data.is_some() {
+            Some(st) if st.as_str() == "disabled" => {
+              if buffered_data.is_some() {
                 return Err(Error::custom(
                   "unexpected `data` field for stage `disabled`",
                 ));
               }
               Ok(ReferrerState::Disabled)
             }
-            Some(other) => Err(Error::unknown_variant(
-              other,
-              &["ready", "needToCreateCode", "needToTrade", "disabled"],
-            )),
-            None => Err(Error::missing_field("stage")),
+            Some(st) => {
+              #[cfg(feature = "strict-serde")]
+              return Err(Error::unknown_variant(st.as_str(), KNOWN));
+              #[cfg(not(feature = "strict-serde"))]
+              {
+                let mut entries = Vec::with_capacity(2 + extra_entries.len());
+                entries.push((
+                  BufferedValue::Str(String::from("stage")),
+                  BufferedValue::Str(st.as_str().to_owned()),
+                ));
+                if let Some(buf) = buffered_data {
+                  entries.push((BufferedValue::Str(String::from("data")), buf));
+                }
+                entries.extend(extra_entries);
+                Ok(ReferrerState::Other(unknown_from_map_entries(st, entries)))
+              }
+            }
           }
         }
       }
