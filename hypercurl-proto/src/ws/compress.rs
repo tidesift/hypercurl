@@ -2,6 +2,7 @@
 //! feeds (`fastAssetCtxs`, `l2`, `pac`, `sac`).
 
 use hypercurl_types::{
+  UnknownMessage,
   info::L2Book,
   ws::{WsFastAssetCtxs, WsL2, WsL2Diff, WsPac, WsSac},
 };
@@ -42,11 +43,14 @@ pub enum WsDecompressError {
 /// Decoded payload produced from a wire [`WsL2`] frame after inflating any compressed diff.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
 #[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
+#[non_exhaustive]
 pub enum DecodedWsL2 {
   /// Initial L2 book snapshot (`"s"`).
   Snapshot(L2Book),
   /// Incremental L2 book diff (either uncompressed `"u"` or inflated from `"c"`).
   Diff(WsL2Diff),
+  /// An L2 wire variant not recognized by this version of the crate.
+  Other(UnknownMessage),
 }
 
 /// Base64-decodes and raw-DEFLATE inflates a compressed Hyperliquid WebSocket payload with an
@@ -155,6 +159,10 @@ pub fn decode_l2_with<C: JsonCodec>(
     WsL2::CompressedDiff(encoded) => {
       decode_l2_diff_with::<C>(&encoded, max_bytes).map(DecodedWsL2::Diff)
     }
+    WsL2::Other(unknown) => Ok(DecodedWsL2::Other(unknown)),
+    _ => Err(WsDecompressError::Json(DecodeError::UnexpectedResponse(
+      "unsupported WsL2 variant",
+    ))),
   }
 }
 

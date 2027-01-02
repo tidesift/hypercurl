@@ -115,8 +115,7 @@ mod serde_impls {
   }
 
   #[derive(Deserialize)]
-  #[serde(tag = "method", rename_all = "camelCase")]
-  #[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+  #[serde(tag = "method", rename_all = "camelCase", deny_unknown_fields)]
   enum WsRequestWire<I, A> {
     Subscribe {
       subscription: Subscription,
