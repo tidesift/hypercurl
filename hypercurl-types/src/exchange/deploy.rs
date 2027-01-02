@@ -7,6 +7,12 @@ use crate::{Decimal, Utf8Bytes};
 
 use super::normalize_opt_decimal;
 
+#[cfg(feature = "serde")]
+#[inline]
+fn is_false(value: &bool) -> bool {
+  !*value
+}
+
 /// Unit-like marker that serializes as JSON `null` (used by Hyperliquid's `jailSelf`/`unregister` payloads).
 #[derive(Debug, Copy, Clone, Default, PartialEq, Eq, Hash)]
 pub struct NullPayload;
@@ -309,10 +315,11 @@ pub struct SpotDeployFreezeUser {
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
-#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct SpotDeployGenesis {
   token: u64,
   max_supply: Decimal,
+  #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "is_false"))]
   no_hyperliquidity: bool,
 }
 

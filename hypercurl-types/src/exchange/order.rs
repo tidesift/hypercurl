@@ -1,9 +1,17 @@
+use core::fmt;
+
 use alloy_primitives::{Address, B128};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 use vitrina::View;
 
 use crate::{Decimal, Utf8Bytes, info::OrderLookupId};
+
+#[cfg(feature = "serde")]
+#[inline]
+fn is_not_true(value: &Option<bool>) -> bool {
+  !matches!(value, Some(true))
+}
 
 /// Time-in-force policy for a limit order.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
@@ -42,7 +50,7 @@ pub enum Tpsl {
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
 #[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct LimitOrderType {
   /// The time-in-force policy.
   tif: Tif,
@@ -55,7 +63,7 @@ pub struct LimitOrderType {
 #[view(view = copy, new(attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
-#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct TriggerOrderType {
   /// Whether the order executes as a market order when triggered.
   is_market: bool,
@@ -104,7 +112,7 @@ impl OrderType {
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
 #[view(new(attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct OrderWire {
   /// The numeric asset index (`a`).
   #[view(rename = asset)]
@@ -144,10 +152,9 @@ pub struct OrderWire {
 #[derive(Debug, Copy, Clone, Default, PartialEq, Eq, Hash, View)]
 #[view(
   view = copy,
-  as_str(attrs(inline)),
-  display,
-  rename_all = "camelCase",
   is(attrs(inline)),
+  unwrap(attrs(inline)),
+  try_unwrap(attrs(inline)),
 )]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
@@ -159,11 +166,41 @@ pub enum OrderGrouping {
   NormalTpsl,
   /// Position-level TP/SL (`"positionTpsl"`).
   PositionTpsl,
+  /// Priority-fee grouping (`{"p": <rate>}` where the fee rate is `p / 100_000_000`).
+  #[cfg_attr(feature = "serde", serde(rename = "p"))]
+  Priority(u64),
+}
+
+impl fmt::Display for OrderGrouping {
+  fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    match self {
+      Self::Na => f.write_str("na"),
+      Self::NormalTpsl => f.write_str("normalTpsl"),
+      Self::PositionTpsl => f.write_str("positionTpsl"),
+      Self::Priority(p) => write!(f, "{{\"p\":{p}}}"),
+    }
+  }
+}
+
+/// Sub-builder fee split entry inside [`BuilderFee`] (`{"b": "0x...", "s": 50000}`).
+///
+/// `s` is the sub-builder's share of the builder fee in units of `0.001%` (e.g., `50000` = `50%`).
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
+#[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct SubBuilderFee {
+  /// The sub-builder address (`b`).
+  #[view(rename = builder, get(by = copy))]
+  b: Address,
+  /// The share of the builder fee in units of `0.001%` (`s`).
+  #[view(rename = share)]
+  s: u32,
 }
 
 /// Optional builder fee attached to [`OrderAction`].
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
-#[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
+#[view(new(const, attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct BuilderFee {
@@ -173,13 +210,27 @@ pub struct BuilderFee {
   /// The fee in tenths of a basis point (`f`).
   #[view(rename = fee_tenths_bps)]
   f: u32,
+  /// Optional sub-builder fee splits (`s`, up to 5 entries).
+  #[view(
+    rename = sub_builders,
+    option,
+    skip(ref, ref_mut),
+    new(init(value = None)),
+    get(by = as_ref),
+    with(attrs(inline)),
+  )]
+  #[cfg_attr(
+    feature = "serde",
+    serde(default, skip_serializing_if = "Option::is_none")
+  )]
+  s: Option<Vec<SubBuilderFee>>,
 }
 
 /// L1 action for placing one or more orders (`"type": "order"`).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
 #[view(new(const, attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct OrderAction {
   /// The orders to submit.
   orders: Vec<OrderWire>,
@@ -191,7 +242,8 @@ pub struct OrderAction {
     option,
     skip(ref, ref_mut),
     new(init(value = None)),
-    with(const, attrs(inline)),
+    get(by = as_ref),
+    with(attrs(inline)),
   )]
   #[cfg_attr(
     feature = "serde",
@@ -204,7 +256,7 @@ pub struct OrderAction {
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
 #[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct CancelWire {
   /// The asset index (`a`).
   #[view(rename = asset)]
@@ -222,13 +274,24 @@ pub struct CancelWire {
 pub struct CancelAction {
   /// The cancel entries.
   cancels: Vec<CancelWire>,
+  /// Optional fast-cancel mempool priority flag (`f`); omitted unless `Some(true)` because
+  /// actions hashed with `"f": false` are rejected by Hyperliquid.
+  #[view(
+    rename = fast,
+    option,
+    skip(ref, ref_mut),
+    new(init(value = None)),
+    with(const, attrs(inline)),
+  )]
+  #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "is_not_true"))]
+  f: Option<bool>,
 }
 
 /// Single cancel-by-cloid entry (`{"asset":0,"cloid":"0x..."}`).
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
 #[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct CancelByCloidWire {
   /// The asset index.
   asset: u32,
@@ -245,13 +308,24 @@ pub struct CancelByCloidWire {
 pub struct CancelByCloidAction {
   /// The cancel entries.
   cancels: Vec<CancelByCloidWire>,
+  /// Optional fast-cancel mempool priority flag (`f`); omitted unless `Some(true)` because
+  /// actions hashed with `"f": false` are rejected by Hyperliquid.
+  #[view(
+    rename = fast,
+    option,
+    skip(ref, ref_mut),
+    new(init(value = None)),
+    with(const, attrs(inline)),
+  )]
+  #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "is_not_true"))]
+  f: Option<bool>,
 }
 
 /// L1 dead-man's-switch action (`"type": "scheduleCancel"`).
 #[derive(Debug, Copy, Clone, Default, PartialEq, Eq, Hash, View)]
 #[view(view = copy, get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct ScheduleCancelAction {
   /// The scheduled cancel timestamp in milliseconds, if set.
   #[cfg_attr(
@@ -281,24 +355,22 @@ impl ScheduleCancelAction {
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
 #[view(new(attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct ModifyAction {
   /// The target order identifier (`oid` or `cloid`).
   #[view(new(into))]
   oid: OrderLookupId,
   /// The replacement wire order.
   order: OrderWire,
-  /// The optional `a` flag.
+  /// The optional `always_place` (`a`) flag; omitted unless `Some(true)` because actions hashed
+  /// with `"a": false` are rejected by Hyperliquid.
   #[view(
     option,
     skip(ref, ref_mut),
     new(init(value = None)),
     with(const, attrs(inline)),
   )]
-  #[cfg_attr(
-    feature = "serde",
-    serde(default, skip_serializing_if = "Option::is_none")
-  )]
+  #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "is_not_true"))]
   a: Option<bool>,
 }
 
@@ -306,7 +378,7 @@ pub struct ModifyAction {
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
 #[view(new(attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct ModifyWire {
   /// The target order identifier.
   #[view(new(into))]
@@ -319,21 +391,19 @@ pub struct ModifyWire {
 #[derive(Debug, Clone, PartialEq, Eq, Hash, View)]
 #[view(new(const, attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct BatchModifyAction {
   /// The modification entries.
   modifies: Vec<ModifyWire>,
-  /// The optional `a` flag.
+  /// The optional `always_place` (`a`) flag; omitted unless `Some(true)` because actions hashed
+  /// with `"a": false` are rejected by Hyperliquid.
   #[view(
     option,
     skip(ref, ref_mut),
     new(init(value = None)),
     with(const, attrs(inline)),
   )]
-  #[cfg_attr(
-    feature = "serde",
-    serde(default, skip_serializing_if = "Option::is_none")
-  )]
+  #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "is_not_true"))]
   a: Option<bool>,
 }
 
@@ -341,7 +411,7 @@ pub struct BatchModifyAction {
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
 #[view(new(attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct TwapWire {
   /// The asset index (`a`).
   #[view(rename = asset)]
@@ -367,7 +437,7 @@ pub struct TwapWire {
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
 #[view(new(const, attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct TwapOrderAction {
   /// The TWAP wire payload.
   twap: TwapWire,
@@ -377,7 +447,7 @@ pub struct TwapOrderAction {
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
 #[view(view = copy, new(const, attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct TwapCancelAction {
   /// The asset index (`a`).
   #[view(rename = asset)]
@@ -404,7 +474,7 @@ pub enum TrailingStopRetracement {
 #[view(new(attrs(inline)), get(const, attrs(inline)))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
-#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct TrailingStopAction {
   /// The asset index.
   asset: u32,
