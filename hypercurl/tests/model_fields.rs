@@ -5,10 +5,7 @@
 use alloy_primitives::{Address, B128, B256};
 use hypercurl::{
   Decimal, ImmutableSlice,
-  error::{
-    ParseDecimalError, ParseGrowthModeError, ParseMarginModeError, ParseMarketIdentifierError,
-    ParseSpotMarketIdentifierError, ParseValueFormatError,
-  },
+  error::{ParseDecimalError, ParseMarketIdentifierError, ParseSpotMarketIdentifierError},
   http::{Json, RawJson, Request, RequestData, ResponseData},
   info::{
     AccountClassTransferDelta, ActivateDexAbstractionDelta, AllMids, BorrowLendDelta,
@@ -902,7 +899,7 @@ fn perp_clearinghouse_state_and_leverage_round_trip() {
 
   let cross_entry: &AssetPosition = &state.asset_positions_ref()[0];
   assert!(cross_entry.is_one_way());
-  let cross_pos: &Position = cross_entry.position();
+  let cross_pos: &Position = cross_entry.position().unwrap();
   assert_eq!(cross_pos, cross_entry.unwrap_one_way_ref());
   assert_eq!(cross_pos.coin_ref(), "BTC");
   assert_eq!(cross_pos.szi(), &"-0.02357".parse::<Decimal>().unwrap());
@@ -915,7 +912,7 @@ fn perp_clearinghouse_state_and_leverage_round_trip() {
     PositionLeverage::from(CrossLeverage::new(Leverage::new(20))),
     *cross_pos.leverage()
   );
-  assert_eq!(cross_pos.leverage().value(), Leverage::new(20));
+  assert_eq!(cross_pos.leverage().value(), Some(Leverage::new(20)));
   assert_eq!(cross_pos.leverage().raw_usd(), None);
   assert_eq!(
     cross_pos.entry_px(),
@@ -934,7 +931,7 @@ fn perp_clearinghouse_state_and_leverage_round_trip() {
   assert_eq!(cum.since_open(), &"-0.153881".parse::<Decimal>().unwrap());
   assert_eq!(cum.since_change(), &"0.0".parse::<Decimal>().unwrap());
 
-  let iso_pos = state.asset_positions_ref()[1].position();
+  let iso_pos = state.asset_positions_ref()[1].position().unwrap();
   assert_eq!(iso_pos.coin_ref(), "xyz:TSLA");
   assert_eq!(iso_pos.coin().split_dex(), (Some("xyz"), "TSLA"));
   assert!(iso_pos.leverage().is_isolated());
@@ -953,7 +950,7 @@ fn perp_clearinghouse_state_and_leverage_round_trip() {
     AssetPosition::from(iso_pos.clone()),
     state.asset_positions_ref()[1]
   );
-  assert_eq!(iso_pos.leverage().value(), Leverage::new(3));
+  assert_eq!(iso_pos.leverage().value(), Some(Leverage::new(3)));
   assert_eq!(
     iso_pos.leverage().raw_usd(),
     Some(&"26.640931".parse::<Decimal>().unwrap())
@@ -962,7 +959,7 @@ fn perp_clearinghouse_state_and_leverage_round_trip() {
   assert_eq!(iso_pos.liquidation_px(), None);
   assert_eq!(
     state.asset_positions_ref()[1].clone().into_position(),
-    iso_pos.clone()
+    Some(iso_pos.clone())
   );
 
   // Round-trip preserves all populated fields and omits null optionals cleanly.
@@ -1031,17 +1028,29 @@ fn non_funding_ledger_updates_cover_all_variants_key_orders_and_strict_serde() {
   );
   assert_eq!(TransferDex::MainPerp.hip3(), None);
 
-  // LiquidationLeverageType closed PascalCase enum
+  // LiquidationLeverageType open PascalCase enum with strict-serde enforcement
   for (wire, expected) in [
     ("Cross", LiquidationLeverageType::Cross),
     ("Isolated", LiquidationLeverageType::Isolated),
   ] {
-    assert_round_trip(json!(wire), expected);
+    assert_round_trip(json!(wire), expected.clone());
     assert_eq!(expected.as_str(), wire);
     assert_eq!(wire.parse::<LiquidationLeverageType>().unwrap(), expected);
   }
-  assert!("cross".parse::<LiquidationLeverageType>().is_err());
-  assert!(serde_json::from_value::<LiquidationLeverageType>(json!("cross")).is_err());
+  assert!(
+    "cross"
+      .parse::<LiquidationLeverageType>()
+      .unwrap()
+      .is_other()
+  );
+  let other_lev = serde_json::from_value::<LiquidationLeverageType>(json!("cross"));
+  if cfg!(feature = "strict-serde") {
+    assert!(other_lev.is_err());
+  } else {
+    let lev = other_lev.unwrap();
+    assert!(lev.is_other());
+    assert_eq!(lev.as_str(), "cross");
+  }
 
   // BorrowLendOperation open enum with strict-serde enforcement
   for (wire, expected) in [
@@ -1239,7 +1248,7 @@ fn non_funding_ledger_updates_cover_all_variants_key_orders_and_strict_serde() {
     "liquidatedPositions": [{"coin": "RLB", "szi": "9581.0"}]
   }))
   .unwrap();
-  assert_eq!(liq.leverage_type(), LiquidationLeverageType::Isolated);
+  assert_eq!(liq.leverage_type(), &LiquidationLeverageType::Isolated);
   let pos: &LiquidatedPosition = &liq.liquidated_positions_ref()[0];
   assert_eq!(pos.coin_ref(), "RLB");
   assert_eq!(pos.szi(), &"9581.0".parse::<Decimal>().unwrap());
@@ -1291,7 +1300,7 @@ fn non_funding_ledger_updates_cover_all_variants_key_orders_and_strict_serde() {
   assert!(NonFundingLedgerDelta::from(bl).is_borrow_lend());
 
   // Unknown delta `"type"` on BOTH fast path and slow path
-  let unknown_fast = r#"{"type":"futureEvent","nested":[1,{"k":"v"}]}"#;
+  let unknown_fast = r#"{"type":"futureEvent","nested":[1,{"k":"secret-payload"}]}"#;
   let unknown_slow = r#"{"a":1,"type":"futureEvent","z":true}"#;
   for raw_unknown in [unknown_fast, unknown_slow] {
     let res = serde_json::from_str::<NonFundingLedgerDelta>(raw_unknown);
@@ -1301,6 +1310,15 @@ fn non_funding_ledger_updates_cover_all_variants_key_orders_and_strict_serde() {
       let delta = res.unwrap();
       assert!(delta.is_other());
       assert_eq!(delta.kind(), "futureEvent");
+      let unknown = delta.unwrap_other_ref();
+      assert_eq!(unknown.name(), "futureEvent");
+      assert_eq!(
+        serde_json::from_slice::<Value>(unknown.raw()).unwrap(),
+        serde_json::from_str::<Value>(raw_unknown).unwrap()
+      );
+      let debug_repr = format!("{unknown:?}");
+      assert!(debug_repr.contains("futureEvent"));
+      assert!(!debug_repr.contains("secret-payload"));
       assert_eq!(
         serde_json::to_value(&delta).unwrap(),
         json!({"type": "futureEvent"})
@@ -1657,11 +1675,18 @@ fn growth_mode_and_margin_mode_round_trip_all_variants() {
     (json!("enabled"), GrowthMode::Enabled, "enabled"),
     (json!("disabled"), GrowthMode::Disabled, "disabled"),
   ] {
-    assert_round_trip(raw, expected);
+    assert_round_trip(raw, expected.clone());
     assert_eq!(expected.as_str(), text);
     assert_eq!(expected.to_string(), text);
   }
-  assert!(serde_json::from_value::<GrowthMode>(json!("unknown")).is_err());
+  let unknown_growth = serde_json::from_value::<GrowthMode>(json!("unknown"));
+  if cfg!(feature = "strict-serde") {
+    assert!(unknown_growth.is_err());
+  } else {
+    let mode = unknown_growth.unwrap();
+    assert!(mode.is_other());
+    assert_eq!(mode.as_str(), "unknown");
+  }
 
   for (raw, expected, text) in [
     (json!("normal"), MarginMode::Normal, "normal"),
@@ -1672,11 +1697,18 @@ fn growth_mode_and_margin_mode_round_trip_all_variants() {
     ),
     (json!("noCross"), MarginMode::NoCross, "noCross"),
   ] {
-    assert_round_trip(raw, expected);
+    assert_round_trip(raw, expected.clone());
     assert_eq!(expected.as_str(), text);
     assert_eq!(expected.to_string(), text);
   }
-  assert!(serde_json::from_value::<MarginMode>(json!("unknown")).is_err());
+  let unknown_margin = serde_json::from_value::<MarginMode>(json!("unknown"));
+  if cfg!(feature = "strict-serde") {
+    assert!(unknown_margin.is_err());
+  } else {
+    let mode = unknown_margin.unwrap();
+    assert!(mode.is_other());
+    assert_eq!(mode.as_str(), "unknown");
+  }
 }
 
 #[test]
@@ -2414,27 +2446,24 @@ fn perps_sub_deployer_permission_models_functions_grants_and_unknowns() {
 }
 
 #[test]
-fn closed_enums_support_from_str_and_try_from_conversions() {
+fn open_enums_support_from_str_and_from_conversions() {
   for (wire, expected) in [
     ("enabled", GrowthMode::Enabled),
     ("disabled", GrowthMode::Disabled),
   ] {
     assert_eq!(wire.parse::<GrowthMode>().unwrap(), expected);
-    assert_eq!(GrowthMode::try_from(wire).unwrap(), expected);
+    assert_eq!(GrowthMode::from(wire), expected);
     assert_eq!(
-      GrowthMode::try_from(hypercurl::Utf8Bytes::copy_from_str(wire)).unwrap(),
+      GrowthMode::from(hypercurl::Utf8Bytes::copy_from_str(wire)),
       expected
     );
-    assert_eq!(GrowthMode::try_from(wire.to_string()).unwrap(), expected);
+    assert_eq!(GrowthMode::from(wire.to_string()), expected);
     assert_eq!(expected.as_ref(), wire);
     assert_eq!(expected, wire);
     assert_eq!(wire, expected);
   }
-  assert!(matches!(
-    "unknown".parse::<GrowthMode>(),
-    Err(ParseGrowthModeError { .. })
-  ));
-  assert!(GrowthMode::try_from("unknown").is_err());
+  assert!("unknown".parse::<GrowthMode>().unwrap().is_other());
+  assert!(GrowthMode::from("unknown").is_other());
 
   for (wire, expected) in [
     ("normal", MarginMode::Normal),
@@ -2442,19 +2471,17 @@ fn closed_enums_support_from_str_and_try_from_conversions() {
     ("noCross", MarginMode::NoCross),
   ] {
     assert_eq!(wire.parse::<MarginMode>().unwrap(), expected);
-    assert_eq!(MarginMode::try_from(wire).unwrap(), expected);
+    assert_eq!(MarginMode::from(wire), expected);
     assert_eq!(
-      MarginMode::try_from(hypercurl::Utf8Bytes::copy_from_str(wire)).unwrap(),
+      MarginMode::from(hypercurl::Utf8Bytes::copy_from_str(wire)),
       expected
     );
-    assert_eq!(MarginMode::try_from(wire.to_string()).unwrap(), expected);
+    assert_eq!(MarginMode::from(wire.to_string()), expected);
     assert_eq!(expected.as_ref(), wire);
     assert_eq!(expected, wire);
   }
-  assert!(matches!(
-    "unknown".parse::<MarginMode>(),
-    Err(ParseMarginModeError { .. })
-  ));
+  assert!("unknown".parse::<MarginMode>().unwrap().is_other());
+  assert!(MarginMode::from("unknown").is_other());
 
   for (wire, expected) in [
     ("dateTime", ValueFormat::DateTime),
@@ -2465,21 +2492,18 @@ fn closed_enums_support_from_str_and_try_from_conversions() {
     ("uInt", ValueFormat::UInt),
     ("uDecimal", ValueFormat::UDecimal),
   ] {
-    let copied: ValueFormat = expected;
-    assert_eq!(wire.parse::<ValueFormat>().unwrap(), copied);
-    assert_eq!(ValueFormat::try_from(wire).unwrap(), copied);
+    assert_eq!(wire.parse::<ValueFormat>().unwrap(), expected);
+    assert_eq!(ValueFormat::from(wire), expected);
     assert_eq!(
-      ValueFormat::try_from(hypercurl::Utf8Bytes::copy_from_str(wire)).unwrap(),
-      copied
+      ValueFormat::from(hypercurl::Utf8Bytes::copy_from_str(wire)),
+      expected
     );
-    assert_eq!(ValueFormat::try_from(wire.to_string()).unwrap(), copied);
-    assert_eq!(copied.as_ref(), wire);
-    assert_eq!(copied, wire);
+    assert_eq!(ValueFormat::from(wire.to_string()), expected);
+    assert_eq!(expected.as_ref(), wire);
+    assert_eq!(expected, wire);
   }
-  assert!(matches!(
-    "unknown".parse::<ValueFormat>(),
-    Err(ParseValueFormatError { .. })
-  ));
+  assert!("unknown".parse::<ValueFormat>().unwrap().is_other());
+  assert!(ValueFormat::from("unknown").is_other());
 
   assert_eq!(u8::from(OutcomeSide::Yes), 0);
   assert_eq!(u8::from(OutcomeSide::No), 1);
@@ -3185,7 +3209,7 @@ fn auction_status_and_market_contexts_are_copy_and_handle_non_borrowed_inputs() 
 fn market_order_fill_and_active_asset_models_validate_strict_serde() {
   use core::time::Duration;
   use hypercurl::{
-    error::{ParseCandleIntervalError, ParseOrderSideError},
+    error::ParseCandleIntervalError,
     info::{
       BasicOpenOrder, CandleInterval, FillDirection, FillLiquidationMethod, L2Book, OrderId,
       OrderLookupId, OrderSide, OrderStatusKind, OrderStatusResponse, OrderType, TimeInForce,
@@ -3272,14 +3296,20 @@ fn market_order_fill_and_active_asset_models_validate_strict_serde() {
   assert!(bad_interval.to_string().contains("2m"));
   assert!(serde_json::from_value::<CandleInterval>(json!("2m")).is_err());
 
-  // OrderSide closed enum
+  // OrderSide open enum with strict-serde enforcement
   assert_round_trip(json!("B"), OrderSide::Bid);
   assert_round_trip(json!("A"), OrderSide::Ask);
   assert!(OrderSide::Bid.is_buy() && !OrderSide::Bid.is_sell());
   assert!(OrderSide::Ask.is_sell() && !OrderSide::Ask.is_buy());
-  let bad_side: ParseOrderSideError = "X".parse::<OrderSide>().unwrap_err();
-  assert!(bad_side.to_string().contains('X'));
-  assert!(serde_json::from_value::<OrderSide>(json!("X")).is_err());
+  let unknown_side = OrderSide::from("X");
+  assert!(unknown_side.is_other() && !unknown_side.is_buy() && !unknown_side.is_sell());
+  assert_eq!(unknown_side.as_str(), "X");
+  let parsed_unknown_side = serde_json::from_value::<OrderSide>(json!("X"));
+  if cfg!(feature = "strict-serde") {
+    assert!(parsed_unknown_side.is_err());
+  } else {
+    assert_eq!(parsed_unknown_side.unwrap(), unknown_side);
+  }
 
   // OrderLookupId (oid integer vs cloid B128 string)
   let oid_lookup = OrderLookupId::from(987_654_321_u64);
@@ -3437,7 +3467,7 @@ fn market_order_fill_and_active_asset_models_validate_strict_serde() {
   });
   let active_iso: ActiveAssetData = serde_json::from_value(active_isolated_raw.clone()).unwrap();
   assert!(active_iso.leverage().is_isolated());
-  assert_eq!(active_iso.leverage().value(), Leverage::new(5));
+  assert_eq!(active_iso.leverage().value(), Some(Leverage::new(5)));
   assert_eq!(
     active_iso.leverage().raw_usd(),
     Some(&"-125.5".parse::<Decimal>().unwrap())
@@ -3761,5 +3791,184 @@ fn account_vault_staking_and_borrow_lend_models_validate_strict_serde() {
     } else {
       assert!(res.unwrap());
     }
+  }
+}
+
+#[test]
+fn open_receive_wire_word_unknown_messages_and_optional_ws_fields_matrix() {
+  use hypercurl::{
+    WireWord,
+    info::{
+      Candle, CandleInterval, DelegatorDelta, DelegatorHistoryUpdate, FillLiquidation,
+      OrderStatusResponse, ReferrerState, StakingLink, UserRole, VaultRelationship,
+      perps::ActiveAssetData, prediction::TemplateRole,
+    },
+  };
+
+  // Candle uses WireWord<CandleInterval> on receive; outbound CandleInterval stays closed.
+  let known_candle_raw = json!({
+    "t": 1_717_171_717_000_i64,
+    "T": 1_717_171_776_999_i64,
+    "s": "BTC",
+    "i": "1m",
+    "o": "67000.0",
+    "c": "67050.0",
+    "h": "67100.0",
+    "l": "66950.0",
+    "v": "12.5",
+    "n": 42
+  });
+  let known_candle: Candle = serde_json::from_value(known_candle_raw).unwrap();
+  assert_eq!(
+    known_candle.interval(),
+    &WireWord::Known(CandleInterval::OneMinute)
+  );
+  let mut unknown_candle_raw = serde_json::to_value(&known_candle).unwrap();
+  unknown_candle_raw["i"] = json!("2m");
+  let unknown_candle_res = serde_json::from_value::<Candle>(unknown_candle_raw);
+  if cfg!(feature = "strict-serde") {
+    assert!(unknown_candle_res.is_err());
+  } else {
+    let candle = unknown_candle_res.unwrap();
+    assert!(candle.interval().is_other());
+    assert_eq!(candle.interval().as_other(), Some("2m"));
+  }
+  assert!(serde_json::from_value::<CandleInterval>(json!("2m")).is_err());
+
+  // FillLiquidation allows omitted or null liquidatedUser (per WebSocket subscriptions docs).
+  let no_user_liq: FillLiquidation = serde_json::from_value(json!({
+    "markPx": "92450.0",
+    "method": "market"
+  }))
+  .unwrap();
+  assert_eq!(no_user_liq.liquidated_user(), None);
+  assert!(
+    serde_json::to_value(&no_user_liq)
+      .unwrap()
+      .get("liquidatedUser")
+      .is_none()
+  );
+  let null_user_liq: FillLiquidation = serde_json::from_value(json!({
+    "liquidatedUser": null,
+    "markPx": "92450.0",
+    "method": "backstop"
+  }))
+  .unwrap();
+  assert_eq!(null_user_liq.liquidated_user(), None);
+
+  // Outcome allows omitted quoteToken (per WebSocket OutcomeSpec schema).
+  let ws_outcome: prediction::Outcome = serde_json::from_value(json!({
+    "outcome": 42,
+    "name": "Example",
+    "description": "Desc",
+    "sideSpecs": [{"name": "Yes"}, {"name": "No"}]
+  }))
+  .unwrap();
+  assert_eq!(ws_outcome.quote_token(), None);
+  assert_eq!(ws_outcome.quote_token_ref(), None);
+
+  // ActiveAssetData allows omitted markPx (per WebSocket WsActiveAssetData schema).
+  let ws_active: ActiveAssetData = serde_json::from_value(json!({
+    "user": "0x0000000000000000000000000000000000000001",
+    "coin": "BTC",
+    "leverage": {"type": "cross", "value": 20},
+    "maxTradeSzs": ["1.0", "1.0"],
+    "availableToTrade": ["100.0", "100.0"]
+  }))
+  .unwrap();
+  assert_eq!(ws_active.mark_px(), None);
+
+  // Open receive tagged unions: unknown tags yield Other(UnknownMessage) by default and error
+  // under strict-serde; known tags with malformed payloads ALWAYS error.
+  macro_rules! check_open_tagged {
+    ($ty:ty, $unknown_raw:expr, $expected_name:expr, $bad_known:expr) => {{
+      assert!(serde_json::from_str::<$ty>($bad_known).is_err());
+      let res = serde_json::from_str::<$ty>($unknown_raw);
+      if cfg!(feature = "strict-serde") {
+        assert!(res.is_err(), "strict-serde must reject {}", stringify!($ty));
+      } else {
+        let val = res.unwrap();
+        assert!(val.is_other(), "expected Other for {}", stringify!($ty));
+        let u = val.unwrap_other_ref();
+        assert_eq!(u.name(), $expected_name);
+        assert_eq!(
+          serde_json::from_slice::<Value>(u.raw()).unwrap(),
+          serde_json::from_str::<Value>($unknown_raw).unwrap()
+        );
+        let dbg = format!("{u:?}");
+        assert!(dbg.contains($expected_name));
+        assert!(!dbg.contains("sentinel-body"));
+      }
+    }};
+  }
+
+  check_open_tagged!(
+    OrderStatusResponse,
+    r#"{"status":"futureStatus","extra":"sentinel-body"}"#,
+    "futureStatus",
+    r#"{"status":"order","order":"not-an-object"}"#
+  );
+  check_open_tagged!(
+    UserRole,
+    r#"{"role":"futureRole","data":{"note":"sentinel-body"}}"#,
+    "futureRole",
+    r#"{"role":"agent","data":{"user":"bad"}}"#
+  );
+  check_open_tagged!(
+    StakingLink,
+    r#"{"type":"futureLink","note":"sentinel-body"}"#,
+    "futureLink",
+    r#"{"type":"requested","stakingUser":"bad"}"#
+  );
+  check_open_tagged!(
+    ReferrerState,
+    r#"{"stage":"futureStage","data":{"note":"sentinel-body"}}"#,
+    "futureStage",
+    r#"{"stage":"ready","data":{"code":123}}"#
+  );
+  check_open_tagged!(
+    VaultRelationship,
+    r#"{"type":"futureRel","data":{"note":"sentinel-body"}}"#,
+    "futureRel",
+    r#"{"type":"child","data":{"parentAddress":"bad"}}"#
+  );
+  check_open_tagged!(
+    DelegatorDelta,
+    r#"{"futureDelta":{"note":"sentinel-body"}}"#,
+    "futureDelta",
+    r#"{"cDeposit":{"amount":123}}"#
+  );
+  check_open_tagged!(
+    PositionLeverage,
+    r#"{"type":"portfolio","value":10,"note":"sentinel-body"}"#,
+    "portfolio",
+    r#"{"type":"cross","value":"not-a-number"}"#
+  );
+  check_open_tagged!(
+    AssetPosition,
+    r#"{"type":"hedge","position":{"note":"sentinel-body"}}"#,
+    "hedge",
+    r#"{"type":"oneWay","position":"bad"}"#
+  );
+  check_open_tagged!(
+    TemplateRole,
+    r#"{"futureRole":{"note":"sentinel-body"}}"#,
+    "futureRole",
+    r#"{"standaloneOutcome":{"sideNames":["onlyOne"]}}"#
+  );
+
+  // List resilience: an unknown element does not break sibling known entries under default serde.
+  let mixed_deltas = r#"[
+    {"time":1735400000000,"hash":"0x0000000000000000000000000000000000000000000000000000000000000000","delta":{"cDeposit":{"amount":"500.0"}}},
+    {"time":1735400001000,"hash":"0x0000000000000000000000000000000000000000000000000000000000000000","delta":{"futureDelta":{"x":1}}}
+  ]"#;
+  let mixed_res = serde_json::from_str::<Vec<DelegatorHistoryUpdate>>(mixed_deltas);
+  if cfg!(feature = "strict-serde") {
+    assert!(mixed_res.is_err());
+  } else {
+    let entries = mixed_res.unwrap();
+    assert_eq!(entries.len(), 2);
+    assert!(entries[0].delta().is_c_deposit());
+    assert!(entries[1].delta().is_other());
   }
 }

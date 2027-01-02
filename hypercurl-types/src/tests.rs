@@ -40,11 +40,11 @@ fn utf8_bytes_constructors_views_and_conversions() {
     "42.50".parse::<Decimal>().unwrap()
   );
   assert_eq!(
-    GrowthMode::try_from(Utf8Bytes::from_static("enabled")).unwrap(),
+    GrowthMode::from(Utf8Bytes::from_static("enabled")),
     GrowthMode::Enabled
   );
   assert_eq!(
-    MarginMode::try_from(Utf8Bytes::copy_from_str("strictIsolated")).unwrap(),
+    MarginMode::from(Utf8Bytes::copy_from_str("strictIsolated")),
     MarginMode::StrictIsolated
   );
 

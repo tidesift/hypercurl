@@ -417,7 +417,10 @@ fn l2_book_and_candle_snapshot_mainnet_fixtures_round_trip() {
   let candles: ResponseData<Vec<Candle>> = serde_json::from_value(raw_candles.clone()).unwrap();
   assert_eq!(candles.len(), 61);
   assert_eq!(candles[0].coin().to_string(), "BTC");
-  assert_eq!(candles[0].interval(), CandleInterval::OneMinute);
+  assert_eq!(
+    candles[0].interval().as_known(),
+    Some(&CandleInterval::OneMinute)
+  );
   assert_eq!(candles[0].open_time().as_millisecond(), 1_795_929_180_000);
   assert_eq!(candles[0].close_time().as_millisecond(), 1_795_929_239_999);
   assert_eq!(candles[0].open(), &"59389.0".parse::<Decimal>().unwrap());
@@ -591,8 +594,8 @@ fn fills_twap_and_active_asset_data_mainnet_fixtures_round_trip() {
   assert!(fills_active.iter().all(|f| f.builder_fee().is_some()));
   assert!(fills_active.iter().all(|f| f.cloid().is_some()));
   assert!(fills_active.iter().all(|f| !f.dir().is_other()));
-  assert!(fills_active.iter().any(|f| f.side() == OrderSide::Bid));
-  assert!(fills_active.iter().any(|f| f.side() == OrderSide::Ask));
+  assert!(fills_active.iter().any(|f| f.side() == &OrderSide::Bid));
+  assert!(fills_active.iter().any(|f| f.side() == &OrderSide::Ask));
   assert_eq!(
     serde_json::to_value(&fills_active).unwrap(),
     raw_fills_active
@@ -619,7 +622,7 @@ fn fills_twap_and_active_asset_data_mainnet_fixtures_round_trip() {
   );
   assert_eq!(active.coin_ref(), "BTC");
   assert!(active.leverage().is_cross());
-  assert_eq!(active.leverage().value(), Leverage::new(20));
+  assert_eq!(active.leverage().value(), Some(Leverage::new(20)));
   assert_eq!(active.max_long_sz(), &"0.0".parse::<Decimal>().unwrap());
   assert_eq!(active.max_short_sz(), &"0.0".parse::<Decimal>().unwrap());
   assert_eq!(
@@ -630,7 +633,10 @@ fn fills_twap_and_active_asset_data_mainnet_fixtures_round_trip() {
     active.available_to_trade_short(),
     &"0.0".parse::<Decimal>().unwrap()
   );
-  assert_eq!(active.mark_px(), &"59487.6".parse::<Decimal>().unwrap());
+  assert_eq!(
+    active.mark_px(),
+    Some(&"59487.6".parse::<Decimal>().unwrap())
+  );
   assert_eq!(serde_json::to_value(&active).unwrap(), raw_active);
 }
 

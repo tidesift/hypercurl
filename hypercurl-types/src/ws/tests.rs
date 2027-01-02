@@ -341,7 +341,7 @@ fn market_data_channels_roundtrip() {
   );
   let trades = trades.unwrap_trades();
   assert_eq!(trades.len(), 1);
-  assert_eq!(trades[0].side(), OrderSide::Bid);
+  assert_eq!(trades[0].side(), &OrderSide::Bid);
   assert_eq!(
     trades[0].buyer(),
     address!("0x010461c14e146ac35fe42271bdc1134ee31c703a")
@@ -566,17 +566,130 @@ fn user_channels_roundtrip() {
 }
 
 #[test]
-fn ws_message_error_handling() {
+fn ws_message_error_handling_and_open_receive_matrix() {
   assert!(from_str::<JsonWsMessage>(r#"{}"#).is_err());
   assert!(from_str::<JsonWsMessage>(r#"{"channel":"bbo"}"#).is_err());
-  assert!(from_str::<JsonWsMessage>(r#"{"channel":"unknown","data":{}}"#).is_err());
-  assert!(
-    from_str::<JsonWsMessage>(r#"{"data":{"notification":"hi"},"channel":"notification"}"#)
-      .is_err()
-  );
   assert!(from_str::<JsonWsMessage>(r#"{"channel":"pong","channel":"pong"}"#).is_err());
   assert!(from_str::<JsonWsMessage>(r#"{"channel":"error","data":"a","data":"b"}"#).is_err());
+  assert!(from_str::<JsonWsMessage>(r#"{"data":"a","data":"b","channel":"error"}"#).is_err());
 
+  // Known channel with `data` preceding `channel` decodes in both modes.
+  let reversed: JsonWsMessage =
+    from_str(r#"{"data":{"notification":"hi"},"channel":"notification"}"#).unwrap();
+  assert_eq!(reversed.unwrap_notification().notification(), "hi");
+
+  // Known channel with malformed payload stays an error in both modes (never becomes Other).
+  assert!(from_str::<JsonWsMessage>(r#"{"channel":"bbo","data":{"coin":123}}"#).is_err());
+  assert!(from_str::<JsonWsMessage>(r#"{"data":{"coin":123},"channel":"bbo"}"#).is_err());
+
+  // Unknown channel -> Other(UnknownMessage) by default, error under strict-serde.
+  let unknown_res =
+    from_str::<JsonWsMessage>(r#"{"channel":"futureChannel","data":{"secret":"tok"}}"#);
+  #[cfg(feature = "strict-serde")]
+  assert!(unknown_res.is_err());
+  #[cfg(not(feature = "strict-serde"))]
+  {
+    let msg = unknown_res.unwrap();
+    assert_eq!(msg.channel(), "futureChannel");
+    let unknown = msg.unwrap_other();
+    assert_eq!(unknown.name(), "futureChannel");
+    let raw_json: Value = serde_json::from_slice(unknown.raw()).unwrap();
+    assert_eq!(
+      raw_json,
+      serde_json::json!({"channel": "futureChannel", "data": {"secret": "tok"}})
+    );
+    let dbg = format!("{unknown:?}");
+    assert!(dbg.contains("futureChannel"));
+    assert!(!dbg.contains("tok"));
+  }
+
+  // Unknown channel without `data` and with `data`-first order.
+  let unknown_no_data = from_str::<JsonWsMessage>(r#"{"channel":"heartbeat"}"#);
+  let unknown_data_first =
+    from_str::<JsonWsMessage>(r#"{"data":{"k":1},"channel":"futureChannel"}"#);
+  #[cfg(feature = "strict-serde")]
+  {
+    assert!(unknown_no_data.is_err());
+    assert!(unknown_data_first.is_err());
+  }
+  #[cfg(not(feature = "strict-serde"))]
+  {
+    assert_eq!(unknown_no_data.unwrap().unwrap_other().name(), "heartbeat");
+    let u = unknown_data_first.unwrap().unwrap_other();
+    assert_eq!(u.name(), "futureChannel");
+    assert_eq!(
+      serde_json::from_slice::<Value>(u.raw()).unwrap(),
+      serde_json::json!({"channel": "futureChannel", "data": {"k": 1}})
+    );
+  }
+
+  // Unknown post response body -> Other(UnknownMessage) by default, error under strict-serde.
+  let unknown_post = from_str::<JsonWsMessage>(
+    r#"{"channel":"post","data":{"id":7,"response":{"type":"futurePost","payload":{"x":1}}}}"#,
+  );
+  #[cfg(feature = "strict-serde")]
+  assert!(unknown_post.is_err());
+  #[cfg(not(feature = "strict-serde"))]
+  {
+    let post = unknown_post.unwrap().unwrap_post();
+    assert_eq!(post.id(), 7);
+    assert_eq!(post.response().unwrap_other_ref().name(), "futurePost");
+  }
+  // Known post response type with invalid payload stays an error.
+  assert!(
+    from_str::<JsonWsMessage>(
+      r#"{"channel":"post","data":{"id":7,"response":{"type":"error","payload":123}}}"#
+    )
+    .is_err()
+  );
+
+  // Unknown item inside `outcomeMetaUpdates` list never breaks sibling known items.
+  let mixed_outcomes = from_str::<JsonWsMessage>(
+    r#"{"channel":"outcomeMetaUpdates","data":[{"outcomeSettled":61213},{"futureUpdate":{"id":1}},{"questionSettled":7}]}"#,
+  );
+  #[cfg(feature = "strict-serde")]
+  assert!(mixed_outcomes.is_err());
+  #[cfg(not(feature = "strict-serde"))]
+  {
+    let items = mixed_outcomes.unwrap().unwrap_outcome_meta_updates();
+    assert_eq!(items.len(), 3);
+    assert!(items[0].is_outcome_settled());
+    assert_eq!(items[1].unwrap_other_ref().name(), "futureUpdate");
+    assert!(items[2].is_question_settled());
+  }
+
+  // Unknown `WsUserEvent` and `WsL2` variants.
+  let unknown_user =
+    from_str::<JsonWsMessage>(r#"{"channel":"user","data":{"futureEvent":{"x":1}}}"#);
+  let unknown_l2 = from_str::<JsonWsMessage>(r#"{"channel":"l2","data":{"z":{"x":1}}}"#);
+  #[cfg(feature = "strict-serde")]
+  {
+    assert!(unknown_user.is_err());
+    assert!(unknown_l2.is_err());
+  }
+  #[cfg(not(feature = "strict-serde"))]
+  {
+    assert_eq!(
+      unknown_user.unwrap().unwrap_user().unwrap_other().name(),
+      "futureEvent"
+    );
+    assert_eq!(unknown_l2.unwrap().unwrap_l2().unwrap_other().name(), "z");
+  }
+  // Known `WsUserEvent` / `WsL2` tag with invalid payload stays an error.
+  assert!(from_str::<JsonWsMessage>(r#"{"channel":"user","data":{"funding":{}}}"#).is_err());
+  assert!(from_str::<JsonWsMessage>(r#"{"channel":"l2","data":{"s":{}}}"#).is_err());
+
+  // Outbound `WsRequest` always rejects unknown fields and unknown methods (closed).
+  assert!(from_str::<WsRequest<Value, Value>>(r#"{"method":"ping","extra":1}"#).is_err());
+  assert!(from_str::<WsRequest<Value, Value>>(r#"{"method":"futureMethod"}"#).is_err());
+  assert!(
+    from_str::<WsRequest<Value, Value>>(
+      r#"{"method":"subscribe","subscription":{"type":"candle","coin":"BTC","interval":"2m"}}"#
+    )
+    .is_err()
+  );
+
+  // Inbound `WsMessage` extra field: ignored by default, rejected under strict-serde.
   let extra = from_str::<JsonWsMessage>(r#"{"channel":"pong","extra":123}"#);
   #[cfg(feature = "strict-serde")]
   assert!(extra.is_err());

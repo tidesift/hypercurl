@@ -112,17 +112,20 @@ fn account_roles_abstractions_and_builder_fee_rate() {
 fn order_fill_borrow_lend_and_twap_enum_conversions() {
   assert_eq!("B".parse::<OrderSide>().unwrap(), OrderSide::Bid);
   assert_eq!("A".parse::<OrderSide>().unwrap(), OrderSide::Ask);
-  assert!("Z".parse::<OrderSide>().is_err());
+  let other_side = "Z".parse::<OrderSide>().unwrap();
+  assert!(other_side.is_other());
+  assert_eq!(other_side.as_str(), "Z");
   assert_eq!(OrderSide::Bid.as_ref(), "B");
   assert!(<OrderSide as PartialEq<str>>::eq(&OrderSide::Bid, "B"));
   assert!(<OrderSide as PartialEq<&str>>::eq(&OrderSide::Ask, &"A"));
   assert!(<str as PartialEq<OrderSide>>::eq("B", &OrderSide::Bid));
   assert!(<&str as PartialEq<OrderSide>>::eq(&"A", &OrderSide::Ask));
-  assert_eq!(OrderSide::try_from("B").unwrap(), OrderSide::Bid);
-  assert_eq!(OrderSide::try_from("A".to_owned()).unwrap(), OrderSide::Ask);
+  assert_eq!(OrderSide::from("B"), OrderSide::Bid);
+  assert_eq!(OrderSide::from("A".to_owned()), OrderSide::Ask);
+  assert_eq!(OrderSide::from(Utf8Bytes::from_static("B")), OrderSide::Bid);
   assert_eq!(
-    OrderSide::try_from(Utf8Bytes::from_static("B")).unwrap(),
-    OrderSide::Bid
+    OrderSide::from("Z"),
+    OrderSide::Other(Utf8Bytes::from_static("Z"))
   );
 
   for (wire, expected) in [
@@ -923,13 +926,21 @@ mod serde_coverage {
       r#"{"role":"vault","data":{}}"#,
       &format!(r#"{{"role":"agent","data":{{"master":"{addr}"}}}}"#),
       &format!(r#"{{"role":"subAccount","data":{{"user":"{addr}"}}}}"#),
-      r#"{"role":"unknownRole"}"#,
       r#"{}"#,
     ] {
       assert!(
         serde_json::from_str::<UserRole>(bad).is_err(),
         "expected err for {bad}"
       );
+    }
+    let unknown_role = serde_json::from_str::<UserRole>(r#"{"role":"unknownRole"}"#);
+    if cfg!(feature = "strict-serde") {
+      assert!(unknown_role.is_err());
+    } else {
+      let role = unknown_role.unwrap();
+      assert!(role.is_other());
+      assert_eq!(role.role_str(), "unknownRole");
+      assert_eq!(role.unwrap_other_ref().name(), "unknownRole");
     }
     assert_eq!(
       serde_json::from_str::<UserRole>(r#"{"role":"user","extra":1}"#).is_err(),
@@ -945,13 +956,20 @@ mod serde_coverage {
       &format!(r#"{{"type":"stakingUser","tradingUser":"{addr}","tradingUser":"{addr}"}}"#),
       &format!(r#"{{"type":"tradingUser","stakingUser":"{addr}","tradingUser":"{addr}"}}"#),
       &format!(r#"{{"type":"stakingUser","stakingUser":"{addr}","tradingUser":"{addr}"}}"#),
-      r#"{"type":"unknownLink"}"#,
       r#"{}"#,
     ] {
       assert!(
         serde_json::from_str::<StakingLink>(bad).is_err(),
         "expected err for {bad}"
       );
+    }
+    let unknown_link = serde_json::from_str::<StakingLink>(r#"{"type":"unknownLink"}"#);
+    if cfg!(feature = "strict-serde") {
+      assert!(unknown_link.is_err());
+    } else {
+      let link = unknown_link.unwrap();
+      assert!(link.is_other());
+      assert_eq!(link.unwrap_other_ref().name(), "unknownLink");
     }
     let sl_extra = format!(r#"{{"type":"tradingUser","stakingUser":"{addr}","extra":1}}"#);
     assert_eq!(
@@ -970,13 +988,20 @@ mod serde_coverage {
       r#"{"stage":"needToTrade","data":{"code":"A","required":"10.0"}}"#,
       r#"{"stage":"needToTrade","data":{}}"#,
       r#"{"stage":"disabled","data":{}}"#,
-      r#"{"stage":"unknownStage"}"#,
       r#"{}"#,
     ] {
       assert!(
         serde_json::from_str::<ReferrerState>(bad).is_err(),
         "expected err for {bad}"
       );
+    }
+    let unknown_stage = serde_json::from_str::<ReferrerState>(r#"{"stage":"unknownStage"}"#);
+    if cfg!(feature = "strict-serde") {
+      assert!(unknown_stage.is_err());
+    } else {
+      let stage = unknown_stage.unwrap();
+      assert!(stage.is_other());
+      assert_eq!(stage.unwrap_other_ref().name(), "unknownStage");
     }
     let rs_extra = r#"{"stage":"disabled","extra":1}"#;
     assert_eq!(
@@ -1026,13 +1051,20 @@ mod serde_coverage {
       r#"{"status":"unknownOid","status":"unknownOid"}"#,
       dup_order.as_str(),
       unexpected_order.as_str(),
-      r#"{"status":"otherStatus"}"#,
       r#"{}"#,
     ] {
       assert!(
         serde_json::from_str::<OrderStatusResponse>(bad).is_err(),
         "expected err for {bad}"
       );
+    }
+    let unknown_os = serde_json::from_str::<OrderStatusResponse>(r#"{"status":"otherStatus"}"#);
+    if cfg!(feature = "strict-serde") {
+      assert!(unknown_os.is_err());
+    } else {
+      let os = unknown_os.unwrap();
+      assert!(os.is_other());
+      assert_eq!(os.unwrap_other_ref().name(), "otherStatus");
     }
     assert_eq!(
       serde_json::from_str::<OrderStatusResponse>(r#"{"status":"unknownOid","extra":1}"#).is_err(),
@@ -1050,13 +1082,20 @@ mod serde_coverage {
       r#"{"type":"parent","data":{}}"#,
       r#"{"type":"child","data":{"childAddresses":[]}}"#,
       r#"{"type":"child","data":{}}"#,
-      r#"{"type":"unknownRel"}"#,
       r#"{}"#,
     ] {
       assert!(
         serde_json::from_str::<VaultRelationship>(bad).is_err(),
         "expected err for {bad}"
       );
+    }
+    let unknown_rel = serde_json::from_str::<VaultRelationship>(r#"{"type":"unknownRel"}"#);
+    if cfg!(feature = "strict-serde") {
+      assert!(unknown_rel.is_err());
+    } else {
+      let rel = unknown_rel.unwrap();
+      assert!(rel.is_other());
+      assert_eq!(rel.unwrap_other_ref().name(), "unknownRel");
     }
     assert_eq!(
       serde_json::from_str::<VaultRelationship>(r#"{"type":"normal","extra":1}"#).is_err(),
@@ -1255,7 +1294,10 @@ mod serde_coverage {
       let delta: NonFundingLedgerDelta = serde_json::from_str(raw).unwrap();
       assert_eq!(delta.kind(), expected);
     }
-    let other_delta = NonFundingLedgerDelta::Other(Utf8Bytes::from_static("futureType"));
+    let other_delta = NonFundingLedgerDelta::Other(hypercurl_types::UnknownMessage::new(
+      "futureType",
+      hypercurl_types::Bytes::from_static(br#"{"type":"futureType"}"#),
+    ));
     assert_eq!(
       serde_json::to_string(&other_delta).unwrap(),
       r#"{"type":"futureType"}"#
