@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use vitrina::View;
 
 use super::{Leverage, MaxLeverage, PerpsMarketIdentifier};
-use crate::{Decimal, ImmutableSlice};
+use crate::{Decimal, ImmutableSlice, UnknownMessage};
 
 /// Account margin summary for perpetual trading (used for both total and cross margin summaries).
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
@@ -64,33 +64,38 @@ pub struct IsolatedLeverage {
 }
 
 /// Leverage mode and parameters configured for an open perpetual position.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, From, View)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, From, View)]
 #[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[non_exhaustive]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "serde", serde(tag = "type", rename_all = "camelCase"))]
 pub enum PositionLeverage {
   /// Cross-margin leverage (`{"type": "cross", "value": ...}`).
   Cross(CrossLeverage),
   /// Isolated-margin leverage (`{"type": "isolated", "value": ..., "rawUsd": ...}`).
   Isolated(IsolatedLeverage),
+  /// A leverage `"type"` not recognized by this version of the crate.
+  ///
+  /// When deserialized standalone via `serde::Deserialize`, [`UnknownMessage::raw`] holds the
+  /// leverage object written anew as JSON.
+  Other(UnknownMessage),
 }
 
 impl PositionLeverage {
-  /// Returns the configured leverage multiplier.
+  /// Returns the configured leverage multiplier, or `None` for [`PositionLeverage::Other`].
   #[inline(always)]
-  pub const fn value(&self) -> Leverage {
+  pub const fn value(&self) -> Option<Leverage> {
     match self {
-      Self::Cross(cross) => cross.value(),
-      Self::Isolated(isolated) => isolated.value(),
+      Self::Cross(cross) => Some(cross.value()),
+      Self::Isolated(isolated) => Some(isolated.value()),
+      Self::Other(_) => None,
     }
   }
 
-  /// Returns the raw USD collateral allocated to an isolated position, or `None` for cross margin.
+  /// Returns the raw USD collateral allocated to an isolated position, or `None` for cross margin
+  /// or [`PositionLeverage::Other`].
   #[inline(always)]
   pub const fn raw_usd(&self) -> Option<&Decimal> {
     match self {
-      Self::Cross(_) => None,
+      Self::Cross(_) | Self::Other(_) => None,
       Self::Isolated(isolated) => Some(isolated.raw_usd()),
     }
   }
@@ -140,31 +145,34 @@ pub struct Position {
 #[derive(Debug, Clone, PartialEq, Eq, Hash, From, View)]
 #[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
 #[non_exhaustive]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(
-  feature = "serde",
-  serde(tag = "type", content = "position", rename_all = "camelCase")
-)]
-#[cfg_attr(feature = "strict-serde", serde(deny_unknown_fields))]
 pub enum AssetPosition {
   /// Standard one-way perpetual position (`{"type": "oneWay", "position": {...}}`).
   OneWay(Position),
+  /// A position entry `"type"` not recognized by this version of the crate.
+  ///
+  /// When deserialized standalone via `serde::Deserialize`, [`UnknownMessage::raw`] holds the
+  /// position wrapper object written anew as JSON.
+  Other(UnknownMessage),
 }
 
 impl AssetPosition {
-  /// Returns a reference to the underlying perpetual position.
+  /// Returns a reference to the underlying perpetual position, or `None` for
+  /// [`AssetPosition::Other`].
   #[inline(always)]
-  pub const fn position(&self) -> &Position {
+  pub const fn position(&self) -> Option<&Position> {
     match self {
-      Self::OneWay(position) => position,
+      Self::OneWay(position) => Some(position),
+      Self::Other(_) => None,
     }
   }
 
-  /// Consumes the wrapper and returns the underlying perpetual position.
+  /// Consumes the wrapper and returns the underlying perpetual position, or `None` for
+  /// [`AssetPosition::Other`].
   #[inline(always)]
-  pub fn into_position(self) -> Position {
+  pub fn into_position(self) -> Option<Position> {
     match self {
-      Self::OneWay(position) => position,
+      Self::OneWay(position) => Some(position),
+      Self::Other(_) => None,
     }
   }
 }
@@ -200,3 +208,278 @@ pub struct ClearinghouseState {
   )]
   time: Timestamp,
 }
+
+#[cfg(feature = "serde")]
+const _: () = {
+  use crate::Utf8Bytes;
+  #[cfg(not(feature = "strict-serde"))]
+  use crate::utils::serde::unknown_json::unknown_from_map_entries;
+  #[cfg(not(feature = "strict-serde"))]
+  use serde::de::IgnoredAny;
+  use serde::{
+    Deserialize, Deserializer, Serialize, Serializer,
+    de::{
+      Error, MapAccess, Visitor,
+      value::{MapAccessDeserializer, MapDeserializer},
+    },
+    ser::SerializeStruct,
+  };
+  use tidecurl_utils::serde_ext::{BufferedDeserializer, BufferedValue};
+
+  impl Serialize for PositionLeverage {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+      S: Serializer,
+    {
+      match self {
+        Self::Cross(cross) => {
+          let mut state = serializer.serialize_struct("PositionLeverage", 2)?;
+          state.serialize_field("type", "cross")?;
+          state.serialize_field("value", &cross.value())?;
+          state.end()
+        }
+        Self::Isolated(isolated) => {
+          let mut state = serializer.serialize_struct("PositionLeverage", 3)?;
+          state.serialize_field("type", "isolated")?;
+          state.serialize_field("value", &isolated.value())?;
+          state.serialize_field("rawUsd", isolated.raw_usd())?;
+          state.end()
+        }
+        Self::Other(unknown) => {
+          let mut state = serializer.serialize_struct("PositionLeverage", 1)?;
+          state.serialize_field("type", unknown.name())?;
+          state.end()
+        }
+      }
+    }
+  }
+
+  impl<'de> Deserialize<'de> for PositionLeverage {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+      D: Deserializer<'de>,
+    {
+      #[cfg(feature = "strict-serde")]
+      const KNOWN: &[&str] = &["cross", "isolated"];
+
+      struct PositionLeverageVisitor;
+
+      impl<'de> Visitor<'de> for PositionLeverageVisitor {
+        type Value = PositionLeverage;
+
+        fn expecting(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+          formatter.write_str("a position leverage object with a `type` discriminator")
+        }
+
+        fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+        where
+          A: MapAccess<'de>,
+        {
+          let Some(first_key) = map.next_key::<Utf8Bytes>()? else {
+            return Err(Error::missing_field("type"));
+          };
+
+          if first_key.as_str() == "type" {
+            let kind: Utf8Bytes = map.next_value()?;
+            return match kind.as_str() {
+              "cross" => CrossLeverage::deserialize(MapAccessDeserializer::new(map))
+                .map(PositionLeverage::Cross),
+              "isolated" => IsolatedLeverage::deserialize(MapAccessDeserializer::new(map))
+                .map(PositionLeverage::Isolated),
+              _ => {
+                #[cfg(feature = "strict-serde")]
+                return Err(Error::unknown_variant(kind.as_str(), KNOWN));
+                #[cfg(not(feature = "strict-serde"))]
+                {
+                  let mut entries = vec![(
+                    BufferedValue::Str(String::from("type")),
+                    BufferedValue::Str(kind.as_str().to_owned()),
+                  )];
+                  while let Some((k, v)) = map.next_entry::<Utf8Bytes, BufferedValue>()? {
+                    entries.push((BufferedValue::Str(k.as_str().to_owned()), v));
+                  }
+                  Ok(PositionLeverage::Other(unknown_from_map_entries(
+                    kind, entries,
+                  )))
+                }
+              }
+            };
+          }
+
+          let first_val: BufferedValue = map.next_value()?;
+          let mut entries = vec![(BufferedValue::Str(first_key.as_str().to_owned()), first_val)];
+          let mut kind: Option<Utf8Bytes> = None;
+
+          while let Some(key) = map.next_key::<Utf8Bytes>()? {
+            if key.as_str() == "type" {
+              if kind.is_some() {
+                return Err(Error::duplicate_field("type"));
+              }
+              let k: Utf8Bytes = map.next_value()?;
+              entries.push((
+                BufferedValue::Str(String::from("type")),
+                BufferedValue::Str(k.as_str().to_owned()),
+              ));
+              kind = Some(k);
+            } else {
+              let v: BufferedValue = map.next_value()?;
+              entries.push((BufferedValue::Str(key.as_str().to_owned()), v));
+            }
+          }
+
+          let Some(kind) = kind else {
+            return Err(Error::missing_field("type"));
+          };
+          match kind.as_str() {
+            "cross" => {
+              let rest = entries
+                .into_iter()
+                .filter(|(k, _)| !matches!(k, BufferedValue::Str(s) if s == "type"));
+              CrossLeverage::deserialize(MapAccessDeserializer::new(MapDeserializer::new(rest)))
+                .map(PositionLeverage::Cross)
+            }
+            "isolated" => {
+              let rest = entries
+                .into_iter()
+                .filter(|(k, _)| !matches!(k, BufferedValue::Str(s) if s == "type"));
+              IsolatedLeverage::deserialize(MapAccessDeserializer::new(MapDeserializer::new(rest)))
+                .map(PositionLeverage::Isolated)
+            }
+            _ => {
+              #[cfg(feature = "strict-serde")]
+              return Err(Error::unknown_variant(kind.as_str(), KNOWN));
+              #[cfg(not(feature = "strict-serde"))]
+              Ok(PositionLeverage::Other(unknown_from_map_entries(
+                kind, entries,
+              )))
+            }
+          }
+        }
+      }
+
+      deserializer.deserialize_map(PositionLeverageVisitor)
+    }
+  }
+
+  impl Serialize for AssetPosition {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+      S: Serializer,
+    {
+      match self {
+        Self::OneWay(position) => {
+          let mut state = serializer.serialize_struct("AssetPosition", 2)?;
+          state.serialize_field("type", "oneWay")?;
+          state.serialize_field("position", position)?;
+          state.end()
+        }
+        Self::Other(unknown) => {
+          let mut state = serializer.serialize_struct("AssetPosition", 1)?;
+          state.serialize_field("type", unknown.name())?;
+          state.end()
+        }
+      }
+    }
+  }
+
+  impl<'de> Deserialize<'de> for AssetPosition {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+      D: Deserializer<'de>,
+    {
+      #[cfg(feature = "strict-serde")]
+      const KNOWN: &[&str] = &["oneWay"];
+
+      struct AssetPositionVisitor;
+
+      impl<'de> Visitor<'de> for AssetPositionVisitor {
+        type Value = AssetPosition;
+
+        fn expecting(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+          formatter.write_str("an asset position wrapper object")
+        }
+
+        fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+        where
+          A: MapAccess<'de>,
+        {
+          let mut kind: Option<Utf8Bytes> = None;
+          let mut position: Option<Position> = None;
+          let mut buffered_position: Option<BufferedValue> = None;
+          #[cfg(not(feature = "strict-serde"))]
+          let mut extra_entries: Vec<(BufferedValue, BufferedValue)> = Vec::new();
+
+          while let Some(key) = map.next_key::<Utf8Bytes>()? {
+            match key.as_str() {
+              "type" => {
+                if kind.is_some() {
+                  return Err(Error::duplicate_field("type"));
+                }
+                let k: Utf8Bytes = map.next_value()?;
+                #[cfg(feature = "strict-serde")]
+                if k.as_str() != "oneWay" {
+                  return Err(Error::unknown_variant(k.as_str(), KNOWN));
+                }
+                kind = Some(k);
+              }
+              "position" => {
+                if position.is_some() || buffered_position.is_some() {
+                  return Err(Error::duplicate_field("position"));
+                }
+                match kind.as_deref() {
+                  Some("oneWay") => position = Some(map.next_value()?),
+                  _ => buffered_position = Some(map.next_value()?),
+                }
+              }
+              #[cfg(feature = "strict-serde")]
+              unknown => return Err(Error::unknown_field(unknown, &["type", "position"])),
+              #[cfg(not(feature = "strict-serde"))]
+              other_key => match kind.as_deref() {
+                Some("oneWay") => {
+                  let _ = map.next_value::<IgnoredAny>()?;
+                }
+                _ => {
+                  let val: BufferedValue = map.next_value()?;
+                  extra_entries.push((BufferedValue::Str(other_key.to_owned()), val));
+                }
+              },
+            }
+          }
+
+          match kind {
+            None => Err(Error::missing_field("type")),
+            Some(k) if k.as_str() == "oneWay" => {
+              let pos = match (position, buffered_position) {
+                (Some(p), _) => p,
+                (None, Some(buf)) => {
+                  Position::deserialize(BufferedDeserializer::<A::Error>::new(buf))?
+                }
+                (None, None) => return Err(Error::missing_field("position")),
+              };
+              Ok(AssetPosition::OneWay(pos))
+            }
+            Some(k) => {
+              #[cfg(feature = "strict-serde")]
+              return Err(Error::unknown_variant(k.as_str(), KNOWN));
+              #[cfg(not(feature = "strict-serde"))]
+              {
+                let mut entries = Vec::with_capacity(2 + extra_entries.len());
+                entries.push((
+                  BufferedValue::Str(String::from("type")),
+                  BufferedValue::Str(k.as_str().to_owned()),
+                ));
+                if let Some(buf) = buffered_position {
+                  entries.push((BufferedValue::Str(String::from("position")), buf));
+                }
+                entries.extend(extra_entries);
+                Ok(AssetPosition::Other(unknown_from_map_entries(k, entries)))
+              }
+            }
+          }
+        }
+      }
+
+      deserializer.deserialize_map(AssetPositionVisitor)
+    }
+  }
+};

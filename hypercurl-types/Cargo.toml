@@ -16,11 +16,12 @@ default = []
 serde = [
   "dep:serde",
   "packvec/serde",
+  "tidecurl-utils/serde",
   "alloy-primitives/serde",
   "jiff/serde",
   "rust_decimal/serde-str",
 ]
-strict-serde = ["serde"]
+strict-serde = ["serde", "tidecurl-utils/strict-serde"]
 
 [dependencies]
 alloy-primitives.workspace = true
@@ -32,6 +33,7 @@ packvec.workspace = true
 paste.workspace = true
 rust_decimal.workspace = true
 thiserror.workspace = true
+tidecurl-utils = { workspace = true, features = ["std"] }
 triomphe.workspace = true
 vitrina.workspace = true
 

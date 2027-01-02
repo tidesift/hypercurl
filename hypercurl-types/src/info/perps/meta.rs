@@ -1,4 +1,4 @@
-use derive_more::{From, Into};
+use derive_more::{Display, From, Into};
 use jiff::Timestamp;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
@@ -6,7 +6,6 @@ use vitrina::View;
 
 use crate::{
   Decimal, ImmutableSlice, IntoUtf8Bytes, Utf8Bytes,
-  error::{ParseGrowthModeError, ParseMarginModeError},
   info::{
     DeployerFeeScale, SizeDecimals,
     perps::{MaxLeverage, PerpsMarketIdentifier},
@@ -73,76 +72,87 @@ crate::utils::array_key_value_newtype!(
 
 /// Growth mode for a perpetual market.
 /// Determines how fee scaling and growth incentives are managed.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
-#[view(
-  view = copy,
-  as_str(attrs(inline)),
-  display,
-  rename_all = "camelCase",
-  is(attrs(inline)),
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Display, View)]
+#[view(is(attrs(inline)))]
+#[display("{}", self.as_str())]
 #[non_exhaustive]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 pub enum GrowthMode {
-  /// Growth mode is enabled.
+  /// Growth mode is enabled (`"enabled"`).
   Enabled,
-  /// Growth mode is disabled.
+  /// Growth mode is disabled (`"disabled"`).
   Disabled,
+  /// A growth mode string not yet explicitly modeled by this crate.
+  Other(Utf8Bytes),
 }
 
 impl GrowthMode {
-  fn from_str_inner<S>(src: S) -> Result<Self, ParseGrowthModeError>
+  /// Returns the wire-format growth mode string.
+  #[inline(always)]
+  pub fn as_str(&self) -> &str {
+    match self {
+      Self::Enabled => "enabled",
+      Self::Disabled => "disabled",
+      Self::Other(s) => s.as_str(),
+    }
+  }
+
+  fn from_str_inner<S>(src: S) -> Self
   where
     S: IntoUtf8Bytes,
   {
     match src.as_ref() {
-      "enabled" => Ok(Self::Enabled),
-      "disabled" => Ok(Self::Disabled),
-      _ => Err(ParseGrowthModeError(src.into_utf8_bytes())),
+      "enabled" => Self::Enabled,
+      "disabled" => Self::Disabled,
+      _ => Self::Other(src.into_utf8_bytes()),
     }
   }
 }
 
-closed_str_enum_impls!(GrowthMode, ParseGrowthModeError);
+crate::info::open_str_enum_impls!(GrowthMode, "a growth mode string");
 
 /// Margin mode for a perpetual market.
 /// Determines how margin is managed across positions.
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, View)]
-#[view(
-  view = copy,
-  as_str(attrs(inline)),
-  display,
-  rename_all = "camelCase",
-  is(attrs(inline)),
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Display, View)]
+#[view(is(attrs(inline)))]
+#[display("{}", self.as_str())]
 #[non_exhaustive]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 pub enum MarginMode {
-  /// Standard margin mode allowing both cross and isolated margin.
+  /// Standard margin mode allowing both cross and isolated margin (`"normal"`).
   Normal,
-  /// Strict isolated margin mode.
+  /// Strict isolated margin mode (`"strictIsolated"`).
   StrictIsolated,
-  /// No cross margin mode.
+  /// No cross margin mode (`"noCross"`).
   NoCross,
+  /// A margin mode string not yet explicitly modeled by this crate.
+  Other(Utf8Bytes),
 }
 
 impl MarginMode {
-  fn from_str_inner<S>(src: S) -> Result<Self, ParseMarginModeError>
+  /// Returns the wire-format margin mode string.
+  #[inline(always)]
+  pub fn as_str(&self) -> &str {
+    match self {
+      Self::Normal => "normal",
+      Self::StrictIsolated => "strictIsolated",
+      Self::NoCross => "noCross",
+      Self::Other(s) => s.as_str(),
+    }
+  }
+
+  fn from_str_inner<S>(src: S) -> Self
   where
     S: IntoUtf8Bytes,
   {
     match src.as_ref() {
-      "normal" => Ok(Self::Normal),
-      "strictIsolated" => Ok(Self::StrictIsolated),
-      "noCross" => Ok(Self::NoCross),
-      _ => Err(ParseMarginModeError(src.into_utf8_bytes())),
+      "normal" => Self::Normal,
+      "strictIsolated" => Self::StrictIsolated,
+      "noCross" => Self::NoCross,
+      _ => Self::Other(src.into_utf8_bytes()),
     }
   }
 }
 
-closed_str_enum_impls!(MarginMode, ParseMarginModeError);
+crate::info::open_str_enum_impls!(MarginMode, "a margin mode string");
 
 /// Trading pair metadata for derivatives trading.
 #[derive(Debug, Clone, PartialEq, Eq, View)]

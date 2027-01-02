@@ -27,8 +27,13 @@ pub struct ActiveAssetData {
   /// The available margin to trade `[long, short]` for this user and market.
   #[view(get(by = ref))]
   available_to_trade: [Decimal; 2],
-  /// The current mark price for this market.
-  mark_px: Decimal,
+  /// The current mark price for this market, when reported (omitted in the WebSocket
+  /// `WsActiveAssetData` schema).
+  #[cfg_attr(
+    feature = "serde",
+    serde(default, skip_serializing_if = "Option::is_none")
+  )]
+  mark_px: Option<Decimal>,
 }
 
 impl ActiveAssetData {

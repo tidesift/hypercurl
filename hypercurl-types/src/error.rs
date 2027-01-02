@@ -37,21 +37,6 @@ pub enum ParseSpotMarketIdentifierError {
 #[error("`{0}` is not a valid perpetual market identifier")]
 pub struct ParsePerpsMarketIdentifierError(pub(crate) Utf8Bytes);
 
-/// Error returned when parsing a [`GrowthMode`](crate::info::perps::GrowthMode) fails.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Into)]
-#[error("`{0}` is not a valid growth mode")]
-pub struct ParseGrowthModeError(pub(crate) Utf8Bytes);
-
-/// Error returned when parsing a [`MarginMode`](crate::info::perps::MarginMode) fails.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Into)]
-#[error("`{0}` is not a valid margin mode")]
-pub struct ParseMarginModeError(pub(crate) Utf8Bytes);
-
-/// Error returned when parsing a [`LiquidationLeverageType`](crate::info::LiquidationLeverageType) fails.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Into)]
-#[error("`{0}` is not a valid liquidation leverage type")]
-pub struct ParseLiquidationLeverageTypeError(pub(crate) Utf8Bytes);
-
 /// Error returned when parsing an outcome identifier fails.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Into)]
 #[error("`{0}` is not a valid outcome identifier")]
@@ -62,20 +47,10 @@ pub struct ParseOutcomeIdentifierError(pub(crate) Utf8Bytes);
 #[error("`{0}` is not a valid outcome side value")]
 pub struct UnknownOutcomeSideValue(pub(crate) u8);
 
-/// Error returned when parsing a [`ValueFormat`](crate::info::prediction::ValueFormat) fails.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Into)]
-#[error("`{0}` is not a valid value format")]
-pub struct ParseValueFormatError(pub(crate) Utf8Bytes);
-
 /// Error returned when parsing a [`CandleInterval`](crate::info::CandleInterval) fails.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Into)]
 #[error("`{0}` is not a valid candle interval")]
 pub struct ParseCandleIntervalError(pub(crate) Utf8Bytes);
-
-/// Error returned when parsing an [`OrderSide`](crate::info::OrderSide) fails.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Into)]
-#[error("`{0}` is not a valid order side")]
-pub struct ParseOrderSideError(pub(crate) Utf8Bytes);
 
 /// Error returned when parsing a [`VaultFollowerUser`](crate::info::VaultFollowerUser) fails.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Into)]
