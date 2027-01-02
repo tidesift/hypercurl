@@ -492,7 +492,10 @@ fn market_identifiers_time_range_vault_and_transfer_dex() {
   assert!("not-an-address".parse::<VaultFollowerUser>().is_err());
 
   // NonFundingLedgerDelta::Other kind
-  let other_delta = NonFundingLedgerDelta::Other(Utf8Bytes::from_static("futureDelta"));
+  let other_delta = NonFundingLedgerDelta::Other(hypercurl_types::UnknownMessage::new(
+    "futureDelta",
+    hypercurl_types::Bytes::from_static(br#"{"type":"futureDelta"}"#),
+  ));
   assert_eq!(other_delta.kind(), "futureDelta");
 }
 

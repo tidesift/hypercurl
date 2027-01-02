@@ -123,7 +123,7 @@ mod serde_impls {
     Unsubscribe {
       subscription: Subscription,
     },
-    Ping,
+    Ping {},
     Post {
       id: u64,
       request: WsPostRequest<I, A>,
@@ -157,7 +157,7 @@ mod serde_impls {
       Ok(match wire {
         WsRequestWire::Subscribe { subscription } => Self::Subscribe(subscription),
         WsRequestWire::Unsubscribe { subscription } => Self::Unsubscribe(subscription),
-        WsRequestWire::Ping => Self::Ping,
+        WsRequestWire::Ping {} => Self::Ping,
         WsRequestWire::Post { id, request } => Self::Post(WsPostPayload { id, request }),
       })
     }
