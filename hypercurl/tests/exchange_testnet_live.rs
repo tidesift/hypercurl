@@ -3157,8 +3157,8 @@ async fn tier2_testnet_agent_pay_a_little() {
         let szi = ch
           .asset_positions_ref()
           .iter()
-          .find(|ap| ap.position().coin_ref() == market.coin)
-          .map(|ap| *ap.position().szi())
+          .find(|ap| ap.position().is_some_and(|p| p.coin_ref() == market.coin))
+          .and_then(|ap| ap.position().map(|p| *p.szi()))
           .unwrap_or(Decimal::ZERO);
         (szi == Decimal::ZERO).then_some(())
       });

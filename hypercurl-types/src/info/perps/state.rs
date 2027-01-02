@@ -144,6 +144,7 @@ pub struct Position {
 /// Position entry wrapper in [`ClearinghouseState::asset_positions`].
 #[derive(Debug, Clone, PartialEq, Eq, Hash, From, View)]
 #[view(is(attrs(inline)), unwrap(attrs(inline)), try_unwrap(attrs(inline)))]
+#[allow(clippy::large_enum_variant)]
 #[non_exhaustive]
 pub enum AssetPosition {
   /// Standard one-way perpetual position (`{"type": "oneWay", "position": {...}}`).

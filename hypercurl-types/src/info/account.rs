@@ -661,10 +661,7 @@ const _: () = {
   use serde::de::IgnoredAny;
   use serde::{
     Deserialize, Deserializer, Serialize, Serializer,
-    de::{
-      Error, MapAccess, Visitor,
-      value::{MapAccessDeserializer, MapDeserializer},
-    },
+    de::{Error, MapAccess, Visitor, value::MapDeserializer},
     ser::SerializeStruct,
   };
   use tidecurl_utils::serde_ext::{BufferedDeserializer, BufferedValue};
@@ -895,6 +892,89 @@ const _: () = {
         where
           A: MapAccess<'de>,
         {
+          fn parse_known_from_map<'de, A: MapAccess<'de>>(
+            kind: &str,
+            mut map: A,
+          ) -> Result<StakingLink, A::Error> {
+            let mut staking_user: Option<Address> = None;
+            let mut trading_user: Option<Address> = None;
+            while let Some(key) = map.next_key::<Utf8Bytes>()? {
+              match key.as_str() {
+                "type" => return Err(Error::duplicate_field("type")),
+                "stakingUser" => {
+                  if staking_user.is_some() {
+                    return Err(Error::duplicate_field("stakingUser"));
+                  }
+                  staking_user = Some(map.next_value()?);
+                }
+                "tradingUser" => {
+                  if trading_user.is_some() {
+                    return Err(Error::duplicate_field("tradingUser"));
+                  }
+                  trading_user = Some(map.next_value()?);
+                }
+                other => {
+                  #[cfg(feature = "strict-serde")]
+                  return Err(Error::unknown_field(
+                    other,
+                    &["type", "stakingUser", "tradingUser"],
+                  ));
+                  #[cfg(not(feature = "strict-serde"))]
+                  {
+                    let _ = other;
+                    let _ = map.next_value::<serde::de::IgnoredAny>()?;
+                  }
+                }
+              }
+            }
+            finish_known::<A::Error>(kind, staking_user, trading_user)
+          }
+
+          fn finish_known<E: Error>(
+            kind: &str,
+            staking_user: Option<Address>,
+            trading_user: Option<Address>,
+          ) -> Result<StakingLink, E> {
+            match kind {
+              "requested" => {
+                if trading_user.is_some() {
+                  return Err(Error::unknown_field(
+                    "tradingUser",
+                    &["type", "stakingUser"],
+                  ));
+                }
+                let staking_user =
+                  staking_user.ok_or_else(|| Error::missing_field("stakingUser"))?;
+                Ok(StakingLink::Requested(RequestedStakingLink {
+                  staking_user,
+                }))
+              }
+              "tradingUser" => {
+                if trading_user.is_some() {
+                  return Err(Error::unknown_field(
+                    "tradingUser",
+                    &["type", "stakingUser"],
+                  ));
+                }
+                let staking_user =
+                  staking_user.ok_or_else(|| Error::missing_field("stakingUser"))?;
+                Ok(StakingLink::TradingUser(TradingUserLink { staking_user }))
+              }
+              "stakingUser" => {
+                if staking_user.is_some() {
+                  return Err(Error::unknown_field(
+                    "stakingUser",
+                    &["type", "tradingUser"],
+                  ));
+                }
+                let trading_user =
+                  trading_user.ok_or_else(|| Error::missing_field("tradingUser"))?;
+                Ok(StakingLink::StakingUser(StakingUserLink { trading_user }))
+              }
+              _ => unreachable!(),
+            }
+          }
+
           let Some(first_key) = map.next_key::<Utf8Bytes>()? else {
             return Err(Error::missing_field("type"));
           };
@@ -902,12 +982,9 @@ const _: () = {
           if first_key.as_str() == "type" {
             let kind: Utf8Bytes = map.next_value()?;
             return match kind.as_str() {
-              "requested" => RequestedStakingLink::deserialize(MapAccessDeserializer::new(map))
-                .map(StakingLink::Requested),
-              "tradingUser" => TradingUserLink::deserialize(MapAccessDeserializer::new(map))
-                .map(StakingLink::TradingUser),
-              "stakingUser" => StakingUserLink::deserialize(MapAccessDeserializer::new(map))
-                .map(StakingLink::StakingUser),
+              "requested" | "tradingUser" | "stakingUser" => {
+                parse_known_from_map(kind.as_str(), map)
+              }
               _ => {
                 #[cfg(feature = "strict-serde")]
                 return Err(Error::unknown_variant(kind.as_str(), KNOWN));
@@ -951,28 +1028,11 @@ const _: () = {
             return Err(Error::missing_field("type"));
           };
           match kind.as_str() {
-            "requested" => {
+            "requested" | "tradingUser" | "stakingUser" => {
               let rest = entries
                 .into_iter()
                 .filter(|(k, _)| !matches!(k, BufferedValue::Str(s) if s == "type"));
-              RequestedStakingLink::deserialize(MapAccessDeserializer::new(MapDeserializer::new(
-                rest,
-              )))
-              .map(StakingLink::Requested)
-            }
-            "tradingUser" => {
-              let rest = entries
-                .into_iter()
-                .filter(|(k, _)| !matches!(k, BufferedValue::Str(s) if s == "type"));
-              TradingUserLink::deserialize(MapAccessDeserializer::new(MapDeserializer::new(rest)))
-                .map(StakingLink::TradingUser)
-            }
-            "stakingUser" => {
-              let rest = entries
-                .into_iter()
-                .filter(|(k, _)| !matches!(k, BufferedValue::Str(s) if s == "type"));
-              StakingUserLink::deserialize(MapAccessDeserializer::new(MapDeserializer::new(rest)))
-                .map(StakingLink::StakingUser)
+              parse_known_from_map(kind.as_str(), MapDeserializer::<_, A::Error>::new(rest))
             }
             _ => {
               #[cfg(feature = "strict-serde")]
