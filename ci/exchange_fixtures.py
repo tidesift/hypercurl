@@ -113,6 +113,12 @@ def _postman_cases():
                 del action["f"]
             if action["type"] in {"modify", "batchModify"} and action.get("a") is False:
                 del action["a"]
+            if action["type"] == "reserveRequestWeight" and action.get("destination") is None:
+                del action["destination"]
+            if (action["type"] == "spotDeploy"
+                    and isinstance(action.get("genesis"), dict)
+                    and action["genesis"].get("noHyperliquidity") is False):
+                del action["genesis"]["noHyperliquidity"]
             case_id = "_".join([network, *(_slug(part) for part in route[3:])])
             cases.append(({
                 "id": case_id, "kind": "exchange", "action": action["type"],

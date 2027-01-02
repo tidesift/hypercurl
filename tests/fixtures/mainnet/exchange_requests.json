@@ -214,8 +214,7 @@
       "request": {
         "action": {
           "type": "reserveRequestWeight",
-          "weight": 1,
-          "destination": null
+          "weight": 1
         },
         "nonce": 0
       }
@@ -535,8 +534,7 @@
           "type": "spotDeploy",
           "genesis": {
             "token": 0,
-            "maxSupply": "1",
-            "noHyperliquidity": false
+            "maxSupply": "1"
           }
         },
         "nonce": 0
